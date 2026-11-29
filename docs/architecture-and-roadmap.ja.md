@@ -158,9 +158,9 @@ Quantelia の設計文書（`docs/design/architecture.ja.md`）にも記載さ�
 
 | 段階 | 目標と主な実装項目 | 完了確認の目安 |
 | --- | --- | --- |
-| **L1. Quantelia 接続と基本 Tensor 演算** | Quantelia の `TensorF32` / `TensorF64`・`ShapeCheck`・`linalg` の参照導入（固定コミット）、要素演算・行列積（Quantelia 側拡張）との連携 | 既存例＋新規行列演算例が Cerune 4 経路で一致 |
-| **L2. ニューラルネットワーク層と推論（共通モデル表現）** | `Linear`、活性化（`ReLU`, `Softplus`, `GELU`, `SiLU`）、多層 `MLP` 表現、凍結マスク対応、推論 `forward` | 手組み／外部学習済み重みを読み込み Cerune 4 経路で Python 出力と機械精度一致 |
-| **L3. 決定論的 Autograd** | 明示的な計算グラフと逆伝播、数値微分（有限差分）との勾配照合テスト | 小規模 MLP の解析勾配と数値勾配が許容誤差内で一致、4 経路で再現 |
+| **L1. Quantelia 接続と基本 Tensor 演算（段階 1 完了）** | Quantelia（`442f7b4`：`linalg` へ `vec_*` / `matvec_transpose_f64` / `outer_accum_f64` / `matmul_f64` を追加）を暫定 `vendor/quantelia/`＋ハッシュ検証 CI 経由で接続（CPS 導入後の撤去手順は [vendor/quantelia/README.md](../vendor/quantelia/README.md) に明記） | `scripts/sync_quantelia.py --check` および Quantelia/Nerune 4 経路一致を確認済み |
+| **L2. ニューラルネットワーク層と推論（共通モデル表現）（段階 1 完了）** | `src/nn/{activation,dense,mlp}.ceru` を実装（`DenseLayer`・`freeze_mask`・`MLPModel`・型付き検証 `LayerCheck`/`ModelCheck`・明示的 `dense_backward`）。[examples/mlp_inference.ceru](../examples/mlp_inference.ceru) および `bidirectional_compiler` の `nerune_lib_bridge` で Cerune 4 経路推論照合を実証 | コンパイル済み・部分パッチ済み・Python 学習済み各モデルが実 Nerune Library 上で 4 経路完全一致・$\le 10^{-12}$ を確認済み |
+| **L3. 決定論的 Autograd（基礎実装済み・多層拡張中）** | レイヤー単位の明示的 Forward/Cache/Backward（`dense_backward`＋有限差分照合＋`freeze_mask` ゼロ化）を実装済み。次は多層 `mlp_forward_cache` / `mlp_backward` と汎用 Tape AD へ拡張 | `dense_backward` は有限差分と $\le 10^{-8}$・凍結ユニット厳密 0 を確認済み。多層版を次段階で追加 |
 | **L4. 損失関数・Optimizer・学習ループ** | MSE / Cross-Entropy / BCE、SGD / Adam、固定シード最小学習例（予約 Editable IR Lane の凍結マスク訓練を含む） | Cerune 上で小規模 2D 回帰・分類を学習し、損失低下と検証精度を再現 |
 | **L5. モデル入出力（シリアライズ）** | 共通モデル表現（重み・構造・活性化・メタデータ）の決定論的保存・読込形式 | Python 学習済みモデル ⇄ Cerune 推論・IR 抽出の往復確認 |
 

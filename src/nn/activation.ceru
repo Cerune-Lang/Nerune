@@ -1,0 +1,58 @@
+// Nerune Library: activation functions and exact pointwise derivatives (f64).
+// Pure library module (no `main` or top-level statements; CPS-ready per Cerune #338).
+
+pub enum Activation {
+    Identity,
+    ReLU,
+}
+
+fn relu_scalar(z: f64) -> f64 {
+    if z > 0.0 {
+        return z;
+    }
+    return 0.0;
+}
+
+fn relu_deriv_scalar(z: f64) -> f64 {
+    if z > 0.0 {
+        return 1.0;
+    }
+    return 0.0;
+}
+
+pub fn eval_scalar(act: Activation, z: f64) -> f64 {
+    return match act {
+        Activation::Identity {} => z,
+        Activation::ReLU {} => relu_scalar(z),
+    };
+}
+
+pub fn deriv_scalar(act: Activation, z: f64) -> f64 {
+    return match act {
+        Activation::Identity {} => 1.0,
+        Activation::ReLU {} => relu_deriv_scalar(z),
+    };
+}
+
+pub fn eval_vec(act: Activation, z: [f64]) -> [f64] {
+    n: i64 = array_len(z);
+    mut out: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        out[i] = eval_scalar(act, z[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn deriv_mul_vec(act: Activation, z: [f64], d_out: [f64]) -> [f64] {
+    // Computes elementwise d_preact[i] = d_out[i] * act'(z[i]).
+    n: i64 = array_len(z);
+    mut out: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        out[i] = d_out[i] * deriv_scalar(act, z[i]);
+        i = i + 1;
+    }
+    return out;
+}

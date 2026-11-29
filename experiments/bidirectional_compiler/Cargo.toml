@@ -10,3 +10,6 @@ publish = false
 cerune-lang = { git = "https://github.com/Cerune-Lang/Cerune.git", rev = "d9ff142b1f1882f743fcca953ad175165273318e" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+[profile.dev.package.cerune-lang]
+opt-level = 2

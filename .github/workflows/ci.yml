@@ -34,6 +34,9 @@ jobs:
       - name: Verify relative Markdown links
         run: python scripts/verify_ci.py --links
 
+      - name: Verify vendored Quantelia file integrity
+        run: python scripts/sync_quantelia.py --check
+
   cerune-routes:
     name: Cerune 4-route cross-check (IR / MIR / SSA / VM)
     runs-on: ubuntu-latest

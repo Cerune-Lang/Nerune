@@ -1,0 +1,56 @@
+// Quantelia observable IEEE 754 floating-point error tiers.
+// Explicitly separates exact mathematical zero, machine-precision rounding,
+// tolerance-bounded agreement, and tolerance violations.
+
+import "./linalg.ceru" as la;
+
+pub enum ErrorTier {
+    ExactZero,
+    MachinePrecision,
+    WithinTolerance,
+    ExceedsTolerance,
+}
+
+pub fn classify_error_tier(err: f64, tol: f64) -> ErrorTier {
+    e: f64 = la::abs_f64(err);
+    if e == 0.0 {
+        return ErrorTier::ExactZero {};
+    }
+    if e <= 1.0e-12 {
+        return ErrorTier::MachinePrecision {};
+    }
+    if e <= tol {
+        return ErrorTier::WithinTolerance {};
+    }
+    return ErrorTier::ExceedsTolerance {};
+}
+
+pub fn is_exact_zero(t: ErrorTier) -> bool {
+    return match t {
+        ErrorTier::ExactZero {} => true,
+        ErrorTier::MachinePrecision {} => false,
+        ErrorTier::WithinTolerance {} => false,
+        ErrorTier::ExceedsTolerance {} => false,
+    };
+}
+
+pub fn is_machine_precision_or_better(t: ErrorTier) -> bool {
+    return match t {
+        ErrorTier::ExactZero {} => true,
+        ErrorTier::MachinePrecision {} => true,
+        ErrorTier::WithinTolerance {} => false,
+        ErrorTier::ExceedsTolerance {} => false,
+    };
+}
+
+pub fn max_abs_diff_f64(a: [f64], b: [f64]) -> f64 {
+    n: i64 = array_len(a);
+    mut max_d: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < n {
+        d: f64 = la::abs_f64(a[i] - b[i]);
+        max_d = la::max_f64(max_d, d);
+        i = i + 1;
+    }
+    return max_d;
+}

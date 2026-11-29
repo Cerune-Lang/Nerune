@@ -1,0 +1,156 @@
+// Nerune Library: Dense (fully-connected) layer with explicit freeze mask,
+// typed recoverable validation (`LayerCheck`, Cerune #341), forward cache, and explicit backward.
+// Uses Quantelia's deterministic row-major f64 linear algebra primitives.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "./activation.ceru" as act;
+
+pub type DenseLayer {
+    in_dim: i64,
+    out_dim: i64,
+    weight: [f64],
+    bias: [f64],
+    activation: act::Activation,
+    freeze_mask: [bool],
+}
+
+pub enum LayerCheck {
+    Valid,
+    NonPositiveDim,
+    WeightLengthMismatch,
+    BiasLengthMismatch,
+    FreezeMaskLengthMismatch,
+}
+
+pub type DenseCache {
+    input: [f64],
+    preact: [f64],
+    output: [f64],
+}
+
+pub type DenseGrad {
+    grad_weight: [f64],
+    grad_bias: [f64],
+    grad_input: [f64],
+}
+
+pub fn make_dense(
+    in_dim: i64,
+    out_dim: i64,
+    weight: [f64],
+    bias: [f64],
+    activation: act::Activation,
+) -> DenseLayer {
+    mut mask_len: i64 = 0;
+    if out_dim > 0 {
+        mask_len = out_dim;
+    }
+    return DenseLayer {
+        in_dim: in_dim,
+        out_dim: out_dim,
+        weight: weight,
+        bias: bias,
+        activation: activation,
+        freeze_mask: array_repeat::<bool>(false, mask_len),
+    };
+}
+
+pub fn make_dense_with_freeze(
+    in_dim: i64,
+    out_dim: i64,
+    weight: [f64],
+    bias: [f64],
+    activation: act::Activation,
+    freeze_mask: [bool],
+) -> DenseLayer {
+    return DenseLayer {
+        in_dim: in_dim,
+        out_dim: out_dim,
+        weight: weight,
+        bias: bias,
+        activation: activation,
+        freeze_mask: freeze_mask,
+    };
+}
+
+pub fn validate_layer(layer: DenseLayer) -> LayerCheck {
+    if layer.in_dim <= 0 || layer.out_dim <= 0 {
+        return LayerCheck::NonPositiveDim {};
+    }
+    if array_len(layer.weight) != layer.out_dim * layer.in_dim {
+        return LayerCheck::WeightLengthMismatch {};
+    }
+    if array_len(layer.bias) != layer.out_dim {
+        return LayerCheck::BiasLengthMismatch {};
+    }
+    if array_len(layer.freeze_mask) != layer.out_dim {
+        return LayerCheck::FreezeMaskLengthMismatch {};
+    }
+    return LayerCheck::Valid {};
+}
+
+pub fn is_valid_layer(check: LayerCheck) -> bool {
+    return match check {
+        LayerCheck::Valid {} => true,
+        LayerCheck::NonPositiveDim {} => false,
+        LayerCheck::WeightLengthMismatch {} => false,
+        LayerCheck::BiasLengthMismatch {} => false,
+        LayerCheck::FreezeMaskLengthMismatch {} => false,
+    };
+}
+
+pub fn dense_forward_preact(layer: DenseLayer, x: [f64]) -> [f64] {
+    return la::matvec_affine_f64(layer.weight, layer.bias, x, layer.out_dim, layer.in_dim);
+}
+
+pub fn dense_forward(layer: DenseLayer, x: [f64]) -> [f64] {
+    z: [f64] = dense_forward_preact(layer, x);
+    return act::eval_vec(layer.activation, z);
+}
+
+pub fn dense_forward_cache(layer: DenseLayer, x: [f64]) -> DenseCache {
+    z: [f64] = dense_forward_preact(layer, x);
+    a: [f64] = act::eval_vec(layer.activation, z);
+    return DenseCache {
+        input: x,
+        preact: z,
+        output: a,
+    };
+}
+
+pub fn dense_backward(
+    layer: DenseLayer,
+    cache: DenseCache,
+    d_out: [f64],
+) -> DenseGrad {
+    // d_preact = d_out * act'(z)
+    d_preact: [f64] = act::deriv_mul_vec(layer.activation, cache.preact, d_out);
+
+    // Input gradient always uses exact chain rule: d_input = W^T @ d_preact
+    grad_input: [f64] = la::matvec_transpose_f64(layer.weight, d_preact, layer.out_dim, layer.in_dim);
+
+    // Parameter gradients respect per-unit freeze_mask (true => strictly 0.0)
+    mut masked_d_preact: [f64] = array_repeat::<f64>(0.0, layer.out_dim);
+    mut r: i64 = 0;
+    while r < layer.out_dim {
+        if !layer.freeze_mask[r] {
+            masked_d_preact[r] = d_preact[r];
+        }
+        r = r + 1;
+    }
+
+    zero_w: [f64] = array_repeat::<f64>(0.0, layer.out_dim * layer.in_dim);
+    grad_weight: [f64] = la::outer_accum_f64(
+        zero_w,
+        masked_d_preact,
+        cache.input,
+        layer.out_dim,
+        layer.in_dim,
+    );
+
+    return DenseGrad {
+        grad_weight: grad_weight,
+        grad_bias: masked_d_preact,
+        grad_input: grad_input,
+    };
+}

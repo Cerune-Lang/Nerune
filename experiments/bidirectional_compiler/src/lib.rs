@@ -7,6 +7,7 @@ pub mod hir_to_ir;
 pub mod ir_to_nn;
 pub mod ir_to_source;
 pub mod model;
+pub mod nerune_lib_bridge;
 pub mod nn_to_ir;
 pub mod partial_patch;
 pub mod semantic_ir;

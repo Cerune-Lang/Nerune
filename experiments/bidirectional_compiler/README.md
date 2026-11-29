@@ -29,9 +29,10 @@ Cerune Source  ⇄  Cerune HIR (cerune_lang::ir::Program)  ⇄  Model Semantic I
 | `src/ir_to_source.rs` | `ModelSemanticIR` → 人間可読 Cerune Source 復元（`ExactPlanes` / `Bundles` 粒度、定義域・保証・出自コメント付き、未検証ラベル捏造なし） |
 | `src/partial_patch.rs` | IR 差分抽出（`diff_semantic_ir`）および既存モデルへの部分コンパイル（`DirectBundlePatch` / `CertifiedDeadAlloc`、無断フォールバック禁止） |
 | `src/verify.rs` | 3 経路独立比較（実 `cerune_lang::ir_executor::run` vs 独立 IR インタプリタ vs NN forward）および事前固定 $(E, I, B)$ 評価（ID / OOD、空 $E$・空 $I$ 拒否） |
+| `src/nerune_lib_bridge.rs` | `.ceru` 重みモジュール生成および実 Nerune Library（`src/nn/mlp.ceru`＋`vendor/quantelia/linalg.ceru`）の Cerune 4 実行経路（IR / MIR / SSA / VM）一括照合 |
 | `src/bundle.rs` | 成功・失敗両ケースの観測バンドル（`manifest.json`＋ケース別 JSON）出力 |
 | `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `observations_v0/` へ保存 |
-| `tests/bidirectional_tests.rs` | 自動回帰テスト 3 本（往復・部分コンパイル・Python 学習済みモデル・全失敗分類・空 $E$ 拒否） |
+| `tests/bidirectional_tests.rs` | 自動回帰テスト 4 本（往復・部分コンパイル・Python 学習済みモデル・全 7 失敗分類・空 $E$ 拒否・**実 Nerune Library 4 経路推論照合**） |
 | `fixtures/export_python_fixtures.py` | 既存の Python 実験系で学習した 2 本の 1 隠れ層 ReLU MLP（区分線形モデル・曲線モデル）を JSON 書き出し |
 | `observations_v0/` | 実行済み観測バンドル（`manifest.json` および全 10 ケースの詳細 JSON） |
 
@@ -117,7 +118,7 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/bidirectional
 | 区分 | 内容 |
 | --- | --- |
 | **実装済み** | 実 `cerune_lang::compile_to_ir` / `ir::Program` / `ir::text::emit` / `ir_executor::run` に直結した双方向最小 8 工程パイプライン、7 分類診断、2 種の解析的部分コンパイル（`DirectBundlePatch`, `CertifiedDeadAlloc`）、事前固定 $(E, I, B)$ 検証、観測バンドル出力 |
-| **検証済み** | 統合テスト 3 本（`cargo test` 全件合格）および全 10 ケース観測バンドル `observations_v0/` の生成・独立 3 経路比較（ID / OOD） |
+| **検証済み** | 統合テスト 4 本（`cargo test` 全件合格：実 Nerune Library `src/nn/mlp.ceru` 上での Cerune IR / MIR / SSA / VM 4 経路バイト一致・$\le 10^{-12}$ 推論照合を含む）および全 10 ケース観測バンドル `observations_v0/` の生成・独立 3 経路比較（ID / OOD） |
 | **意図した失敗（再現済み）** | 全 7 種の `FailureCategory` に対応する 7 ケース（`S4` および `F1`〜`F6`）が HIR `NodeId` / `Span` / 理由メッセージ付きで明示拒否されること |
 | **数学的に保証されていること** | 実数演算の下で、1 層 CPWL IR から解析的 1 隠れ層 ReLU MLP への lowering は恒等写像（$a^\top x = \|a\|_2\operatorname{ReLU}(\hat{a}^\top x) - \|a\|_2\operatorname{ReLU}(-\hat{a}^\top x)$）として厳密一致する。また、認証領域 $[-R, R]^d$ 上で $\|w_i\|_1 R + b_i \le 0$ を満たす Dead ユニットの置換は、同領域上の $I$ 領域へ出力変化を与えない（ただし浮動小数点丸め誤差を除く） |
 | **経験的に確認されたこと** | 2D 格子評価点（ID 121 点・OOD 96 点）における `ir_executor` / IR / NN の機械精度一致（$\le 4.44 \times 10^{-16}$）、Python 学習済み 2D 区分線形 MLP での束単位部分コンパイル（$I$ 側 `0.00e0`、$E$ 側 $\sim 10^{-5}$）、および Python 学習済み曲線 MLP での `DirectBundlePatch` 拒否 |

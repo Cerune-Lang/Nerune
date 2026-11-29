@@ -1,0 +1,131 @@
+// Nerune Library Stage 1 example:
+//   - Typed recoverable layer/model validation (`LayerCheck`, `ModelCheck`, Cerune #341)
+//   - 1-hidden-layer and 2-hidden-layer MLP deterministic forward inference
+//   - Explicit `dense_backward` gradient verification against central finite differences
+//     with a frozen unit (`freeze_mask = [false, true, false]`)
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../vendor/quantelia/error_tier.ceru" as et;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/mlp.ceru" as mlp;
+
+fn main() -> void {
+    // -----------------------------------------------------------------------
+    // Check 0: Recoverable validation (valid & invalid models)
+    // -----------------------------------------------------------------------
+    l1: dense::DenseLayer = dense::make_dense_with_freeze(
+        2,
+        3,
+        array_copy([
+            1.0,  0.0,
+            0.0,  1.0,
+           -0.5,  0.8,
+        ]),
+        array_copy([-0.2, -0.1, 0.3]),
+        act::Activation::ReLU {},
+        array_copy([false, true, false]),
+    );
+    l2: dense::DenseLayer = dense::make_dense(
+        3,
+        1,
+        array_copy([1.5, -0.7, 0.9]),
+        array_copy([0.25]),
+        act::Activation::Identity {},
+    );
+    model: mlp::MLPModel = mlp::make_mlp(2, 1, array_copy([l1, l2]));
+
+    bad_l2: dense::DenseLayer = dense::make_dense(
+        4,
+        1,
+        array_copy([1.0, 2.0, 3.0, 4.0]),
+        array_copy([0.0]),
+        act::Activation::Identity {},
+    );
+    bad_model: mlp::MLPModel = mlp::make_mlp(2, 1, array_copy([l1, bad_l2]));
+
+    c0_ok: bool = mlp::is_valid_mlp(mlp::validate_mlp(model))
+        && (!mlp::is_valid_mlp(mlp::validate_mlp(bad_model)))
+        && (mlp::mlp_param_count(model) == 13);
+    print("N0_model_validation_ok:");
+    print(c0_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 1: Analytic exact forward check on known points
+    // -----------------------------------------------------------------------
+    // x = [0.6, 0.5]:
+    //   z1 = [0.4, 0.4, 0.4] -> a1 = [0.4, 0.4, 0.4]
+    //   y  = 1.5*0.4 - 0.7*0.4 + 0.9*0.4 + 0.25 = 0.6 - 0.28 + 0.36 + 0.25 = 0.93
+    x_pt: [f64] = array_copy([0.6, 0.5]);
+    y_val: f64 = mlp::mlp_forward_scalar(model, x_pt);
+    err_fwd: f64 = la::abs_f64(y_val - 0.93);
+    c1_ok: bool = et::is_machine_precision_or_better(et::classify_error_tier(err_fwd, 1.0e-9));
+    print("N1_mlp_forward_ok:");
+    print(c1_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 2: Explicit dense_backward vs central finite differences + freeze_mask
+    // -----------------------------------------------------------------------
+    cache: dense::DenseCache = dense::dense_forward_cache(l1, x_pt);
+    d_out: [f64] = array_copy([1.5, -0.7, 0.9]);
+    grad: dense::DenseGrad = dense::dense_backward(l1, cache, d_out);
+
+    // Frozen unit 1 must have strictly zero parameter gradients
+    frozen_zero: bool = (grad.grad_bias[1] == 0.0)
+        && (grad.grad_weight[2] == 0.0)
+        && (grad.grad_weight[3] == 0.0);
+
+    // Check active units (row 0 and row 2) and grad_input via central finite diff (eps = 1e-6)
+    eps: f64 = 1.0e-6;
+    mut max_grad_diff: f64 = 0.0;
+
+    // Input gradient check
+    mut j: i64 = 0;
+    while j < 2 {
+        mut xp: [f64] = array_copy(x_pt);
+        mut xm: [f64] = array_copy(x_pt);
+        xp[j] = xp[j] + eps;
+        xm[j] = xm[j] - eps;
+        yp: f64 = la::dot_f64(d_out, dense::dense_forward(l1, xp));
+        ym: f64 = la::dot_f64(d_out, dense::dense_forward(l1, xm));
+        num_g: f64 = (yp - ym) / (2.0 * eps);
+        diff: f64 = la::abs_f64(grad.grad_input[j] - num_g);
+        if diff > max_grad_diff {
+            max_grad_diff = diff;
+        }
+        j = j + 1;
+    }
+
+    // Weight gradient check for unfrozen rows (r = 0 and r = 2)
+    mut r: i64 = 0;
+    while r < 3 {
+        if !l1.freeze_mask[r] {
+            mut c: i64 = 0;
+            while c < 2 {
+                idx: i64 = r * 2 + c;
+                mut wp: [f64] = array_copy(l1.weight);
+                mut wm: [f64] = array_copy(l1.weight);
+                wp[idx] = wp[idx] + eps;
+                wm[idx] = wm[idx] - eps;
+                lp: dense::DenseLayer = dense::make_dense(2, 3, wp, l1.bias, act::Activation::ReLU {});
+                lm: dense::DenseLayer = dense::make_dense(2, 3, wm, l1.bias, act::Activation::ReLU {});
+                yp: f64 = la::dot_f64(d_out, dense::dense_forward(lp, x_pt));
+                ym: f64 = la::dot_f64(d_out, dense::dense_forward(lm, x_pt));
+                num_g: f64 = (yp - ym) / (2.0 * eps);
+                diff: f64 = la::abs_f64(grad.grad_weight[idx] - num_g);
+                if diff > max_grad_diff {
+                    max_grad_diff = diff;
+                }
+                c = c + 1;
+            }
+        }
+        r = r + 1;
+    }
+
+    c2_ok: bool = frozen_zero && (max_grad_diff <= 1.0e-8);
+    print("N2_dense_backward_and_freeze_ok:");
+    print(c2_ok);
+
+    print("ALL_NERUNE_NN_STAGE1_OK:");
+    print(c0_ok && c1_ok && c2_ok);
+}

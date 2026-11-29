@@ -8,6 +8,7 @@ use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
+use nerune_bidir_exp::nerune_lib_bridge::verify_model_on_nerune_library_four_routes;
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch, diff_semantic_ir};
 use nerune_bidir_exp::verify::{
@@ -199,4 +200,73 @@ fn two_if(x0: f64, x1: f64) -> f64 {
     );
     assert_eq!(eib.n_e, 0);
     assert!(!eib.passed);
+}
+
+#[test]
+fn test_compiled_and_patched_models_on_nerune_library_four_routes() {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let pts_id = make_eval_grid_2d(5, 1.0);
+    let pts_ood = make_ood_shell_grid_2d(5, 1.0, 2.0);
+
+    // 1. Compile Cerune Source -> HIR -> Semantic IR -> ReLUMLP -> run on REAL Nerune Library (src/nn/mlp.ceru)
+    //    across all 4 Cerune execution routes (IR / MIR / SSA / VM)
+    let src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn f(x0: f64, x1: f64) -> f64 {
+    mut acc: f64 = 0.25 + 0.30 * x0;
+    acc = acc + 1.50 * relu(x0 - 0.20);
+    acc = acc - 1.20 * relu((-x0) - 0.30);
+    acc = acc + 1.00 * relu(x1 - 0.15);
+    return acc;
+}
+"#;
+    let hir = cerune_lang::compile_to_ir(src).expect("compile src");
+    let ir = compile_hir_to_semantic_ir(&hir, "f", 1.0).expect("hir->ir");
+    let cfg = SingleLayerReLUBackendConfig {
+        max_hidden_units: 16,
+        reserved_dead_lanes: 2,
+        dead_lane_bias: -50.0,
+    };
+    let (mlp, _) = lower_ir_to_relu_mlp(&ir, &cfg).expect("ir->nn");
+
+    let rep_id = verify_model_on_nerune_library_four_routes(&crate_dir, &mlp, &pts_id, 1.0e-12)
+        .expect("nerune lib 4-route ID");
+    assert!(rep_id.passed, "compiled model ID failed: {rep_id:?}");
+    assert!(rep_id.model_validated_in_cerune);
+    assert!(rep_id.routes_byte_identical);
+
+    let rep_ood = verify_model_on_nerune_library_four_routes(&crate_dir, &mlp, &pts_ood, 1.0e-12)
+        .expect("nerune lib 4-route OOD");
+    assert!(rep_ood.passed, "compiled model OOD failed: {rep_ood:?}");
+
+    // 2. Partial patch (DirectBundlePatch + CertifiedDeadAlloc) executed on real Nerune Library (4 routes)
+    let ext_ir = extract_ir_from_relu_mlp(&mlp, "f", None, 1.0, 0.0);
+    let edited_src = src.replace("1.50 * relu(x0 - 0.20)", "3.00 * relu(x0 - 0.20)");
+    let ed_hir = cerune_lang::compile_to_ir(&edited_src).expect("compile edited");
+    let ed_ir = compile_hir_to_semantic_ir(&ed_hir, "f", 1.0).expect("edited hir->ir");
+    let diff = diff_semantic_ir(&ext_ir, &ed_ir);
+
+    for strat in [
+        PartialStrategy::DirectBundlePatch,
+        PartialStrategy::CertifiedDeadAlloc,
+    ] {
+        let patched = apply_partial_patch(&mlp, &ext_ir, &diff, strat).expect("partial patch");
+        let rep_p =
+            verify_model_on_nerune_library_four_routes(&crate_dir, &patched, &pts_id, 1.0e-12)
+                .expect("patched 4-route");
+        assert!(rep_p.passed, "patched ({strat:?}) failed on Nerune Library: {rep_p:?}");
+    }
+
+    // 3. Real Python-trained 12-unit ReLU MLP executed on real Nerune Library across all 4 routes
+    let hinge_path = crate_dir.join("fixtures").join("python_trained_hinge_2d.json");
+    let hinge_fix: ExportedPythonModelFixture =
+        serde_json::from_str(&fs::read_to_string(&hinge_path).unwrap()).unwrap();
+    let trained_mlp = hinge_fix.into_model();
+    let rep_tr =
+        verify_model_on_nerune_library_four_routes(&crate_dir, &trained_mlp, &pts_id, 1.0e-12)
+            .expect("trained model 4-route");
+    assert!(rep_tr.passed, "Python-trained model failed on Nerune Library: {rep_tr:?}");
 }

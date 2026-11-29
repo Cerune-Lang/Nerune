@@ -1,0 +1,34 @@
+// Quantelia shape consistency validation (recoverable error enum).
+// Shared across TensorF32, TensorF64, and future tensor element types.
+
+pub enum ShapeCheck {
+    Valid { numel: i64 },
+    NegativeDimension { axis: i64, value: i64 },
+    LengthMismatch { expected: i64, actual: i64 },
+}
+
+pub fn check_shape(shape: [i64], data_len: i64) -> ShapeCheck {
+    n_axes: i64 = array_len(shape);
+    mut total: i64 = 1;
+    mut i: i64 = 0;
+    while i < n_axes {
+        dim: i64 = shape[i];
+        if dim < 0 {
+            return ShapeCheck::NegativeDimension { axis: i, value: dim };
+        }
+        total = total * dim;
+        i = i + 1;
+    }
+    if total != data_len {
+        return ShapeCheck::LengthMismatch { expected: total, actual: data_len };
+    }
+    return ShapeCheck::Valid { numel: total };
+}
+
+pub fn is_valid_shape(check: ShapeCheck) -> bool {
+    return match check {
+        ShapeCheck::Valid { numel: _n } => true,
+        ShapeCheck::NegativeDimension { axis: _a, value: _v } => false,
+        ShapeCheck::LengthMismatch { expected: _e, actual: _a } => false,
+    };
+}

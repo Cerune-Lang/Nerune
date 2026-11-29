@@ -1,0 +1,128 @@
+// Quantelia sound interval arithmetic & affine box propagation (f64).
+// General verified numerical bounds (independent of any ML framework):
+//   - Symmetric hypercube L1 affine bounds: exact min/max of w.x + b on [-R, R]^d
+//   - General box linear propagation: W+ @ hi + W- @ lo + b (sound upper bound)
+//     and W+ @ lo + W- @ hi + b (sound lower bound) for any x in [lo, hi].
+
+import "./linalg.ceru" as la;
+
+pub type IntervalF64 {
+    lo: f64,
+    hi: f64,
+}
+
+pub type BoxF64 {
+    lo: [f64],
+    hi: [f64],
+}
+
+pub fn interval_is_valid(iv: IntervalF64) -> bool {
+    return iv.lo <= iv.hi;
+}
+
+pub fn interval_contains(iv: IntervalF64, x: f64) -> bool {
+    return (x >= iv.lo) && (x <= iv.hi);
+}
+
+pub fn interval_add(a: IntervalF64, b: IntervalF64) -> IntervalF64 {
+    return IntervalF64 {
+        lo: a.lo + b.lo,
+        hi: a.hi + b.hi,
+    };
+}
+
+pub fn interval_scale(iv: IntervalF64, s: f64) -> IntervalF64 {
+    if s >= 0.0 {
+        return IntervalF64 { lo: iv.lo * s, hi: iv.hi * s };
+    }
+    return IntervalF64 { lo: iv.hi * s, hi: iv.lo * s };
+}
+
+pub fn interval_clamp_lower(iv: IntervalF64, floor_val: f64) -> IntervalF64 {
+    // Sound image of monotone map t -> max(floor_val, t) over [lo, hi].
+    return IntervalF64 {
+        lo: la::max_f64(floor_val, iv.lo),
+        hi: la::max_f64(floor_val, iv.hi),
+    };
+}
+
+pub fn box_symmetric(dim: i64, radius: f64) -> BoxF64 {
+    return BoxF64 {
+        lo: array_repeat::<f64>(-radius, dim),
+        hi: array_repeat::<f64>(radius, dim),
+    };
+}
+
+pub fn box_clamp_lower(b: BoxF64, floor_val: f64) -> BoxF64 {
+    n: i64 = array_len(b.lo);
+    mut lo_out: [f64] = array_repeat::<f64>(0.0, n);
+    mut hi_out: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        lo_out[i] = la::max_f64(floor_val, b.lo[i]);
+        hi_out[i] = la::max_f64(floor_val, b.hi[i]);
+        i = i + 1;
+    }
+    return BoxF64 { lo: lo_out, hi: hi_out };
+}
+
+pub fn affine_row_bounds_symmetric(
+    mat: [f64],
+    row: i64,
+    cols: i64,
+    bias: f64,
+    radius: f64,
+) -> IntervalF64 {
+    // Exact min/max of (mat[row] . x + bias) over x in [-radius, radius]^cols.
+    l1: f64 = la::row_l1_norm_f64(mat, row, cols);
+    return IntervalF64 {
+        lo: -radius * l1 + bias,
+        hi: radius * l1 + bias,
+    };
+}
+
+pub fn box_propagate_affine(
+    mat: [f64],
+    bias: [f64],
+    input_box: BoxF64,
+    rows: i64,
+    cols: i64,
+) -> BoxF64 {
+    // Sound box bounds for y = mat @ x + bias given x in [input_box.lo, input_box.hi].
+    mut lo_out: [f64] = array_repeat::<f64>(0.0, rows);
+    mut hi_out: [f64] = array_repeat::<f64>(0.0, rows);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut acc_lo: f64 = bias[r];
+        mut acc_hi: f64 = bias[r];
+        mut c: i64 = 0;
+        while c < cols {
+            w: f64 = mat[base + c];
+            if w >= 0.0 {
+                acc_lo = acc_lo + w * input_box.lo[c];
+                acc_hi = acc_hi + w * input_box.hi[c];
+            } else {
+                acc_lo = acc_lo + w * input_box.hi[c];
+                acc_hi = acc_hi + w * input_box.lo[c];
+            }
+            c = c + 1;
+        }
+        lo_out[r] = acc_lo;
+        hi_out[r] = acc_hi;
+        r = r + 1;
+    }
+    return BoxF64 { lo: lo_out, hi: hi_out };
+}
+
+pub fn box_contains_vector(b: BoxF64, x: [f64], eps: f64) -> bool {
+    n: i64 = array_len(x);
+    mut i: i64 = 0;
+    while i < n {
+        if (x[i] < b.lo[i] - eps) || (x[i] > b.hi[i] + eps) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}

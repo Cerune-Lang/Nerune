@@ -1,0 +1,306 @@
+//! Bridge between Rust bidirectional compiler (`ReLUMLP`) and real Nerune Library
+//! Cerune modules (`src/nn/{activation,dense,mlp}.ceru` + `vendor/quantelia/*.ceru`).
+//!
+//! Emits a deterministic `.ceru` weight constructor module returning `mlp::MLPModel`
+//! (zero string-parsing needed in Cerune) and executes inference across ALL 4 Cerune
+//! execution routes (`IR`, `MIR`, `MIR SSA`, `VM`) via `cerune_lang::modules::load`.
+
+use std::fs;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::{Deserialize, Serialize};
+
+use crate::diagnostics::{CompilerDiagnostic, FailureCategory};
+use crate::model::ReLUMLP;
+use crate::semantic_ir::{UnroundedMetric, unrounded_metric};
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn fmt_f64_ceru(v: f64) -> String {
+    if v == 0.0 {
+        return "0.0".to_string();
+    }
+    let s = format!("{v:.17}");
+    let trimmed = s.trim_end_matches('0');
+    if trimmed.ends_with('.') {
+        format!("{trimmed}0")
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn fmt_f64_array_ceru(vals: &[f64]) -> String {
+    let items: Vec<String> = vals.iter().map(|&v| fmt_f64_ceru(v)).collect();
+    format!("array_copy([{}])", items.join(", "))
+}
+
+fn fmt_bool_array_ceru(vals: &[bool]) -> String {
+    let items: Vec<&str> = vals.iter().map(|&b| if b { "true" } else { "false" }).collect();
+    format!("array_copy([{}])", items.join(", "))
+}
+
+/// Emit a pure Cerune module that constructs a Nerune Library `mlp::MLPModel`
+/// from a 1-hidden-layer `ReLUMLP` (with optional per-unit hidden freeze mask).
+pub fn emit_nerune_mlp_ceru_module(
+    mlp: &ReLUMLP,
+    fn_name: &str,
+    nn_rel_dir: &str,
+    hidden_freeze_mask: Option<&[bool]>,
+) -> String {
+    let mut s = String::new();
+    s.push_str("// Auto-generated Nerune Library MLPModel fixture from bidirectional_compiler.\n");
+    s.push_str(&format!("import \"{nn_rel_dir}/activation.ceru\" as act;\n"));
+    s.push_str(&format!("import \"{nn_rel_dir}/dense.ceru\" as dense;\n"));
+    s.push_str(&format!("import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n\n"));
+
+    s.push_str(&format!("pub fn {fn_name}() -> mlp::MLPModel {{\n"));
+    let freeze_vec: Vec<bool> = match hidden_freeze_mask {
+        Some(mask) => mask.to_vec(),
+        None => vec![false; mlp.hidden_dim],
+    };
+    s.push_str(&format!(
+        "    l1: dense::DenseLayer = dense::make_dense_with_freeze({}, {}, {}, {}, act::Activation::ReLU {{}}, {});\n",
+        mlp.d_in,
+        mlp.hidden_dim,
+        fmt_f64_array_ceru(&mlp.w1),
+        fmt_f64_array_ceru(&mlp.b1),
+        fmt_bool_array_ceru(&freeze_vec),
+    ));
+    s.push_str(&format!(
+        "    l2: dense::DenseLayer = dense::make_dense({}, 1, {}, {}, act::Activation::Identity {{}});\n",
+        mlp.hidden_dim,
+        fmt_f64_array_ceru(&mlp.w2),
+        fmt_f64_array_ceru(&[mlp.b2]),
+    ));
+    s.push_str(&format!(
+        "    return mlp::make_mlp({}, 1, array_copy([l1, l2]));\n",
+        mlp.d_in
+    ));
+    s.push_str("}\n");
+    s
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NeruneLibFourRouteReport {
+    pub num_points: usize,
+    pub model_validated_in_cerune: bool,
+    pub routes_byte_identical: bool,
+    pub max_diff_vs_rust_nn: UnroundedMetric,
+    pub passed: bool,
+}
+
+/// Write a temporary Nerune Library inference harness under `target/nerune_lib_bridge_tmp/`,
+/// load it via `cerune_lang::modules::load`, execute ALL 4 Cerune routes
+/// (`ir_executor`, `mir_executor`, `ssa_executor`, `vm`), and verify byte-for-byte
+/// route agreement plus numerical agreement against Rust `ReLUMLP::forward_one`.
+pub fn verify_model_on_nerune_library_four_routes(
+    crate_dir: &Path,
+    mlp: &ReLUMLP,
+    points: &[Vec<f64>],
+    tol: f64,
+) -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_lib_bridge",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let weights_name = format!("weights_{pid}_{seq}.ceru");
+    let harness_name = format!("harness_{pid}_{seq}.ceru");
+    let weights_path = tmp_dir.join(&weights_name);
+    let harness_path = tmp_dir.join(&harness_name);
+
+    // From experiments/bidirectional_compiler/target/nerune_lib_bridge_tmp/ -> ../../../../src/nn
+    let nn_rel_dir = "../../../../src/nn";
+    let weights_src = emit_nerune_mlp_ceru_module(mlp, "build_model", nn_rel_dir, None);
+
+    let mut harness_src = String::new();
+    harness_src.push_str(&format!("import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n"));
+    harness_src.push_str(&format!("import \"./{weights_name}\" as wmod;\n\n"));
+    harness_src.push_str("fn main() -> void {\n");
+    harness_src.push_str("    model: mlp::MLPModel = wmod::build_model();\n");
+    harness_src.push_str("    print(mlp::is_valid_mlp(mlp::validate_mlp(model)));\n");
+    for x in points {
+        harness_src.push_str(&format!(
+            "    print(mlp::mlp_forward_scalar(model, {}));\n",
+            fmt_f64_array_ceru(x)
+        ));
+    }
+    harness_src.push_str("}\n");
+
+    fs::write(&weights_path, weights_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_lib_bridge",
+            format!("Failed to write weights module: {e}"),
+            None,
+            None,
+        )
+    })?;
+    fs::write(&harness_path, harness_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_lib_bridge",
+            format!("Failed to write harness module: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+        let compilation = cerune_lang::modules::load(&harness_path).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_lib_bridge_load",
+                format!("Cerune modules::load failed: {}", e.render()),
+                None,
+                None,
+            )
+        })?;
+        let hir = compilation.to_ir().map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_lib_bridge_ir",
+                format!("Cerune compilation.to_ir failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let out_ir = cerune_lang::ir_executor::run(&hir).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_ir_exec",
+                format!("IR executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let mir = cerune_lang::mir::lower(&hir).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_mir_lower",
+                format!("MIR lower failed: {:?}", e.diagnostic()),
+                None,
+                None,
+            )
+        })?;
+        let out_mir = cerune_lang::mir_executor::run(&mir).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_mir_exec",
+                format!("MIR executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let ssa = cerune_lang::mir::ssa::construct(&mir).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_ssa_construct",
+                format!("MIR SSA construct failed: {:?}", e.diagnostic()),
+                None,
+                None,
+            )
+        })?;
+        let out_ssa = cerune_lang::ssa_executor::run(&ssa).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_ssa_exec",
+                format!("SSA executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let bc = cerune_lang::bytecode::lower(&hir).map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_vm_lower",
+                format!("Bytecode lower failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let out_vm = cerune_lang::run_bytecode(&bc).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_vm_exec",
+                format!("VM executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let norm_ir = out_ir.replace("\r\n", "\n");
+        let norm_mir = out_mir.replace("\r\n", "\n");
+        let norm_ssa = out_ssa.replace("\r\n", "\n");
+        let norm_vm = out_vm.replace("\r\n", "\n");
+        let routes_byte_identical =
+            norm_ir == norm_mir && norm_ir == norm_ssa && norm_ir == norm_vm;
+
+        let mut lines = norm_ir.lines();
+        let valid_line = lines.next().unwrap_or("").trim();
+        let model_validated_in_cerune = valid_line == "true";
+
+        let mut cerune_vals = Vec::with_capacity(points.len());
+        for line in lines {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let v: f64 = trimmed.parse().map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_lib_bridge_parse",
+                    format!("Failed to parse Nerune Library stdout `{trimmed}`: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+            cerune_vals.push(v);
+        }
+        if cerune_vals.len() != points.len() {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_lib_bridge_count",
+                format!(
+                    "Expected {} outputs from Nerune Library, got {}",
+                    points.len(),
+                    cerune_vals.len()
+                ),
+                None,
+                None,
+            ));
+        }
+
+        let mut max_diff = 0.0_f64;
+        for (x, &y_ceru) in points.iter().zip(&cerune_vals) {
+            let y_rust = mlp.forward_one(x);
+            max_diff = max_diff.max((y_ceru - y_rust).abs());
+        }
+
+        let passed = model_validated_in_cerune && routes_byte_identical && max_diff <= tol;
+        Ok(NeruneLibFourRouteReport {
+            num_points: points.len(),
+            model_validated_in_cerune,
+            routes_byte_identical,
+            max_diff_vs_rust_nn: unrounded_metric(max_diff, tol),
+            passed,
+        })
+    })();
+
+    let _ = fs::remove_file(&weights_path);
+    let _ = fs::remove_file(&harness_path);
+    result
+}

@@ -1,0 +1,101 @@
+// Nerune Library: shared MLPModel representation for both ML training/inference
+// and Model Semantic IR / bidirectional compiler verification.
+// Unifies 1-hidden-layer and multi-layer MLPs under one deterministic struct layout.
+
+import "./dense.ceru" as dense;
+
+pub type MLPModel {
+    input_dim: i64,
+    output_dim: i64,
+    layers: [dense::DenseLayer],
+}
+
+pub enum ModelCheck {
+    Valid,
+    EmptyLayers,
+    InvalidLayer { index: i64 },
+    InputDimMismatch,
+    OutputDimMismatch,
+    LayerChainMismatch { index: i64 },
+}
+
+pub fn make_mlp(
+    input_dim: i64,
+    output_dim: i64,
+    layers: [dense::DenseLayer],
+) -> MLPModel {
+    return MLPModel {
+        input_dim: input_dim,
+        output_dim: output_dim,
+        layers: layers,
+    };
+}
+
+pub fn validate_mlp(model: MLPModel) -> ModelCheck {
+    n_layers: i64 = array_len(model.layers);
+    if n_layers <= 0 {
+        return ModelCheck::EmptyLayers {};
+    }
+
+    mut i: i64 = 0;
+    while i < n_layers {
+        layer: dense::DenseLayer = model.layers[i];
+        if !dense::is_valid_layer(dense::validate_layer(layer)) {
+            return ModelCheck::InvalidLayer { index: i };
+        }
+        if i == 0 && layer.in_dim != model.input_dim {
+            return ModelCheck::InputDimMismatch {};
+        }
+        if i > 0 {
+            prev: dense::DenseLayer = model.layers[i - 1];
+            if prev.out_dim != layer.in_dim {
+                return ModelCheck::LayerChainMismatch { index: i };
+            }
+        }
+        if i == n_layers - 1 && layer.out_dim != model.output_dim {
+            return ModelCheck::OutputDimMismatch {};
+        }
+        i = i + 1;
+    }
+
+    return ModelCheck::Valid {};
+}
+
+pub fn is_valid_mlp(check: ModelCheck) -> bool {
+    return match check {
+        ModelCheck::Valid {} => true,
+        ModelCheck::EmptyLayers {} => false,
+        ModelCheck::InvalidLayer { index: idx } => idx < -1,
+        ModelCheck::InputDimMismatch {} => false,
+        ModelCheck::OutputDimMismatch {} => false,
+        ModelCheck::LayerChainMismatch { index: idx } => idx < -1,
+    };
+}
+
+pub fn mlp_param_count(model: MLPModel) -> i64 {
+    n_layers: i64 = array_len(model.layers);
+    mut total: i64 = 0;
+    mut i: i64 = 0;
+    while i < n_layers {
+        layer: dense::DenseLayer = model.layers[i];
+        total = total + array_len(layer.weight) + array_len(layer.bias);
+        i = i + 1;
+    }
+    return total;
+}
+
+pub fn mlp_forward(model: MLPModel, x: [f64]) -> [f64] {
+    n_layers: i64 = array_len(model.layers);
+    mut cur: [f64] = x;
+    mut i: i64 = 0;
+    while i < n_layers {
+        cur = dense::dense_forward(model.layers[i], cur);
+        i = i + 1;
+    }
+    return cur;
+}
+
+pub fn mlp_forward_scalar(model: MLPModel, x: [f64]) -> f64 {
+    out: [f64] = mlp_forward(model, x);
+    return out[0];
+}
