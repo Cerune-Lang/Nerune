@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-29T15:06:57.638605+00:00",
+  "generated_at_utc": "2026-11-29T15:23:19.901355+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 34,
-      "counterexample_count": 9
+      "theorem_count": 36,
+      "counterexample_count": 10
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 43,
+    "declarations_audited": 46,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -116,6 +116,9 @@
       "NeruneVerify.ddim_exact_step_invariant": [],
       "NeruneVerify.ddim_x0_error_amplification_exact": [],
       "NeruneVerify.ddim_high_noise_error_amplification_counterexample": [],
+      "NeruneVerify.lm_head_logit_shift_invariance": [],
+      "NeruneVerify.trained_residual_dead_lane_lm_head_isolation": [],
+      "NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample": [],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -542,6 +545,28 @@
       "statement_summary": "Exact DDIM x0-prediction error amplification law: x0_hat - x0 = (sigma_t / s_t) * (eps - eps_hat)",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase7c_diffusion_ddim.py::ddim_predict_x0"
+    },
+    {
+      "id": "T31",
+      "priority_area": 11,
+      "module": "NeruneVerify.CausalLMContract",
+      "declaration": "NeruneVerify.lm_head_logit_shift_invariance",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ z_i, z_j, c over [LinearOrderedField F]",
+      "statement_summary": "Constant vocabulary logit shift preserves all pairwise logit differences identically",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase8a_trained_causal_transformer.py::cross_entropy_logits_loss_and_grad"
+    },
+    {
+      "id": "T32",
+      "priority_area": 11,
+      "module": "NeruneVerify.CausalLMContract",
+      "declaration": "NeruneVerify.trained_residual_dead_lane_lm_head_isolation",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ W_lm, h, h' with h' = h",
+      "statement_summary": "Zero-leakage residual edit preserves trained LM head logits identically on I",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/run_phase8a.py::run_phase8a"
     }
   ],
   "lean_counterexamples": [
@@ -600,6 +625,13 @@
       "declaration": "NeruneVerify.ddim_high_noise_error_amplification_counterexample",
       "axioms": [],
       "summary": "High-noise DDIM (sigma_t/s_t = 100) amplifies unit noise prediction error by 100x > 10"
+    },
+    {
+      "id": "CE10",
+      "module": "NeruneVerify.CausalLMContract",
+      "declaration": "NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample",
+      "axioms": [],
+      "summary": "Final LayerNorm before identity LM head leaks coordinate-0 edit into untouched vocab coordinate 1 (+1 -> -1)"
     },
     {
       "id": "CE3",

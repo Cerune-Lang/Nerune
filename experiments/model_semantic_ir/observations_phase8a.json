@@ -1,0 +1,32 @@
+{
+  "schema": "nerune-phase8a-observations-v1",
+  "phase": "8a_trained_causal_transformer_lm_verification",
+  "training": {
+    "steps": 120,
+    "initial_loss": 2.1089723867995516,
+    "final_loss": 0.2384169263422443,
+    "initial_context_acc": 0.05580357142857143,
+    "final_context_acc": 1.0,
+    "train_wall_ms": 348.88759999739705
+  },
+  "rq8a_1_trained_symmetry_and_causality": {
+    "mha_gauge_max_logit_err": 2.042810365310288e-14,
+    "causal_prefix_future_leakage": 0.0,
+    "exact_zero_future_leakage": true,
+    "kv_cache_max_logit_err": 1.4210854715202004e-14
+  },
+  "rq8a_2_trained_ffn_dead_lane_eib": {
+    "certified_dead_units": [
+      31
+    ],
+    "num_i_tokens": 85,
+    "num_e_tokens": 43,
+    "i_region_max_logit_leakage": 0.0,
+    "exact_zero_i_leakage": true,
+    "e_region_max_logit_err": 5.329070518200751e-15
+  },
+  "ce10_final_layernorm_cross_vocab_coupling": {
+    "non_target_vocab_max_leakage_on_e": 0.05343474099232992,
+    "counterexample_triggered": true
+  }
+}

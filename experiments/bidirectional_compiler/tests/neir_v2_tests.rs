@@ -1043,3 +1043,117 @@ fn test_neir_v2_diffusion_ddim_three_language_parity_with_cerune() {
         y[1]
     );
 }
+
+#[test]
+fn test_neir_v2_causal_transformer_lm_three_language_parity_with_cerune() {
+    // Matches `examples/causal_transformer_lm.ceru` (seed=2026, seq_len=4, d_model=8, d_ff=16, vocab=8)
+    const M: i64 = 2_147_483_647;
+    const A: i64 = 48_271;
+    let mut state: i64 = (2026 % (M - 1)) + 1;
+    let mut fill = |count: usize, scale: f64| -> Vec<f64> {
+        let mut out = Vec::with_capacity(count);
+        for _ in 0..count {
+            state = (state * A) % M;
+            let u = (state as f64) / (M as f64);
+            out.push(-scale + 2.0 * scale * u);
+        }
+        out
+    };
+
+    let (seq_len, d, ff, vocab) = (4usize, 8usize, 16usize, 8usize);
+    let w_q = fill(d * d, 0.25);
+    let w_k = fill(d * d, 0.25);
+    let w_v = fill(d * d, 0.25);
+    let w_o = fill(d * d, 0.25);
+    let w_1 = fill(d * ff, 0.25);
+    let w_2 = fill(ff * d, 0.25);
+    let w_lm = fill(d * vocab, 0.25);
+    let x = fill(seq_len * d, 0.5);
+
+    let lm_doc = NeirV2Document {
+        schema: NEIR_SCHEMA_V2.to_string(),
+        ir_kind: "tensor_graph".to_string(),
+        function: NeirV2FunctionSig {
+            name: "causal_transformer_lm".to_string(),
+            input_dim: seq_len * d,
+            output_dim: seq_len * vocab,
+            param_names: (0..seq_len * d).map(|i| format!("x{i}")).collect(),
+            output_names: (0..seq_len * vocab).map(|i| format!("y{i}")).collect(),
+        },
+        domain: DomainSpec {
+            kind: "l_inf_box".to_string(),
+            dim: seq_len * d,
+            radius: 2.0,
+            outside_status: "unknown".to_string(),
+        },
+        semantics: NeirV2Semantics {
+            precision: "ieee754_binary64".to_string(),
+            real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            approx_error_bound: Some(0.0),
+        },
+        body: NeirV2Body::TensorGraph {
+            nodes: vec![
+                TensorGraphNode { id: "x".into(), op: TensorOp::Input, inputs: vec![], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "w_q".into(), op: TensorOp::Constant { values: w_q }, inputs: vec![], shape: vec![d, d] },
+                TensorGraphNode { id: "w_k".into(), op: TensorOp::Constant { values: w_k }, inputs: vec![], shape: vec![d, d] },
+                TensorGraphNode { id: "w_v".into(), op: TensorOp::Constant { values: w_v }, inputs: vec![], shape: vec![d, d] },
+                TensorGraphNode { id: "w_o".into(), op: TensorOp::Constant { values: w_o }, inputs: vec![], shape: vec![d, d] },
+                TensorGraphNode { id: "w_1".into(), op: TensorOp::Constant { values: w_1 }, inputs: vec![], shape: vec![d, ff] },
+                TensorGraphNode { id: "w_2".into(), op: TensorOp::Constant { values: w_2 }, inputs: vec![], shape: vec![ff, d] },
+                TensorGraphNode { id: "w_lm".into(), op: TensorOp::Constant { values: w_lm }, inputs: vec![], shape: vec![d, vocab] },
+                TensorGraphNode { id: "ln1".into(), op: TensorOp::LayerNorm { eps: 1.0e-5 }, inputs: vec!["x".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "q".into(), op: TensorOp::MatMul, inputs: vec!["ln1".into(), "w_q".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "k".into(), op: TensorOp::MatMul, inputs: vec!["ln1".into(), "w_k".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "v".into(), op: TensorOp::MatMul, inputs: vec!["ln1".into(), "w_v".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "ctx".into(), op: TensorOp::CausalScaledDotProductAttention, inputs: vec!["q".into(), "k".into(), "v".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "attn".into(), op: TensorOp::MatMul, inputs: vec!["ctx".into(), "w_o".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "h1".into(), op: TensorOp::Add, inputs: vec!["x".into(), "attn".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "ln2".into(), op: TensorOp::LayerNorm { eps: 1.0e-5 }, inputs: vec!["h1".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "ff1".into(), op: TensorOp::MatMul, inputs: vec!["ln2".into(), "w_1".into()], shape: vec![seq_len, ff] },
+                TensorGraphNode { id: "ff_act".into(), op: TensorOp::Activation { activation: DagActivation::ReLU }, inputs: vec!["ff1".into()], shape: vec![seq_len, ff] },
+                TensorGraphNode { id: "ff2".into(), op: TensorOp::MatMul, inputs: vec!["ff_act".into(), "w_2".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "h2".into(), op: TensorOp::Add, inputs: vec!["h1".into(), "ff2".into()], shape: vec![seq_len, d] },
+                TensorGraphNode { id: "logits".into(), op: TensorOp::MatMul, inputs: vec!["h2".into(), "w_lm".into()], shape: vec![seq_len, vocab] },
+            ],
+            output_node: "logits".to_string(),
+            memory_budget_bytes: Some(16384),
+        },
+        guarantees: NeirGuarantees {
+            claimed_level: "machine_precision".to_string(),
+            domain_scope: "id_box_only".to_string(),
+            outside_domain_guarantee: "none_unknown".to_string(),
+            formal_proof_status: "unproven".to_string(),
+            open_obligations: Vec::new(),
+        },
+        provenance: NeirProvenance {
+            origin_kind: "edited_neir".to_string(),
+            source_digest_sha256: None,
+            parent_neir_digest_sha256: None,
+            model_digest_sha256: None,
+            tool_version: NERUNE_COMPILER_VERSION.to_string(),
+            cerune_rev: None,
+            history: Vec::new(),
+        },
+        diagnostics: Vec::new(),
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize causal lm tensor_graph");
+
+    let text = lm_doc.to_neir_text().expect("print causal lm");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse causal lm");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let y = parsed.evaluate_vec(&x).expect("eval causal lm");
+    assert!(
+        (y[0] - 0.079666095604637291).abs() <= 1.0e-12,
+        "Rust Causal LM logits[0] mismatch vs Cerune 4-route: {}",
+        y[0]
+    );
+    assert!(
+        (y[24] - 0.23446323622833579).abs() <= 1.0e-12,
+        "Rust Causal LM logits[24] mismatch vs Cerune 4-route: {}",
+        y[24]
+    );
+}

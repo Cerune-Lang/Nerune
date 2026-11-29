@@ -60,6 +60,11 @@ import NeruneVerify
 #print axioms NeruneVerify.ddim_x0_error_amplification_exact
 #print axioms NeruneVerify.ddim_high_noise_error_amplification_counterexample
 
+-- Phase 8a: Trained Causal Transformer LM Contract & CE10
+#print axioms NeruneVerify.lm_head_logit_shift_invariance
+#print axioms NeruneVerify.trained_residual_dead_lane_lm_head_isolation
+#print axioms NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

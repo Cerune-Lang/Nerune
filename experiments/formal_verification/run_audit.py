@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 43 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 46 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -602,6 +602,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.ddim_x0_error_amplification_exact"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase7c_diffusion_ddim.py::ddim_predict_x0",
         },
+        {
+            "id": "T31",
+            "priority_area": 11,
+            "module": "NeruneVerify.CausalLMContract",
+            "declaration": "NeruneVerify.lm_head_logit_shift_invariance",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ z_i, z_j, c over [LinearOrderedField F]",
+            "statement_summary": "Constant vocabulary logit shift preserves all pairwise logit differences identically",
+            "axioms": axioms.get("NeruneVerify.lm_head_logit_shift_invariance"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase8a_trained_causal_transformer.py::cross_entropy_logits_loss_and_grad",
+        },
+        {
+            "id": "T32",
+            "priority_area": 11,
+            "module": "NeruneVerify.CausalLMContract",
+            "declaration": "NeruneVerify.trained_residual_dead_lane_lm_head_isolation",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ W_lm, h, h' with h' = h",
+            "statement_summary": "Zero-leakage residual edit preserves trained LM head logits identically on I",
+            "axioms": axioms.get("NeruneVerify.trained_residual_dead_lane_lm_head_isolation"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/run_phase8a.py::run_phase8a",
+        },
     ]
 
     lean_counterexamples = [
@@ -660,6 +682,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.ddim_high_noise_error_amplification_counterexample",
             "axioms": axioms.get("NeruneVerify.ddim_high_noise_error_amplification_counterexample"),
             "summary": "High-noise DDIM (sigma_t/s_t = 100) amplifies unit noise prediction error by 100x > 10",
+        },
+        {
+            "id": "CE10",
+            "module": "NeruneVerify.CausalLMContract",
+            "declaration": "NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample",
+            "axioms": axioms.get("NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample"),
+            "summary": "Final LayerNorm before identity LM head leaks coordinate-0 edit into untouched vocab coordinate 1 (+1 -> -1)",
         },
         {
             "id": "CE3",
@@ -871,7 +900,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/43 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/46 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

@@ -508,6 +508,71 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         self.assertAlmostEqual(y_ddim[0], -0.95735646623187354, places=12)
         self.assertAlmostEqual(y_ddim[1], -0.54667474536540783, places=12)
 
+        # 10. Phase 8a: Causal Transformer LM tensor_graph 3-language parity (seed=2026)
+        pm_m, pm_a = 2147483647, 48271
+        pm_s = (2026 % (pm_m - 1)) + 1
+
+        def pm_fill(cnt: int, sc: float) -> list[float]:
+            nonlocal pm_s
+            out: list[float] = []
+            for _ in range(cnt):
+                pm_s = (pm_s * pm_a) % pm_m
+                out.append(-sc + 2.0 * sc * (pm_s / pm_m))
+            return out
+
+        w_q = pm_fill(64, 0.25)
+        w_k = pm_fill(64, 0.25)
+        w_v = pm_fill(64, 0.25)
+        w_o = pm_fill(64, 0.25)
+        w_1 = pm_fill(128, 0.25)
+        w_2 = pm_fill(128, 0.25)
+        w_lm = pm_fill(64, 0.25)
+        x_lm = pm_fill(32, 0.5)
+        lm_doc, lm_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {
+                "name": "causal_transformer_lm",
+                "input_dim": 32,
+                "output_dim": 32,
+                "param_names": [f"x{i}" for i in range(32)],
+                "output_names": [f"y{i}" for i in range(32)],
+            },
+            "domain": {"kind": "l_inf_box", "dim": 32, "radius": 2.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "x", "op": {"op": "input"}, "inputs": [], "shape": [4, 8]},
+                    {"id": "w_q", "op": {"op": "constant", "values": w_q}, "inputs": [], "shape": [8, 8]},
+                    {"id": "w_k", "op": {"op": "constant", "values": w_k}, "inputs": [], "shape": [8, 8]},
+                    {"id": "w_v", "op": {"op": "constant", "values": w_v}, "inputs": [], "shape": [8, 8]},
+                    {"id": "w_o", "op": {"op": "constant", "values": w_o}, "inputs": [], "shape": [8, 8]},
+                    {"id": "w_1", "op": {"op": "constant", "values": w_1}, "inputs": [], "shape": [8, 16]},
+                    {"id": "w_2", "op": {"op": "constant", "values": w_2}, "inputs": [], "shape": [16, 8]},
+                    {"id": "w_lm", "op": {"op": "constant", "values": w_lm}, "inputs": [], "shape": [8, 8]},
+                    {"id": "ln1", "op": {"op": "layer_norm", "eps": 1.0e-5}, "inputs": ["x"], "shape": [4, 8]},
+                    {"id": "q", "op": {"op": "mat_mul"}, "inputs": ["ln1", "w_q"], "shape": [4, 8]},
+                    {"id": "k", "op": {"op": "mat_mul"}, "inputs": ["ln1", "w_k"], "shape": [4, 8]},
+                    {"id": "v", "op": {"op": "mat_mul"}, "inputs": ["ln1", "w_v"], "shape": [4, 8]},
+                    {"id": "ctx", "op": {"op": "causal_scaled_dot_product_attention"}, "inputs": ["q", "k", "v"], "shape": [4, 8]},
+                    {"id": "attn", "op": {"op": "mat_mul"}, "inputs": ["ctx", "w_o"], "shape": [4, 8]},
+                    {"id": "h1", "op": {"op": "add"}, "inputs": ["x", "attn"], "shape": [4, 8]},
+                    {"id": "ln2", "op": {"op": "layer_norm", "eps": 1.0e-5}, "inputs": ["h1"], "shape": [4, 8]},
+                    {"id": "ff1", "op": {"op": "mat_mul"}, "inputs": ["ln2", "w_1"], "shape": [4, 16]},
+                    {"id": "ff_act", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": ["ff1"], "shape": [4, 16]},
+                    {"id": "ff2", "op": {"op": "mat_mul"}, "inputs": ["ff_act", "w_2"], "shape": [4, 8]},
+                    {"id": "h2", "op": {"op": "add"}, "inputs": ["h1", "ff2"], "shape": [4, 8]},
+                    {"id": "logits", "op": {"op": "mat_mul"}, "inputs": ["h2", "w_lm"], "shape": [4, 8]},
+                ],
+                "output_node": "logits",
+                "memory_budget_bytes": 16384,
+            },
+        })
+        self.assertTrue(verify_neir_v2_dict(lm_doc, raw_text=lm_raw)["valid"])
+        y_lm = evaluate_neir_v2_vec(lm_doc, x_lm)
+        self.assertAlmostEqual(y_lm[0], 0.079666095604637291, places=12)
+        self.assertAlmostEqual(y_lm[24], 0.23446323622833579, places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

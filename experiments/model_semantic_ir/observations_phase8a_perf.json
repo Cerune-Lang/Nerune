@@ -1,0 +1,151 @@
+{
+  "schema": "nerune-phase8a-perf-v1",
+  "phase": "8a_causal_transformer_scaling_benchmark",
+  "backend": "python_numpy_cpu_f64",
+  "scaling_rows": [
+    {
+      "seq_len": 4,
+      "d_model": 8,
+      "d_ff": 16,
+      "n_heads": 1,
+      "numpy_median_ms": 0.10309999925084412,
+      "op_breakdown_ms": {
+        "layernorm": 0.03459999910167729,
+        "qkv_o_proj": 0.008033331444797417,
+        "causal_attn": 0.043966669181827456,
+        "ffn": 0.007866668359686932
+      },
+      "flops_linear": 4096,
+      "flops_attn": 512,
+      "flops_total": 4608,
+      "attn_flop_share": 0.1111111111111111,
+      "est_neir_memory_bytes": 7296
+    },
+    {
+      "seq_len": 8,
+      "d_model": 16,
+      "d_ff": 32,
+      "n_heads": 2,
+      "numpy_median_ms": 0.21630000264849514,
+      "op_breakdown_ms": {
+        "layernorm": 0.035166662807265915,
+        "qkv_o_proj": 0.01529999281046912,
+        "causal_attn": 0.14953332962856317,
+        "ffn": 0.008799996673284719
+      },
+      "flops_linear": 32768,
+      "flops_attn": 4096,
+      "flops_total": 36864,
+      "attn_flop_share": 0.1111111111111111,
+      "est_neir_memory_bytes": 29696
+    },
+    {
+      "seq_len": 16,
+      "d_model": 32,
+      "d_ff": 64,
+      "n_heads": 2,
+      "numpy_median_ms": 0.36050000198883936,
+      "op_breakdown_ms": {
+        "layernorm": 0.03813333508636182,
+        "qkv_o_proj": 0.0195333316999798,
+        "causal_attn": 0.2852000034181401,
+        "ffn": 0.013300004259993633
+      },
+      "flops_linear": 262144,
+      "flops_attn": 32768,
+      "flops_total": 294912,
+      "attn_flop_share": 0.1111111111111111,
+      "est_neir_memory_bytes": 118784
+    },
+    {
+      "seq_len": 32,
+      "d_model": 64,
+      "d_ff": 128,
+      "n_heads": 2,
+      "numpy_median_ms": 0.6826999961049296,
+      "op_breakdown_ms": {
+        "layernorm": 0.04853333424155911,
+        "qkv_o_proj": 0.04253333706098298,
+        "causal_attn": 0.5376000020381374,
+        "ffn": 0.045666665149231754
+      },
+      "flops_linear": 2097152,
+      "flops_attn": 262144,
+      "flops_total": 2359296,
+      "attn_flop_share": 0.1111111111111111,
+      "est_neir_memory_bytes": 475136
+    },
+    {
+      "seq_len": 64,
+      "d_model": 64,
+      "d_ff": 128,
+      "n_heads": 2,
+      "numpy_median_ms": 1.6824999984237365,
+      "op_breakdown_ms": {
+        "layernorm": 0.09916666507100065,
+        "qkv_o_proj": 0.12646666921985647,
+        "causal_attn": 1.227833330631256,
+        "ffn": 0.17409999903369075
+      },
+      "flops_linear": 4194304,
+      "flops_attn": 1048576,
+      "flops_total": 5242880,
+      "attn_flop_share": 0.2,
+      "est_neir_memory_bytes": 720896
+    },
+    {
+      "seq_len": 64,
+      "d_model": 128,
+      "d_ff": 256,
+      "n_heads": 2,
+      "numpy_median_ms": 2.391399997577537,
+      "op_breakdown_ms": {
+        "layernorm": 0.1650333336632078,
+        "qkv_o_proj": 0.5300333335374793,
+        "causal_attn": 1.4125000016065314,
+        "ffn": 0.3871999991436799
+      },
+      "flops_linear": 16777216,
+      "flops_attn": 2097152,
+      "flops_total": 18874368,
+      "attn_flop_share": 0.1111111111111111,
+      "est_neir_memory_bytes": 1900544
+    },
+    {
+      "seq_len": 128,
+      "d_model": 128,
+      "d_ff": 256,
+      "n_heads": 2,
+      "numpy_median_ms": 4.005800001323223,
+      "op_breakdown_ms": {
+        "layernorm": 0.18276666863433397,
+        "qkv_o_proj": 0.6984333376749419,
+        "causal_attn": 2.774100001261104,
+        "ffn": 0.5147666670382023
+      },
+      "flops_linear": 33554432,
+      "flops_attn": 8388608,
+      "flops_total": 41943040,
+      "attn_flop_share": 0.2,
+      "est_neir_memory_bytes": 2883584
+    },
+    {
+      "seq_len": 256,
+      "d_model": 128,
+      "d_ff": 256,
+      "n_heads": 2,
+      "numpy_median_ms": 7.922400000097696,
+      "op_breakdown_ms": {
+        "layernorm": 0.30809999831641716,
+        "qkv_o_proj": 1.0622000045259483,
+        "causal_attn": 5.797733327199239,
+        "ffn": 0.7432666655707484
+      },
+      "flops_linear": 67108864,
+      "flops_attn": 33554432,
+      "flops_total": 100663296,
+      "attn_flop_share": 0.3333333333333333,
+      "est_neir_memory_bytes": 5242880
+    }
+  ]
+}
