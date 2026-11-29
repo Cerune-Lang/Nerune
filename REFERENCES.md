@@ -45,6 +45,9 @@ Priority: compare these with the current small-ReLU-MLP experiments first.
 
 ### Mechanistic interpretability and causal abstraction / 機構的解釈可能性・因果的抽象化
 
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (NeurIPS 2017), Vaswani et al. — Scaled Dot-Product Attention and Transformer residual architecture (foundation for Phase 6a and `tensor_graph`).
+- [A Mathematical Framework for Transformer Circuits](https://transformer-circuits.pub/2021/framework/index.html) (2021), Elhage et al. — QK (`W_Q W_K^T`) and OV (`W_V W_O`) bilinear circuits and residual-stream decomposition (basis for Phase 6a `GL(d)` gauge invariance theorems T15–T16).
+- [Locating and Editing Factual Associations in GPT (ROME)](https://arxiv.org/abs/2202.05262) (NeurIPS 2022), Meng et al. — rank-one FFN weight editing in Transformers; relevant comparison for Phase 6a FFN dead-lane editing and `LN2` coupling limits.
 - [Transcoders find interpretable LLM feature circuits](https://proceedings.neurips.cc/paper_files/paper/2024/hash/2b8f4db0464cc5b6e9d5e6bea4b9f308-Abstract-Conference.html) (NeurIPS 2024) — sparse approximations and feature circuits for transformer MLPs; relevant to approximate semantic units.
 - [Causal Abstraction: A Theoretical Foundation for Mechanistic Interpretability](https://www.jmlr.org/papers/v26/23-0058.html) (JMLR 2025), Geiger et al. — formal correspondence between low- and high-level causal models; relevant to assessing whether a proposed semantic unit supports faithful interventions rather than only predictive descriptions.
 

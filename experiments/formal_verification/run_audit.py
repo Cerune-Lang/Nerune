@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 21 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 26 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -426,6 +426,39 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.smooth_quasi_dead_patch_e_bound_sound"),
             "mapped_nerune_code": "experiments/bidirectional_compiler/src/smooth_model.rs::patch_smooth_mlp_quasi_dead_with_bound",
         },
+        {
+            "id": "T15",
+            "priority_area": 7,
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.ov_bilinear_gauge_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ V, O, invertible N, N⁻¹ over [LinearOrderedField F]",
+            "statement_summary": "Continuous GL(d) bilinear gauge invariance of Attention OV circuit: (V*N)*(N⁻¹*O) = V*O",
+            "axioms": axioms.get("NeruneVerify.ov_bilinear_gauge_invariant"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neir_v2.rs::extract_transformer_circuits",
+        },
+        {
+            "id": "T16",
+            "priority_area": 7,
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.qk_bilinear_gauge_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Q, K, invertible M, M⁻¹ over [LinearOrderedField F]",
+            "statement_summary": "Continuous GL(d) bilinear gauge invariance of Attention QK circuit: (Q*M)*(K*M⁻¹ᵀ)ᵀ = Q*Kᵀ",
+            "axioms": axioms.get("NeruneVerify.qk_bilinear_gauge_invariant"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neir_v2.rs::extract_transformer_circuits",
+        },
+        {
+            "id": "T17",
+            "priority_area": 7,
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.residual_ffn_dead_lane_eib_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ h1, otherFfn, dead uOld, hinge (n, c, slope) over [LinearOrderedField F]",
+            "statement_summary": "Exact (E, I) edit contract for patching a dead FFN lane in a Pre-Norm Transformer residual block",
+            "axioms": axioms.get("NeruneVerify.residual_ffn_dead_lane_eib_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase6a_transformer_circuits.py::patch_ffn_reserved_dead_lane",
+        },
     ]
 
     lean_counterexamples = [
@@ -442,6 +475,20 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.non_isolated_chain_leakage_counterexample",
             "axioms": axioms.get("NeruneVerify.non_isolated_chain_leakage_counterexample"),
             "summary": "Non-zero outgoing weight column from patched dead unit leaks into downstream active neuron",
+        },
+        {
+            "id": "CE4",
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.layernorm_eps_breaks_scale_invariance_counterexample",
+            "axioms": axioms.get("NeruneVerify.layernorm_eps_breaks_scale_invariance_counterexample"),
+            "summary": "Positive LayerNorm eps > 0 breaks positive scale invariance (1/2 != 4/5)",
+        },
+        {
+            "id": "CE5",
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.layernorm_cross_coordinate_coupling_counterexample",
+            "axioms": axioms.get("NeruneVerify.layernorm_cross_coordinate_coupling_counterexample"),
+            "summary": "Editing coordinate 0 alone shifts untouched coordinate 1 via LayerNorm mean coupling (+1 -> -1)",
         },
         {
             "id": "CE3",
@@ -653,7 +700,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/21 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/26 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

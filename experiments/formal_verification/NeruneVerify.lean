@@ -4,6 +4,7 @@ import NeruneVerify.SemanticPreservation
 import NeruneVerify.DeadAndIBP
 import NeruneVerify.EditContract
 import NeruneVerify.SmoothBounds
+import NeruneVerify.TransformerCircuits
 import NeruneVerify.Counterexamples
 
 /-!

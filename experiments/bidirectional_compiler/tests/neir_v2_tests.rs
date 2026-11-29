@@ -603,4 +603,63 @@ fn test_neir_v2_transformer_block_three_language_parity_with_cerune() {
         "Transformer y[5] mismatch vs Cerune 4-route: {}",
         y[5]
     );
+
+    // Phase 6a independent Rust reproduction: GL(4) x GL(4) bilinear gauge invariance
+    // Using exact invertible upper-triangular M (M_01 = 0.5, M^{-1}_01 = -0.5) on (W_Q, W_K) and (W_V, W_O)
+    let mut w_q_g = vec![0.0; d_model * d_model];
+    let mut w_k_g = vec![0.0; d_model * d_model];
+    let mut w_v_g = vec![0.0; d_model * d_model];
+    let mut w_o_g = vec![0.0; d_model * d_model];
+    let (w_q0, w_k0, w_v0, w_o0, w_10, w_20) = {
+        let mut s: i64 = (2026 % (M - 1)) + 1;
+        let mut f = |cnt: usize| -> Vec<f64> {
+            let mut o = Vec::with_capacity(cnt);
+            for _ in 0..cnt {
+                s = (s * A) % M;
+                o.push(-0.35 + 0.70 * ((s as f64) / (M as f64)));
+            }
+            o
+        };
+        (f(16), f(16), f(16), f(16), f(32), f(32))
+    };
+    // M = I + 0.5 * E_{0,1}, M^{-1} = I - 0.5 * E_{0,1}, M^{-T} = I - 0.5 * E_{1,0}
+    for i in 0..4 {
+        for j in 0..4 {
+            // (W_Q @ M)[i, j]
+            w_q_g[i * 4 + j] = w_q0[i * 4 + j] + if j == 1 { 0.5 * w_q0[i * 4] } else { 0.0 };
+            // (W_K @ M^{-T})[i, j]
+            w_k_g[i * 4 + j] = w_k0[i * 4 + j] - if j == 0 { 0.5 * w_k0[i * 4 + 1] } else { 0.0 };
+            // (W_V @ M)[i, j]
+            w_v_g[i * 4 + j] = w_v0[i * 4 + j] + if j == 1 { 0.5 * w_v0[i * 4] } else { 0.0 };
+            // (M^{-1} @ W_O)[i, j]
+            w_o_g[i * 4 + j] = w_o0[i * 4 + j] - if i == 0 { 0.5 * w_o0[4 + j] } else { 0.0 };
+        }
+    }
+    let tf_gauge = NeirV2Document::from_transformer_block(
+        "mini_transformer_block_gauged",
+        seq_len,
+        d_model,
+        d_ff,
+        1.0e-5,
+        w_q_g,
+        w_k_g,
+        w_v_g,
+        w_o_g,
+        w_10,
+        w_20,
+        2.0,
+        Some(4096),
+    )
+    .expect("build gauged transformer");
+
+    let c0 = parsed.extract_transformer_circuits().expect("circuits 0");
+    let cg = tf_gauge.extract_transformer_circuits().expect("circuits gauge");
+    for idx in 0..16 {
+        assert!((c0.w_qk[idx] - cg.w_qk[idx]).abs() <= 1.0e-14);
+        assert!((c0.w_ov[idx] - cg.w_ov[idx]).abs() <= 1.0e-14);
+    }
+    let y_g = tf_gauge.evaluate_vec(&x).expect("eval gauged");
+    for idx in 0..y.len() {
+        assert!((y[idx] - y_g[idx]).abs() <= 1.0e-14);
+    }
 }

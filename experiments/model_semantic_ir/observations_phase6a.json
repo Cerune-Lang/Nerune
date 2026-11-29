@@ -1,0 +1,51 @@
+{
+  "schema": "nerune-phase6a-observations-v1",
+  "phase": "6a_transformer_circuits_gauge_and_ln_coupling",
+  "rq6_1_gl_gauge_invariance": {
+    "cond_m_good": 1.9271574287711208,
+    "max_w_qk_diff": 2.0816681711721685e-17,
+    "max_w_ov_diff": 1.734723475976807e-17,
+    "max_output_diff_well_conditioned": 2.220446049250313e-16,
+    "cond_m_ill": 100000000000002.02,
+    "max_output_diff_ill_conditioned_audit": 1.4889633970227578e-10
+  },
+  "ce4_layernorm_eps_scale_invariance": {
+    "eps0_scale_diff": 0.0,
+    "eps_0_1_scale_diff": 0.08913666994890268,
+    "counterexample_triggered": true
+  },
+  "rq6_2_global_dead_ffn_lane_eib": {
+    "certified_dead_units_after_ln2": [
+      6,
+      7
+    ],
+    "id": {
+      "n_e": 239,
+      "n_i": 348,
+      "n_b": 13,
+      "max_e_err": 4.440892098500626e-16,
+      "max_i_leakage": 0.0,
+      "exact_zero_i_leakage": true
+    },
+    "ood_radius_5": {
+      "n_e": 231,
+      "n_i": 353,
+      "n_b": 16,
+      "max_e_err": 8.881784197001252e-16,
+      "max_i_leakage": 0.0,
+      "exact_zero_i_leakage": true
+    },
+    "note": "Unlike ReLU MLP (where ID-dead units wake up on OOD, CE1), LayerNorm bounds ||LN2(h)||_2 <= sqrt(d) globally, so FFN dead lanes certified via Cauchy-Schwarz remain dead even on OOD!"
+  },
+  "ce5_attention_edit_ln2_cross_coordinate_leakage": {
+    "h1_untouched_coords_diff": 0.0,
+    "ln2_untouched_coords_leakage": 0.28923081656755834,
+    "h2_untouched_coords_leakage": 0.05723553088022648,
+    "counterexample_triggered": true
+  },
+  "open_questions": [
+    "OPEN-6: Formal FloatLib rounding bounds for Softmax + LayerNorm transcendental ops",
+    "OPEN-7: Multi-Head Attention S_H head-permutation + per-head GL(d_k) canonicalization",
+    "OPEN-8: Causal masking & KV-cache semantic invariants for autoregressive GPT blocks"
+  ]
+}

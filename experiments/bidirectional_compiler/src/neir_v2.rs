@@ -319,6 +319,88 @@ fn canonicalize_dag_nodes(nodes: &mut [DagNode]) -> Result<(), CompilerDiagnosti
     Ok(())
 }
 
+/// Bilinear gauge-invariant Attention circuits (`W_QK = W_Q W_K^T`, `W_OV = W_V W_O`, Elhage et al. 2021).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TransformerCircuits {
+    pub d_model: usize,
+    /// Row-major `[d_model * d_model]` equal to `W_Q @ W_K^T`
+    pub w_qk: Vec<f64>,
+    /// Row-major `[d_model * d_model]` equal to `W_V @ W_O`
+    pub w_ov: Vec<f64>,
+}
+
+impl NeirV2Document {
+    /// Extract bilinear gauge-invariant QK and OV circuit matrices from a Transformer `tensor_graph`.
+    pub fn extract_transformer_circuits(&self) -> Result<TransformerCircuits, CompilerDiagnostic> {
+        let NeirV2Body::TensorGraph { nodes, .. } = &self.body else {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "extract_transformer_circuits",
+                format!("Expected tensor_graph, got `{}`", self.ir_kind),
+                None,
+                None,
+            ));
+        };
+        let get_const = |id: &str| -> Result<(usize, usize, &[f64]), CompilerDiagnostic> {
+            for n in nodes {
+                if n.id == id {
+                    if let TensorOp::Constant { values } = &n.op {
+                        if n.shape.len() == 2 {
+                            return Ok((n.shape[0], n.shape[1], values.as_slice()));
+                        }
+                    }
+                }
+            }
+            Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "extract_transformer_circuits",
+                format!("Missing 2D Constant node `{id}` in Transformer tensor_graph"),
+                None,
+                None,
+            ))
+        };
+        let (dq0, dk, w_q) = get_const("w_q")?;
+        let (dk0, dk2, w_k) = get_const("w_k")?;
+        let (dv0, dv, w_v) = get_const("w_v")?;
+        let (dv2, do_, w_o) = get_const("w_o")?;
+        if dq0 != dk0 || dk != dk2 || dv0 != dq0 || dv != dv2 || do_ != dq0 {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "extract_transformer_circuits",
+                "Incompatible Transformer projection matrix shapes".to_string(),
+                None,
+                None,
+            ));
+        }
+        let d = dq0;
+        let mut w_qk = vec![0.0_f64; d * d];
+        for i in 0..d {
+            for j in 0..d {
+                let mut acc = 0.0;
+                for p in 0..dk {
+                    acc += w_q[i * dk + p] * w_k[j * dk + p];
+                }
+                w_qk[i * d + j] = if acc == 0.0 { 0.0 } else { acc };
+            }
+        }
+        let mut w_ov = vec![0.0_f64; d * d];
+        for i in 0..d {
+            for j in 0..d {
+                let mut acc = 0.0;
+                for p in 0..dv {
+                    acc += w_v[i * dv + p] * w_o[p * d + j];
+                }
+                w_ov[i * d + j] = if acc == 0.0 { 0.0 } else { acc };
+            }
+        }
+        Ok(TransformerCircuits {
+            d_model: d,
+            w_qk,
+            w_ov,
+        })
+    }
+}
+
 impl NeirV2Document {
     pub fn compute_digest(&self) -> Result<String, CompilerDiagnostic> {
         let mut copy = self.clone();

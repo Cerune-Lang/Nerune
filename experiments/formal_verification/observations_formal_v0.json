@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-29T09:43:04.164844+00:00",
+  "generated_at_utc": "2026-11-29T14:10:26.338302+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 18,
-      "counterexample_count": 3
+      "theorem_count": 21,
+      "counterexample_count": 5
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 21,
+    "declarations_audited": 26,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -77,6 +77,17 @@
         "propext",
         "Quot.sound"
       ],
+      "NeruneVerify.ov_bilinear_gauge_invariant": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.qk_bilinear_gauge_invariant": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.residual_ffn_dead_lane_eib_exact": [],
+      "NeruneVerify.layernorm_eps_breaks_scale_invariance_counterexample": [],
+      "NeruneVerify.layernorm_cross_coordinate_coupling_counterexample": [],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -310,6 +321,45 @@
         "Quot.sound"
       ],
       "mapped_nerune_code": "experiments/bidirectional_compiler/src/smooth_model.rs::patch_smooth_mlp_quasi_dead_with_bound"
+    },
+    {
+      "id": "T15",
+      "priority_area": 7,
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.ov_bilinear_gauge_invariant",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ V, O, invertible N, N⁻¹ over [LinearOrderedField F]",
+      "statement_summary": "Continuous GL(d) bilinear gauge invariance of Attention OV circuit: (V*N)*(N⁻¹*O) = V*O",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neir_v2.rs::extract_transformer_circuits"
+    },
+    {
+      "id": "T16",
+      "priority_area": 7,
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.qk_bilinear_gauge_invariant",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ Q, K, invertible M, M⁻¹ over [LinearOrderedField F]",
+      "statement_summary": "Continuous GL(d) bilinear gauge invariance of Attention QK circuit: (Q*M)*(K*M⁻¹ᵀ)ᵀ = Q*Kᵀ",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neir_v2.rs::extract_transformer_circuits"
+    },
+    {
+      "id": "T17",
+      "priority_area": 7,
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.residual_ffn_dead_lane_eib_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ h1, otherFfn, dead uOld, hinge (n, c, slope) over [LinearOrderedField F]",
+      "statement_summary": "Exact (E, I) edit contract for patching a dead FFN lane in a Pre-Norm Transformer residual block",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase6a_transformer_circuits.py::patch_ffn_reserved_dead_lane"
     }
   ],
   "lean_counterexamples": [
@@ -326,6 +376,20 @@
       "declaration": "NeruneVerify.non_isolated_chain_leakage_counterexample",
       "axioms": [],
       "summary": "Non-zero outgoing weight column from patched dead unit leaks into downstream active neuron"
+    },
+    {
+      "id": "CE4",
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.layernorm_eps_breaks_scale_invariance_counterexample",
+      "axioms": [],
+      "summary": "Positive LayerNorm eps > 0 breaks positive scale invariance (1/2 != 4/5)"
+    },
+    {
+      "id": "CE5",
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.layernorm_cross_coordinate_coupling_counterexample",
+      "axioms": [],
+      "summary": "Editing coordinate 0 alone shifts untouched coordinate 1 via LayerNorm mean coupling (+1 -> -1)"
     },
     {
       "id": "CE3",
