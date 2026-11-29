@@ -2560,4 +2560,215 @@ impl NeirV2Document {
         }
         .finalize()
     }
+
+    /// Human-readable decompiler / explain view of any NEIR v2 document:
+    /// prints structure, pseudocode/dataflow, static memory usage, and automatic
+    /// edit-safety diagnostics grounded in Lean 4 counterexamples (CE1–CE11).
+    pub fn explain_human_readable(&self) -> String {
+        let rep = self.verify();
+        let mut out = String::new();
+        out.push_str(&format!(
+            "=== NEIR v2 Explain: {} ===\n",
+            self.function.name
+        ));
+        out.push_str(&format!(
+            "Kind       : {} ({} -> {})\n",
+            self.ir_kind, self.function.input_dim, self.function.output_dim
+        ));
+        out.push_str(&format!(
+            "Domain     : [-{}, {}]^{} (outside: {})\n",
+            self.domain.radius, self.domain.radius, self.domain.dim, self.domain.outside_status
+        ));
+        out.push_str(&format!(
+            "Semantics  : {} | order={} | valid={} | digest_ok={}\n",
+            self.semantics.precision,
+            self.semantics.accumulation_order,
+            rep.valid,
+            rep.content_digest_verified
+        ));
+        out.push_str(&format!(
+            "Guarantees : claimed={} -> effective={} | proof={}\n",
+            rep.claimed_guarantee_level,
+            rep.effective_guarantee_level,
+            self.guarantees.formal_proof_status
+        ));
+
+        let mut warnings: Vec<String> = Vec::new();
+        warnings.push(format!(
+            "[CE1] Domain-scoped: guarantees hold only on [-{}, {}]^{}; OOD is unknown.",
+            self.domain.radius, self.domain.radius, self.domain.dim
+        ));
+
+        out.push_str("\n--- Human-Readable Structure ---\n");
+        match &self.body {
+            NeirV2Body::CpwlMultiOutput {
+                global_a,
+                global_b,
+                planes,
+                reserved_lanes,
+                ..
+            } => {
+                out.push_str(&format!(
+                    "Affine base: {} outputs (global_b={:?}, global_a rows={})\n",
+                    self.function.output_dim,
+                    global_b,
+                    global_a.len()
+                ));
+                out.push_str(&format!("Hinge rules ({}):\n", planes.len()));
+                for (i, p) in planes.iter().enumerate() {
+                    out.push_str(&format!(
+                        "  [{i}] if (dot({:?}, x) + {:.6} > 0) then y += {:?} * (n·x + c)\n",
+                        p.normal, p.offset, p.output_slopes
+                    ));
+                }
+                out.push_str(&format!(
+                    "Reserved dead lanes: {:?} (cert={}, margin_delta={:.3e})\n",
+                    reserved_lanes.math_dead_indices,
+                    reserved_lanes.certification_method,
+                    reserved_lanes.safety_margin_delta
+                ));
+                if !reserved_lanes.math_dead_indices.is_empty()
+                    && reserved_lanes.safety_margin_delta == 0.0
+                {
+                    warnings.push(
+                        "[CE3] Zero f64 safety margin on dead lanes; prefer Theorem T8 margin delta > 0."
+                            .to_string(),
+                    );
+                }
+            }
+            NeirV2Body::CpwlDeepDag {
+                nodes, output_node, ..
+            }
+            | NeirV2Body::SmoothHybrid {
+                nodes, output_node, ..
+            } => {
+                for n in nodes {
+                    let op_desc = match &n.op {
+                        DagOp::Input => "Input".to_string(),
+                        DagOp::Affine {
+                            in_dim, out_dim, ..
+                        } => format!("Affine({in_dim}->{out_dim})"),
+                        DagOp::Activation { activation } => format!("Activation({activation:?})"),
+                        DagOp::Add => "Add".to_string(),
+                        DagOp::Concat => "Concat".to_string(),
+                    };
+                    out.push_str(&format!(
+                        "  {} = {}({})  // dim={}\n",
+                        n.id,
+                        op_desc,
+                        n.inputs.join(", "),
+                        n.out_dim
+                    ));
+                }
+                out.push_str(&format!("Return: {output_node}\n"));
+            }
+            NeirV2Body::TensorGraph {
+                nodes,
+                output_node,
+                memory_budget_bytes,
+            } => {
+                let mut total_bytes = 0usize;
+                let mut const_count = 0usize;
+                let mut ln_count = 0usize;
+                let mut full_attn_count = 0usize;
+                let mut causal_attn_count = 0usize;
+                let mut noise_seeds: Vec<i64> = Vec::new();
+
+                for n in nodes {
+                    let numel: usize = n.shape.iter().product();
+                    total_bytes = total_bytes.saturating_add(numel.saturating_mul(8));
+                    match &n.op {
+                        TensorOp::Constant { .. } => {
+                            const_count += 1;
+                        }
+                        op => {
+                            let op_name = match op {
+                                TensorOp::Input => "Input".to_string(),
+                                TensorOp::MatMul => "MatMul".to_string(),
+                                TensorOp::Add => "Add".to_string(),
+                                TensorOp::Mul => "Mul".to_string(),
+                                TensorOp::Scale { factor } => format!("Scale({factor:.6})"),
+                                TensorOp::Transpose2D => "Transpose2D".to_string(),
+                                TensorOp::ConcatLastAxis => "ConcatLastAxis".to_string(),
+                                TensorOp::Activation { activation } => {
+                                    format!("Activation({activation:?})")
+                                }
+                                TensorOp::LayerNorm { eps } => {
+                                    ln_count += 1;
+                                    format!("LayerNorm(eps={eps:.1e})")
+                                }
+                                TensorOp::RMSNorm { eps } => format!("RMSNorm(eps={eps:.1e})"),
+                                TensorOp::Softmax => "Softmax".to_string(),
+                                TensorOp::ScaledDotProductAttention => {
+                                    full_attn_count += 1;
+                                    "ScaledDotProductAttention".to_string()
+                                }
+                                TensorOp::CausalScaledDotProductAttention => {
+                                    causal_attn_count += 1;
+                                    "CausalScaledDotProductAttention".to_string()
+                                }
+                                TensorOp::GaussianNoise { seed, mean, std } => {
+                                    noise_seeds.push(*seed);
+                                    format!("GaussianNoise(seed={seed}, mean={mean}, std={std})")
+                                }
+                                TensorOp::Constant { .. } => unreachable!(),
+                            };
+                            out.push_str(&format!(
+                                "  {} = {}({})  // shape={:?}\n",
+                                n.id,
+                                op_name,
+                                n.inputs.join(", "),
+                                n.shape
+                            ));
+                        }
+                    }
+                }
+                out.push_str(&format!(
+                    "Return: {output_node}  (constants={const_count}, static_mem={total_bytes} B, budget={:?})\n",
+                    memory_budget_bytes
+                ));
+
+                if let Ok(circ) = self.extract_transformer_circuits() {
+                    let qk_norm: f64 = circ.w_qk.iter().map(|v| v * v).sum::<f64>().sqrt();
+                    let ov_norm: f64 = circ.w_ov.iter().map(|v| v * v).sum::<f64>().sqrt();
+                    out.push_str(&format!(
+                        "Transformer Circuits (gauge-invariant): ||W_QK||_F={qk_norm:.6}, ||W_OV||_F={ov_norm:.6}\n"
+                    ));
+                }
+                if ln_count > 0 {
+                    warnings.push(format!(
+                        "[CE4/CE5/CE10] Contains {ln_count} LayerNorm node(s): eps>0 breaks scale invariance (CE4); single-coordinate edits upstream of LayerNorm couple across features/logits (CE5/CE10)."
+                    ));
+                }
+                if full_attn_count > 0 {
+                    warnings.push(format!(
+                        "[CE6] Contains {full_attn_count} unmasked ScaledDotProductAttention node(s): future tokens leak into past token outputs."
+                    ));
+                }
+                if causal_attn_count >= 2 {
+                    warnings.push(format!(
+                        "[CE11] Multi-layer Causal Attention ({causal_attn_count} layers): edits in earlier layers keep past positions (t < t0) at 0.0 but propagate to future positions (t > t0) via downstream causal attention."
+                    ));
+                }
+                if !noise_seeds.is_empty() {
+                    warnings.push(format!(
+                        "[Deterministic PRNG] Stochastic nodes pinned to explicit Park-Miller Box-Muller seeds {:?}.",
+                        noise_seeds
+                    ));
+                }
+            }
+        }
+
+        out.push_str("\n--- Safety & Editability Diagnostics ---\n");
+        for w in &warnings {
+            out.push_str(&format!("  * {w}\n"));
+        }
+        if !self.guarantees.open_obligations.is_empty() {
+            out.push_str("\n--- Open Proof Obligations ---\n");
+            for ob in &self.guarantees.open_obligations {
+                out.push_str(&format!("  - {ob}\n"));
+            }
+        }
+        out
+    }
 }

@@ -70,6 +70,10 @@ import NeruneVerify
 #print axioms NeruneVerify.final_layer_dead_lane_isolated_from_earlier_layers
 #print axioms NeruneVerify.intermediate_layer_edit_propagates_to_future_via_attention
 
+-- Phase 9a: High-Level Semantic IR via Causal Abstraction & CE12
+#print axioms NeruneVerify.causal_abstraction_interchange_sound
+#print axioms NeruneVerify.unaligned_abstraction_interchange_failure_counterexample
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

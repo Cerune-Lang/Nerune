@@ -1,0 +1,49 @@
+{
+  "schema": "nerune-phase9a-observations-v1",
+  "phase": "9a_causal_abstraction_human_readable_algorithm",
+  "aligned_induction_lm": {
+    "heldout_query_acc": 1.0,
+    "head_role_discovery": {
+      "layer0_prev_token_head_scores": [
+        1.0
+      ],
+      "layer0_top_prev_token_head": 0,
+      "layer1_lookup_head_scores": [
+        1.0
+      ],
+      "layer1_top_lookup_head": 0
+    },
+    "causal_abstraction": {
+      "matched_interventions": 48,
+      "matched_iia": 1.0,
+      "control_interventions": 48,
+      "control_preservation_rate": 1.0
+    },
+    "certified_faithful": true,
+    "human_readable_report": "=== High-Level Semantic IR (Aligned Induction-Head LM) [CERTIFIED FAITHFUL] ===\nCandidate Algorithm:\n  fn associative_recall(pairs: [(k_i, v_i)], query_k) -> value:\n      // Layer 0 Head 0 (prev-token score=1.000)\n      // Layer 1 Head 0 (lookup score=1.000)\n      slot = find_slot(i where k_i == query_k)\n      return v[slot]\nCausal Abstraction Verification (Geiger et al. 2025):\n  Matched-slot counterfactual IIA  : 100.0% (48 trials)\n  Unmatched-slot control preserved : 100.0% (48 trials)\n"
+  },
+  "ce12_memorized_lm_unaligned_contrast": {
+    "train_query_acc": 1.0,
+    "heldout_query_acc": 0.421875,
+    "head_role_discovery": {
+      "layer0_prev_token_head_scores": [
+        0.19694886702499134,
+        0.28718590981099384
+      ],
+      "layer0_top_prev_token_head": 1,
+      "layer1_lookup_head_scores": [
+        0.0913349880519007,
+        0.21120013903082427
+      ],
+      "layer1_top_lookup_head": 1
+    },
+    "causal_abstraction": {
+      "matched_interventions": 48,
+      "matched_iia": 0.020833333333333332,
+      "control_interventions": 48,
+      "control_preservation_rate": 0.9583333333333334
+    },
+    "counterexample_triggered": true,
+    "human_readable_report": "=== High-Level Semantic IR (Memorized 96-seq LM (CE12)) [REJECTED (UNALIGNED / CE12)] ===\nCandidate Algorithm:\n  fn associative_recall(pairs: [(k_i, v_i)], query_k) -> value:\n      // Layer 0 Head 1 (prev-token score=0.287)\n      // Layer 1 Head 1 (lookup score=0.211)\n      slot = find_slot(i where k_i == query_k)\n      return v[slot]\nCausal Abstraction Verification (Geiger et al. 2025):\n  Matched-slot counterfactual IIA  : 2.1% (48 trials)\n  Unmatched-slot control preserved : 95.8% (48 trials)\n"
+  }
+}

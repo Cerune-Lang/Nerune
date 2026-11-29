@@ -1273,4 +1273,11 @@ fn test_neir_v2_multilayer_causal_lm_three_language_parity_with_cerune() {
         "Rust 2-layer Causal LM logits[24] mismatch vs Cerune 4-route: {}",
         y[24]
     );
+
+    // Human-readable explain view must emit LayerNorm (CE4/CE5/CE10) and Multi-Layer Causal (CE11) diagnostics
+    let explained = parsed.explain_human_readable();
+    assert!(explained.contains("=== NEIR v2 Explain: multilayer_causal_lm ==="));
+    assert!(explained.contains("[CE1]"));
+    assert!(explained.contains("[CE4/CE5/CE10]"));
+    assert!(explained.contains("[CE11]"));
 }

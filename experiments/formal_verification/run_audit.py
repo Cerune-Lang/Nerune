@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 49 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 51 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -646,6 +646,17 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.final_layer_dead_lane_isolated_from_earlier_layers"),
             "mapped_nerune_code": "experiments/model_semantic_ir/run_phase8b.py::run_phase8b",
         },
+        {
+            "id": "T35",
+            "priority_area": 13,
+            "module": "NeruneVerify.CausalAbstraction",
+            "declaration": "NeruneVerify.causal_abstraction_interchange_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ low, high, tau, doL, doH with behavioral agreement and alignment commutation",
+            "statement_summary": "Geiger et al. (2025) Causal Abstraction commuting diagram: low-level interchange matches high-level algorithm intervention",
+            "axioms": axioms.get("NeruneVerify.causal_abstraction_interchange_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase9a_causal_abstraction.py::evaluate_causal_abstraction",
+        },
     ]
 
     lean_counterexamples = [
@@ -718,6 +729,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.intermediate_layer_edit_propagates_to_future_via_attention",
             "axioms": axioms.get("NeruneVerify.intermediate_layer_edit_propagates_to_future_via_attention"),
             "summary": "Intermediate Layer-0 edit localized to pos 0 propagates via Layer-1 causal attention to untouched pos 1 (0 != 1)",
+        },
+        {
+            "id": "CE12",
+            "module": "NeruneVerify.CausalAbstraction",
+            "declaration": "NeruneVerify.unaligned_abstraction_interchange_failure_counterexample",
+            "axioms": axioms.get("NeruneVerify.unaligned_abstraction_interchange_failure_counterexample"),
+            "summary": "Behavioral mimicry without alignment commutation fails counterfactual interchange intervention (false != true)",
         },
         {
             "id": "CE3",
@@ -929,7 +947,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/49 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/51 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

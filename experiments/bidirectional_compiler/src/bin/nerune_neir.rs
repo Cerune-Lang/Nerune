@@ -59,7 +59,8 @@ fn print_usage() {
            nerune-neir bundle      --source <orig.ceru> --edited <ed.ceru> --fn <name> --out-dir <dir> [--strategy direct|dead_alloc] [--radius R] [--bundle-id ID]\n\
            nerune-neir replay      <bundle_dir>\n\
            nerune-neir migrate     (--legacy-ir <legacy.json> | --legacy-fixture <fixture.json>) --out <out>\n\
-           nerune-neir upgrade-v2  --input <v1.neir> --out <v2.neir>"
+           nerune-neir upgrade-v2  --input <v1.neir> --out <v2.neir>\n\
+           nerune-neir explain     <file.neir>"
     );
 }
 
@@ -576,6 +577,19 @@ fn run() -> Result<(), String> {
                 "Upgraded NEIR v1 `{input}` -> NEIR v2 `{out}` ({})",
                 v2.content_digest_sha256
             );
+            Ok(())
+        }
+        "explain" => {
+            let path = rest.first().ok_or("Missing <file.neir>")?;
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let v2 = if text.contains(NEIR_SCHEMA_V2) {
+                let (doc, _) = NeirV2Document::from_neir_text(&text).map_err(|d| d.to_string())?;
+                doc
+            } else {
+                let (v1, _) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+                NeirV2Document::from_v1(&v1).map_err(|d| d.to_string())?
+            };
+            print!("{}", v2.explain_human_readable());
             Ok(())
         }
         _ => {
