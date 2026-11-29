@@ -1,0 +1,32 @@
+{
+  "schema": "nerune-phase7b-observations-v1",
+  "phase": "7b_gan_symmetry_composition_and_dirac_gan_divergence",
+  "rq7b_1_generator_orthogonal_symmetry": {
+    "g_max_diff": 5.551115123125783e-17,
+    "dg_max_diff": 0.0,
+    "logit_2x_sign_invariant": true,
+    "wgan_critic_gap_1x": 0.0507974429171284,
+    "wgan_critic_gap_2x": 0.1015948858342568
+  },
+  "rq7b_2_generator_dead_lane_eib": {
+    "certified_dead_g_units": [
+      3
+    ],
+    "n_e": 75,
+    "n_i": 117,
+    "n_b": 8,
+    "max_g_e_err": 2.220446049250313e-16,
+    "max_g_i_leakage": 0.0,
+    "max_d_of_g_i_leakage": 0.0,
+    "exact_zero_gd_i_leakage": true
+  },
+  "ce8_dirac_gan_simultaneous_gda_divergence": {
+    "eta": 0.5,
+    "steps": 10,
+    "r2_initial": 1.0,
+    "r2_final": 9.313225746154785,
+    "r2_theoretical": 9.313225746154785,
+    "ratio_err": 0.0,
+    "counterexample_triggered": true
+  }
+}

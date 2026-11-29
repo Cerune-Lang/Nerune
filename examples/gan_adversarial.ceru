@@ -1,0 +1,52 @@
+// Nerune Phase 7b GAN Example (4-route deterministic):
+// Verifies composed D(G(z)) with explicit Park-Miller Box-Muller seed=42
+// (3-language parity: Cerune 4-route == Rust NEIR tensor_graph == Python)
+// and Dirac-GAN simultaneous GDA strict radius expansion (CE8).
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/train/rng.ceru" as rng;
+import "../src/nn/gan.ceru" as gan;
+
+fn main() -> void {
+    model: gan::GANModel = gan::GANModel {
+        d_z: 2,
+        d_hid_g: 3,
+        d_x: 2,
+        d_hid_d: 3,
+        w_g1: array_copy([0.6, -0.4, 0.3, -0.2, 0.7, 0.5]),
+        b_g1: array_copy([0.1, -0.05, 0.0]),
+        w_g2: array_copy([0.8, -0.3, 0.4, 0.5, -0.6, 0.2]),
+        b_g2: array_copy([0.05, -0.05]),
+        w_d1: array_copy([0.5, -0.3, 0.4, -0.6, 0.7, 0.2]),
+        b_d1: array_copy([0.1, 0.0, -0.1]),
+        w_d2: array_copy([0.9, -0.5, 0.6]),
+        b_d2: array_copy([-0.1]),
+    };
+
+    real_x: [f64] = array_copy([0.4, -0.2, -0.3, 0.6]);
+    r0: rng::RngState = rng::rng_seed(42);
+    res: gan::GANForwardResult = gan::gan_eval_batch(model, real_x, 2, r0);
+
+    // CE8: Dirac-GAN 10 simultaneous GDA steps (eta=0.5) -> r^2 = (1.25)^10 = 9.313225746154785
+    mut dst: gan::DiracState = gan::DiracState { theta: 1.0, psi: 0.0 };
+    mut s: i64 = 0;
+    while s < 10 {
+        dst = gan::dirac_gan_step(dst, 0.5);
+        s = s + 1;
+    }
+    r2_final: f64 = dst.theta * dst.theta + dst.psi * dst.psi;
+
+    print("gan_fake_x[0]:");
+    print(res.fake_x[0]);
+    print("gan_fake_prob[0]:");
+    print(res.fake_probs[0]);
+    print("gan_d_loss:");
+    print(res.d_loss);
+    print("dirac_r2_final:");
+    print(r2_final);
+
+    all_ok: bool = res.d_loss >= 0.0 && res.g_loss >= 0.0 && r2_final > 9.0;
+    print("ALL_NERUNE_GAN_OK:");
+    print(all_ok);
+    return;
+}

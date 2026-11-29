@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-29T14:34:12.198322+00:00",
+  "generated_at_utc": "2026-11-29T14:50:52.741609+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 28,
-      "counterexample_count": 7
+      "theorem_count": 31,
+      "counterexample_count": 8
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 35,
+    "declarations_audited": 39,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -108,6 +108,10 @@
       "NeruneVerify.vae_reparam_deterministic_zero_noise": [],
       "NeruneVerify.vae_kl_quadratic_nonneg_core": [],
       "NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry": [],
+      "NeruneVerify.gan_equilibrium_discriminator_half": [],
+      "NeruneVerify.gan_generator_dead_lane_preserves_discriminator": [],
+      "NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion": [],
+      "NeruneVerify.dirac_gan_divergence_counterexample": [],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -468,6 +472,39 @@
       "statement_summary": "Universal non-negativity of Gaussian mean-shift KL term x*x >= 0",
       "axioms": [],
       "mapped_nerune_code": "src/nn/vae.ceru::vae_forward"
+    },
+    {
+      "id": "T25",
+      "priority_area": 9,
+      "module": "NeruneVerify.GANGame",
+      "declaration": "NeruneVerify.gan_equilibrium_discriminator_half",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ p ≠ 0 over [LinearOrderedField F]",
+      "statement_summary": "Goodfellow et al. (2014) GAN equilibrium discriminator D* = p / (p + p) = 1 / 2",
+      "axioms": [],
+      "mapped_nerune_code": "src/nn/gan.ceru::gan_eval_batch"
+    },
+    {
+      "id": "T26",
+      "priority_area": 9,
+      "module": "NeruneVerify.GANGame",
+      "declaration": "NeruneVerify.gan_generator_dead_lane_preserves_discriminator",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ D, g, g' with g' = g",
+      "statement_summary": "Zero-leakage Generator edit preserves composed Discriminator D(G(z)) identically on I",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase7b_gan_game.py::SimpleGAN"
+    },
+    {
+      "id": "T27",
+      "priority_area": 9,
+      "module": "NeruneVerify.GANGame",
+      "declaration": "NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ θ, ψ, η over [LinearOrderedField F]",
+      "statement_summary": "Dirac-GAN simultaneous GDA expands squared radius exactly by (1 + η²)",
+      "axioms": [],
+      "mapped_nerune_code": "src/nn/gan.ceru::dirac_gan_step"
     }
   ],
   "lean_counterexamples": [
@@ -512,6 +549,13 @@
       "declaration": "NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry",
       "axioms": [],
       "summary": "Anisotropic diagonal sigma=[1,2] breaks 45-deg orthogonal rotation symmetry (-1 != -2)"
+    },
+    {
+      "id": "CE8",
+      "module": "NeruneVerify.GANGame",
+      "declaration": "NeruneVerify.dirac_gan_divergence_counterexample",
+      "axioms": [],
+      "summary": "Dirac-GAN simultaneous GDA strictly expands squared radius (1 -> 2) at theta=1, psi=0, eta=1"
     },
     {
       "id": "CE3",

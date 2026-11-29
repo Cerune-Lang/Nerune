@@ -425,6 +425,45 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         y_vae = evaluate_neir_v2_vec(vae_doc, [0.5, -0.4, -0.2, 0.7])
         self.assertAlmostEqual(y_vae[0], -1.0928304800799933, places=12)
 
+        # 8. Phase 7b: Composed GAN D(G(z)) tensor_graph 3-language parity (0.4956313736761323)
+        gan_doc, gan_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {"name": "gan_d_of_g", "input_dim": 1, "output_dim": 2, "param_names": ["dummy"], "output_names": ["p0", "p1"]},
+            "domain": {"kind": "l_inf_box", "dim": 1, "radius": 1.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "dummy", "op": {"op": "input"}, "inputs": [], "shape": [1, 1]},
+                    {"id": "z", "op": {"op": "gaussian_noise", "seed": 42, "mean": 0.0, "std": 1.0}, "inputs": [], "shape": [2, 2]},
+                    {"id": "w_g1", "op": {"op": "constant", "values": [0.6, -0.4, 0.3, -0.2, 0.7, 0.5]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "b_g1", "op": {"op": "constant", "values": [0.1, -0.05, 0.0, 0.1, -0.05, 0.0]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "w_g2", "op": {"op": "constant", "values": [0.8, -0.3, 0.4, 0.5, -0.6, 0.2]}, "inputs": [], "shape": [3, 2]},
+                    {"id": "b_g2", "op": {"op": "constant", "values": [0.05, -0.05, 0.05, -0.05]}, "inputs": [], "shape": [2, 2]},
+                    {"id": "w_d1", "op": {"op": "constant", "values": [0.5, -0.3, 0.4, -0.6, 0.7, 0.2]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "b_d1", "op": {"op": "constant", "values": [0.1, 0.0, -0.1, 0.1, 0.0, -0.1]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "w_d2", "op": {"op": "constant", "values": [0.9, -0.5, 0.6]}, "inputs": [], "shape": [3, 1]},
+                    {"id": "b_d2", "op": {"op": "constant", "values": [-0.1, -0.1]}, "inputs": [], "shape": [2, 1]},
+                    {"id": "hg_mm", "op": {"op": "mat_mul"}, "inputs": ["z", "w_g1"], "shape": [2, 3]},
+                    {"id": "hg_pre", "op": {"op": "add"}, "inputs": ["hg_mm", "b_g1"], "shape": [2, 3]},
+                    {"id": "hg", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": ["hg_pre"], "shape": [2, 3]},
+                    {"id": "fx_mm", "op": {"op": "mat_mul"}, "inputs": ["hg", "w_g2"], "shape": [2, 2]},
+                    {"id": "fake_x", "op": {"op": "add"}, "inputs": ["fx_mm", "b_g2"], "shape": [2, 2]},
+                    {"id": "hd_mm", "op": {"op": "mat_mul"}, "inputs": ["fake_x", "w_d1"], "shape": [2, 3]},
+                    {"id": "hd_pre", "op": {"op": "add"}, "inputs": ["hd_mm", "b_d1"], "shape": [2, 3]},
+                    {"id": "hd", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": ["hd_pre"], "shape": [2, 3]},
+                    {"id": "lg_mm", "op": {"op": "mat_mul"}, "inputs": ["hd", "w_d2"], "shape": [2, 1]},
+                    {"id": "logits", "op": {"op": "add"}, "inputs": ["lg_mm", "b_d2"], "shape": [2, 1]},
+                    {"id": "probs", "op": {"op": "activation", "activation": {"kind": "sigmoid"}}, "inputs": ["logits"], "shape": [2, 1]},
+                ],
+                "output_node": "probs",
+                "memory_budget_bytes": 2048,
+            },
+        })
+        self.assertTrue(verify_neir_v2_dict(gan_doc, raw_text=gan_raw)["valid"])
+        y_gan = evaluate_neir_v2_vec(gan_doc, [0.0])
+        self.assertAlmostEqual(y_gan[0], 0.4956313736761323, places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

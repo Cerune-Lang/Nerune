@@ -6,6 +6,7 @@ import NeruneVerify.EditContract
 import NeruneVerify.SmoothBounds
 import NeruneVerify.TransformerCircuits
 import NeruneVerify.VAELatent
+import NeruneVerify.GANGame
 import NeruneVerify.Counterexamples
 
 /-!

@@ -1,0 +1,128 @@
+// Nerune Library: Deterministic Generative Adversarial Network (GAN, f64, 4-route identical).
+// Implements Goodfellow et al. (2014) Generator G(z), Discriminator D(x),
+// minimax BCE-with-logits losses, and Mescheder et al. (2018) Dirac-GAN step.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "activation.ceru" as act;
+import "../train/loss.ceru" as loss;
+import "../train/rng.ceru" as rng;
+
+pub type GANModel {
+    d_z: i64,
+    d_hid_g: i64,
+    d_x: i64,
+    d_hid_d: i64,
+    w_g1: [f64],  // [d_z, d_hid_g]
+    b_g1: [f64],  // [d_hid_g]
+    w_g2: [f64],  // [d_hid_g, d_x]
+    b_g2: [f64],  // [d_x]
+    w_d1: [f64],  // [d_x, d_hid_d]
+    b_d1: [f64],  // [d_hid_d]
+    w_d2: [f64],  // [d_hid_d, 1]
+    b_d2: [f64],  // [1]
+}
+
+pub type GANForwardResult {
+    z: [f64],
+    fake_x: [f64],
+    fake_logits: [f64],
+    fake_probs: [f64],
+    d_loss: f64,
+    g_loss: f64,
+    next_rng: rng::RngState,
+}
+
+pub type DiracState {
+    theta: f64,
+    psi: f64,
+}
+
+fn add_bias_rows(mat: [f64], bias: [f64], rows: i64, cols: i64) -> [f64] {
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut c: i64 = 0;
+        while c < cols {
+            out[base + c] = mat[base + c] + bias[c];
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn gan_generate(model: GANModel, z: [f64], batch: i64) -> [f64] {
+    h_pre: [f64] = add_bias_rows(
+        la::matmul_f64(z, model.w_g1, batch, model.d_z, model.d_hid_g),
+        model.b_g1,
+        batch,
+        model.d_hid_g,
+    );
+    h: [f64] = act::eval_vec(act::Activation::ReLU {}, h_pre);
+    return add_bias_rows(
+        la::matmul_f64(h, model.w_g2, batch, model.d_hid_g, model.d_x),
+        model.b_g2,
+        batch,
+        model.d_x,
+    );
+}
+
+pub fn gan_disc_logits(model: GANModel, x: [f64], batch: i64) -> [f64] {
+    h_pre: [f64] = add_bias_rows(
+        la::matmul_f64(x, model.w_d1, batch, model.d_x, model.d_hid_d),
+        model.b_d1,
+        batch,
+        model.d_hid_d,
+    );
+    h: [f64] = act::eval_vec(act::Activation::ReLU {}, h_pre);
+    return add_bias_rows(
+        la::matmul_f64(h, model.w_d2, batch, model.d_hid_d, 1),
+        model.b_d2,
+        batch,
+        1,
+    );
+}
+
+pub fn gan_eval_batch(
+    model: GANModel,
+    real_x: [f64],
+    batch: i64,
+    state: rng::RngState,
+) -> GANForwardResult {
+    g_res: rng::RngVecResult = rng::rng_fill_normal(state, batch * model.d_z, 0.0, 1.0);
+    fake_x: [f64] = gan_generate(model, g_res.values, batch);
+    real_logits: [f64] = gan_disc_logits(model, real_x, batch);
+    fake_logits: [f64] = gan_disc_logits(model, fake_x, batch);
+
+    mut fake_probs: [f64] = array_repeat::<f64>(0.0, batch);
+    mut d_loss_sum: f64 = 0.0;
+    mut g_loss_sum: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < batch {
+        fake_probs[i] = la::sigmoid_f64(fake_logits[i]);
+        lr: loss::LossAndGrad = loss::bce_with_logits_loss_and_grad(real_logits[i], 1.0);
+        lf: loss::LossAndGrad = loss::bce_with_logits_loss_and_grad(fake_logits[i], 0.0);
+        lg: loss::LossAndGrad = loss::bce_with_logits_loss_and_grad(fake_logits[i], 1.0);
+        d_loss_sum = d_loss_sum + 0.5 * (lr.loss + lf.loss);
+        g_loss_sum = g_loss_sum + lg.loss;
+        i = i + 1;
+    }
+
+    return GANForwardResult {
+        z: g_res.values,
+        fake_x: fake_x,
+        fake_logits: fake_logits,
+        fake_probs: fake_probs,
+        d_loss: d_loss_sum / f64(batch),
+        g_loss: g_loss_sum / f64(batch),
+        next_rng: g_res.next,
+    };
+}
+
+pub fn dirac_gan_step(st: DiracState, eta: f64) -> DiracState {
+    return DiracState {
+        theta: st.theta - eta * st.psi,
+        psi: st.psi + eta * st.theta,
+    };
+}

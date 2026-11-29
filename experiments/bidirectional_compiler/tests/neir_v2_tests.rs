@@ -844,3 +844,97 @@ fn test_neir_v2_vae_three_language_parity_with_cerune() {
         y[0]
     );
 }
+
+#[test]
+fn test_neir_v2_gan_composed_d_of_g_three_language_parity_with_cerune() {
+    // Matches `examples/gan_adversarial.ceru` (seed=42, batch=2, d_z=2, d_hid=3, d_x=2)
+    let tile = |b: &[f64], rows: usize| -> Vec<f64> {
+        let mut out = Vec::with_capacity(rows * b.len());
+        for _ in 0..rows {
+            out.extend_from_slice(b);
+        }
+        out
+    };
+    let gan_doc = NeirV2Document {
+        schema: NEIR_SCHEMA_V2.to_string(),
+        ir_kind: "tensor_graph".to_string(),
+        function: NeirV2FunctionSig {
+            name: "gan_d_of_g".to_string(),
+            input_dim: 1,
+            output_dim: 2,
+            param_names: vec!["dummy".to_string()],
+            output_names: vec!["p0".to_string(), "p1".to_string()],
+        },
+        domain: DomainSpec {
+            kind: "l_inf_box".to_string(),
+            dim: 1,
+            radius: 1.0,
+            outside_status: "unknown".to_string(),
+        },
+        semantics: NeirV2Semantics {
+            precision: "ieee754_binary64".to_string(),
+            real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            approx_error_bound: Some(0.0),
+        },
+        body: NeirV2Body::TensorGraph {
+            nodes: vec![
+                TensorGraphNode { id: "dummy".into(), op: TensorOp::Input, inputs: vec![], shape: vec![1, 1] },
+                TensorGraphNode { id: "z".into(), op: TensorOp::GaussianNoise { seed: 42, mean: 0.0, std: 1.0 }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "w_g1".into(), op: TensorOp::Constant { values: vec![0.6, -0.4, 0.3, -0.2, 0.7, 0.5] }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "b_g1".into(), op: TensorOp::Constant { values: tile(&[0.1, -0.05, 0.0], 2) }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "w_g2".into(), op: TensorOp::Constant { values: vec![0.8, -0.3, 0.4, 0.5, -0.6, 0.2] }, inputs: vec![], shape: vec![3, 2] },
+                TensorGraphNode { id: "b_g2".into(), op: TensorOp::Constant { values: tile(&[0.05, -0.05], 2) }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "w_d1".into(), op: TensorOp::Constant { values: vec![0.5, -0.3, 0.4, -0.6, 0.7, 0.2] }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "b_d1".into(), op: TensorOp::Constant { values: tile(&[0.1, 0.0, -0.1], 2) }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "w_d2".into(), op: TensorOp::Constant { values: vec![0.9, -0.5, 0.6] }, inputs: vec![], shape: vec![3, 1] },
+                TensorGraphNode { id: "b_d2".into(), op: TensorOp::Constant { values: tile(&[-0.1], 2) }, inputs: vec![], shape: vec![2, 1] },
+                TensorGraphNode { id: "hg_mm".into(), op: TensorOp::MatMul, inputs: vec!["z".into(), "w_g1".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "hg_pre".into(), op: TensorOp::Add, inputs: vec!["hg_mm".into(), "b_g1".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "hg".into(), op: TensorOp::Activation { activation: DagActivation::ReLU }, inputs: vec!["hg_pre".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "fx_mm".into(), op: TensorOp::MatMul, inputs: vec!["hg".into(), "w_g2".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "fake_x".into(), op: TensorOp::Add, inputs: vec!["fx_mm".into(), "b_g2".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "hd_mm".into(), op: TensorOp::MatMul, inputs: vec!["fake_x".into(), "w_d1".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "hd_pre".into(), op: TensorOp::Add, inputs: vec!["hd_mm".into(), "b_d1".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "hd".into(), op: TensorOp::Activation { activation: DagActivation::ReLU }, inputs: vec!["hd_pre".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "lg_mm".into(), op: TensorOp::MatMul, inputs: vec!["hd".into(), "w_d2".into()], shape: vec![2, 1] },
+                TensorGraphNode { id: "logits".into(), op: TensorOp::Add, inputs: vec!["lg_mm".into(), "b_d2".into()], shape: vec![2, 1] },
+                TensorGraphNode { id: "probs".into(), op: TensorOp::Activation { activation: DagActivation::Sigmoid }, inputs: vec!["logits".into()], shape: vec![2, 1] },
+            ],
+            output_node: "probs".to_string(),
+            memory_budget_bytes: Some(2048),
+        },
+        guarantees: NeirGuarantees {
+            claimed_level: "machine_precision".to_string(),
+            domain_scope: "id_box_only".to_string(),
+            outside_domain_guarantee: "none_unknown".to_string(),
+            formal_proof_status: "unproven".to_string(),
+            open_obligations: Vec::new(),
+        },
+        provenance: NeirProvenance {
+            origin_kind: "edited_neir".to_string(),
+            source_digest_sha256: None,
+            parent_neir_digest_sha256: None,
+            model_digest_sha256: None,
+            tool_version: NERUNE_COMPILER_VERSION.to_string(),
+            cerune_rev: None,
+            history: Vec::new(),
+        },
+        diagnostics: Vec::new(),
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize gan tensor_graph");
+
+    let text = gan_doc.to_neir_text().expect("print gan");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse gan");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let probs = parsed.evaluate_vec(&[0.0]).expect("eval gan");
+    // Exact parity against Cerune 4-route `examples/gan_adversarial.ceru`: 0.4956313736761323
+    assert!(
+        (probs[0] - 0.4956313736761323).abs() <= 1.0e-12,
+        "Rust GAN D(G(z)) mismatch vs Cerune 4-route: {}",
+        probs[0]
+    );
+}

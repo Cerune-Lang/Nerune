@@ -48,6 +48,12 @@ import NeruneVerify
 #print axioms NeruneVerify.vae_kl_quadratic_nonneg_core
 #print axioms NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry
 
+-- Phase 7b: GAN Equilibrium, Composition Invariance, Dirac-GAN Instability & CE8
+#print axioms NeruneVerify.gan_equilibrium_discriminator_half
+#print axioms NeruneVerify.gan_generator_dead_lane_preserves_discriminator
+#print axioms NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion
+#print axioms NeruneVerify.dirac_gan_divergence_counterexample
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

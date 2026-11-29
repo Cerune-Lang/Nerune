@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 35 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 39 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -536,6 +536,39 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.vae_kl_quadratic_nonneg_core"),
             "mapped_nerune_code": "src/nn/vae.ceru::vae_forward",
         },
+        {
+            "id": "T25",
+            "priority_area": 9,
+            "module": "NeruneVerify.GANGame",
+            "declaration": "NeruneVerify.gan_equilibrium_discriminator_half",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ p ≠ 0 over [LinearOrderedField F]",
+            "statement_summary": "Goodfellow et al. (2014) GAN equilibrium discriminator D* = p / (p + p) = 1 / 2",
+            "axioms": axioms.get("NeruneVerify.gan_equilibrium_discriminator_half"),
+            "mapped_nerune_code": "src/nn/gan.ceru::gan_eval_batch",
+        },
+        {
+            "id": "T26",
+            "priority_area": 9,
+            "module": "NeruneVerify.GANGame",
+            "declaration": "NeruneVerify.gan_generator_dead_lane_preserves_discriminator",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ D, g, g' with g' = g",
+            "statement_summary": "Zero-leakage Generator edit preserves composed Discriminator D(G(z)) identically on I",
+            "axioms": axioms.get("NeruneVerify.gan_generator_dead_lane_preserves_discriminator"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase7b_gan_game.py::SimpleGAN",
+        },
+        {
+            "id": "T27",
+            "priority_area": 9,
+            "module": "NeruneVerify.GANGame",
+            "declaration": "NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ θ, ψ, η over [LinearOrderedField F]",
+            "statement_summary": "Dirac-GAN simultaneous GDA expands squared radius exactly by (1 + η²)",
+            "axioms": axioms.get("NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion"),
+            "mapped_nerune_code": "src/nn/gan.ceru::dirac_gan_step",
+        },
     ]
 
     lean_counterexamples = [
@@ -580,6 +613,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry",
             "axioms": axioms.get("NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry"),
             "summary": "Anisotropic diagonal sigma=[1,2] breaks 45-deg orthogonal rotation symmetry (-1 != -2)",
+        },
+        {
+            "id": "CE8",
+            "module": "NeruneVerify.GANGame",
+            "declaration": "NeruneVerify.dirac_gan_divergence_counterexample",
+            "axioms": axioms.get("NeruneVerify.dirac_gan_divergence_counterexample"),
+            "summary": "Dirac-GAN simultaneous GDA strictly expands squared radius (1 -> 2) at theta=1, psi=0, eta=1",
         },
         {
             "id": "CE3",
@@ -791,7 +831,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/35 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/39 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
