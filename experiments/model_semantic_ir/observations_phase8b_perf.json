@@ -1,0 +1,67 @@
+{
+  "schema": "nerune-phase8b-perf-v1",
+  "phase": "8b_multilayer_causal_transformer_scaling",
+  "backend": "python_numpy_cpu_f64",
+  "scaling_rows": [
+    {
+      "n_layers": 1,
+      "seq_len": 16,
+      "d_model": 32,
+      "d_ff": 64,
+      "n_heads": 2,
+      "numpy_median_ms": 0.3806000022450462,
+      "flops_total": 294912,
+      "est_neir_memory_bytes": 118784
+    },
+    {
+      "n_layers": 2,
+      "seq_len": 16,
+      "d_model": 32,
+      "d_ff": 64,
+      "n_heads": 2,
+      "numpy_median_ms": 0.727700004063081,
+      "flops_total": 589824,
+      "est_neir_memory_bytes": 237568
+    },
+    {
+      "n_layers": 4,
+      "seq_len": 16,
+      "d_model": 32,
+      "d_ff": 64,
+      "n_heads": 2,
+      "numpy_median_ms": 1.5455000029760413,
+      "flops_total": 1179648,
+      "est_neir_memory_bytes": 475136
+    },
+    {
+      "n_layers": 2,
+      "seq_len": 64,
+      "d_model": 64,
+      "d_ff": 128,
+      "n_heads": 2,
+      "numpy_median_ms": 3.075900000112597,
+      "flops_total": 10485760,
+      "est_neir_memory_bytes": 1441792
+    },
+    {
+      "n_layers": 4,
+      "seq_len": 64,
+      "d_model": 64,
+      "d_ff": 128,
+      "n_heads": 2,
+      "numpy_median_ms": 6.2723000010009855,
+      "flops_total": 20971520,
+      "est_neir_memory_bytes": 2883584
+    },
+    {
+      "n_layers": 4,
+      "seq_len": 128,
+      "d_model": 128,
+      "d_ff": 256,
+      "n_heads": 2,
+      "numpy_median_ms": 17.296199999691453,
+      "flops_total": 167772160,
+      "est_neir_memory_bytes": 11534336
+    }
+  ]
+}

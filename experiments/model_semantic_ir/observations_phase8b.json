@@ -1,0 +1,37 @@
+{
+  "schema": "nerune-phase8b-observations-v1",
+  "phase": "8b_multilayer_causal_transformer_induction_and_ce11",
+  "training": {
+    "steps": 160,
+    "initial_query_loss": 2.310127585322487,
+    "final_query_loss": 1.7998025250736075e-05,
+    "initial_query_acc": 0.15625,
+    "final_query_acc": 1.0,
+    "train_wall_ms": 1302.6401000024634
+  },
+  "rq8b_1_multilayer_symmetry_and_causality": {
+    "n_layers": 2,
+    "multilayer_gauge_max_logit_err": 2.4868995751603507e-14,
+    "causal_prefix_future_leakage": 0.0,
+    "exact_zero_future_leakage": true,
+    "kv_cache_max_logit_err": 2.6423307986078726e-14
+  },
+  "rq8b_2_final_layer_dead_lane_eib": {
+    "certified_dead_units_l1": [
+      31
+    ],
+    "num_i_tokens": 79,
+    "num_e_tokens": 41,
+    "i_region_max_logit_leakage": 0.0,
+    "exact_zero_i_leakage": true,
+    "e_region_max_logit_err": 5.10702591327572e-15
+  },
+  "ce11_intermediate_layer_downstream_causal_propagation": {
+    "edited_position": 2,
+    "l0_non_target_positions_max_diff": 0.0,
+    "past_positions_t_lt_2_max_leakage": 0.0,
+    "exact_zero_past_leakage": true,
+    "future_positions_t_gt_2_downstream_leakage": 7.103856591503131,
+    "counterexample_triggered": true
+  }
+}

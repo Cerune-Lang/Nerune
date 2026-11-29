@@ -65,6 +65,11 @@ import NeruneVerify
 #print axioms NeruneVerify.trained_residual_dead_lane_lm_head_isolation
 #print axioms NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample
 
+-- Phase 8b: Multi-Layer Causal Transformer Composition, Final-Layer Isolation & CE11
+#print axioms NeruneVerify.multilayer_causal_prefix_invariant
+#print axioms NeruneVerify.final_layer_dead_lane_isolated_from_earlier_layers
+#print axioms NeruneVerify.intermediate_layer_edit_propagates_to_future_via_attention
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

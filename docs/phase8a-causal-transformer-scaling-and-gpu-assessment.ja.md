@@ -57,3 +57,21 @@
 3. **GPU 着手の定量的トリガー基準**：
    - **第 1 優先**：Cerune 本体側での CPU ネイティブコード生成（LLVM/Cranelift 等）または決定的 `f64` カーネル呼び出しにより、Cerune と Rust/NumPy のギャップを 1〜2 桁以上縮める。
    - **GPU 着手条件（Go 基準）**：`T >= 512, d >= 512` 以上（Attention FLOP 比率 `> 50%`、CPU 1 forward `> 100 ms` または学習 1 epoch `> 10 min`）を Nerune の実研究ターゲットに含める段階で、[Cerune GPU Compute Target 設計](cerune-gpu-compute-target-design.ja.md)（決定的並列リダクション・暗黙の `f32` 降格禁止）に着手する。
+
+---
+
+## 5. 追記：Phase 8b 多層スケーリング実測と中間層編集の限界（CE11）
+2 層・4 層 Causal Transformer（[`observations_phase8b_perf.json`](../experiments/model_semantic_ir/observations_phase8b_perf.json)）での追加実測結果：
+
+| `(L, T, d_model)` | NumPy 中央値 (ms) | 総 FLOPs | NEIR 静的メモリ見積り (Bytes) |
+|---:|---:|---:|---:|
+| `(1, 16, 32)` | `0.381` | `294,912` | `118,784` |
+| `(2, 16, 32)` | `0.728` | `589,824` | `237,568` |
+| `(4, 16, 32)` | `1.546` | `1,179,648` | `475,136` |
+| `(2, 64, 64)` | `3.076` | `10,485,760` | `1,441,792` |
+| `(4, 64, 64)` | `6.272` | `20,971,520` | `2,883,584` |
+| `(4, 128, 128)` | `17.296` | `167,772,160` | `11,534,336` |
+
+- 層数 $L$ に対して時間・メモリとも厳密に線形スケールし、4 層 `T=128, d=128`（約 1.68 億 FLOPs, `11.53 MB`）でも CPU `f64` で **`17.30 ms`**。GPU 導入判定（No-Go・CPU 実行系最適化優先）は多層化後も変わらない。
+- 2 層誘導タスク（Associative Recall, 正解率 `100.0%`）の編集検証では、最終層（`L1`）の予約デッドレーン編集は不変領域 $I$ リーク `0.0` を維持した一方、中間層（`L0`）への位置 $t_0$ 局所編集は **過去 ($t < t_0$) には `0.0` で遮断されるが、未来 ($t > t_0$) へは `L1` の Causal Attention 経由で非ゼロ波及（`7.104`）** することを観測・Lean 4 証明した（**CE11**, [`MultiLayerCausal.lean`](../experiments/formal_verification/NeruneVerify/MultiLayerCausal.lean)）。
+

@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 46 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 49 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -624,6 +624,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.trained_residual_dead_lane_lm_head_isolation"),
             "mapped_nerune_code": "experiments/model_semantic_ir/run_phase8a.py::run_phase8a",
         },
+        {
+            "id": "T33",
+            "priority_area": 12,
+            "module": "NeruneVerify.MultiLayerCausal",
+            "declaration": "NeruneVerify.multilayer_causal_prefix_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ T, α, prefix-causal layers f1, f2",
+            "statement_summary": "Composition of prefix-causal Transformer layers preserves exact causal prefix invariance at arbitrary depth L",
+            "axioms": axioms.get("NeruneVerify.multilayer_causal_prefix_invariant"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase8b_multilayer_causal_lm.py::MultiLayerCausalTransformerLM",
+        },
+        {
+            "id": "T34",
+            "priority_area": 12,
+            "module": "NeruneVerify.MultiLayerCausal",
+            "declaration": "NeruneVerify.final_layer_dead_lane_isolated_from_earlier_layers",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ f_prev, g, g', W_lm, x with g'(f_prev x) = g(f_prev x)",
+            "statement_summary": "Final-layer dead-lane edit preserves output logits identically on I regardless of earlier layers",
+            "axioms": axioms.get("NeruneVerify.final_layer_dead_lane_isolated_from_earlier_layers"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/run_phase8b.py::run_phase8b",
+        },
     ]
 
     lean_counterexamples = [
@@ -689,6 +711,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample",
             "axioms": axioms.get("NeruneVerify.final_layernorm_cross_vocab_coupling_counterexample"),
             "summary": "Final LayerNorm before identity LM head leaks coordinate-0 edit into untouched vocab coordinate 1 (+1 -> -1)",
+        },
+        {
+            "id": "CE11",
+            "module": "NeruneVerify.MultiLayerCausal",
+            "declaration": "NeruneVerify.intermediate_layer_edit_propagates_to_future_via_attention",
+            "axioms": axioms.get("NeruneVerify.intermediate_layer_edit_propagates_to_future_via_attention"),
+            "summary": "Intermediate Layer-0 edit localized to pos 0 propagates via Layer-1 causal attention to untouched pos 1 (0 != 1)",
         },
         {
             "id": "CE3",
@@ -900,7 +929,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/46 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/49 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

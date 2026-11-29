@@ -573,6 +573,54 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         self.assertAlmostEqual(y_lm[0], 0.079666095604637291, places=12)
         self.assertAlmostEqual(y_lm[24], 0.23446323622833579, places=12)
 
+        # 11. Phase 8b: 2-Layer Causal Transformer LM tensor_graph 3-language parity
+        pm_s = (2026 % (pm_m - 1)) + 1
+        ml_nodes = [{"id": "x", "op": {"op": "input"}, "inputs": [], "shape": [4, 8]}]
+        cur_node = "x"
+        for li in range(2):
+            p = f"l{li}"
+            ml_nodes.extend([
+                {"id": f"{p}_wq", "op": {"op": "constant", "values": pm_fill(64, 0.22)}, "inputs": [], "shape": [8, 8]},
+                {"id": f"{p}_wk", "op": {"op": "constant", "values": pm_fill(64, 0.22)}, "inputs": [], "shape": [8, 8]},
+                {"id": f"{p}_wv", "op": {"op": "constant", "values": pm_fill(64, 0.22)}, "inputs": [], "shape": [8, 8]},
+                {"id": f"{p}_wo", "op": {"op": "constant", "values": pm_fill(64, 0.22)}, "inputs": [], "shape": [8, 8]},
+                {"id": f"{p}_w1", "op": {"op": "constant", "values": pm_fill(128, 0.22)}, "inputs": [], "shape": [8, 16]},
+                {"id": f"{p}_w2", "op": {"op": "constant", "values": pm_fill(128, 0.22)}, "inputs": [], "shape": [16, 8]},
+                {"id": f"{p}_ln1", "op": {"op": "layer_norm", "eps": 1.0e-5}, "inputs": [cur_node], "shape": [4, 8]},
+                {"id": f"{p}_q", "op": {"op": "mat_mul"}, "inputs": [f"{p}_ln1", f"{p}_wq"], "shape": [4, 8]},
+                {"id": f"{p}_k", "op": {"op": "mat_mul"}, "inputs": [f"{p}_ln1", f"{p}_wk"], "shape": [4, 8]},
+                {"id": f"{p}_v", "op": {"op": "mat_mul"}, "inputs": [f"{p}_ln1", f"{p}_wv"], "shape": [4, 8]},
+                {"id": f"{p}_ctx", "op": {"op": "causal_scaled_dot_product_attention"}, "inputs": [f"{p}_q", f"{p}_k", f"{p}_v"], "shape": [4, 8]},
+                {"id": f"{p}_attn", "op": {"op": "mat_mul"}, "inputs": [f"{p}_ctx", f"{p}_wo"], "shape": [4, 8]},
+                {"id": f"{p}_h1", "op": {"op": "add"}, "inputs": [cur_node, f"{p}_attn"], "shape": [4, 8]},
+                {"id": f"{p}_ln2", "op": {"op": "layer_norm", "eps": 1.0e-5}, "inputs": [f"{p}_h1"], "shape": [4, 8]},
+                {"id": f"{p}_ff1", "op": {"op": "mat_mul"}, "inputs": [f"{p}_ln2", f"{p}_w1"], "shape": [4, 16]},
+                {"id": f"{p}_act", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": [f"{p}_ff1"], "shape": [4, 16]},
+                {"id": f"{p}_ff2", "op": {"op": "mat_mul"}, "inputs": [f"{p}_act", f"{p}_w2"], "shape": [4, 8]},
+                {"id": f"{p}_h2", "op": {"op": "add"}, "inputs": [f"{p}_h1", f"{p}_ff2"], "shape": [4, 8]},
+            ])
+            cur_node = f"{p}_h2"
+        ml_nodes.append({"id": "w_lm", "op": {"op": "constant", "values": pm_fill(64, 0.22)}, "inputs": [], "shape": [8, 8]})
+        ml_nodes.append({"id": "logits", "op": {"op": "mat_mul"}, "inputs": [cur_node, "w_lm"], "shape": [4, 8]})
+        x_ml = pm_fill(32, 0.5)
+        ml_doc, ml_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {
+                "name": "multilayer_causal_lm",
+                "input_dim": 32,
+                "output_dim": 32,
+                "param_names": [f"x{i}" for i in range(32)],
+                "output_names": [f"y{i}" for i in range(32)],
+            },
+            "domain": {"kind": "l_inf_box", "dim": 32, "radius": 2.0, "outside_status": "unknown"},
+            "body": {"kind": "tensor_graph", "nodes": ml_nodes, "output_node": "logits", "memory_budget_bytes": 32768},
+        })
+        self.assertTrue(verify_neir_v2_dict(ml_doc, raw_text=ml_raw)["valid"])
+        y_ml = evaluate_neir_v2_vec(ml_doc, x_ml)
+        self.assertAlmostEqual(y_ml[0], 0.033083930802865605, places=12)
+        self.assertAlmostEqual(y_ml[24], 0.088262600146987044, places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,119 @@
+// Nerune Phase 8b 2-Layer Causal Transformer LM Example (4-route deterministic):
+//   1. Runs a 2-layer Pre-Norm Causal Transformer (L=2, seq_len=4, d_model=8, d_ff=16, vocab=8)
+//   2. Verifies exact 0.0 multi-layer causal prefix leakage when mutating final token t=3
+//   3. Verifies CE11: mutating L0 output at position t=1 alone leaves t=0 bit-exact 0.0
+//      while propagating through L1 Causal Attention to future positions t=2,3
+//   4. Emits reference logits for 3-language parity (Cerune 4-route == Rust NEIR == Python)
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/norm_and_attn.ceru" as na;
+import "../src/nn/transformer.ceru" as tf;
+import "../src/train/rng.ceru" as rng;
+
+fn fill_mat(state: rng::RngState, count: i64, scale: f64) -> rng::RngVecResult {
+    mut cur: rng::RngState = state;
+    mut out: [f64] = array_repeat::<f64>(0.0, count);
+    mut i: i64 = 0;
+    while i < count {
+        s: rng::RngSample = rng::rng_next_range(cur, -scale, scale);
+        out[i] = s.value;
+        cur = s.next;
+        i = i + 1;
+    }
+    return rng::RngVecResult { values: out, next: cur };
+}
+
+fn causal_block_forward(block: tf::TransformerBlock, x: [f64], seq_len: i64) -> [f64] {
+    d: i64 = block.d_model;
+    ff: i64 = block.d_ff;
+    ln1: [f64] = la::row_layer_norm_f64(x, seq_len, d, block.eps);
+    q: [f64] = la::matmul_f64(ln1, block.w_q, seq_len, d, d);
+    k: [f64] = la::matmul_f64(ln1, block.w_k, seq_len, d, d);
+    v: [f64] = la::matmul_f64(ln1, block.w_v, seq_len, d, d);
+    ctx: [f64] = na::causal_scaled_dot_product_attention(q, k, v, seq_len, d, d);
+    attn: [f64] = la::matmul_f64(ctx, block.w_o, seq_len, d, d);
+    h1: [f64] = la::vec_add_f64(x, attn);
+
+    ln2: [f64] = la::row_layer_norm_f64(h1, seq_len, d, block.eps);
+    ff1: [f64] = la::matmul_f64(ln2, block.w_1, seq_len, d, ff);
+    ff_act: [f64] = act::eval_vec(act::Activation::ReLU {}, ff1);
+    ff2: [f64] = la::matmul_f64(ff_act, block.w_2, seq_len, ff, d);
+    return la::vec_add_f64(h1, ff2);
+}
+
+fn main() -> void {
+    seq_len: i64 = 4;
+    d_model: i64 = 8;
+    d_ff: i64 = 16;
+    vocab: i64 = 8;
+
+    r0: rng::RngState = rng::rng_seed(2026);
+    b0: tf::TransformerInitResult = tf::init_transformer_block(r0, d_model, d_ff, 1.0e-5, 0.22);
+    b1: tf::TransformerInitResult = tf::init_transformer_block(b0.next, d_model, d_ff, 1.0e-5, 0.22);
+    lm_res: rng::RngVecResult = fill_mat(b1.next, d_model * vocab, 0.22);
+    x_res: rng::RngVecResult = fill_mat(lm_res.next, seq_len * d_model, 0.5);
+
+    h_l0: [f64] = causal_block_forward(b0.block, x_res.values, seq_len);
+    h_l1: [f64] = causal_block_forward(b1.block, h_l0, seq_len);
+    logits_a: [f64] = la::matmul_f64(h_l1, lm_res.values, seq_len, d_model, vocab);
+
+    // 1. Multi-layer causal prefix check: mutate t=3 only -> t=0,1,2 bit-exact 0.0
+    mut x_mut: [f64] = array_copy(x_res.values);
+    x_mut[24] = x_mut[24] + 2.5;
+    h_l0_m: [f64] = causal_block_forward(b0.block, x_mut, seq_len);
+    h_l1_m: [f64] = causal_block_forward(b1.block, h_l0_m, seq_len);
+    logits_m: [f64] = la::matmul_f64(h_l1_m, lm_res.values, seq_len, d_model, vocab);
+
+    mut max_prefix_leak: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < 3 * vocab {
+        df: f64 = la::abs_f64(logits_a[i] - logits_m[i]);
+        if df > max_prefix_leak {
+            max_prefix_leak = df;
+        }
+        i = i + 1;
+    }
+
+    // 2. CE11: Edit L0 output ONLY at position t=1 (indices 8..15)
+    //    -> t=0 stays bit-exact 0.0, while t=2,3 leak through L1 Causal Attention!
+    mut h_l0_ed: [f64] = array_copy(h_l0);
+    h_l0_ed[8] = h_l0_ed[8] + 3.0;
+    h_l1_ed: [f64] = causal_block_forward(b1.block, h_l0_ed, seq_len);
+    logits_ed: [f64] = la::matmul_f64(h_l1_ed, lm_res.values, seq_len, d_model, vocab);
+
+    mut ce11_past_leak: f64 = 0.0;
+    mut p: i64 = 0;
+    while p < vocab {
+        dp: f64 = la::abs_f64(logits_a[p] - logits_ed[p]);
+        if dp > ce11_past_leak {
+            ce11_past_leak = dp;
+        }
+        p = p + 1;
+    }
+    mut ce11_future_leak: f64 = 0.0;
+    mut q: i64 = 2 * vocab;
+    while q < 4 * vocab {
+        dq: f64 = la::abs_f64(logits_a[q] - logits_ed[q]);
+        if dq > ce11_future_leak {
+            ce11_future_leak = dq;
+        }
+        q = q + 1;
+    }
+
+    print("multilayer_lm_logits[0]:");
+    print(logits_a[0]);
+    print("multilayer_lm_logits[24]:");
+    print(logits_a[24]);
+    print("multilayer_prefix_leakage:");
+    print(max_prefix_leak);
+    print("ce11_past_leakage:");
+    print(ce11_past_leak);
+    print("ce11_future_leakage:");
+    print(ce11_future_leak);
+
+    all_ok: bool = max_prefix_leak == 0.0 && ce11_past_leak == 0.0 && ce11_future_leak > 1.0e-3;
+    print("ALL_NERUNE_MULTILAYER_LM_OK:");
+    print(all_ok);
+    return;
+}

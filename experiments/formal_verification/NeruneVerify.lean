@@ -9,6 +9,7 @@ import NeruneVerify.VAELatent
 import NeruneVerify.GANGame
 import NeruneVerify.DiffusionDDIM
 import NeruneVerify.CausalLMContract
+import NeruneVerify.MultiLayerCausal
 import NeruneVerify.Counterexamples
 
 /-!
