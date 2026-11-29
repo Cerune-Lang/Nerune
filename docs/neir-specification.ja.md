@@ -66,8 +66,13 @@
 - **`ExactPlanes` vs `Bundles` の厳密な区別**:
   - `active_representation = "exact_planes"` は個別平面の厳密和、`active_representation = "bundles"` は束圧縮表現であり、`bundle_approx_error_bound` に圧縮誤差上界を明示する。
   - `max_cos_spread > 1e-11` または `max_offset_spread > 1e-11` の束を `active_representation = "bundles"` として持ちながら `claimed_level = "analytic_exact"` を主張する `.neir` は **Verifier が自動的に拒否・水準引下げ** する。
-- **将来の拡張予定（現時点で未実装・明示的拒否）**:
-  - `ir_kind` は現時点で `"cpwl_1layer"` のみ実装・実行可能。将来の多層 DAG（`cpwl_deep_dag`）・滑らか活性化混合（`smooth_hybrid`）・Tensor 単位計算グラフ（`tensor_graph`・Attention/Normalization・多出力 `output_dim > 1`）は予約名にとどめ、v1 Parser/Verifier/Interpreter では**暗黙近似せず即座に拒否**する。
+- **NEIR v2（`nerune-neir-v2`, [neir.v2.schema.json](../schemas/neir.v2.schema.json), [neir_v2.rs](../experiments/bidirectional_compiler/src/neir_v2.rs)）で実装済み**:
+  - `cpwl_multi_output`: 多出力（`output_dim >= 1`）1 層 CPWL（分類器 MLP 等）。Theorem T8 安全マージン付き抽出・解析的 lowering・ベクトル出力独立 Interpreter に対応。
+  - `cpwl_deep_dag`: 任意深さ（$L \ge 2$）のトポロジカル DAG（`Input` / `Affine` / `ReLU` / 残差 `Add` / 結合 `Concat`）と IBP 予約 Dead 鎖記録。サイクル・前方参照や滑らか活性化混入を Verifier で拒否。
+  - `smooth_hybrid`: `Softplus(beta)` / `SiLU` / `GELU` / `Sigmoid` / `Tanh` を含む DAG 表現と明示的誤差上界 `approx_error_bound`・`sharpness_gamma`（`analytic_exact` の過大主張は Verifier が自動拒否）。
+  - `nerune-neir` CLI の `inspect` / `verify` / `eval` は v1/v2 を自動判別し、`upgrade-v2` で v1 から v2 へ無損失アップグレード可能。Python 側 [neir_io.py](../experiments/model_semantic_ir/neir_io.py) にも独立 Verifier・ベクトル出力 Interpreter を実装済み。
+- **次段の拡張予定（`tensor_graph` — VAE / GAN / Diffusion / Transformer 向け・未実装・明示的拒否）**:
+  - 多次元 Tensor 形状・`LayerNorm` / `RMSNorm`・`MatMul` / `ScaledDotProductAttention`・`Conv`・確率ノード（VAE 再パラメータ化・Diffusion ノイズスケジュール）は `tensor_graph` として予約し、実装されるまで暗黙近似せず即座に拒否する。
 
 ---
 

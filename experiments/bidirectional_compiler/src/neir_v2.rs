@@ -1,0 +1,1708 @@
+//! Nerune IR v2 (`nerune-neir-v2`, `.neir`):
+//! Extends NEIR v1 (`cpwl_1layer`, scalar) to:
+//!   1. `cpwl_multi_output`: multi-output (`output_dim >= 1`) 1-layer CPWL (e.g., classification MLPs)
+//!   2. `cpwl_deep_dag`: arbitrary-depth (`L >= 2`) ReLU DAG with residual `Add` / `Concat` & IBP dead chains
+//!   3. `smooth_hybrid`: smooth activations (`Softplus`, `SiLU`, `GELU`, `Sigmoid`, `Tanh`) with explicit error bounds
+//!
+//! Designed as the clean structural bridge toward `tensor_graph` (VAE / GAN / Diffusion / Transformer)
+//! while preserving 100% backward compatibility with `nerune-neir-v1`.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::deep_model::{DeepDenseLayer, DeepReLUMLP, certify_deep_dead_chain};
+use crate::diagnostics::{CompilerDiagnostic, FailureCategory};
+use crate::neir::{
+    CERUNE_PINNED_REV, ModelArtifactV1, ModelLayerV1, ModelProvenanceV1, NERUNE_COMPILER_VERSION,
+    NeirDocument, NeirGuarantees, NeirProvenance, NeirReservedLanes, ReservedMetadataV1,
+    TransformStep, canonicalize_f64, canonicalize_vec_f64, recommended_f64_dead_margin,
+    sha256_prefixed, to_canonical_json_string,
+};
+use crate::semantic_ir::{DomainSpec, l2_norm};
+use crate::smooth_model::{SmoothActivation, SmoothMLP};
+
+pub const NEIR_SCHEMA_V2: &str = "nerune-neir-v2";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeirV2FunctionSig {
+    pub name: String,
+    pub input_dim: usize,
+    pub output_dim: usize,
+    pub param_names: Vec<String>,
+    pub output_names: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeirV2Semantics {
+    pub precision: String,
+    pub real_vs_float: String,
+    pub accumulation_order: String,
+    pub approx_error_bound: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MultiOutputPlane {
+    pub plane_id: String,
+    pub normal: Vec<f64>,
+    pub offset: f64,
+    pub output_slopes: Vec<f64>,
+    pub raw_unit_index: Option<usize>,
+    pub raw_weight_norm: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DagActivation {
+    Identity,
+    ReLU,
+    Softplus { beta: f64 },
+    SiLU,
+    GELU,
+    Sigmoid,
+    Tanh,
+}
+
+impl DagActivation {
+    pub fn is_smooth(self) -> bool {
+        !matches!(self, Self::Identity | Self::ReLU)
+    }
+
+    pub fn eval(self, z: f64) -> f64 {
+        match self {
+            Self::Identity => z,
+            Self::ReLU => {
+                if z > 0.0 {
+                    z
+                } else {
+                    0.0
+                }
+            }
+            Self::Softplus { beta } => SmoothActivation::Softplus { beta }.eval(z),
+            Self::SiLU => SmoothActivation::SiLU.eval(z),
+            Self::GELU => SmoothActivation::GELU.eval(z),
+            Self::Sigmoid => {
+                if z >= 0.0 {
+                    1.0 / (1.0 + (-z).exp())
+                } else {
+                    let e = z.exp();
+                    e / (1.0 + e)
+                }
+            }
+            Self::Tanh => z.tanh(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum DagOp {
+    Input,
+    Affine {
+        in_dim: usize,
+        out_dim: usize,
+        /// Row-major `[out_dim * in_dim]`
+        weight: Vec<f64>,
+        bias: Vec<f64>,
+    },
+    Activation {
+        activation: DagActivation,
+    },
+    /// Elementwise residual sum of two equal-dimension inputs (ResNet / Diffusion / Transformer skip).
+    Add,
+    /// Vector concatenation of 1+ inputs (UNet skip / VAE / multi-head concat).
+    Concat,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DagNode {
+    pub id: String,
+    pub op: DagOp,
+    pub inputs: Vec<String>,
+    pub out_dim: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum NeirV2Body {
+    CpwlMultiOutput {
+        /// `[output_dim][input_dim]`
+        global_a: Vec<Vec<f64>>,
+        /// `[output_dim]`
+        global_b: Vec<f64>,
+        planes: Vec<MultiOutputPlane>,
+        reserved_lanes: NeirReservedLanes,
+        negligible_error_upper_bound: f64,
+    },
+    CpwlDeepDag {
+        nodes: Vec<DagNode>,
+        output_node: String,
+        deep_dead_chains: Vec<Vec<usize>>,
+        quasi_dead_units: Vec<usize>,
+        sharpness_gamma: Option<f64>,
+    },
+    SmoothHybrid {
+        nodes: Vec<DagNode>,
+        output_node: String,
+        deep_dead_chains: Vec<Vec<usize>>,
+        quasi_dead_units: Vec<usize>,
+        sharpness_gamma: Option<f64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeirV2Document {
+    pub schema: String,
+    pub ir_kind: String,
+    pub function: NeirV2FunctionSig,
+    pub domain: DomainSpec,
+    pub semantics: NeirV2Semantics,
+    pub body: NeirV2Body,
+    pub guarantees: NeirGuarantees,
+    pub provenance: NeirProvenance,
+    pub diagnostics: Vec<CompilerDiagnostic>,
+    pub content_digest_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NeirV2VerifierReport {
+    pub valid: bool,
+    pub content_digest_verified: bool,
+    pub ir_kind: String,
+    pub input_dim: usize,
+    pub output_dim: usize,
+    pub claimed_guarantee_level: String,
+    pub effective_guarantee_level: String,
+    pub downgraded_reason: Option<String>,
+    pub warnings: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+fn check_canonical_f64(v: f64, label: &str, errors: &mut Vec<String>) {
+    if !v.is_finite() {
+        errors.push(format!("Non-finite value at `{label}`"));
+    } else if v == 0.0 && v.is_sign_negative() {
+        errors.push(format!("Non-canonical -0.0 at `{label}`"));
+    }
+}
+
+fn canonicalize_dag_nodes(nodes: &mut [DagNode]) -> Result<(), CompilerDiagnostic> {
+    for (i, node) in nodes.iter_mut().enumerate() {
+        match &mut node.op {
+            DagOp::Affine { weight, bias, .. } => {
+                *weight = canonicalize_vec_f64(weight, &format!("nodes[{i}].weight"))?;
+                *bias = canonicalize_vec_f64(bias, &format!("nodes[{i}].bias"))?;
+            }
+            DagOp::Activation {
+                activation: DagActivation::Softplus { beta },
+            } => {
+                *beta = canonicalize_f64(*beta, &format!("nodes[{i}].activation.beta"))?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+impl NeirV2Document {
+    pub fn compute_digest(&self) -> Result<String, CompilerDiagnostic> {
+        let mut copy = self.clone();
+        copy.content_digest_sha256.clear();
+        let canonical = to_canonical_json_string(&copy)?;
+        Ok(sha256_prefixed(canonical.as_bytes()))
+    }
+
+    pub fn finalize(mut self) -> Result<Self, CompilerDiagnostic> {
+        self.domain.radius = canonicalize_f64(self.domain.radius, "domain.radius")?;
+        if let Some(b) = self.semantics.approx_error_bound {
+            self.semantics.approx_error_bound =
+                Some(canonicalize_f64(b, "semantics.approx_error_bound")?);
+        }
+        match &mut self.body {
+            NeirV2Body::CpwlMultiOutput {
+                global_a,
+                global_b,
+                planes,
+                reserved_lanes,
+                negligible_error_upper_bound,
+            } => {
+                for (o, row) in global_a.iter_mut().enumerate() {
+                    *row = canonicalize_vec_f64(row, &format!("body.global_a[{o}]"))?;
+                }
+                *global_b = canonicalize_vec_f64(global_b, "body.global_b")?;
+                for (i, p) in planes.iter_mut().enumerate() {
+                    p.normal = canonicalize_vec_f64(&p.normal, &format!("body.planes[{i}].normal"))?;
+                    p.offset = canonicalize_f64(p.offset, &format!("body.planes[{i}].offset"))?;
+                    p.output_slopes = canonicalize_vec_f64(
+                        &p.output_slopes,
+                        &format!("body.planes[{i}].output_slopes"),
+                    )?;
+                    if let Some(rn) = p.raw_weight_norm {
+                        p.raw_weight_norm = Some(canonicalize_f64(
+                            rn,
+                            &format!("body.planes[{i}].raw_weight_norm"),
+                        )?);
+                    }
+                }
+                reserved_lanes.safety_margin_delta = canonicalize_f64(
+                    reserved_lanes.safety_margin_delta,
+                    "body.reserved_lanes.safety_margin_delta",
+                )?;
+                *negligible_error_upper_bound = canonicalize_f64(
+                    *negligible_error_upper_bound,
+                    "body.negligible_error_upper_bound",
+                )?;
+            }
+            NeirV2Body::CpwlDeepDag {
+                nodes,
+                sharpness_gamma,
+                ..
+            }
+            | NeirV2Body::SmoothHybrid {
+                nodes,
+                sharpness_gamma,
+                ..
+            } => {
+                canonicalize_dag_nodes(nodes)?;
+                if let Some(g) = *sharpness_gamma {
+                    *sharpness_gamma = Some(canonicalize_f64(g, "body.sharpness_gamma")?);
+                }
+            }
+        }
+        self.content_digest_sha256 = self.compute_digest()?;
+        Ok(self)
+    }
+
+    pub fn to_neir_text(&self) -> Result<String, CompilerDiagnostic> {
+        let rep = self.verify();
+        if !rep.valid {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "neir_v2_printer",
+                format!(
+                    "Refusing to print invalid NEIR v2 document: {}",
+                    rep.errors.join("; ")
+                ),
+                None,
+                None,
+            ));
+        }
+        to_canonical_json_string(self)
+    }
+
+    pub fn from_neir_text(text: &str) -> Result<(Self, NeirV2VerifierReport), CompilerDiagnostic> {
+        let doc: NeirV2Document = serde_json::from_str(text).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "neir_v2_parser",
+                format!("Invalid NEIR v2 JSON syntax or schema violation: {e}"),
+                None,
+                None,
+            )
+        })?;
+        let rep = doc.verify();
+        if !rep.valid {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "neir_v2_verifier",
+                format!("NEIR v2 verification failed: {}", rep.errors.join("; ")),
+                None,
+                None,
+            ));
+        }
+        Ok((doc, rep))
+    }
+
+    pub fn verify(&self) -> NeirV2VerifierReport {
+        let mut errors: Vec<String> = Vec::new();
+        let mut warnings: Vec<String> = Vec::new();
+
+        if self.schema != NEIR_SCHEMA_V2 {
+            errors.push(format!(
+                "Unsupported NEIR v2 schema `{}` (expected `{NEIR_SCHEMA_V2}`)",
+                self.schema
+            ));
+        }
+        let body_kind = match &self.body {
+            NeirV2Body::CpwlMultiOutput { .. } => "cpwl_multi_output",
+            NeirV2Body::CpwlDeepDag { .. } => "cpwl_deep_dag",
+            NeirV2Body::SmoothHybrid { .. } => "smooth_hybrid",
+        };
+        if self.ir_kind != body_kind {
+            errors.push(format!(
+                "ir_kind `{}` does not match body.kind `{body_kind}`",
+                self.ir_kind
+            ));
+        }
+
+        if self.function.name.trim().is_empty() {
+            errors.push("function.name must be non-empty".to_string());
+        }
+        if self.function.input_dim == 0 {
+            errors.push("function.input_dim must be >= 1".to_string());
+        }
+        if self.function.output_dim == 0 {
+            errors.push("function.output_dim must be >= 1".to_string());
+        }
+        if self.function.param_names.len() != self.function.input_dim {
+            errors.push("param_names length != input_dim".to_string());
+        } else {
+            let mut seen = HashSet::new();
+            for p in &self.function.param_names {
+                if p.trim().is_empty() || !seen.insert(p.as_str()) {
+                    errors.push(format!("Invalid or duplicate param_name `{p}`"));
+                }
+            }
+        }
+        if self.function.output_names.len() != self.function.output_dim {
+            errors.push("output_names length != output_dim".to_string());
+        } else {
+            let mut seen = HashSet::new();
+            for o in &self.function.output_names {
+                if o.trim().is_empty() || !seen.insert(o.as_str()) {
+                    errors.push(format!("Invalid or duplicate output_name `{o}`"));
+                }
+            }
+        }
+
+        if self.domain.kind != "l_inf_box" {
+            errors.push(format!("Unsupported domain.kind `{}`", self.domain.kind));
+        }
+        if self.domain.dim != self.function.input_dim {
+            errors.push("domain.dim != function.input_dim".to_string());
+        }
+        check_canonical_f64(self.domain.radius, "domain.radius", &mut errors);
+        if self.domain.radius <= 0.0 {
+            errors.push("domain.radius must be > 0".to_string());
+        }
+        if self.domain.outside_status != "unknown" {
+            errors.push(format!(
+                "domain.outside_status must be `unknown` (got `{}`)",
+                self.domain.outside_status
+            ));
+        }
+
+        if self.semantics.precision != "ieee754_binary64" {
+            errors.push(format!(
+                "Unsupported semantics.precision `{}`",
+                self.semantics.precision
+            ));
+        }
+        if self.semantics.real_vs_float != "real_algebraic_spec_with_f64_interpreter" {
+            errors.push(format!(
+                "Unsupported semantics.real_vs_float `{}`",
+                self.semantics.real_vs_float
+            ));
+        }
+        if self.semantics.accumulation_order != "bias_first_left_fold" {
+            errors.push(format!(
+                "Unsupported semantics.accumulation_order `{}`",
+                self.semantics.accumulation_order
+            ));
+        }
+        if let Some(b) = self.semantics.approx_error_bound {
+            check_canonical_f64(b, "semantics.approx_error_bound", &mut errors);
+            if b < 0.0 {
+                errors.push("semantics.approx_error_bound must be >= 0".to_string());
+            }
+        }
+
+        let mut has_smooth_op = false;
+        let mut negligible_bound = 0.0_f64;
+
+        match &self.body {
+            NeirV2Body::CpwlMultiOutput {
+                global_a,
+                global_b,
+                planes,
+                reserved_lanes,
+                negligible_error_upper_bound,
+            } => {
+                negligible_bound = *negligible_error_upper_bound;
+                check_canonical_f64(
+                    *negligible_error_upper_bound,
+                    "body.negligible_error_upper_bound",
+                    &mut errors,
+                );
+                if *negligible_error_upper_bound < 0.0 {
+                    errors.push("body.negligible_error_upper_bound must be >= 0".to_string());
+                }
+                if global_a.len() != self.function.output_dim {
+                    errors.push("body.global_a row count != output_dim".to_string());
+                } else {
+                    for (o, row) in global_a.iter().enumerate() {
+                        if row.len() != self.function.input_dim {
+                            errors.push(format!("body.global_a[{o}] len != input_dim"));
+                        }
+                        for (j, &v) in row.iter().enumerate() {
+                            check_canonical_f64(v, &format!("body.global_a[{o}][{j}]"), &mut errors);
+                        }
+                    }
+                }
+                if global_b.len() != self.function.output_dim {
+                    errors.push("body.global_b len != output_dim".to_string());
+                } else {
+                    for (o, &v) in global_b.iter().enumerate() {
+                        check_canonical_f64(v, &format!("body.global_b[{o}]"), &mut errors);
+                    }
+                }
+                let mut seen_pids = HashSet::new();
+                for (i, p) in planes.iter().enumerate() {
+                    if p.plane_id.trim().is_empty() || !seen_pids.insert(p.plane_id.as_str()) {
+                        errors.push(format!("Invalid or duplicate plane_id `{}`", p.plane_id));
+                    }
+                    if p.normal.len() != self.function.input_dim {
+                        errors.push(format!("planes[{i}].normal len != input_dim"));
+                    } else {
+                        for (j, &v) in p.normal.iter().enumerate() {
+                            check_canonical_f64(
+                                v,
+                                &format!("planes[{i}].normal[{j}]"),
+                                &mut errors,
+                            );
+                        }
+                        let nrm = l2_norm(&p.normal);
+                        if !nrm.is_finite() || (nrm - 1.0).abs() > 1.0e-7 {
+                            errors.push(format!(
+                                "planes[{i}] normal not unit length (||n||_2 = {nrm})"
+                            ));
+                        }
+                    }
+                    check_canonical_f64(p.offset, &format!("planes[{i}].offset"), &mut errors);
+                    if p.output_slopes.len() != self.function.output_dim {
+                        errors.push(format!("planes[{i}].output_slopes len != output_dim"));
+                    } else {
+                        for (o, &v) in p.output_slopes.iter().enumerate() {
+                            check_canonical_f64(
+                                v,
+                                &format!("planes[{i}].output_slopes[{o}]"),
+                                &mut errors,
+                            );
+                        }
+                    }
+                    if let Some(rn) = p.raw_weight_norm {
+                        check_canonical_f64(rn, &format!("planes[{i}].raw_weight_norm"), &mut errors);
+                        if rn <= 0.0 {
+                            errors.push(format!("planes[{i}].raw_weight_norm must be > 0"));
+                        }
+                    }
+                }
+                check_canonical_f64(
+                    reserved_lanes.safety_margin_delta,
+                    "reserved_lanes.safety_margin_delta",
+                    &mut errors,
+                );
+                if reserved_lanes.safety_margin_delta < 0.0 {
+                    errors.push("reserved_lanes.safety_margin_delta must be >= 0".to_string());
+                }
+                if !matches!(
+                    reserved_lanes.certification_method.as_str(),
+                    "none" | "exact_l1_zero_margin" | "l1_with_f64_margin" | "ibp_f64_margin"
+                ) {
+                    errors.push(format!(
+                        "Unsupported reserved_lanes.certification_method `{}`",
+                        reserved_lanes.certification_method
+                    ));
+                }
+            }
+            NeirV2Body::CpwlDeepDag {
+                nodes,
+                output_node,
+                sharpness_gamma,
+                ..
+            }
+            | NeirV2Body::SmoothHybrid {
+                nodes,
+                output_node,
+                sharpness_gamma,
+                ..
+            } => {
+                let allow_smooth = matches!(self.body, NeirV2Body::SmoothHybrid { .. });
+                if let Some(g) = sharpness_gamma {
+                    check_canonical_f64(*g, "body.sharpness_gamma", &mut errors);
+                    if *g <= 0.0 {
+                        errors.push("body.sharpness_gamma must be > 0".to_string());
+                    }
+                }
+                if nodes.is_empty() {
+                    errors.push("DAG body.nodes must be non-empty".to_string());
+                }
+                // Strict topological order: every node's inputs MUST reference an earlier node ID (guarantees acyclicity!)
+                let mut dims: HashMap<&str, usize> = HashMap::new();
+                let mut input_node_count = 0usize;
+                for (idx, node) in nodes.iter().enumerate() {
+                    if node.id.trim().is_empty() {
+                        errors.push(format!("nodes[{idx}] has empty id"));
+                        continue;
+                    }
+                    if dims.contains_key(node.id.as_str()) {
+                        errors.push(format!("Duplicate DAG node id `{}`", node.id));
+                        continue;
+                    }
+                    if node.out_dim == 0 {
+                        errors.push(format!("DAG node `{}` out_dim must be >= 1", node.id));
+                    }
+                    let mut in_dims: Vec<usize> = Vec::with_capacity(node.inputs.len());
+                    for inp in &node.inputs {
+                        if let Some(&d) = dims.get(inp.as_str()) {
+                            in_dims.push(d);
+                        } else {
+                            errors.push(format!(
+                                "DAG node `{}` references unknown or non-topological (cyclic/forward) input `{inp}`",
+                                node.id
+                            ));
+                        }
+                    }
+                    match &node.op {
+                        DagOp::Input => {
+                            input_node_count += 1;
+                            if !node.inputs.is_empty() {
+                                errors.push(format!("Input node `{}` must have 0 inputs", node.id));
+                            }
+                            if node.out_dim != self.function.input_dim {
+                                errors.push(format!(
+                                    "Input node `{}` out_dim {} != function.input_dim {}",
+                                    node.id, node.out_dim, self.function.input_dim
+                                ));
+                            }
+                        }
+                        DagOp::Affine {
+                            in_dim,
+                            out_dim,
+                            weight,
+                            bias,
+                        } => {
+                            if node.inputs.len() != 1 {
+                                errors.push(format!("Affine node `{}` requires 1 input", node.id));
+                            } else if let Some(&d0) = in_dims.first() {
+                                if d0 != *in_dim {
+                                    errors.push(format!(
+                                        "Affine node `{}` in_dim {in_dim} != upstream out_dim {d0}",
+                                        node.id
+                                    ));
+                                }
+                            }
+                            if *out_dim != node.out_dim {
+                                errors.push(format!(
+                                    "Affine node `{}` op.out_dim {out_dim} != node.out_dim {}",
+                                    node.id, node.out_dim
+                                ));
+                            }
+                            if weight.len() != out_dim.saturating_mul(*in_dim) {
+                                errors.push(format!(
+                                    "Affine node `{}` weight len {} != {out_dim}*{in_dim}",
+                                    node.id,
+                                    weight.len()
+                                ));
+                            }
+                            if bias.len() != *out_dim {
+                                errors.push(format!(
+                                    "Affine node `{}` bias len {} != {out_dim}",
+                                    node.id,
+                                    bias.len()
+                                ));
+                            }
+                            for (j, &v) in weight.iter().enumerate() {
+                                check_canonical_f64(
+                                    v,
+                                    &format!("nodes[{idx}].weight[{j}]"),
+                                    &mut errors,
+                                );
+                            }
+                            for (j, &v) in bias.iter().enumerate() {
+                                check_canonical_f64(
+                                    v,
+                                    &format!("nodes[{idx}].bias[{j}]"),
+                                    &mut errors,
+                                );
+                            }
+                        }
+                        DagOp::Activation { activation } => {
+                            if activation.is_smooth() {
+                                has_smooth_op = true;
+                                if !allow_smooth {
+                                    errors.push(format!(
+                                        "cpwl_deep_dag node `{}` cannot use smooth activation `{activation:?}`; use `smooth_hybrid`",
+                                        node.id
+                                    ));
+                                }
+                            }
+                            if let DagActivation::Softplus { beta } = activation {
+                                check_canonical_f64(
+                                    *beta,
+                                    &format!("nodes[{idx}].activation.beta"),
+                                    &mut errors,
+                                );
+                                if *beta <= 0.0 {
+                                    errors.push(format!(
+                                        "Softplus beta must be > 0 in node `{}`",
+                                        node.id
+                                    ));
+                                }
+                            }
+                            if node.inputs.len() != 1 {
+                                errors.push(format!(
+                                    "Activation node `{}` requires 1 input",
+                                    node.id
+                                ));
+                            } else if let Some(&d0) = in_dims.first() {
+                                if d0 != node.out_dim {
+                                    errors.push(format!(
+                                        "Activation node `{}` out_dim {} != input dim {d0}",
+                                        node.id, node.out_dim
+                                    ));
+                                }
+                            }
+                        }
+                        DagOp::Add => {
+                            if node.inputs.len() != 2 {
+                                errors.push(format!("Add node `{}` requires 2 inputs", node.id));
+                            } else if in_dims.len() == 2 {
+                                if in_dims[0] != in_dims[1] || in_dims[0] != node.out_dim {
+                                    errors.push(format!(
+                                        "Add node `{}` dimension mismatch: inputs {:?}, out_dim {}",
+                                        node.id, in_dims, node.out_dim
+                                    ));
+                                }
+                            }
+                        }
+                        DagOp::Concat => {
+                            if node.inputs.is_empty() {
+                                errors.push(format!(
+                                    "Concat node `{}` requires at least 1 input",
+                                    node.id
+                                ));
+                            } else if in_dims.len() == node.inputs.len() {
+                                let sum_d: usize = in_dims.iter().sum();
+                                if sum_d != node.out_dim {
+                                    errors.push(format!(
+                                        "Concat node `{}` out_dim {} != sum(in_dims) {sum_d}",
+                                        node.id, node.out_dim
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    dims.insert(node.id.as_str(), node.out_dim);
+                }
+                if input_node_count != 1 {
+                    errors.push(format!(
+                        "DAG must have exactly 1 Input node (found {input_node_count})"
+                    ));
+                }
+                match dims.get(output_node.as_str()) {
+                    None => errors.push(format!("output_node `{output_node}` not found in nodes")),
+                    Some(&od) if od != self.function.output_dim => errors.push(format!(
+                        "output_node `{output_node}` out_dim {od} != function.output_dim {}",
+                        self.function.output_dim
+                    )),
+                    _ => {}
+                }
+            }
+        }
+
+        if !matches!(
+            self.guarantees.claimed_level.as_str(),
+            "analytic_exact"
+                | "machine_precision"
+                | "within_tolerance"
+                | "empirical_only"
+                | "unverified"
+        ) {
+            errors.push(format!(
+                "Unsupported guarantees.claimed_level `{}`",
+                self.guarantees.claimed_level
+            ));
+        }
+        if !matches!(
+            self.guarantees.domain_scope.as_str(),
+            "all_real_space" | "id_box_only"
+        ) {
+            errors.push(format!(
+                "Unsupported guarantees.domain_scope `{}`",
+                self.guarantees.domain_scope
+            ));
+        }
+        if self.guarantees.outside_domain_guarantee != "none_unknown" {
+            errors.push("guarantees.outside_domain_guarantee must be `none_unknown`".to_string());
+        }
+        if self.guarantees.formal_proof_status != "lean_algebraic_core_only"
+            && self.guarantees.formal_proof_status != "unproven"
+        {
+            errors.push(format!(
+                "Unsupported formal_proof_status `{}`",
+                self.guarantees.formal_proof_status
+            ));
+        }
+        if !matches!(
+            self.provenance.origin_kind.as_str(),
+            "cerune_hir"
+                | "relu_mlp_weights"
+                | "deep_relu_mlp_weights"
+                | "smooth_mlp_weights"
+                | "multi_output_mlp_weights"
+                | "upgraded_neir_v1"
+                | "edited_neir"
+        ) {
+            errors.push(format!(
+                "Unsupported provenance.origin_kind `{}`",
+                self.provenance.origin_kind
+            ));
+        }
+
+        // Anti-trust guarantee re-verification
+        let mut effective = self.guarantees.claimed_level.clone();
+        let mut downgraded_reason: Option<String> = None;
+        if self.guarantees.claimed_level == "analytic_exact" {
+            if negligible_bound > 0.0 || self.semantics.approx_error_bound.unwrap_or(0.0) > 0.0 {
+                errors.push(
+                    "Claimed `analytic_exact` contradicts non-zero error upper bound".to_string(),
+                );
+                effective = "within_tolerance".to_string();
+                downgraded_reason = Some("non-zero approximation error upper bound".to_string());
+            } else if has_smooth_op || self.ir_kind == "smooth_hybrid" {
+                errors.push(
+                    "Claimed `analytic_exact` is invalid for `smooth_hybrid` (transcendental f64 activations); use `machine_precision` or `within_tolerance`"
+                        .to_string(),
+                );
+                effective = "within_tolerance".to_string();
+                downgraded_reason = Some("smooth transcendental activation".to_string());
+            }
+        }
+
+        let content_digest_verified = match self.compute_digest() {
+            Ok(expected) => {
+                if self.content_digest_sha256 != expected {
+                    errors.push(format!(
+                        "content_digest_sha256 mismatch: file `{}`, recomputed `{expected}`",
+                        self.content_digest_sha256
+                    ));
+                    false
+                } else {
+                    true
+                }
+            }
+            Err(d) => {
+                errors.push(format!("Digest computation failed: {}", d.message));
+                false
+            }
+        };
+
+        if let NeirV2Body::CpwlMultiOutput { reserved_lanes, .. } = &self.body {
+            if !reserved_lanes.math_dead_indices.is_empty()
+                && reserved_lanes.certification_method == "exact_l1_zero_margin"
+                && reserved_lanes.safety_margin_delta == 0.0
+            {
+                warnings.push(
+                    "AUDIT-1 notice: dead lanes certified with zero f64 margin (delta=0)".to_string(),
+                );
+            }
+        }
+
+        NeirV2VerifierReport {
+            valid: errors.is_empty(),
+            content_digest_verified,
+            ir_kind: self.ir_kind.clone(),
+            input_dim: self.function.input_dim,
+            output_dim: self.function.output_dim,
+            claimed_guarantee_level: self.guarantees.claimed_level.clone(),
+            effective_guarantee_level: effective,
+            downgraded_reason,
+            warnings,
+            errors,
+        }
+    }
+
+    /// Standalone deterministic vector-output Interpreter (`bias_first_left_fold`).
+    pub fn evaluate_vec(&self, x: &[f64]) -> Result<Vec<f64>, CompilerDiagnostic> {
+        if x.len() != self.function.input_dim {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "neir_v2_interpreter",
+                format!(
+                    "Input length {} != function.input_dim {}",
+                    x.len(),
+                    self.function.input_dim
+                ),
+                None,
+                None,
+            ));
+        }
+        for (j, &v) in x.iter().enumerate() {
+            if !v.is_finite() {
+                return Err(CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "neir_v2_interpreter",
+                    format!("Non-finite input x[{j}] = {v}"),
+                    None,
+                    None,
+                ));
+            }
+        }
+
+        match &self.body {
+            NeirV2Body::CpwlMultiOutput {
+                global_a,
+                global_b,
+                planes,
+                ..
+            } => {
+                let d_out = self.function.output_dim;
+                let mut out = vec![0.0_f64; d_out];
+                for o in 0..d_out {
+                    let mut acc = global_b[o];
+                    for j in 0..self.function.input_dim {
+                        acc += global_a[o][j] * x[j];
+                    }
+                    out[o] = acc;
+                }
+                for p in planes {
+                    let mut z = p.offset;
+                    for j in 0..self.function.input_dim {
+                        z += p.normal[j] * x[j];
+                    }
+                    if z > 0.0 {
+                        for o in 0..d_out {
+                            out[o] += p.output_slopes[o] * z;
+                        }
+                    }
+                }
+                for v in &mut out {
+                    if *v == 0.0 {
+                        *v = 0.0;
+                    }
+                }
+                Ok(out)
+            }
+            NeirV2Body::CpwlDeepDag {
+                nodes, output_node, ..
+            }
+            | NeirV2Body::SmoothHybrid {
+                nodes, output_node, ..
+            } => {
+                let mut vals: HashMap<&str, Vec<f64>> = HashMap::with_capacity(nodes.len());
+                for node in nodes {
+                    let v = match &node.op {
+                        DagOp::Input => x.to_vec(),
+                        DagOp::Affine {
+                            in_dim,
+                            out_dim,
+                            weight,
+                            bias,
+                        } => {
+                            let inp = vals.get(node.inputs[0].as_str()).ok_or_else(|| {
+                                CompilerDiagnostic::new(
+                                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                                    "neir_v2_interpreter",
+                                    format!("Missing input for node `{}`", node.id),
+                                    None,
+                                    None,
+                                )
+                            })?;
+                            let mut next = vec![0.0_f64; *out_dim];
+                            for r in 0..*out_dim {
+                                let base = r * *in_dim;
+                                let mut acc = bias[r];
+                                for c in 0..*in_dim {
+                                    acc += weight[base + c] * inp[c];
+                                }
+                                next[r] = if acc == 0.0 { 0.0 } else { acc };
+                            }
+                            next
+                        }
+                        DagOp::Activation { activation } => {
+                            let inp = vals.get(node.inputs[0].as_str()).ok_or_else(|| {
+                                CompilerDiagnostic::new(
+                                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                                    "neir_v2_interpreter",
+                                    format!("Missing input for node `{}`", node.id),
+                                    None,
+                                    None,
+                                )
+                            })?;
+                            inp.iter()
+                                .map(|&z| {
+                                    let y = activation.eval(z);
+                                    if y == 0.0 { 0.0 } else { y }
+                                })
+                                .collect()
+                        }
+                        DagOp::Add => {
+                            let a = vals.get(node.inputs[0].as_str()).unwrap();
+                            let b = vals.get(node.inputs[1].as_str()).unwrap();
+                            a.iter()
+                                .zip(b.iter())
+                                .map(|(&va, &vb)| {
+                                    let s = va + vb;
+                                    if s == 0.0 { 0.0 } else { s }
+                                })
+                                .collect()
+                        }
+                        DagOp::Concat => {
+                            let mut out = Vec::with_capacity(node.out_dim);
+                            for inp_id in &node.inputs {
+                                out.extend_from_slice(vals.get(inp_id.as_str()).unwrap());
+                            }
+                            out
+                        }
+                    };
+                    vals.insert(node.id.as_str(), v);
+                }
+                vals.remove(output_node.as_str()).ok_or_else(|| {
+                    CompilerDiagnostic::new(
+                        FailureCategory::UnverifiableOrGuaranteeFailure,
+                        "neir_v2_interpreter",
+                        format!("output_node `{output_node}` missing after evaluation"),
+                        None,
+                        None,
+                    )
+                })
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Bidirectional Bridges (v1 -> v2, DeepReLUMLP, SmoothMLP, Multi-Output)
+    // -----------------------------------------------------------------------
+
+    /// Lossless upgrade from `nerune-neir-v1` (`cpwl_1layer`) to `nerune-neir-v2` (`cpwl_multi_output`, `output_dim = 1`).
+    pub fn from_v1(v1: &NeirDocument) -> Result<Self, CompilerDiagnostic> {
+        let planes: Vec<MultiOutputPlane> = v1
+            .body
+            .planes
+            .iter()
+            .map(|p| MultiOutputPlane {
+                plane_id: p.plane_id.clone(),
+                normal: p.normal.clone(),
+                offset: p.offset,
+                output_slopes: vec![p.output_slope],
+                raw_unit_index: p.raw_unit_index,
+                raw_weight_norm: p.raw_weight_norm,
+            })
+            .collect();
+        let mut history = v1.provenance.history.clone();
+        history.push(TransformStep {
+            step: history.len(),
+            pass: "upgrade_neir_v1_to_v2".to_string(),
+            input_digests: vec![v1.content_digest_sha256.clone()],
+            notes: "Lossless scalar cpwl_1layer -> cpwl_multi_output (output_dim=1)".to_string(),
+        });
+        NeirV2Document {
+            schema: NEIR_SCHEMA_V2.to_string(),
+            ir_kind: "cpwl_multi_output".to_string(),
+            function: NeirV2FunctionSig {
+                name: v1.function.name.clone(),
+                input_dim: v1.function.input_dim,
+                output_dim: 1,
+                param_names: v1.function.param_names.clone(),
+                output_names: vec!["y0".to_string()],
+            },
+            domain: v1.domain.clone(),
+            semantics: NeirV2Semantics {
+                precision: v1.semantics.precision.clone(),
+                real_vs_float: v1.semantics.real_vs_float.clone(),
+                accumulation_order: v1.semantics.accumulation_order.clone(),
+                approx_error_bound: v1.semantics.bundle_approx_error_bound,
+            },
+            body: NeirV2Body::CpwlMultiOutput {
+                global_a: vec![v1.body.global_a.clone()],
+                global_b: vec![v1.body.global_b],
+                planes,
+                reserved_lanes: v1.body.reserved_lanes.clone(),
+                negligible_error_upper_bound: v1.body.negligible_error_upper_bound,
+            },
+            guarantees: v1.guarantees.clone(),
+            provenance: NeirProvenance {
+                origin_kind: "upgraded_neir_v1".to_string(),
+                source_digest_sha256: v1.provenance.source_digest_sha256.clone(),
+                parent_neir_digest_sha256: Some(v1.content_digest_sha256.clone()),
+                model_digest_sha256: v1.provenance.model_digest_sha256.clone(),
+                tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                cerune_rev: v1.provenance.cerune_rev.clone(),
+                history,
+            },
+            diagnostics: v1.diagnostics.clone(),
+            content_digest_sha256: String::new(),
+        }
+        .finalize()
+    }
+
+    /// Extract a multi-layer `DeepReLUMLP` into `nerune-neir-v2` (`cpwl_deep_dag`) with IBP dead-chain certification.
+    pub fn from_deep_relu_mlp(
+        mlp: &DeepReLUMLP,
+        fn_name: impl Into<String>,
+        domain_radius: f64,
+        model_digest: Option<String>,
+    ) -> Result<Self, CompilerDiagnostic> {
+        if mlp.layers.is_empty() {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "deep_to_neir_v2",
+                "DeepReLUMLP must have at least 1 layer".to_string(),
+                None,
+                None,
+            ));
+        }
+        let d_in = mlp.d_in;
+        let d_out = mlp.layers.last().unwrap().out_dim;
+        let mut nodes = Vec::with_capacity(1 + mlp.layers.len() * 2);
+        nodes.push(DagNode {
+            id: "x".to_string(),
+            op: DagOp::Input,
+            inputs: Vec::new(),
+            out_dim: d_in,
+        });
+        let mut prev_id = "x".to_string();
+        for (li, lay) in mlp.layers.iter().enumerate() {
+            let aff_id = format!("L{li}_affine");
+            nodes.push(DagNode {
+                id: aff_id.clone(),
+                op: DagOp::Affine {
+                    in_dim: lay.in_dim,
+                    out_dim: lay.out_dim,
+                    weight: lay.weight.clone(),
+                    bias: lay.bias.clone(),
+                },
+                inputs: vec![prev_id],
+                out_dim: lay.out_dim,
+            });
+            if lay.is_relu {
+                let act_id = format!("L{li}_relu");
+                nodes.push(DagNode {
+                    id: act_id.clone(),
+                    op: DagOp::Activation {
+                        activation: DagActivation::ReLU,
+                    },
+                    inputs: vec![aff_id],
+                    out_dim: lay.out_dim,
+                });
+                prev_id = act_id;
+            } else {
+                prev_id = aff_id;
+            }
+        }
+        let n_hidden = mlp.hidden_depth();
+        let mut certified_chains: Vec<Vec<usize>> = Vec::new();
+        if n_hidden > 0 {
+            let min_w = mlp.layers[..n_hidden]
+                .iter()
+                .map(|l| l.out_dim)
+                .min()
+                .unwrap_or(0);
+            for k in 0..min_w {
+                let cand = vec![k; n_hidden];
+                let cert = certify_deep_dead_chain(mlp, &cand, domain_radius);
+                if cert.certified {
+                    certified_chains.push(cand);
+                }
+            }
+        }
+        NeirV2Document {
+            schema: NEIR_SCHEMA_V2.to_string(),
+            ir_kind: "cpwl_deep_dag".to_string(),
+            function: NeirV2FunctionSig {
+                name: fn_name.into(),
+                input_dim: d_in,
+                output_dim: d_out,
+                param_names: (0..d_in).map(|i| format!("x{i}")).collect(),
+                output_names: (0..d_out).map(|i| format!("y{i}")).collect(),
+            },
+            domain: DomainSpec {
+                kind: "l_inf_box".to_string(),
+                dim: d_in,
+                radius: domain_radius,
+                outside_status: "unknown".to_string(),
+            },
+            semantics: NeirV2Semantics {
+                precision: "ieee754_binary64".to_string(),
+                real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+                accumulation_order: "bias_first_left_fold".to_string(),
+                approx_error_bound: Some(0.0),
+            },
+            body: NeirV2Body::CpwlDeepDag {
+                nodes,
+                output_node: prev_id,
+                deep_dead_chains: certified_chains,
+                quasi_dead_units: Vec::new(),
+                sharpness_gamma: None,
+            },
+            guarantees: NeirGuarantees {
+                claimed_level: "machine_precision".to_string(),
+                domain_scope: "id_box_only".to_string(),
+                outside_domain_guarantee: "none_unknown".to_string(),
+                formal_proof_status: "lean_algebraic_core_only".to_string(),
+                open_obligations: vec![
+                    "OPEN-3: FloatLib Binary 11 52 f64 rounding proof".to_string(),
+                    "OPEN-5: Multi-layer L>=2 canonical inverse extraction normal form".to_string(),
+                ],
+            },
+            provenance: NeirProvenance {
+                origin_kind: "deep_relu_mlp_weights".to_string(),
+                source_digest_sha256: None,
+                parent_neir_digest_sha256: None,
+                model_digest_sha256: model_digest.clone(),
+                tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                cerune_rev: Some(CERUNE_PINNED_REV.to_string()),
+                history: vec![TransformStep {
+                    step: 0,
+                    pass: "deep_relu_mlp_to_neir_v2".to_string(),
+                    input_digests: model_digest.into_iter().collect(),
+                    notes: "Exact layer-preserving DAG extraction with IBP dead-chain certification"
+                        .to_string(),
+                }],
+            },
+            diagnostics: Vec::new(),
+            content_digest_sha256: String::new(),
+        }
+        .finalize()
+    }
+
+    /// Lower a sequential `cpwl_deep_dag` back to `DeepReLUMLP` (explicitly rejects branching/residual DAGs).
+    pub fn to_deep_relu_mlp(&self) -> Result<DeepReLUMLP, CompilerDiagnostic> {
+        let NeirV2Body::CpwlDeepDag {
+            nodes, output_node, ..
+        } = &self.body
+        else {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_deep_mlp",
+                format!("Expected cpwl_deep_dag, got `{}`", self.ir_kind),
+                None,
+                None,
+            ));
+        };
+        let mut layers: Vec<DeepDenseLayer> = Vec::new();
+        let mut idx = 0usize;
+        if nodes.is_empty() || !matches!(nodes[0].op, DagOp::Input) {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_deep_mlp",
+                "Expected Input as first node".to_string(),
+                None,
+                None,
+            ));
+        }
+        let mut expected_prev = nodes[0].id.as_str();
+        idx += 1;
+        while idx < nodes.len() {
+            let n = &nodes[idx];
+            match &n.op {
+                DagOp::Affine {
+                    in_dim,
+                    out_dim,
+                    weight,
+                    bias,
+                } => {
+                    if n.inputs.len() != 1 || n.inputs[0] != expected_prev {
+                        return Err(CompilerDiagnostic::new(
+                            FailureCategory::LoweringFailure,
+                            "neir_v2_to_deep_mlp",
+                            format!(
+                                "Non-sequential DAG edge at `{}` cannot lower to sequential DeepReLUMLP",
+                                n.id
+                            ),
+                            None,
+                            None,
+                        ));
+                    }
+                    let mut is_relu = false;
+                    expected_prev = n.id.as_str();
+                    if idx + 1 < nodes.len() {
+                        if let DagOp::Activation {
+                            activation: DagActivation::ReLU,
+                        } = &nodes[idx + 1].op
+                        {
+                            if nodes[idx + 1].inputs.len() == 1
+                                && nodes[idx + 1].inputs[0] == expected_prev
+                            {
+                                is_relu = true;
+                                expected_prev = nodes[idx + 1].id.as_str();
+                                idx += 1;
+                            }
+                        }
+                    }
+                    layers.push(DeepDenseLayer {
+                        in_dim: *in_dim,
+                        out_dim: *out_dim,
+                        weight: weight.clone(),
+                        bias: bias.clone(),
+                        is_relu,
+                    });
+                }
+                _ => {
+                    return Err(CompilerDiagnostic::new(
+                        FailureCategory::LoweringFailure,
+                        "neir_v2_to_deep_mlp",
+                        format!(
+                            "DAG node `{}` ({:?}) is not a sequential Affine/ReLU layer",
+                            n.id, n.op
+                        ),
+                        None,
+                        None,
+                    ));
+                }
+            }
+            idx += 1;
+        }
+        if expected_prev != output_node.as_str() {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_deep_mlp",
+                "output_node is not the terminal sequential layer".to_string(),
+                None,
+                None,
+            ));
+        }
+        Ok(DeepReLUMLP {
+            d_in: self.function.input_dim,
+            layers,
+        })
+    }
+
+    /// Extract a `SmoothMLP` (`Softplus`, `SiLU`, `GELU`) into `nerune-neir-v2` (`smooth_hybrid`).
+    pub fn from_smooth_mlp(
+        mlp: &SmoothMLP,
+        fn_name: impl Into<String>,
+        domain_radius: f64,
+        sharpness_gamma: Option<f64>,
+        approx_error_bound: f64,
+        model_digest: Option<String>,
+    ) -> Result<Self, CompilerDiagnostic> {
+        let act = match mlp.activation {
+            SmoothActivation::Softplus { beta } => DagActivation::Softplus { beta },
+            SmoothActivation::SiLU => DagActivation::SiLU,
+            SmoothActivation::GELU => DagActivation::GELU,
+        };
+        let nodes = vec![
+            DagNode {
+                id: "x".to_string(),
+                op: DagOp::Input,
+                inputs: Vec::new(),
+                out_dim: mlp.d_in,
+            },
+            DagNode {
+                id: "L0_affine".to_string(),
+                op: DagOp::Affine {
+                    in_dim: mlp.d_in,
+                    out_dim: mlp.hidden_dim,
+                    weight: mlp.w1.clone(),
+                    bias: mlp.b1.clone(),
+                },
+                inputs: vec!["x".to_string()],
+                out_dim: mlp.hidden_dim,
+            },
+            DagNode {
+                id: "L0_smooth".to_string(),
+                op: DagOp::Activation { activation: act },
+                inputs: vec!["L0_affine".to_string()],
+                out_dim: mlp.hidden_dim,
+            },
+            DagNode {
+                id: "L1_readout".to_string(),
+                op: DagOp::Affine {
+                    in_dim: mlp.hidden_dim,
+                    out_dim: 1,
+                    weight: mlp.w2.clone(),
+                    bias: vec![mlp.b2],
+                },
+                inputs: vec!["L0_smooth".to_string()],
+                out_dim: 1,
+            },
+        ];
+        NeirV2Document {
+            schema: NEIR_SCHEMA_V2.to_string(),
+            ir_kind: "smooth_hybrid".to_string(),
+            function: NeirV2FunctionSig {
+                name: fn_name.into(),
+                input_dim: mlp.d_in,
+                output_dim: 1,
+                param_names: (0..mlp.d_in).map(|i| format!("x{i}")).collect(),
+                output_names: vec!["y0".to_string()],
+            },
+            domain: DomainSpec {
+                kind: "l_inf_box".to_string(),
+                dim: mlp.d_in,
+                radius: domain_radius,
+                outside_status: "unknown".to_string(),
+            },
+            semantics: NeirV2Semantics {
+                precision: "ieee754_binary64".to_string(),
+                real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+                accumulation_order: "bias_first_left_fold".to_string(),
+                approx_error_bound: Some(approx_error_bound),
+            },
+            body: NeirV2Body::SmoothHybrid {
+                nodes,
+                output_node: "L1_readout".to_string(),
+                deep_dead_chains: Vec::new(),
+                quasi_dead_units: Vec::new(),
+                sharpness_gamma,
+            },
+            guarantees: NeirGuarantees {
+                claimed_level: if approx_error_bound == 0.0 {
+                    "machine_precision".to_string()
+                } else {
+                    "within_tolerance".to_string()
+                },
+                domain_scope: "id_box_only".to_string(),
+                outside_domain_guarantee: "none_unknown".to_string(),
+                formal_proof_status: "lean_algebraic_core_only".to_string(),
+                open_obligations: vec![
+                    "OPEN-2: Mathlib transcendental SmoothActCert proof".to_string(),
+                    "OPEN-3: FloatLib Binary 11 52 f64 rounding proof".to_string(),
+                ],
+            },
+            provenance: NeirProvenance {
+                origin_kind: "smooth_mlp_weights".to_string(),
+                source_digest_sha256: None,
+                parent_neir_digest_sha256: None,
+                model_digest_sha256: model_digest.clone(),
+                tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                cerune_rev: Some(CERUNE_PINNED_REV.to_string()),
+                history: vec![TransformStep {
+                    step: 0,
+                    pass: "smooth_mlp_to_neir_v2".to_string(),
+                    input_digests: model_digest.into_iter().collect(),
+                    notes: "Exact SmoothMLP extraction into smooth_hybrid NEIR v2".to_string(),
+                }],
+            },
+            diagnostics: Vec::new(),
+            content_digest_sha256: String::new(),
+        }
+        .finalize()
+    }
+
+    /// Lower a 1-hidden-layer `smooth_hybrid` NEIR v2 back to `SmoothMLP`.
+    pub fn to_smooth_mlp(&self) -> Result<SmoothMLP, CompilerDiagnostic> {
+        let NeirV2Body::SmoothHybrid { nodes, .. } = &self.body else {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_smooth_mlp",
+                format!("Expected smooth_hybrid, got `{}`", self.ir_kind),
+                None,
+                None,
+            ));
+        };
+        if nodes.len() != 4 {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_smooth_mlp",
+                format!(
+                    "Expected 4-node 1-hidden-layer SmoothMLP DAG, got {} nodes",
+                    nodes.len()
+                ),
+                None,
+                None,
+            ));
+        }
+        let (DagOp::Input, DagOp::Affine { in_dim, out_dim, weight: w1, bias: b1 }, DagOp::Activation { activation }, DagOp::Affine { out_dim: out2, weight: w2, bias: b2, .. }) =
+            (&nodes[0].op, &nodes[1].op, &nodes[2].op, &nodes[3].op)
+        else {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_smooth_mlp",
+                "DAG does not match Input -> Affine -> SmoothActivation -> Affine(1)".to_string(),
+                None,
+                None,
+            ));
+        };
+        if *out2 != 1 {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_smooth_mlp",
+                format!("SmoothMLP requires scalar output_dim=1, got {out2}"),
+                None,
+                None,
+            ));
+        }
+        let act = match *activation {
+            DagActivation::Softplus { beta } => SmoothActivation::Softplus { beta },
+            DagActivation::SiLU => SmoothActivation::SiLU,
+            DagActivation::GELU => SmoothActivation::GELU,
+            other => {
+                return Err(CompilerDiagnostic::new(
+                    FailureCategory::LoweringFailure,
+                    "neir_v2_to_smooth_mlp",
+                    format!("Unsupported SmoothMLP activation `{other:?}`"),
+                    None,
+                    None,
+                ));
+            }
+        };
+        Ok(SmoothMLP {
+            d_in: *in_dim,
+            hidden_dim: *out_dim,
+            activation: act,
+            w1: w1.clone(),
+            b1: b1.clone(),
+            w2: w2.clone(),
+            b2: b2[0],
+        })
+    }
+
+    /// Extract a multi-output (`output_dim >= 1`) 1-hidden-layer ReLU `ModelArtifactV1` into
+    /// `cpwl_multi_output` NEIR v2 with Theorem T8 f64 dead safety margin.
+    pub fn from_multi_output_1layer_model(
+        model: &ModelArtifactV1,
+        fn_name: impl Into<String>,
+        domain_radius: f64,
+    ) -> Result<Self, CompilerDiagnostic> {
+        if model.layers.len() != 2
+            || model.layers[0].activation != "relu"
+            || model.layers[1].activation != "identity"
+        {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "multi_output_to_neir_v2",
+                "Expected 2-layer [relu, identity] ModelArtifactV1".to_string(),
+                None,
+                None,
+            ));
+        }
+        let l0 = &model.layers[0];
+        let l1 = &model.layers[1];
+        let d_in = l0.in_dim;
+        let h = l0.out_dim;
+        let d_out = l1.out_dim;
+
+        let mut global_a = vec![vec![0.0_f64; d_in]; d_out];
+        let mut global_b = l1.bias.clone();
+        let mut planes: Vec<MultiOutputPlane> = Vec::new();
+        let mut math_dead_indices: Vec<usize> = Vec::new();
+        let mut max_delta = 0.0_f64;
+
+        for i in 0..h {
+            let base = i * d_in;
+            let row = &l0.weight[base..base + d_in];
+            let l1_nrm: f64 = row.iter().map(|v| v.abs()).sum();
+            let l2_nrm = l2_norm(row);
+            let b_i = l0.bias[i];
+            let max_pre = domain_radius * l1_nrm + b_i;
+            let min_pre = -domain_radius * l1_nrm + b_i;
+            let delta = recommended_f64_dead_margin(d_in, domain_radius, l1_nrm, b_i);
+
+            if max_pre <= -delta {
+                math_dead_indices.push(i);
+                max_delta = max_delta.max(delta);
+                continue;
+            }
+            if l2_nrm == 0.0 {
+                if b_i > 0.0 {
+                    for o in 0..d_out {
+                        global_b[o] += l1.weight[o * h + i] * b_i;
+                    }
+                }
+                continue;
+            }
+            let slopes: Vec<f64> = (0..d_out).map(|o| l1.weight[o * h + i]).collect();
+            if slopes.iter().all(|&s| s == 0.0) {
+                continue;
+            }
+            if min_pre >= delta {
+                for o in 0..d_out {
+                    for j in 0..d_in {
+                        global_a[o][j] += slopes[o] * row[j];
+                    }
+                    global_b[o] += slopes[o] * b_i;
+                }
+                continue;
+            }
+            let normal: Vec<f64> = row.iter().map(|v| v / l2_nrm).collect();
+            let output_slopes: Vec<f64> = slopes.iter().map(|s| s * l2_nrm).collect();
+            planes.push(MultiOutputPlane {
+                plane_id: format!("P{}", planes.len()),
+                normal,
+                offset: b_i / l2_nrm,
+                output_slopes,
+                raw_unit_index: Some(i),
+                raw_weight_norm: Some(l2_nrm),
+            });
+        }
+
+        let cert_method = if math_dead_indices.is_empty() {
+            "none"
+        } else {
+            "l1_with_f64_margin"
+        };
+
+        NeirV2Document {
+            schema: NEIR_SCHEMA_V2.to_string(),
+            ir_kind: "cpwl_multi_output".to_string(),
+            function: NeirV2FunctionSig {
+                name: fn_name.into(),
+                input_dim: d_in,
+                output_dim: d_out,
+                param_names: (0..d_in).map(|i| format!("x{i}")).collect(),
+                output_names: (0..d_out).map(|i| format!("y{i}")).collect(),
+            },
+            domain: DomainSpec {
+                kind: "l_inf_box".to_string(),
+                dim: d_in,
+                radius: domain_radius,
+                outside_status: "unknown".to_string(),
+            },
+            semantics: NeirV2Semantics {
+                precision: "ieee754_binary64".to_string(),
+                real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+                accumulation_order: "bias_first_left_fold".to_string(),
+                approx_error_bound: Some(0.0),
+            },
+            body: NeirV2Body::CpwlMultiOutput {
+                global_a,
+                global_b,
+                planes,
+                reserved_lanes: NeirReservedLanes {
+                    math_dead_indices,
+                    safety_margin_delta: max_delta,
+                    certification_method: cert_method.to_string(),
+                },
+                negligible_error_upper_bound: 0.0,
+            },
+            guarantees: NeirGuarantees {
+                claimed_level: "machine_precision".to_string(),
+                domain_scope: "id_box_only".to_string(),
+                outside_domain_guarantee: "none_unknown".to_string(),
+                formal_proof_status: "lean_algebraic_core_only".to_string(),
+                open_obligations: vec![
+                    "OPEN-3: FloatLib Binary 11 52 f64 rounding proof".to_string(),
+                ],
+            },
+            provenance: NeirProvenance {
+                origin_kind: "multi_output_mlp_weights".to_string(),
+                source_digest_sha256: None,
+                parent_neir_digest_sha256: None,
+                model_digest_sha256: Some(model.content_digest_sha256.clone()),
+                tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                cerune_rev: Some(CERUNE_PINNED_REV.to_string()),
+                history: vec![TransformStep {
+                    step: 0,
+                    pass: "multi_output_model_to_neir_v2".to_string(),
+                    input_digests: vec![model.content_digest_sha256.clone()],
+                    notes: "Exact multi-output CPWL extraction with Theorem T8 dead safety margin"
+                        .to_string(),
+                }],
+            },
+            diagnostics: Vec::new(),
+            content_digest_sha256: String::new(),
+        }
+        .finalize()
+    }
+
+    /// Analytically lower `cpwl_multi_output` NEIR v2 to a 2-layer `ModelArtifactV1`.
+    pub fn to_multi_output_1layer_model(
+        &self,
+        reserved_dead_lanes: usize,
+    ) -> Result<ModelArtifactV1, CompilerDiagnostic> {
+        let NeirV2Body::CpwlMultiOutput {
+            global_a,
+            global_b,
+            planes,
+            ..
+        } = &self.body
+        else {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::LoweringFailure,
+                "neir_v2_to_multi_output_model",
+                format!("Expected cpwl_multi_output, got `{}`", self.ir_kind),
+                None,
+                None,
+            ));
+        };
+        let d_in = self.function.input_dim;
+        let d_out = self.function.output_dim;
+
+        // Collect non-zero affine rows: each non-zero global_a[o] needs a +/- pair (2 hidden units)
+        let mut affine_rows: Vec<(usize, f64, Vec<f64>)> = Vec::new();
+        for (o, row) in global_a.iter().enumerate() {
+            let nrm = l2_norm(row);
+            if nrm > 0.0 {
+                let a_hat: Vec<f64> = row.iter().map(|v| v / nrm).collect();
+                affine_rows.push((o, nrm, a_hat));
+            }
+        }
+        let h = affine_rows.len() * 2 + planes.len() + reserved_dead_lanes;
+        let mut w1 = Vec::with_capacity(h * d_in);
+        let mut b1 = Vec::with_capacity(h);
+        let mut w2 = vec![0.0_f64; d_out * h];
+
+        let mut u = 0usize;
+        for (o, nrm, a_hat) in &affine_rows {
+            w1.extend_from_slice(a_hat);
+            b1.push(0.0);
+            w2[o * h + u] = *nrm;
+            u += 1;
+            for v in a_hat {
+                w1.push(-*v);
+            }
+            b1.push(0.0);
+            w2[o * h + u] = -*nrm;
+            u += 1;
+        }
+        for p in planes {
+            w1.extend_from_slice(&p.normal);
+            b1.push(p.offset);
+            for o in 0..d_out {
+                w2[o * h + u] = p.output_slopes[o];
+            }
+            u += 1;
+        }
+        let mut reserved_indices = Vec::with_capacity(reserved_dead_lanes);
+        for _ in 0..reserved_dead_lanes {
+            reserved_indices.push(u);
+            w1.extend(std::iter::repeat_n(0.0, d_in));
+            b1.push(-50.0);
+            u += 1;
+        }
+
+        let model = ModelArtifactV1 {
+            schema: crate::neir::MODEL_SCHEMA_V1.to_string(),
+            model_kind: "deep_relu_mlp".to_string(),
+            precision: "ieee754_binary64".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            d_in,
+            d_out,
+            layers: vec![
+                ModelLayerV1 {
+                    in_dim: d_in,
+                    out_dim: h,
+                    activation: "relu".to_string(),
+                    activation_param: None,
+                    weight: w1,
+                    bias: b1,
+                    freeze_mask: None,
+                },
+                ModelLayerV1 {
+                    in_dim: h,
+                    out_dim: d_out,
+                    activation: "identity".to_string(),
+                    activation_param: None,
+                    weight: w2,
+                    bias: global_b.clone(),
+                    freeze_mask: None,
+                },
+            ],
+            training_metadata: None,
+            reserved_metadata: if reserved_indices.is_empty() {
+                None
+            } else {
+                Some(ReservedMetadataV1 {
+                    reserved_dead_lanes: reserved_indices,
+                    deep_dead_chains: Vec::new(),
+                    dead_lane_bias: Some(-50.0),
+                })
+            },
+            provenance: ModelProvenanceV1 {
+                created_by: "neir_v2_analytic_lowering".to_string(),
+                parent_model_digest_sha256: self.provenance.model_digest_sha256.clone(),
+                neir_digest_sha256: Some(self.content_digest_sha256.clone()),
+            },
+            content_digest_sha256: String::new(),
+        };
+        model.finalize()
+    }
+}

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 NEIR_SCHEMA_V1 = "nerune-neir-v1"
+NEIR_SCHEMA_V2 = "nerune-neir-v2"
 MODEL_SCHEMA_V1 = "nerune-model-v1"
 CERTIFICATE_SCHEMA_V1 = "nerune-certificate-v1"
 MANIFEST_SCHEMA_V1 = "nerune-observation-v1"
@@ -340,3 +341,295 @@ def verify_bundle_from_python(bundle_dir: str | Path) -> dict[str, Any]:
         "extracted_neir": extracted_neir,
         "model": model,
     }
+
+
+# ---------------------------------------------------------------------------
+# NEIR v2 (`nerune-neir-v2`) Independent Python Verifier & Vector Interpreter
+# ---------------------------------------------------------------------------
+
+def _eval_dag_activation(act: dict[str, Any], z: float) -> float:
+    kind = act.get("kind")
+    if kind == "identity":
+        return z
+    if kind == "relu":
+        return z if z > 0.0 else 0.0
+    if kind == "softplus":
+        beta = float(act["beta"])
+        bz = beta * z
+        if bz > 35.0:
+            lp = bz
+        elif bz < -35.0:
+            lp = math.exp(bz)
+        elif bz >= 0.0:
+            lp = bz + math.log1p(math.exp(-bz))
+        else:
+            lp = math.log1p(math.exp(bz))
+        return lp / beta
+    if kind == "silu":
+        s = 1.0 / (1.0 + math.exp(-z)) if z >= 0.0 else math.exp(z) / (1.0 + math.exp(z))
+        return z * s
+    if kind == "gelu":
+        c = 0.79788456080286535587989211986876
+        a = 0.044715
+        u = c * (z + a * z * z * z)
+        return 0.5 * z * (1.0 + math.tanh(u))
+    if kind == "sigmoid":
+        return 1.0 / (1.0 + math.exp(-z)) if z >= 0.0 else math.exp(z) / (1.0 + math.exp(z))
+    if kind == "tanh":
+        return math.tanh(z)
+    raise ValueError(f"Unsupported DAG activation kind `{kind}`")
+
+
+def verify_neir_v2_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[str, Any]:
+    """Independent Python verifier for `nerune-neir-v2` (multi-output, deep DAG, smooth hybrid)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if not isinstance(doc, dict):
+        return {"valid": False, "content_digest_verified": False, "errors": ["Root must be object"], "warnings": []}
+
+    if doc.get("schema") != NEIR_SCHEMA_V2:
+        errors.append(f"Unsupported schema `{doc.get('schema')}` (expected `{NEIR_SCHEMA_V2}`)")
+    ir_kind = doc.get("ir_kind")
+    if ir_kind not in ("cpwl_multi_output", "cpwl_deep_dag", "smooth_hybrid"):
+        errors.append(f"Unsupported NEIR v2 ir_kind `{ir_kind}`")
+
+    fn = doc.get("function", {})
+    dom = doc.get("domain", {})
+    sem = doc.get("semantics", {})
+    body = doc.get("body", {})
+    guar = doc.get("guarantees", {})
+    prov = doc.get("provenance", {})
+
+    in_dim = fn.get("input_dim", 0)
+    out_dim = fn.get("output_dim", 0)
+    if not isinstance(in_dim, int) or in_dim < 1:
+        errors.append(f"Invalid input_dim={in_dim}")
+    if not isinstance(out_dim, int) or out_dim < 1:
+        errors.append(f"Invalid output_dim={out_dim}")
+    if len(fn.get("param_names", [])) != in_dim:
+        errors.append("param_names length mismatch")
+    if len(fn.get("output_names", [])) != out_dim:
+        errors.append("output_names length mismatch")
+
+    if dom.get("kind") != "l_inf_box" or dom.get("dim") != in_dim or dom.get("outside_status") != "unknown":
+        errors.append("Invalid domain specification")
+    _check_finite_no_neg_zero(dom.get("radius"), "domain.radius", errors)
+    if isinstance(dom.get("radius"), (int, float)) and float(dom["radius"]) <= 0.0:
+        errors.append("domain.radius must be > 0")
+
+    if sem.get("precision") != "ieee754_binary64":
+        errors.append(f"Unsupported precision `{sem.get('precision')}`")
+    if sem.get("real_vs_float") != "real_algebraic_spec_with_f64_interpreter":
+        errors.append(f"Unsupported real_vs_float `{sem.get('real_vs_float')}`")
+    if sem.get("accumulation_order") != "bias_first_left_fold":
+        errors.append(f"Unsupported accumulation_order `{sem.get('accumulation_order')}`")
+
+    if body.get("kind") != ir_kind:
+        errors.append(f"body.kind `{body.get('kind')}` != ir_kind `{ir_kind}`")
+
+    has_smooth = False
+    neg_bound = 0.0
+    if ir_kind == "cpwl_multi_output":
+        ga = body.get("global_a", [])
+        gb = body.get("global_b", [])
+        if len(ga) != out_dim or len(gb) != out_dim:
+            errors.append("global_a / global_b output_dim mismatch")
+        else:
+            for o, row in enumerate(ga):
+                if len(row) != in_dim:
+                    errors.append(f"global_a[{o}] input_dim mismatch")
+                for j, v in enumerate(row):
+                    _check_finite_no_neg_zero(v, f"global_a[{o}][{j}]", errors)
+            for o, v in enumerate(gb):
+                _check_finite_no_neg_zero(v, f"global_b[{o}]", errors)
+        for i, p in enumerate(body.get("planes", [])):
+            n = p.get("normal", [])
+            if len(n) != in_dim:
+                errors.append(f"planes[{i}].normal dim mismatch")
+            else:
+                for j, v in enumerate(n):
+                    _check_finite_no_neg_zero(v, f"planes[{i}].normal[{j}]", errors)
+                nrm = math.sqrt(sum(float(v) * float(v) for v in n))
+                if abs(nrm - 1.0) > 1.0e-7:
+                    errors.append(f"planes[{i}] normal not unit length")
+            _check_finite_no_neg_zero(p.get("offset"), f"planes[{i}].offset", errors)
+            slopes = p.get("output_slopes", [])
+            if len(slopes) != out_dim:
+                errors.append(f"planes[{i}].output_slopes dim mismatch")
+            for o, v in enumerate(slopes):
+                _check_finite_no_neg_zero(v, f"planes[{i}].output_slopes[{o}]", errors)
+        neg_bound = float(body.get("negligible_error_upper_bound", 0.0))
+    elif ir_kind in ("cpwl_deep_dag", "smooth_hybrid"):
+        nodes = body.get("nodes", [])
+        dims: dict[str, int] = {}
+        input_cnt = 0
+        for idx, node in enumerate(nodes):
+            nid = node.get("id", "")
+            if not nid or nid in dims:
+                errors.append(f"Invalid or duplicate node id `{nid}`")
+                continue
+            in_dims: list[int] = []
+            for inp in node.get("inputs", []):
+                if inp not in dims:
+                    errors.append(f"Node `{nid}` references unknown/non-topological input `{inp}`")
+                else:
+                    in_dims.append(dims[inp])
+            op = node.get("op", {})
+            op_kind = op.get("op")
+            od = node.get("out_dim", 0)
+            if op_kind == "input":
+                input_cnt += 1
+                if od != in_dim:
+                    errors.append(f"Input node `{nid}` out_dim mismatch")
+            elif op_kind == "affine":
+                w = op.get("weight", [])
+                b = op.get("bias", [])
+                for j, v in enumerate(w):
+                    _check_finite_no_neg_zero(v, f"nodes[{idx}].weight[{j}]", errors)
+                for j, v in enumerate(b):
+                    _check_finite_no_neg_zero(v, f"nodes[{idx}].bias[{j}]", errors)
+                if len(in_dims) != 1 or in_dims[0] != op.get("in_dim") or len(w) != od * op.get("in_dim", 0) or len(b) != od:
+                    errors.append(f"Affine node `{nid}` shape mismatch")
+            elif op_kind == "activation":
+                act = op.get("activation", {})
+                ak = act.get("kind")
+                if ak not in ("identity", "relu"):
+                    has_smooth = True
+                    if ir_kind == "cpwl_deep_dag":
+                        errors.append(f"cpwl_deep_dag node `{nid}` forbids smooth activation `{ak}`")
+                if len(in_dims) != 1 or in_dims[0] != od:
+                    errors.append(f"Activation node `{nid}` shape mismatch")
+            elif op_kind == "add":
+                if len(in_dims) != 2 or in_dims[0] != in_dims[1] or in_dims[0] != od:
+                    errors.append(f"Add node `{nid}` shape mismatch")
+            elif op_kind == "concat":
+                if not in_dims or sum(in_dims) != od:
+                    errors.append(f"Concat node `{nid}` shape mismatch")
+            else:
+                errors.append(f"Unsupported DAG op `{op_kind}`")
+            dims[nid] = od
+        if input_cnt != 1:
+            errors.append(f"Expected 1 Input node, found {input_cnt}")
+        out_node = body.get("output_node", "")
+        if dims.get(out_node) != out_dim:
+            errors.append(f"output_node `{out_node}` dim mismatch")
+
+    claimed = guar.get("claimed_level", "unverified")
+    effective = claimed
+    if guar.get("outside_domain_guarantee") != "none_unknown":
+        errors.append("outside_domain_guarantee must be `none_unknown`")
+    if guar.get("formal_proof_status") not in ("lean_algebraic_core_only", "unproven"):
+        errors.append(f"Overclaimed formal_proof_status `{guar.get('formal_proof_status')}`")
+    if claimed == "analytic_exact":
+        if neg_bound > 0.0 or (sem.get("approx_error_bound") or 0.0) > 0.0 or has_smooth or ir_kind == "smooth_hybrid":
+            errors.append("Overclaimed `analytic_exact` on smooth or bounded-error NEIR v2")
+            effective = "within_tolerance"
+
+    digest_val = doc.get("content_digest_sha256", "")
+    digest_ok = isinstance(digest_val, str) and digest_val.startswith("sha256:") and len(digest_val) == 71
+    if not digest_ok:
+        errors.append(f"Malformed content_digest_sha256 `{digest_val}`")
+    elif raw_text is not None:
+        marker = f'"content_digest_sha256": "{digest_val}"'
+        if marker not in raw_text:
+            errors.append("Non-canonical NEIR v2 formatting: canonical content_digest_sha256 not found")
+            digest_ok = False
+        else:
+            blanked = raw_text.replace(marker, '"content_digest_sha256": ""', 1)
+            recomputed = sha256_prefixed(blanked.encode("utf-8"))
+            if recomputed != digest_val:
+                errors.append(f"content_digest_sha256 mismatch: file `{digest_val}`, recomputed `{recomputed}`")
+                digest_ok = False
+    else:
+        digest_ok = False
+
+    return {
+        "valid": len(errors) == 0,
+        "content_digest_verified": digest_ok,
+        "ir_kind": ir_kind,
+        "claimed_guarantee_level": claimed,
+        "effective_guarantee_level": effective,
+        "warnings": warnings,
+        "errors": errors,
+    }
+
+
+def load_neir_v2(path: str | Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    raw = Path(path).read_text(encoding="utf-8")
+    doc = parse_strict_json(raw)
+    rep = verify_neir_v2_dict(doc, raw_text=raw)
+    if not rep["valid"]:
+        raise ValueError(f"Invalid NEIR v2 `{path}`: {'; '.join(rep['errors'])}")
+    return doc, rep
+
+
+def evaluate_neir_v2_vec(doc: dict[str, Any], x: list[float]) -> list[float]:
+    """Standalone bias-first left-fold vector-output NEIR v2 interpreter."""
+    in_dim = doc["function"]["input_dim"]
+    out_dim = doc["function"]["output_dim"]
+    if len(x) != in_dim:
+        raise ValueError(f"Expected input dim {in_dim}, got {len(x)}")
+    for j, v in enumerate(x):
+        if not math.isfinite(v):
+            raise ValueError(f"Non-finite input x[{j}]={v}")
+
+    body = doc["body"]
+    kind = doc["ir_kind"]
+    if kind == "cpwl_multi_output":
+        out = [0.0] * out_dim
+        for o in range(out_dim):
+            acc = float(body["global_b"][o])
+            for j in range(in_dim):
+                acc += float(body["global_a"][o][j]) * float(x[j])
+            out[o] = acc
+        for p in body["planes"]:
+            z = float(p["offset"])
+            for j in range(in_dim):
+                z += float(p["normal"][j]) * float(x[j])
+            if z > 0.0:
+                for o in range(out_dim):
+                    out[o] += float(p["output_slopes"][o]) * z
+        return [0.0 if v == 0.0 else v for v in out]
+
+    if kind in ("cpwl_deep_dag", "smooth_hybrid"):
+        vals: dict[str, list[float]] = {}
+        for node in body["nodes"]:
+            op = node["op"]
+            op_kind = op["op"]
+            if op_kind == "input":
+                vals[node["id"]] = [float(v) for v in x]
+            elif op_kind == "affine":
+                inp = vals[node["inputs"][0]]
+                idim = op["in_dim"]
+                odim = op["out_dim"]
+                w = op["weight"]
+                b = op["bias"]
+                nxt = [0.0] * odim
+                for r in range(odim):
+                    base = r * idim
+                    acc = float(b[r])
+                    for c in range(idim):
+                        acc += float(w[base + c]) * inp[c]
+                    nxt[r] = 0.0 if acc == 0.0 else acc
+                vals[node["id"]] = nxt
+            elif op_kind == "activation":
+                inp = vals[node["inputs"][0]]
+                act = op["activation"]
+                vals[node["id"]] = [
+                    0.0 if (y := _eval_dag_activation(act, z)) == 0.0 else y for z in inp
+                ]
+            elif op_kind == "add":
+                a = vals[node["inputs"][0]]
+                b = vals[node["inputs"][1]]
+                vals[node["id"]] = [0.0 if (s := va + vb) == 0.0 else s for va, vb in zip(a, b)]
+            elif op_kind == "concat":
+                cat: list[float] = []
+                for inp_id in node["inputs"]:
+                    cat.extend(vals[inp_id])
+                vals[node["id"]] = cat
+            else:
+                raise ValueError(f"Unsupported DAG op `{op_kind}`")
+        return vals[body["output_node"]]
+
+    raise ValueError(f"Unsupported NEIR v2 ir_kind `{kind}`")

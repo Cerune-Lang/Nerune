@@ -9,11 +9,13 @@ from pathlib import Path
 
 from neir_io import (
     evaluate_neir_one,
+    evaluate_neir_v2_vec,
     load_neir,
     parse_strict_json,
     sha256_prefixed,
     verify_bundle_from_python,
     verify_neir_dict,
+    verify_neir_v2_dict,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -129,6 +131,126 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
             sha256_prefixed(b"abc"),
             "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         )
+
+    def test_neir_v2_multi_output_deep_dag_and_smooth_hybrid(self) -> None:
+        def sign_v2(doc: dict) -> tuple[dict, str]:
+            d = copy.deepcopy(doc)
+            d["content_digest_sha256"] = ""
+            raw_blank = json.dumps(d, indent=2) + "\n"
+            digest = sha256_prefixed(raw_blank.encode("utf-8"))
+            d["content_digest_sha256"] = digest
+            raw_signed = raw_blank.replace('"content_digest_sha256": ""', f'"content_digest_sha256": "{digest}"', 1)
+            return d, raw_signed
+
+        base_meta = {
+            "schema": "nerune-neir-v2",
+            "domain": {"kind": "l_inf_box", "dim": 2, "radius": 1.0, "outside_status": "unknown"},
+            "semantics": {
+                "precision": "ieee754_binary64",
+                "real_vs_float": "real_algebraic_spec_with_f64_interpreter",
+                "accumulation_order": "bias_first_left_fold",
+                "approx_error_bound": 0.0,
+            },
+            "guarantees": {
+                "claimed_level": "machine_precision",
+                "domain_scope": "id_box_only",
+                "outside_domain_guarantee": "none_unknown",
+                "formal_proof_status": "lean_algebraic_core_only",
+                "open_obligations": [],
+            },
+            "provenance": {
+                "origin_kind": "edited_neir",
+                "source_digest_sha256": None,
+                "parent_neir_digest_sha256": None,
+                "model_digest_sha256": None,
+                "tool_version": "0.1.0",
+                "cerune_rev": None,
+                "history": [],
+            },
+            "diagnostics": [],
+            "content_digest_sha256": "",
+        }
+
+        # 1. Multi-output cpwl_multi_output (output_dim=2)
+        mo_doc, mo_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "cpwl_multi_output",
+            "function": {"name": "f_mo", "input_dim": 2, "output_dim": 2, "param_names": ["x0", "x1"], "output_names": ["y0", "y1"]},
+            "body": {
+                "kind": "cpwl_multi_output",
+                "global_a": [[1.0, 0.0], [0.0, -1.0]],
+                "global_b": [0.5, 0.25],
+                "planes": [{
+                    "plane_id": "P0",
+                    "normal": [1.0, 0.0],
+                    "offset": 0.0,
+                    "output_slopes": [2.0, -1.0],
+                    "raw_unit_index": 0,
+                    "raw_weight_norm": 1.0,
+                }],
+                "reserved_lanes": {"math_dead_indices": [], "safety_margin_delta": 0.0, "certification_method": "none"},
+                "negligible_error_upper_bound": 0.0,
+            },
+        })
+        rep_mo = verify_neir_v2_dict(mo_doc, raw_text=mo_raw)
+        self.assertTrue(rep_mo["valid"], rep_mo["errors"])
+        self.assertTrue(rep_mo["content_digest_verified"])
+        # x = [0.5, 0.25] -> y0 = 0.5 + 0.5 + 2*0.5 = 2.0; y1 = 0.25 - 0.25 - 1*0.5 = -0.5
+        self.assertEqual(evaluate_neir_v2_vec(mo_doc, [0.5, 0.25]), [2.0, -0.5])
+
+        # 2. Residual Add + Concat cpwl_deep_dag
+        dag_doc, dag_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "cpwl_deep_dag",
+            "function": {"name": "f_dag", "input_dim": 2, "output_dim": 4, "param_names": ["x0", "x1"], "output_names": ["y0", "y1", "y2", "y3"]},
+            "body": {
+                "kind": "cpwl_deep_dag",
+                "nodes": [
+                    {"id": "x", "op": {"op": "input"}, "inputs": [], "out_dim": 2},
+                    {"id": "h", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": ["x"], "out_dim": 2},
+                    {"id": "res", "op": {"op": "add"}, "inputs": ["x", "h"], "out_dim": 2},
+                    {"id": "out", "op": {"op": "concat"}, "inputs": ["res", "h"], "out_dim": 4},
+                ],
+                "output_node": "out",
+                "deep_dead_chains": [],
+                "quasi_dead_units": [],
+                "sharpness_gamma": None,
+            },
+        })
+        rep_dag = verify_neir_v2_dict(dag_doc, raw_text=dag_raw)
+        self.assertTrue(rep_dag["valid"], rep_dag["errors"])
+        self.assertEqual(evaluate_neir_v2_vec(dag_doc, [-0.5, 0.4]), [-0.5, 0.8, 0.0, 0.4])
+
+        # Cycle rejection
+        bad_cyc = copy.deepcopy(dag_doc)
+        bad_cyc["body"]["nodes"][1]["inputs"] = ["out"]
+        self.assertFalse(verify_neir_v2_dict(bad_cyc)["valid"])
+
+        # 3. smooth_hybrid with GELU + overclaim rejection
+        sm_doc, sm_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "smooth_hybrid",
+            "function": {"name": "f_sm", "input_dim": 2, "output_dim": 2, "param_names": ["x0", "x1"], "output_names": ["y0", "y1"]},
+            "body": {
+                "kind": "smooth_hybrid",
+                "nodes": [
+                    {"id": "x", "op": {"op": "input"}, "inputs": [], "out_dim": 2},
+                    {"id": "g", "op": {"op": "activation", "activation": {"kind": "gelu"}}, "inputs": ["x"], "out_dim": 2},
+                ],
+                "output_node": "g",
+                "deep_dead_chains": [],
+                "quasi_dead_units": [],
+                "sharpness_gamma": 4.0,
+            },
+        })
+        self.assertTrue(verify_neir_v2_dict(sm_doc, raw_text=sm_raw)["valid"])
+        y_sm = evaluate_neir_v2_vec(sm_doc, [0.0, 1.0])
+        self.assertEqual(y_sm[0], 0.0)
+        self.assertAlmostEqual(y_sm[1], 0.8411919906, places=6)
+
+        over_sm = copy.deepcopy(sm_doc)
+        over_sm["guarantees"]["claimed_level"] = "analytic_exact"
+        self.assertFalse(verify_neir_v2_dict(over_sm)["valid"])
 
 
 if __name__ == "__main__":

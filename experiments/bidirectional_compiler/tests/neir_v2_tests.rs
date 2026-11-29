@@ -1,0 +1,386 @@
+//! Integration tests for Nerune IR v2 (`nerune-neir-v2`):
+//!   - `cpwl_multi_output` (output_dim > 1 classification MLP round-trip & T8 margin)
+//!   - `cpwl_deep_dag` (multi-layer DeepReLUMLP + IBP dead chains + residual Add/Concat + cycle rejection)
+//!   - `smooth_hybrid` (Softplus / SiLU / GELU round-trip + anti-trust analytic_exact rejection)
+//!   - Lossless `v1 -> v2` CLI upgrade, inspect, verify, eval
+
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+use nerune_bidir_exp::deep_model::{DeepDenseLayer, DeepReLUMLP};
+use nerune_bidir_exp::neir::{
+    MODEL_SCHEMA_V1, ModelArtifactV1, ModelLayerV1, ModelProvenanceV1, NERUNE_COMPILER_VERSION,
+    NeirGuarantees, NeirProvenance,
+};
+use nerune_bidir_exp::neir_v2::{
+    DagActivation, DagNode, DagOp, NEIR_SCHEMA_V2, NeirV2Body, NeirV2Document, NeirV2FunctionSig,
+    NeirV2Semantics,
+};
+use nerune_bidir_exp::semantic_ir::DomainSpec;
+use nerune_bidir_exp::smooth_model::{SmoothActivation, SmoothMLP};
+
+fn eval_model_v1_vec(m: &ModelArtifactV1, x: &[f64]) -> Vec<f64> {
+    let mut cur = x.to_vec();
+    for lay in &m.layers {
+        let mut next = vec![0.0_f64; lay.out_dim];
+        for r in 0..lay.out_dim {
+            let base = r * lay.in_dim;
+            let mut acc = lay.bias[r];
+            for c in 0..lay.in_dim {
+                acc += lay.weight[base + c] * cur[c];
+            }
+            next[r] = if lay.activation == "relu" && acc < 0.0 {
+                0.0
+            } else {
+                acc
+            };
+        }
+        cur = next;
+    }
+    cur
+}
+
+#[test]
+fn test_neir_v2_multi_output_roundtrip_and_t8_dead_margin() {
+    // 2D -> 4 hidden (ReLU, unit 3 safely dead with b=-50) -> 3-class logits (Identity)
+    let model = ModelArtifactV1 {
+        schema: MODEL_SCHEMA_V1.to_string(),
+        model_kind: "deep_relu_mlp".to_string(),
+        precision: "ieee754_binary64".to_string(),
+        accumulation_order: "bias_first_left_fold".to_string(),
+        d_in: 2,
+        d_out: 3,
+        layers: vec![
+            ModelLayerV1 {
+                in_dim: 2,
+                out_dim: 4,
+                activation: "relu".to_string(),
+                activation_param: None,
+                weight: vec![
+                    1.0, 0.0,   // unit 0
+                    0.0, 1.0,   // unit 1
+                    -0.6, 0.8,  // unit 2
+                    0.0, 0.0,   // unit 3: reserved dead
+                ],
+                bias: vec![-0.2, 0.1, -0.1, -50.0],
+                freeze_mask: None,
+            },
+            ModelLayerV1 {
+                in_dim: 4,
+                out_dim: 3,
+                activation: "identity".to_string(),
+                activation_param: None,
+                weight: vec![
+                    1.5, -0.5, 0.8, 0.0,   // class 0
+                    -1.0, 1.2, 0.3, 0.0,   // class 1
+                    0.4, 0.7, -1.1, 0.0,   // class 2
+                ],
+                bias: vec![0.1, -0.2, 0.3],
+                freeze_mask: None,
+            },
+        ],
+        training_metadata: None,
+        reserved_metadata: None,
+        provenance: ModelProvenanceV1 {
+            created_by: "test_multi_output".to_string(),
+            parent_model_digest_sha256: None,
+            neir_digest_sha256: None,
+        },
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize model");
+
+    let doc = NeirV2Document::from_multi_output_1layer_model(&model, "classifier_3way", 1.0)
+        .expect("extract multi-output NEIR v2");
+    assert_eq!(doc.function.output_dim, 3);
+    if let NeirV2Body::CpwlMultiOutput { reserved_lanes, .. } = &doc.body {
+        assert_eq!(reserved_lanes.math_dead_indices, vec![3]);
+        assert_eq!(reserved_lanes.certification_method, "l1_with_f64_margin");
+        assert!(reserved_lanes.safety_margin_delta > 0.0);
+    } else {
+        panic!("expected CpwlMultiOutput");
+    }
+
+    // Deterministic text round-trip
+    let text = doc.to_neir_text().expect("print v2");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse v2");
+    assert!(rep.valid && rep.content_digest_verified);
+    assert_eq!(parsed.to_neir_text().unwrap(), text);
+
+    // Lower back to ModelArtifactV1 and compare all 3 outputs across grid
+    let lowered = parsed
+        .to_multi_output_1layer_model(1)
+        .expect("lower multi-output");
+    let mut max_diff = 0.0_f64;
+    for iy in -2..=2 {
+        for ix in -2..=2 {
+            let x = vec![ix as f64 * 0.4, iy as f64 * 0.4];
+            let y_orig = eval_model_v1_vec(&model, &x);
+            let y_neir = parsed.evaluate_vec(&x).expect("eval v2");
+            let y_low = eval_model_v1_vec(&lowered, &x);
+            for o in 0..3 {
+                max_diff = max_diff
+                    .max((y_orig[o] - y_neir[o]).abs())
+                    .max((y_neir[o] - y_low[o]).abs());
+            }
+        }
+    }
+    assert!(
+        max_diff <= 1.0e-12,
+        "Multi-output NEIR v2 parity failed: max_diff={max_diff:.3e}"
+    );
+}
+
+#[test]
+fn test_neir_v2_deep_dag_ibp_chains_residual_add_concat_and_cycle_rejection() {
+    // 1. 2-hidden-layer DeepReLUMLP with an isolated dead chain [unit 2 -> unit 2]
+    let deep = DeepReLUMLP {
+        d_in: 2,
+        layers: vec![
+            DeepDenseLayer {
+                in_dim: 2,
+                out_dim: 3,
+                weight: vec![1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                bias: vec![-0.1, 0.2, -50.0],
+                is_relu: true,
+            },
+            DeepDenseLayer {
+                in_dim: 3,
+                out_dim: 3,
+                weight: vec![
+                    0.8, -0.4, 0.0, // col 2 isolated (0.0)
+                    -0.3, 0.9, 0.0, // col 2 isolated (0.0)
+                    0.0, 0.0, 1.0,  // dead pass-through unit 2
+                ],
+                bias: vec![0.1, -0.1, -50.0],
+                is_relu: true,
+            },
+            DeepDenseLayer {
+                in_dim: 3,
+                out_dim: 1,
+                weight: vec![1.2, -0.7, 0.0],
+                bias: vec![0.25],
+                is_relu: false,
+            },
+        ],
+    };
+
+    let dag_doc =
+        NeirV2Document::from_deep_relu_mlp(&deep, "deep_net", 1.0, None).expect("deep to v2");
+    if let NeirV2Body::CpwlDeepDag {
+        deep_dead_chains, ..
+    } = &dag_doc.body
+    {
+        assert!(
+            !deep_dead_chains.is_empty(),
+            "Expected IBP to certify isolated dead chain [2, 2]"
+        );
+    } else {
+        panic!("expected CpwlDeepDag");
+    }
+
+    let text = dag_doc.to_neir_text().expect("print deep dag");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse deep dag");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let lowered = parsed.to_deep_relu_mlp().expect("lower deep dag");
+    assert_eq!(lowered, deep);
+    for pt in [vec![-0.8, 0.5], vec![0.4, -0.7], vec![0.9, 0.9]] {
+        let y_mlp = deep.forward_one(&pt);
+        let y_dag = parsed.evaluate_vec(&pt).expect("eval dag")[0];
+        assert!((y_mlp - y_dag).abs() <= 1.0e-14);
+    }
+
+    // 2. Residual Add + Concat branching DAG (ResNet/UNet/Transformer structural primitive)
+    let res_dag = NeirV2Document {
+        schema: NEIR_SCHEMA_V2.to_string(),
+        ir_kind: "cpwl_deep_dag".to_string(),
+        function: NeirV2FunctionSig {
+            name: "res_concat_block".to_string(),
+            input_dim: 2,
+            output_dim: 4,
+            param_names: vec!["x0".to_string(), "x1".to_string()],
+            output_names: vec![
+                "y0".to_string(),
+                "y1".to_string(),
+                "y2".to_string(),
+                "y3".to_string(),
+            ],
+        },
+        domain: DomainSpec {
+            kind: "l_inf_box".to_string(),
+            dim: 2,
+            radius: 1.0,
+            outside_status: "unknown".to_string(),
+        },
+        semantics: NeirV2Semantics {
+            precision: "ieee754_binary64".to_string(),
+            real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            approx_error_bound: Some(0.0),
+        },
+        body: NeirV2Body::CpwlDeepDag {
+            nodes: vec![
+                DagNode {
+                    id: "x".to_string(),
+                    op: DagOp::Input,
+                    inputs: Vec::new(),
+                    out_dim: 2,
+                },
+                DagNode {
+                    id: "h".to_string(),
+                    op: DagOp::Activation {
+                        activation: DagActivation::ReLU,
+                    },
+                    inputs: vec!["x".to_string()],
+                    out_dim: 2,
+                },
+                DagNode {
+                    id: "res".to_string(),
+                    op: DagOp::Add,
+                    inputs: vec!["x".to_string(), "h".to_string()],
+                    out_dim: 2,
+                },
+                DagNode {
+                    id: "out".to_string(),
+                    op: DagOp::Concat,
+                    inputs: vec!["res".to_string(), "h".to_string()],
+                    out_dim: 4,
+                },
+            ],
+            output_node: "out".to_string(),
+            deep_dead_chains: Vec::new(),
+            quasi_dead_units: Vec::new(),
+            sharpness_gamma: None,
+        },
+        guarantees: NeirGuarantees {
+            claimed_level: "machine_precision".to_string(),
+            domain_scope: "id_box_only".to_string(),
+            outside_domain_guarantee: "none_unknown".to_string(),
+            formal_proof_status: "unproven".to_string(),
+            open_obligations: Vec::new(),
+        },
+        provenance: NeirProvenance {
+            origin_kind: "edited_neir".to_string(),
+            source_digest_sha256: None,
+            parent_neir_digest_sha256: None,
+            model_digest_sha256: None,
+            tool_version: NERUNE_COMPILER_VERSION.to_string(),
+            cerune_rev: None,
+            history: Vec::new(),
+        },
+        diagnostics: Vec::new(),
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize res_dag");
+    assert!(res_dag.verify().valid);
+    // x = [-0.5, 0.4] -> h = [0.0, 0.4] -> res = [-0.5, 0.8] -> concat = [-0.5, 0.8, 0.0, 0.4]
+    let y_res = res_dag.evaluate_vec(&[-0.5, 0.4]).expect("eval res_dag");
+    assert_eq!(y_res, vec![-0.5, 0.8, 0.0, 0.4]);
+
+    // Non-sequential residual DAG must NOT silently lower to sequential DeepReLUMLP
+    assert!(res_dag.to_deep_relu_mlp().is_err());
+
+    // 3. Cycle / forward-reference rejection
+    let mut cyclic = res_dag.clone();
+    if let NeirV2Body::CpwlDeepDag { nodes, .. } = &mut cyclic.body {
+        nodes[1].inputs = vec!["out".to_string()]; // forward/cyclic ref
+    }
+    assert!(!cyclic.verify().valid, "Must reject cyclic / non-topological DAG");
+}
+
+#[test]
+fn test_neir_v2_smooth_hybrid_roundtrip_and_overclaim_rejection() {
+    for act in [
+        SmoothActivation::Softplus { beta: 4.0 },
+        SmoothActivation::SiLU,
+        SmoothActivation::GELU,
+    ] {
+        let sm = SmoothMLP {
+            d_in: 2,
+            hidden_dim: 3,
+            activation: act,
+            w1: vec![1.0, -0.5, 0.3, 0.8, -0.7, 0.2],
+            b1: vec![0.1, -0.2, 0.05],
+            w2: vec![1.2, -0.9, 0.6],
+            b2: 0.15,
+        };
+        let doc = NeirV2Document::from_smooth_mlp(&sm, "smooth_fn", 1.0, Some(8.0), 1.0e-3, None)
+            .expect("smooth to v2");
+        let text = doc.to_neir_text().expect("print smooth v2");
+        let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse smooth v2");
+        assert!(rep.valid);
+        let lowered = parsed.to_smooth_mlp().expect("lower smooth v2");
+        assert_eq!(lowered, sm);
+
+        for pt in [vec![-0.6, 0.7], vec![0.2, -0.3], vec![0.9, 0.1]] {
+            let y_sm = sm.forward_one(&pt);
+            let y_v2 = parsed.evaluate_vec(&pt).expect("eval smooth v2")[0];
+            assert!((y_sm - y_v2).abs() <= 1.0e-14);
+        }
+
+        // Anti-trust: smooth_hybrid claiming `analytic_exact` MUST be rejected
+        let mut overclaimed = parsed.clone();
+        overclaimed.guarantees.claimed_level = "analytic_exact".to_string();
+        overclaimed.semantics.approx_error_bound = Some(0.0);
+        overclaimed.content_digest_sha256 = overclaimed.compute_digest().unwrap();
+        assert!(
+            !overclaimed.verify().valid,
+            "smooth_hybrid must reject analytic_exact claim"
+        );
+    }
+}
+
+#[test]
+fn test_neir_v2_cli_upgrade_inspect_verify_eval() {
+    let bin = env!("CARGO_BIN_EXE_nerune-neir");
+    let root: PathBuf = std::env::temp_dir().join(format!(
+        "nerune_neir_v2_cli_test_{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+
+    let v1_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("observations_neir_v1/S1_roundtrip_direct_patch/extracted.neir");
+    let v2_path = root.join("upgraded.v2.neir");
+
+    let run = |args: &[&str]| {
+        let out = Command::new(bin).args(args).output().expect("spawn cli");
+        assert!(
+            out.status.success(),
+            "CLI failed for {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+
+    run(&[
+        "upgrade-v2",
+        "--input",
+        v1_path.to_str().unwrap(),
+        "--out",
+        v2_path.to_str().unwrap(),
+    ]);
+    let inspect = run(&["inspect", v2_path.to_str().unwrap()]);
+    assert!(inspect.contains("nerune-neir-v2"));
+    assert!(inspect.contains("cpwl_multi_output"));
+
+    let verify = run(&["verify", v2_path.to_str().unwrap()]);
+    assert!(verify.contains("\"valid\": true"));
+
+    let y_v1: f64 = run(&["eval", v1_path.to_str().unwrap(), "--point", "0.5,0.6"])
+        .trim()
+        .parse()
+        .unwrap();
+    let y_v2: f64 = run(&["eval", v2_path.to_str().unwrap(), "--point", "0.5,0.6"])
+        .trim()
+        .parse()
+        .unwrap();
+    assert!((y_v1 - y_v2).abs() <= 1.0e-15);
+
+    let _ = fs::remove_dir_all(&root);
+}

@@ -29,14 +29,14 @@ Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的�
 | 領域 | 主な内容（実装・検証済み） | 場所 |
 | --- | --- | --- |
 | **Nerune Library**（Cerune） | Tensor、汎用計算グラフ Tape AD（`src/autograd/tape.ceru`）、`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`、多層 `MLPModel`・`freeze_mask`、明示状態 PRNG・MSE・Softmax/CE/BCE・SGD/Adam（Cerune 4 実行経路で一致を確認） | `src/`, `examples/`, `vendor/quantelia/` |
-| **Nerune IR（NEIR / `.neir`）& スキーマ** | `nerune-neir-v1` 仕様、責務別 8 JSON Schema（Draft 2020-12）、Parser / Printer / Verifier / bias-first 独立 Interpreter、12 サブコマンド `nerune-neir` CLI、SHA-256 拘束 15 ファイル観測バンドル & `replay`、レガシー無損失移行 | [NEIR 仕様書](docs/neir-specification.ja.md), [schemas/](schemas/neir.v1.schema.json) |
+| **Nerune IR（NEIR / `.neir`）& スキーマ** | `nerune-neir-v1`（`cpwl_1layer`）および `nerune-neir-v2`（多出力 `cpwl_multi_output`・残差/結合対応多層 `cpwl_deep_dag`・滑らか活性化 `smooth_hybrid`）、責務別 9 JSON Schema（Draft 2020-12）、Parser / Printer / Verifier / bias-first 独立 Interpreter、13 サブコマンド `nerune-neir` CLI、SHA-256 拘束 15 ファイル観測バンドル & `replay`、レガシー無損失移行 | [NEIR 仕様書](docs/neir-specification.ja.md), [schemas/](schemas/neir.v2.schema.json) |
 | **Nerune Compiler**（Rust） | 実 `cerune-lang` HIR ⇄ `.neir` ⇄ 単層・2 層入れ子 `relu`・3 隠れ層 `DeepReLUMLP`・滑らか活性化誤差上界付き `SmoothMLP`、7 失敗分類、Python ゼロ学習→部分コンパイル→Cerune 4 経路再推論（統合テスト 14 本） | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
 | **Nerune Verification**（Lean 4.36.0） | ゼロ外部依存 Lean 4 パッケージで **18 全称定理 + 3 機械検証反例**（`sorryAx` / 独自公理ゼロ）、TorchLean / FloatLib 変換境界監査、既存コード批判的監査、Rust⇄Python⇄Lean 相互運用検証 | [experiments/formal_verification](experiments/formal_verification/README.md), [TorchLean 設計メモ](docs/torchlean-formal-verification.ja.md) |
 | **Model Semantic IR 研究**（Python） | Phase 1〜5c（1〜4 層 MLP・対照実験・批判的監査）、Python 独立 NEIR 検証器・自動回帰テスト（32 本）、技術ガイド 10 本 | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
 
 ### 明示的な未実装・未証明の範囲
 
-- **未実装**: `cpwl_deep_dag` / `smooth_hybrid` / `tensor_graph`・多出力（`output_dim > 1`）の `.neir` エンコーディング、3 層以上の入れ子 HIR→NN lowering、Tensor 単位の高次元 Tape AD、Attention / Normalization や実世界データセットへの適用（未対応の `ir_kind` やスキーマは暗黙近似せず拒否します）。
+- **未実装**: `tensor_graph`（Attention / LayerNorm / Conv / 確率ノードを含む VAE・GAN・Diffusion・Transformer 向け `.neir` 拡張）、3 層以上の入れ子 HIR→NN lowering、Tensor 単位の高次元 Tape AD、実世界データセットへの適用（未対応の `ir_kind` やスキーマは暗黙近似せず拒否します）。
 - **未解決の証明義務**: Cerune 実 HIR/Source 意味論↔NEIR（`OPEN-1`）、Mathlib 超越関数・導関数証明（`OPEN-2`）、`FloatLib Binary 11 52` による `f64` 丸め誤差証明（`OPEN-3`）、Cerune 4 経路 `f64` 普遍等価性（`OPEN-4`）、多層 $L \ge 2$ 逆抽出標準形（`OPEN-5`）、Tape AD 勾配計算の形式証明（詳細は [NEIR 仕様書](docs/neir-specification.ja.md) および [既知の制約](docs/guide/09-limitations-and-open-questions.ja.md)）。
 
 現在の API や内部表現は研究段階であり、Cerune・Quantelia の発展とあわせて変更される可能性があります。

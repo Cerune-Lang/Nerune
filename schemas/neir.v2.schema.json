@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/neir.v2.schema.json",
+  "title": "Nerune IR (NEIR) v2 Document (.neir)",
+  "description": "Multi-output, multi-layer DAG, and smooth-hybrid Nerune Intermediate Representation (NEIR v2). Stepping stone toward tensor_graph (VAE / GAN / Diffusion / Transformer).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "ir_kind",
+    "function",
+    "domain",
+    "semantics",
+    "body",
+    "guarantees",
+    "provenance",
+    "diagnostics",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "nerune-neir-v2"
+    },
+    "ir_kind": {
+      "type": "string",
+      "enum": ["cpwl_multi_output", "cpwl_deep_dag", "smooth_hybrid"],
+      "description": "Implemented executable NEIR v2 kinds. Future `tensor_graph` (Attention / Normalization / Conv / Stochastic VAE / Diffusion) is reserved and rejected until implemented."
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "input_dim", "output_dim", "param_names", "output_names"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "input_dim": { "type": "integer", "minimum": 1 },
+        "output_dim": { "type": "integer", "minimum": 1 },
+        "param_names": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "output_names": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "dim", "radius", "outside_status"],
+      "properties": {
+        "kind": { "const": "l_inf_box" },
+        "dim": { "type": "integer", "minimum": 1 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "outside_status": { "const": "unknown" }
+      }
+    },
+    "semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "precision",
+        "real_vs_float",
+        "accumulation_order",
+        "approx_error_bound"
+      ],
+      "properties": {
+        "precision": { "const": "ieee754_binary64" },
+        "real_vs_float": {
+          "type": "string",
+          "enum": ["real_algebraic_spec_with_f64_interpreter"]
+        },
+        "accumulation_order": { "const": "bias_first_left_fold" },
+        "approx_error_bound": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "body": {
+      "oneOf": [
+        { "$ref": "#/$defs/cpwl_multi_output_body" },
+        { "$ref": "#/$defs/dag_body" }
+      ]
+    },
+    "guarantees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimed_level",
+        "domain_scope",
+        "outside_domain_guarantee",
+        "formal_proof_status",
+        "open_obligations"
+      ],
+      "properties": {
+        "claimed_level": {
+          "type": "string",
+          "enum": ["analytic_exact", "machine_precision", "within_tolerance", "empirical_only", "unverified"]
+        },
+        "domain_scope": {
+          "type": "string",
+          "enum": ["all_real_space", "id_box_only"]
+        },
+        "outside_domain_guarantee": { "const": "none_unknown" },
+        "formal_proof_status": {
+          "type": "string",
+          "enum": ["lean_algebraic_core_only", "unproven"]
+        },
+        "open_obligations": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin_kind",
+        "source_digest_sha256",
+        "parent_neir_digest_sha256",
+        "model_digest_sha256",
+        "tool_version",
+        "cerune_rev",
+        "history"
+      ],
+      "properties": {
+        "origin_kind": {
+          "type": "string",
+          "enum": [
+            "cerune_hir",
+            "relu_mlp_weights",
+            "deep_relu_mlp_weights",
+            "smooth_mlp_weights",
+            "multi_output_mlp_weights",
+            "upgraded_neir_v1",
+            "edited_neir"
+          ]
+        },
+        "source_digest_sha256": { "type": ["string", "null"] },
+        "parent_neir_digest_sha256": { "type": ["string", "null"] },
+        "model_digest_sha256": { "type": ["string", "null"] },
+        "tool_version": { "type": "string", "minLength": 1 },
+        "cerune_rev": { "type": ["string", "null"] },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["step", "pass", "input_digests", "notes"],
+            "properties": {
+              "step": { "type": "integer", "minimum": 0 },
+              "pass": { "type": "string", "minLength": 1 },
+              "input_digests": { "type": "array", "items": { "type": "string" } },
+              "notes": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "content_digest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  },
+  "$defs": {
+    "cpwl_multi_output_body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "global_a",
+        "global_b",
+        "planes",
+        "reserved_lanes",
+        "negligible_error_upper_bound"
+      ],
+      "properties": {
+        "kind": { "const": "cpwl_multi_output" },
+        "global_a": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "number" } }
+        },
+        "global_b": {
+          "type": "array",
+          "items": { "type": "number" }
+        },
+        "planes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "plane_id",
+              "normal",
+              "offset",
+              "output_slopes",
+              "raw_unit_index",
+              "raw_weight_norm"
+            ],
+            "properties": {
+              "plane_id": { "type": "string", "minLength": 1 },
+              "normal": { "type": "array", "items": { "type": "number" } },
+              "offset": { "type": "number" },
+              "output_slopes": { "type": "array", "items": { "type": "number" } },
+              "raw_unit_index": { "type": ["integer", "null"], "minimum": 0 },
+              "raw_weight_norm": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+            }
+          }
+        },
+        "reserved_lanes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["math_dead_indices", "safety_margin_delta", "certification_method"],
+          "properties": {
+            "math_dead_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+            "safety_margin_delta": { "type": "number", "minimum": 0 },
+            "certification_method": {
+              "type": "string",
+              "enum": ["none", "exact_l1_zero_margin", "l1_with_f64_margin", "ibp_f64_margin"]
+            }
+          }
+        },
+        "negligible_error_upper_bound": { "type": "number", "minimum": 0 }
+      }
+    },
+    "dag_body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "nodes",
+        "output_node",
+        "deep_dead_chains",
+        "quasi_dead_units",
+        "sharpness_gamma"
+      ],
+      "properties": {
+        "kind": { "enum": ["cpwl_deep_dag", "smooth_hybrid"] },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "op", "inputs", "out_dim"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "op": { "type": "object" },
+              "inputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "out_dim": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "output_node": { "type": "string", "minLength": 1 },
+        "deep_dead_chains": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "quasi_dead_units": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "sharpness_gamma": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

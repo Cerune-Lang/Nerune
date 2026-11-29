@@ -38,6 +38,7 @@ use nerune_bidir_exp::neir_bundle::{
     VERIFICATION_SCHEMA_V1, VerificationArtifactV1, VerificationTargetBindingsV1,
     generate_full_observation_bundle, replay_observation_bundle,
 };
+use nerune_bidir_exp::neir_v2::{NEIR_SCHEMA_V2, NeirV2Document};
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch};
 use nerune_bidir_exp::verify::{evaluate_prefrozen_eib, make_eval_grid_2d};
@@ -57,7 +58,8 @@ fn print_usage() {
            nerune-neir patch       --model <m.json> --orig-neir <a.neir> --edited-neir <b.neir> --strategy direct|dead_alloc --out-model <out.json> [--out-contract <ec.json>] [--out-verify <ver.json>]\n\
            nerune-neir bundle      --source <orig.ceru> --edited <ed.ceru> --fn <name> --out-dir <dir> [--strategy direct|dead_alloc] [--radius R] [--bundle-id ID]\n\
            nerune-neir replay      <bundle_dir>\n\
-           nerune-neir migrate     (--legacy-ir <legacy.json> | --legacy-fixture <fixture.json>) --out <out>"
+           nerune-neir migrate     (--legacy-ir <legacy.json> | --legacy-fixture <fixture.json>) --out <out>\n\
+           nerune-neir upgrade-v2  --input <v1.neir> --out <v2.neir>"
     );
 }
 
@@ -192,6 +194,25 @@ fn run() -> Result<(), String> {
         "inspect" => {
             let path = rest.first().ok_or("Missing <file.neir>")?;
             let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let schema_tag = serde_json::from_str::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|v| v.get("schema").and_then(|s| s.as_str()).map(str::to_string));
+            if schema_tag.as_deref() == Some(NEIR_SCHEMA_V2) {
+                let (neir, rep) =
+                    NeirV2Document::from_neir_text(&text).map_err(|d| d.to_string())?;
+                let summary = serde_json::json!({
+                    "schema": neir.schema,
+                    "ir_kind": neir.ir_kind,
+                    "function": neir.function,
+                    "domain": neir.domain,
+                    "semantics": neir.semantics,
+                    "guarantees": neir.guarantees,
+                    "verifier_report": rep,
+                    "content_digest_sha256": neir.content_digest_sha256,
+                });
+                println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+                return Ok(());
+            }
             let (neir, rep) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
             let summary = serde_json::json!({
                 "schema": neir.schema,
@@ -221,6 +242,20 @@ fn run() -> Result<(), String> {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let schema_tag = serde_json::from_str::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|v| v.get("schema").and_then(|s| s.as_str()).map(str::to_string));
+            if schema_tag.as_deref() == Some(NEIR_SCHEMA_V2) {
+                let (neir, _) =
+                    NeirV2Document::from_neir_text(&text).map_err(|d| d.to_string())?;
+                let vals = neir.evaluate_vec(&pt).map_err(|d| d.to_string())?;
+                if vals.len() == 1 {
+                    println!("{:.17}", vals[0]);
+                } else {
+                    println!("{}", serde_json::to_string(&vals).unwrap());
+                }
+                return Ok(());
+            }
             let (neir, _) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
             let mode = match flag_val(rest, "--mode").as_deref() {
                 None => neir.semantics.active_representation,
@@ -237,6 +272,15 @@ fn run() -> Result<(), String> {
         "verify" => {
             let path = rest.first().ok_or("Missing <file.neir>")?;
             let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let schema_tag = serde_json::from_str::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|v| v.get("schema").and_then(|s| s.as_str()).map(str::to_string));
+            if schema_tag.as_deref() == Some(NEIR_SCHEMA_V2) {
+                let (_, rep) =
+                    NeirV2Document::from_neir_text(&text).map_err(|d| d.to_string())?;
+                println!("{}", serde_json::to_string_pretty(&rep).unwrap());
+                return Ok(());
+            }
             let (neir, rep) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
             let model_opt = match flag_val(rest, "--model") {
                 Some(mp) => {
@@ -519,6 +563,20 @@ fn run() -> Result<(), String> {
             } else {
                 Err("Specify either `--legacy-ir <file>` or `--legacy-fixture <file>`".to_string())
             }
+        }
+        "upgrade-v2" => {
+            let input = require_flag(rest, "--input")?;
+            let out = require_flag(rest, "--out")?;
+            let text = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let (v1, _) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+            let v2 = NeirV2Document::from_v1(&v1).map_err(|d| d.to_string())?;
+            fs::write(&out, v2.to_neir_text().map_err(|d| d.to_string())?)
+                .map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!(
+                "Upgraded NEIR v1 `{input}` -> NEIR v2 `{out}` ({})",
+                v2.content_digest_sha256
+            );
+            Ok(())
         }
         _ => {
             print_usage();
