@@ -252,6 +252,50 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         over_sm["guarantees"]["claimed_level"] = "analytic_exact"
         self.assertFalse(verify_neir_v2_dict(over_sm)["valid"])
 
+        # 4. tensor_graph: cross-language parity with Cerune 4-route `examples/tensor_foundation.ceru` & Rust
+        q = [0.5, -0.2, 0.8, -0.4, 0.7, 0.1]
+        k = [0.3, 0.6, -0.1, 0.9, -0.5, 0.2]
+        v = [1.0, 0.2, -0.3, 0.8]
+        tg_doc, tg_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {
+                "name": "mini_attn",
+                "input_dim": 6,
+                "output_dim": 4,
+                "param_names": [f"q{i}" for i in range(6)],
+                "output_names": [f"y{i}" for i in range(4)],
+            },
+            "domain": {"kind": "l_inf_box", "dim": 6, "radius": 2.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "q", "op": {"op": "input"}, "inputs": [], "shape": [2, 3]},
+                    {"id": "k", "op": {"op": "constant", "values": k}, "inputs": [], "shape": [2, 3]},
+                    {"id": "v", "op": {"op": "constant", "values": v}, "inputs": [], "shape": [2, 2]},
+                    {"id": "eps", "op": {"op": "gaussian_noise", "seed": 42, "mean": 0.0, "std": 1.0}, "inputs": [], "shape": [2, 2]},
+                    {"id": "attn", "op": {"op": "scaled_dot_product_attention"}, "inputs": ["q", "k", "v"], "shape": [2, 2]},
+                ],
+                "output_node": "attn",
+                "memory_budget_bytes": 512,
+            },
+        })
+        rep_tg = verify_neir_v2_dict(tg_doc, raw_text=tg_raw)
+        self.assertTrue(rep_tg["valid"], rep_tg["errors"])
+        y_attn = evaluate_neir_v2_vec(tg_doc, q)
+        self.assertAlmostEqual(y_attn[0], 0.20963929949178747, places=12)
+
+        # Verify Box-Muller GaussianNoise parity with Cerune & Rust
+        tg_gauss = copy.deepcopy(tg_doc)
+        tg_gauss["body"]["output_node"] = "eps"
+        y_eps = evaluate_neir_v2_vec(tg_gauss, q)
+        self.assertAlmostEqual(y_eps[0], -2.067260682888262, places=12)
+
+        # Memory budget rejection
+        over_mem = copy.deepcopy(tg_doc)
+        over_mem["body"]["memory_budget_bytes"] = 64
+        self.assertFalse(verify_neir_v2_dict(over_mem)["valid"])
+
 
 if __name__ == "__main__":
     unittest.main()

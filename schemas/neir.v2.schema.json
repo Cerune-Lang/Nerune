@@ -23,8 +23,8 @@
     },
     "ir_kind": {
       "type": "string",
-      "enum": ["cpwl_multi_output", "cpwl_deep_dag", "smooth_hybrid"],
-      "description": "Implemented executable NEIR v2 kinds. Future `tensor_graph` (Attention / Normalization / Conv / Stochastic VAE / Diffusion) is reserved and rejected until implemented."
+      "enum": ["cpwl_multi_output", "cpwl_deep_dag", "smooth_hybrid", "tensor_graph"],
+      "description": "Implemented executable NEIR v2 kinds, including `tensor_graph` (static multi-dimensional shape verification, MatMul, LayerNorm, RMSNorm, Softmax, ScaledDotProductAttention, explicit-seed GaussianNoise, and static memory budget contract)."
     },
     "function": {
       "type": "object",
@@ -77,7 +77,8 @@
     "body": {
       "oneOf": [
         { "$ref": "#/$defs/cpwl_multi_output_body" },
-        { "$ref": "#/$defs/dag_body" }
+        { "$ref": "#/$defs/dag_body" },
+        { "$ref": "#/$defs/tensor_graph_body" }
       ]
     },
     "guarantees": {
@@ -267,6 +268,40 @@
           "items": { "type": "integer", "minimum": 0 }
         },
         "sharpness_gamma": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+      }
+    },
+    "tensor_graph_body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "nodes",
+        "output_node",
+        "memory_budget_bytes"
+      ],
+      "properties": {
+        "kind": { "const": "tensor_graph" },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "op", "inputs", "shape"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "op": { "type": "object" },
+              "inputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "shape": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        },
+        "output_node": { "type": "string", "minLength": 1 },
+        "memory_budget_bytes": { "type": ["integer", "null"], "minimum": 8 }
       }
     }
   }

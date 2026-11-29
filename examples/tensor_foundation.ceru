@@ -1,0 +1,105 @@
+// Nerune Foundation Example:
+// Exercises Quantelia ML-independent primitives (row_layer_norm, row_rms_norm, row_softmax,
+// matmul_transpose_b, cos_f64), Nerune deterministic Box-Muller Gaussian PRNG,
+// Scaled Dot-Product Attention, and Tensor-level Reverse-Mode AD (fixing scalar tape O(N^2) copy)
+// with explicit memory-budget contract and central finite-difference gradient verification.
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/norm_and_attn.ceru" as na;
+import "../src/train/rng.ceru" as rng;
+import "../src/autograd/tensor_ad.ceru" as tad;
+
+fn eval_tensor_block_loss(x: [f64], w: [f64]) -> f64 {
+    // 2-token x 3-dim -> MatMul [2,3]@[3,3] -> RowLayerNorm -> GELU -> SumSq
+    mut tp: tad::TensorTape = tad::tensor_tape_new(16, 256);
+    p0: tad::TensorPush = tad::tt_var(tp, 2, 3, x);
+    tp = p0.tape;
+    p1: tad::TensorPush = tad::tt_var(tp, 3, 3, w);
+    tp = p1.tape;
+    p2: tad::TensorPush = tad::tt_matmul(tp, p0.id, p1.id);
+    tp = p2.tape;
+    p3: tad::TensorPush = tad::tt_row_layer_norm(tp, p2.id, 1.0e-5);
+    tp = p3.tape;
+    p4: tad::TensorPush = tad::tt_gelu(tp, p3.id);
+    tp = p4.tape;
+    p5: tad::TensorPush = tad::tt_sum_sq(tp, p4.id);
+    tp = p5.tape;
+    return tp.nodes[p5.id].data[0];
+}
+
+fn main() -> void {
+    // 1. Deterministic Box-Muller Gaussian PRNG (explicit RngState, seed=42)
+    r0: rng::RngState = rng::rng_seed(42);
+    g_res: rng::RngVecResult = rng::rng_fill_normal(r0, 4, 0.0, 1.0);
+    print("gauss[0]:");
+    print(g_res.values[0]);
+
+    // 2. LayerNorm, RMSNorm, and Scaled Dot-Product Attention (2 tokens, d_k=3, d_v=2)
+    q: [f64] = array_copy([0.5, -0.2, 0.8, -0.4, 0.7, 0.1]);
+    k: [f64] = array_copy([0.3, 0.6, -0.1, 0.9, -0.5, 0.2]);
+    v: [f64] = array_copy([1.0, 0.2, -0.3, 0.8]);
+
+    ln_layer: na::LayerNormLayer = na::make_layer_norm(3, 1.0e-5);
+    ln_out: [f64] = na::layer_norm_forward(ln_layer, q, 2);
+    rms_layer: na::RMSNormLayer = na::make_rms_norm(3, 1.0e-5);
+    rms_out: [f64] = na::rms_norm_forward(rms_layer, q, 2);
+    attn_out: [f64] = na::scaled_dot_product_attention(q, k, v, 2, 2, 3, 2);
+
+    print("ln_out[0]:");
+    print(ln_out[0]);
+    print("rms_out[0]:");
+    print(rms_out[0]);
+    print("attn_out[0]:");
+    print(attn_out[0]);
+
+    // 3. Tensor-level AD forward + backward + finite-difference verification
+    w: [f64] = array_copy([0.6, -0.3, 0.2, 0.4, 0.8, -0.5, -0.2, 0.5, 0.7]);
+    mut tp: tad::TensorTape = tad::tensor_tape_new(16, 256);
+    px: tad::TensorPush = tad::tt_var(tp, 2, 3, q);
+    tp = px.tape;
+    pw: tad::TensorPush = tad::tt_var(tp, 3, 3, w);
+    tp = pw.tape;
+    pm: tad::TensorPush = tad::tt_matmul(tp, px.id, pw.id);
+    tp = pm.tape;
+    pn: tad::TensorPush = tad::tt_row_layer_norm(tp, pm.id, 1.0e-5);
+    tp = pn.tape;
+    pg: tad::TensorPush = tad::tt_gelu(tp, pn.id);
+    tp = pg.tape;
+    pl: tad::TensorPush = tad::tt_sum_sq(tp, pg.id);
+    tp = pl.tape;
+
+    gt: tad::TensorGradTable = tad::tensor_backward(tp, pl.id);
+    grad_w: [f64] = gt.grads[pw.id];
+
+    eps: f64 = 1.0e-6;
+    mut max_fd_err: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < 9 {
+        mut wp: [f64] = array_copy(w);
+        mut wm: [f64] = array_copy(w);
+        wp[i] = wp[i] + eps;
+        wm[i] = wm[i] - eps;
+        fd: f64 = (eval_tensor_block_loss(q, wp) - eval_tensor_block_loss(q, wm)) / (2.0 * eps);
+        err: f64 = la::abs_f64(grad_w[i] - fd);
+        if err > max_fd_err {
+            max_fd_err = err;
+        }
+        i = i + 1;
+    }
+
+    // 4. Explicit memory-budget contract enforcement
+    mut tight: tad::TensorTape = tad::tensor_tape_new(16, 4);
+    p_over: tad::TensorPush = tad::tt_var(tight, 2, 3, q);
+    tight = p_over.tape;
+
+    print("tensor_ad_nodes:");
+    print(tp.len);
+    print("tensor_ad_floats_allocated:");
+    print(tp.floats_allocated);
+    print("max_fd_err:");
+    print(max_fd_err);
+    all_ok: bool = tight.budget_exceeded && !tp.budget_exceeded && max_fd_err < 1.0e-6;
+    print("ALL_NERUNE_TENSOR_FOUNDATION_OK:");
+    print(all_ok);
+    return;
+}

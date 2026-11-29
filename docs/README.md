@@ -12,7 +12,8 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 ## 文書一覧
 
 - **[Nerune 全体アーキテクチャ・責務分離・二系統ロードマップ](architecture-and-roadmap.ja.md)**（7 論理責務・既存コード対応・Cerune 再利用・Quantelia 重複整理・Library / Compiler 独立ロードマップ）
-- **[Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](neir-specification.ja.md)**（公式命名、既存形式棚卸し、8 本の JSON Schema、`nerune-neir` CLI、SHA-256 拘束証明書、無損失移行）
+- **[Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](neir-specification.ja.md)**（公式命名、既存形式棚卸し、9 本の JSON Schema、`nerune-neir` CLI、NEIR v2 / `tensor_graph`、SHA-256 拘束証明書、無損失移行）
+- **[Cerune 汎用 Compute Target（GPU）設計メモ](cerune-gpu-compute-target-design.ja.md)**（ML 非依存 GPU Compute Target、暗黙精度低下禁止、固定木リダクション、デバイスメモリ予算、CPU 実測に基づく導入判断）
 - **[TorchLean 連携調査・変換境界監査・形式検証設計](torchlean-formal-verification.ja.md)**（TorchLean / FloatLib 一次ソース監査、`f64` 変換境界、既存コード批判的監査、18 定理・3 反例・5 未解決証明義務）
 - **[独立 Lean 4 形式検証実験パッケージ（`formal_verification`）](../experiments/formal_verification/README.md)**（Lean 4.36.0 ゼロ依存カーネル検証・公理監査・IEEE-754 `f64` 反例・観測バンドル）
 - **[最小双方向コンパイラ実験ハーネス（`bidirectional_compiler`）](../experiments/bidirectional_compiler/README.md)**（Cerune 実 HIR ⇄ Model Semantic IR ⇄ 1 隠れ層 ReLU MLP の最小 8 工程・7 失敗分類・Python 学習済みモデル検証・観測バンドル）

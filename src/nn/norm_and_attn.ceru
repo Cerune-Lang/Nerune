@@ -1,0 +1,88 @@
+// Nerune Library: ML-specific Normalization layers (LayerNorm, RMSNorm) and
+// Scaled Dot-Product Attention built on Quantelia's deterministic f64 primitives.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+
+pub type LayerNormLayer {
+    dim: i64,
+    gamma: [f64],
+    beta: [f64],
+    eps: f64,
+}
+
+pub type RMSNormLayer {
+    dim: i64,
+    gamma: [f64],
+    eps: f64,
+}
+
+pub fn make_layer_norm(dim: i64, eps: f64) -> LayerNormLayer {
+    return LayerNormLayer {
+        dim: dim,
+        gamma: array_repeat::<f64>(1.0, dim),
+        beta: array_repeat::<f64>(0.0, dim),
+        eps: eps,
+    };
+}
+
+pub fn make_rms_norm(dim: i64, eps: f64) -> RMSNormLayer {
+    return RMSNormLayer {
+        dim: dim,
+        gamma: array_repeat::<f64>(1.0, dim),
+        eps: eps,
+    };
+}
+
+pub fn layer_norm_forward(layer: LayerNormLayer, x: [f64], rows: i64) -> [f64] {
+    // Applies Quantelia stateless row standardization followed by learnable affine (gamma, beta).
+    d: i64 = layer.dim;
+    normed: [f64] = la::row_layer_norm_f64(x, rows, d, layer.eps);
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * d);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * d;
+        mut c: i64 = 0;
+        while c < d {
+            out[base + c] = normed[base + c] * layer.gamma[c] + layer.beta[c];
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn rms_norm_forward(layer: RMSNormLayer, x: [f64], rows: i64) -> [f64] {
+    // Applies Quantelia stateless RMS normalization followed by learnable scale gamma.
+    d: i64 = layer.dim;
+    normed: [f64] = la::row_rms_norm_f64(x, rows, d, layer.eps);
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * d);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * d;
+        mut c: i64 = 0;
+        while c < d {
+            out[base + c] = normed[base + c] * layer.gamma[c];
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn scaled_dot_product_attention(
+    q: [f64],
+    k: [f64],
+    v: [f64],
+    seq_q: i64,
+    seq_k: i64,
+    d_k: i64,
+    d_v: i64,
+) -> [f64] {
+    // Computes Attention(Q, K, V) = softmax((Q @ K^T) / sqrt(d_k)) @ V
+    // Shapes: Q [seq_q, d_k], K [seq_k, d_k], V [seq_k, d_v] -> Out [seq_q, d_v].
+    scores_raw: [f64] = la::matmul_transpose_b_f64(q, k, seq_q, d_k, seq_k);
+    scale: f64 = 1.0 / la::sqrt_f64(f64(d_k));
+    scores: [f64] = la::vec_scale_f64(scores_raw, scale);
+    weights: [f64] = la::row_softmax_f64(scores, seq_q, seq_k);
+    return la::matmul_f64(weights, v, seq_q, seq_k, d_v);
+}

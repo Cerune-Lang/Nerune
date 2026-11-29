@@ -391,7 +391,7 @@ def verify_neir_v2_dict(doc: dict[str, Any], raw_text: str | None = None) -> dic
     if doc.get("schema") != NEIR_SCHEMA_V2:
         errors.append(f"Unsupported schema `{doc.get('schema')}` (expected `{NEIR_SCHEMA_V2}`)")
     ir_kind = doc.get("ir_kind")
-    if ir_kind not in ("cpwl_multi_output", "cpwl_deep_dag", "smooth_hybrid"):
+    if ir_kind not in ("cpwl_multi_output", "cpwl_deep_dag", "smooth_hybrid", "tensor_graph"):
         errors.append(f"Unsupported NEIR v2 ir_kind `{ir_kind}`")
 
     fn = doc.get("function", {})
@@ -514,6 +514,105 @@ def verify_neir_v2_dict(doc: dict[str, Any], raw_text: str | None = None) -> dic
         out_node = body.get("output_node", "")
         if dims.get(out_node) != out_dim:
             errors.append(f"output_node `{out_node}` dim mismatch")
+    elif ir_kind == "tensor_graph":
+        nodes = body.get("nodes", [])
+        shapes: dict[str, list[int]] = {}
+        input_cnt = 0
+        total_bytes = 0
+        for idx, node in enumerate(nodes):
+            nid = node.get("id", "")
+            sh = node.get("shape", [])
+            if not nid or nid in shapes:
+                errors.append(f"Invalid or duplicate TensorGraph node id `{nid}`")
+                continue
+            if not isinstance(sh, list) or not sh or any(not isinstance(d, int) or d < 1 for d in sh):
+                errors.append(f"Invalid shape {sh} in node `{nid}`")
+                continue
+            numel = 1
+            for d in sh:
+                numel *= d
+            total_bytes += numel * 8
+            in_shapes: list[list[int]] = []
+            for inp in node.get("inputs", []):
+                if inp not in shapes:
+                    errors.append(f"TensorGraph node `{nid}` references unknown/non-topological input `{inp}`")
+                else:
+                    in_shapes.append(shapes[inp])
+            op = node.get("op", {})
+            okind = op.get("op")
+            if okind == "input":
+                input_cnt += 1
+                if numel != in_dim:
+                    errors.append(f"Input node `{nid}` numel mismatch")
+            elif okind == "constant":
+                vals = op.get("values", [])
+                if len(vals) != numel:
+                    errors.append(f"Constant node `{nid}` values length mismatch")
+                for j, v in enumerate(vals):
+                    _check_finite_no_neg_zero(v, f"nodes[{idx}].values[{j}]", errors)
+            elif okind == "mat_mul":
+                if len(in_shapes) != 2 or len(in_shapes[0]) != 2 or len(in_shapes[1]) != 2 or len(sh) != 2:
+                    errors.append(f"MatMul node `{nid}` requires 2D tensors")
+                elif in_shapes[0][1] != in_shapes[1][0] or sh[0] != in_shapes[0][0] or sh[1] != in_shapes[1][1]:
+                    errors.append(f"MatMul node `{nid}` shape mismatch")
+            elif okind in ("add", "mul"):
+                if len(in_shapes) != 2 or in_shapes[0] != in_shapes[1] or in_shapes[0] != sh:
+                    errors.append(f"Binary node `{nid}` shape mismatch")
+            elif okind == "scale":
+                _check_finite_no_neg_zero(op.get("factor"), f"nodes[{idx}].factor", errors)
+                if len(in_shapes) != 1 or in_shapes[0] != sh:
+                    errors.append(f"Scale node `{nid}` shape mismatch")
+            elif okind == "transpose2_d":
+                if len(in_shapes) != 1 or len(in_shapes[0]) != 2 or len(sh) != 2 or sh != [in_shapes[0][1], in_shapes[0][0]]:
+                    errors.append(f"Transpose2D node `{nid}` shape mismatch")
+            elif okind == "concat_last_axis":
+                if not in_shapes or len(sh) != 2 or any(len(s) != 2 or s[0] != sh[0] for s in in_shapes) or sum(s[1] for s in in_shapes) != sh[1]:
+                    errors.append(f"ConcatLastAxis node `{nid}` shape mismatch")
+            elif okind == "activation":
+                if op.get("activation", {}).get("kind") not in ("identity", "relu"):
+                    has_smooth = True
+                if len(in_shapes) != 1 or in_shapes[0] != sh:
+                    errors.append(f"Activation node `{nid}` shape mismatch")
+            elif okind in ("layer_norm", "rms_norm"):
+                has_smooth = True
+                _check_finite_no_neg_zero(op.get("eps"), f"nodes[{idx}].eps", errors)
+                if len(in_shapes) != 1 or in_shapes[0] != sh or len(sh) != 2:
+                    errors.append(f"Norm node `{nid}` shape mismatch")
+            elif okind == "softmax":
+                has_smooth = True
+                if len(in_shapes) != 1 or in_shapes[0] != sh or len(sh) != 2:
+                    errors.append(f"Softmax node `{nid}` shape mismatch")
+            elif okind == "scaled_dot_product_attention":
+                has_smooth = True
+                if len(in_shapes) != 3 or any(len(s) != 2 for s in in_shapes) or len(sh) != 2:
+                    errors.append(f"Attention node `{nid}` requires 3 2D inputs")
+                else:
+                    sq, dk = in_shapes[0]
+                    sk, dk2 = in_shapes[1]
+                    sk2, dv = in_shapes[2]
+                    if dk != dk2 or sk != sk2 or sh != [sq, dv]:
+                        errors.append(f"Attention node `{nid}` shape mismatch")
+            elif okind == "gaussian_noise":
+                has_smooth = True
+                _check_finite_no_neg_zero(op.get("mean"), f"nodes[{idx}].mean", errors)
+                _check_finite_no_neg_zero(op.get("std"), f"nodes[{idx}].std", errors)
+            else:
+                errors.append(f"Unsupported TensorGraph op `{okind}`")
+            shapes[nid] = sh
+        if input_cnt != 1:
+            errors.append(f"Expected 1 Input node in TensorGraph, found {input_cnt}")
+        budget = body.get("memory_budget_bytes")
+        if budget is not None and total_bytes > budget:
+            errors.append(f"TensorGraph static memory {total_bytes} > memory_budget_bytes={budget}")
+        out_node = body.get("output_node", "")
+        if out_node not in shapes:
+            errors.append(f"output_node `{out_node}` not found")
+        else:
+            onum = 1
+            for d in shapes[out_node]:
+                onum *= d
+            if onum != out_dim:
+                errors.append(f"output_node `{out_node}` numel {onum} != output_dim {out_dim}")
 
     claimed = guar.get("claimed_level", "unverified")
     effective = claimed
@@ -631,5 +730,149 @@ def evaluate_neir_v2_vec(doc: dict[str, Any], x: list[float]) -> list[float]:
             else:
                 raise ValueError(f"Unsupported DAG op `{op_kind}`")
         return vals[body["output_node"]]
+
+    if kind == "tensor_graph":
+        def _row_softmax(a: list[float], rows: int, cols: int) -> list[float]:
+            out = [0.0] * (rows * cols)
+            for r in range(rows):
+                base = r * cols
+                mv = max(a[base:base + cols])
+                se = 0.0
+                for c in range(cols):
+                    e = math.exp(a[base + c] - mv)
+                    out[base + c] = e
+                    se += e
+                for c in range(cols):
+                    y = out[base + c] / se
+                    out[base + c] = 0.0 if y == 0.0 else y
+            return out
+
+        tvals: dict[str, tuple[list[int], list[float]]] = {}
+        for node in body["nodes"]:
+            op = node["op"]
+            ok = op["op"]
+            sh = node["shape"]
+            if ok == "input":
+                data = [float(v) for v in x]
+            elif ok == "constant":
+                data = [float(v) for v in op["values"]]
+            elif ok == "mat_mul":
+                sha, a = tvals[node["inputs"][0]]
+                shb, b = tvals[node["inputs"][1]]
+                m, k, n = sha[0], sha[1], shb[1]
+                data = [0.0] * (m * n)
+                for i in range(m):
+                    for j in range(n):
+                        acc = 0.0
+                        for p in range(k):
+                            acc += a[i * k + p] * b[p * n + j]
+                        data[i * n + j] = 0.0 if acc == 0.0 else acc
+            elif ok == "add":
+                _, a = tvals[node["inputs"][0]]
+                _, b = tvals[node["inputs"][1]]
+                data = [0.0 if (s := u + v) == 0.0 else s for u, v in zip(a, b)]
+            elif ok == "mul":
+                _, a = tvals[node["inputs"][0]]
+                _, b = tvals[node["inputs"][1]]
+                data = [0.0 if (p := u * v) == 0.0 else p for u, v in zip(a, b)]
+            elif ok == "scale":
+                _, a = tvals[node["inputs"][0]]
+                fac = float(op["factor"])
+                data = [0.0 if (p := u * fac) == 0.0 else p for u in a]
+            elif ok == "transpose2_d":
+                sha, a = tvals[node["inputs"][0]]
+                r, c = sha
+                data = [0.0] * (r * c)
+                for i in range(r):
+                    for j in range(c):
+                        data[j * r + i] = a[i * c + j]
+            elif ok == "concat_last_axis":
+                rows, tcols = sh
+                data = [0.0] * (rows * tcols)
+                coff = 0
+                for inp_id in node["inputs"]:
+                    sha, a = tvals[inp_id]
+                    c = sha[1]
+                    for r in range(rows):
+                        for j in range(c):
+                            data[r * tcols + coff + j] = a[r * c + j]
+                    coff += c
+            elif ok == "activation":
+                _, a = tvals[node["inputs"][0]]
+                act = op["activation"]
+                data = [0.0 if (y := _eval_dag_activation(act, z)) == 0.0 else y for z in a]
+            elif ok == "layer_norm":
+                sha, a = tvals[node["inputs"][0]]
+                rows, cols = sha
+                eps = float(op["eps"])
+                data = [0.0] * (rows * cols)
+                for r in range(rows):
+                    base = r * cols
+                    mean = sum(a[base:base + cols]) / cols
+                    var = sum((a[base + c] - mean) ** 2 for c in range(cols)) / cols
+                    inv_std = 1.0 / math.sqrt(var + eps)
+                    for c in range(cols):
+                        y = (a[base + c] - mean) * inv_std
+                        data[base + c] = 0.0 if y == 0.0 else y
+            elif ok == "rms_norm":
+                sha, a = tvals[node["inputs"][0]]
+                rows, cols = sha
+                eps = float(op["eps"])
+                data = [0.0] * (rows * cols)
+                for r in range(rows):
+                    base = r * cols
+                    msq = sum(a[base + c] ** 2 for c in range(cols)) / cols
+                    inv_rms = 1.0 / math.sqrt(msq + eps)
+                    for c in range(cols):
+                        y = a[base + c] * inv_rms
+                        data[base + c] = 0.0 if y == 0.0 else y
+            elif ok == "softmax":
+                sha, a = tvals[node["inputs"][0]]
+                data = _row_softmax(a, sha[0], sha[1])
+            elif ok == "scaled_dot_product_attention":
+                shq, q = tvals[node["inputs"][0]]
+                shk, k = tvals[node["inputs"][1]]
+                shv, v = tvals[node["inputs"][2]]
+                sq, dk, sk, dv = shq[0], shq[1], shk[0], shv[1]
+                sc = 1.0 / math.sqrt(dk)
+                scores = [0.0] * (sq * sk)
+                for i in range(sq):
+                    for j in range(sk):
+                        acc = 0.0
+                        for p in range(dk):
+                            acc += q[i * dk + p] * k[j * dk + p]
+                        scores[i * sk + j] = acc * sc
+                w = _row_softmax(scores, sq, sk)
+                data = [0.0] * (sq * dv)
+                for i in range(sq):
+                    for j in range(dv):
+                        acc = 0.0
+                        for p in range(sk):
+                            acc += w[i * sk + p] * v[p * dv + j]
+                        data[i * dv + j] = 0.0 if acc == 0.0 else acc
+            elif ok == "gaussian_noise":
+                m_lcg = 2147483647
+                a_lcg = 48271
+                seed = int(op["seed"])
+                s = abs(seed) % (m_lcg - 1)
+                state = s + 1
+                mean = float(op["mean"])
+                std = float(op["std"])
+                numel = 1
+                for d in sh:
+                    numel *= d
+                data = []
+                for _ in range(numel):
+                    state = (state * a_lcg) % m_lcg
+                    u1 = max(state / m_lcg, 1.0e-12)
+                    state = (state * a_lcg) % m_lcg
+                    u2 = state / m_lcg
+                    z = math.sqrt(-2.0 * math.log(u1)) * math.cos(math.tau * u2)
+                    y = mean + std * z
+                    data.append(0.0 if y == 0.0 else y)
+            else:
+                raise ValueError(f"Unsupported TensorGraph op `{ok}`")
+            tvals[node["id"]] = (sh, data)
+        return tvals[body["output_node"]][1]
 
     raise ValueError(f"Unsupported NEIR v2 ir_kind `{kind}`")

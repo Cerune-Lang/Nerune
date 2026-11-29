@@ -377,3 +377,207 @@ pub fn log1p_exp_f64(x: f64) -> f64 {
     }
     return ln_f64(1.0 + exp_f64(x));
 }
+
+pub fn cos_f64(x: f64) -> f64 {
+    // Deterministic pure-Cerune cos(x) via range reduction to [-pi, pi]
+    // and degree-18 Taylor series (machine precision, 4-route identical).
+    pi: f64 = 3.14159265358979323846264338327950288;
+    two_pi: f64 = 6.28318530717958647692528676655900577;
+    mut r: f64 = abs_f64(x);
+    mut step: f64 = 1024.0 * two_pi;
+    mut i: i64 = 0;
+    while i < 11 {
+        while r >= step {
+            r = r - step;
+        }
+        step = step * 0.5;
+        i = i + 1;
+    }
+    if r > pi {
+        r = two_pi - r;
+    }
+    r2: f64 = r * r;
+    mut term: f64 = 1.0;
+    mut sum: f64 = 1.0;
+    mut n: i64 = 1;
+    while n <= 10 {
+        denom: f64 = f64(2 * n - 1) * f64(2 * n);
+        term = -term * r2 / denom;
+        sum = sum + term;
+        n = n + 1;
+    }
+    return sum;
+}
+
+pub fn transpose_2d_f64(mat: [f64], rows: i64, cols: i64) -> [f64] {
+    // Transposes row-major [rows, cols] -> [cols, rows].
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut c: i64 = 0;
+        while c < cols {
+            out[c * rows + r] = mat[base + c];
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn matmul_transpose_b_f64(
+    a: [f64],
+    b: [f64],
+    m: i64,
+    k: i64,
+    n: i64,
+) -> [f64] {
+    // Computes C = A @ B^T where A is [m, k] and B is [n, k] (left-to-right k-fold).
+    mut out: [f64] = array_repeat::<f64>(0.0, m * n);
+    mut i: i64 = 0;
+    while i < m {
+        a_base: i64 = i * k;
+        c_base: i64 = i * n;
+        mut j: i64 = 0;
+        while j < n {
+            b_base: i64 = j * k;
+            mut acc: f64 = 0.0;
+            mut p: i64 = 0;
+            while p < k {
+                acc = acc + a[a_base + p] * b[b_base + p];
+                p = p + 1;
+            }
+            out[c_base + j] = acc;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn matmul_transpose_a_f64(
+    a: [f64],
+    b: [f64],
+    k: i64,
+    m: i64,
+    n: i64,
+) -> [f64] {
+    // Computes C = A^T @ B where A is [k, m] and B is [k, n] -> C is [m, n].
+    mut out: [f64] = array_repeat::<f64>(0.0, m * n);
+    mut i: i64 = 0;
+    while i < m {
+        c_base: i64 = i * n;
+        mut j: i64 = 0;
+        while j < n {
+            mut acc: f64 = 0.0;
+            mut p: i64 = 0;
+            while p < k {
+                acc = acc + a[p * m + i] * b[p * n + j];
+                p = p + 1;
+            }
+            out[c_base + j] = acc;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn row_softmax_f64(mat: [f64], rows: i64, cols: i64) -> [f64] {
+    // Row-wise numerically stable softmax on [rows, cols] in deterministic left-fold order.
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    if rows <= 0 || cols <= 0 {
+        return out;
+    }
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut max_v: f64 = mat[base];
+        mut c: i64 = 1;
+        while c < cols {
+            v: f64 = mat[base + c];
+            if v > max_v {
+                max_v = v;
+            }
+            c = c + 1;
+        }
+        mut sum_e: f64 = 0.0;
+        mut c2: i64 = 0;
+        while c2 < cols {
+            e: f64 = exp_f64(mat[base + c2] - max_v);
+            out[base + c2] = e;
+            sum_e = sum_e + e;
+            c2 = c2 + 1;
+        }
+        mut c3: i64 = 0;
+        while c3 < cols {
+            out[base + c3] = out[base + c3] / sum_e;
+            c3 = c3 + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn row_layer_norm_f64(mat: [f64], rows: i64, cols: i64, eps: f64) -> [f64] {
+    // Stateless row-wise standardization: (x - mean) / sqrt(var + eps).
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    if rows <= 0 || cols <= 0 {
+        return out;
+    }
+    inv_c: f64 = 1.0 / f64(cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut sum: f64 = 0.0;
+        mut c: i64 = 0;
+        while c < cols {
+            sum = sum + mat[base + c];
+            c = c + 1;
+        }
+        mean: f64 = sum * inv_c;
+        mut var_sum: f64 = 0.0;
+        mut c2: i64 = 0;
+        while c2 < cols {
+            d: f64 = mat[base + c2] - mean;
+            var_sum = var_sum + d * d;
+            c2 = c2 + 1;
+        }
+        inv_std: f64 = 1.0 / sqrt_f64(var_sum * inv_c + eps);
+        mut c3: i64 = 0;
+        while c3 < cols {
+            out[base + c3] = (mat[base + c3] - mean) * inv_std;
+            c3 = c3 + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn row_rms_norm_f64(mat: [f64], rows: i64, cols: i64, eps: f64) -> [f64] {
+    // Stateless row-wise RMS normalization: x / sqrt(mean(x^2) + eps).
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    if rows <= 0 || cols <= 0 {
+        return out;
+    }
+    inv_c: f64 = 1.0 / f64(cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut sq_sum: f64 = 0.0;
+        mut c: i64 = 0;
+        while c < cols {
+            v: f64 = mat[base + c];
+            sq_sum = sq_sum + v * v;
+            c = c + 1;
+        }
+        inv_rms: f64 = 1.0 / sqrt_f64(sq_sum * inv_c + eps);
+        mut c2: i64 = 0;
+        while c2 < cols {
+            out[base + c2] = mat[base + c2] * inv_rms;
+            c2 = c2 + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}

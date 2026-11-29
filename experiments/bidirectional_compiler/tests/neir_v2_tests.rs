@@ -15,7 +15,7 @@ use nerune_bidir_exp::neir::{
 };
 use nerune_bidir_exp::neir_v2::{
     DagActivation, DagNode, DagOp, NEIR_SCHEMA_V2, NeirV2Body, NeirV2Document, NeirV2FunctionSig,
-    NeirV2Semantics,
+    NeirV2Semantics, TensorGraphNode, TensorOp, park_miller_box_muller,
 };
 use nerune_bidir_exp::semantic_ir::DomainSpec;
 use nerune_bidir_exp::smooth_model::{SmoothActivation, SmoothMLP};
@@ -383,4 +383,158 @@ fn test_neir_v2_cli_upgrade_inspect_verify_eval() {
     assert!((y_v1 - y_v2).abs() <= 1.0e-15);
 
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn test_neir_v2_tensor_graph_attention_norm_gaussian_and_memory_budget() {
+    // Cross-language parity against Cerune 4-route `examples/tensor_foundation.ceru`:
+    //   gauss(seed=42)[0] == -2.067260682888262
+    //   ln_out[0]         ==  0.3182138507466396
+    //   rms_out[0]        ==  0.89801202618574105
+    //   attn_out[0]       ==  0.20963929949178747
+    let g = park_miller_box_muller(42, 4, 0.0, 1.0);
+    assert!(
+        (g[0] - (-2.067260682888262)).abs() <= 1.0e-12,
+        "Rust Box-Muller mismatch vs Cerune: {}",
+        g[0]
+    );
+
+    let q = vec![0.5, -0.2, 0.8, -0.4, 0.7, 0.1];
+    let k = vec![0.3, 0.6, -0.1, 0.9, -0.5, 0.2];
+    let v = vec![1.0, 0.2, -0.3, 0.8];
+
+    // Build a TensorGraph exercising Attention + LayerNorm + RMSNorm + GaussianNoise + Add + ConcatLastAxis
+    let tg = NeirV2Document {
+        schema: NEIR_SCHEMA_V2.to_string(),
+        ir_kind: "tensor_graph".to_string(),
+        function: NeirV2FunctionSig {
+            name: "mini_transformer_vae_foundation".to_string(),
+            input_dim: 6,
+            output_dim: 4,
+            param_names: (0..6).map(|i| format!("q{i}")).collect(),
+            output_names: (0..4).map(|i| format!("y{i}")).collect(),
+        },
+        domain: DomainSpec {
+            kind: "l_inf_box".to_string(),
+            dim: 6,
+            radius: 2.0,
+            outside_status: "unknown".to_string(),
+        },
+        semantics: NeirV2Semantics {
+            precision: "ieee754_binary64".to_string(),
+            real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            approx_error_bound: Some(0.0),
+        },
+        body: NeirV2Body::TensorGraph {
+            nodes: vec![
+                TensorGraphNode {
+                    id: "q".to_string(),
+                    op: TensorOp::Input,
+                    inputs: Vec::new(),
+                    shape: vec![2, 3],
+                },
+                TensorGraphNode {
+                    id: "k".to_string(),
+                    op: TensorOp::Constant { values: k },
+                    inputs: Vec::new(),
+                    shape: vec![2, 3],
+                },
+                TensorGraphNode {
+                    id: "v".to_string(),
+                    op: TensorOp::Constant { values: v },
+                    inputs: Vec::new(),
+                    shape: vec![2, 2],
+                },
+                TensorGraphNode {
+                    id: "ln".to_string(),
+                    op: TensorOp::LayerNorm { eps: 1.0e-5 },
+                    inputs: vec!["q".to_string()],
+                    shape: vec![2, 3],
+                },
+                TensorGraphNode {
+                    id: "rms".to_string(),
+                    op: TensorOp::RMSNorm { eps: 1.0e-5 },
+                    inputs: vec!["q".to_string()],
+                    shape: vec![2, 3],
+                },
+                TensorGraphNode {
+                    id: "eps".to_string(),
+                    op: TensorOp::GaussianNoise {
+                        seed: 42,
+                        mean: 0.0,
+                        std: 1.0,
+                    },
+                    inputs: Vec::new(),
+                    shape: vec![2, 2],
+                },
+                TensorGraphNode {
+                    id: "attn".to_string(),
+                    op: TensorOp::ScaledDotProductAttention,
+                    inputs: vec!["q".to_string(), "k".to_string(), "v".to_string()],
+                    shape: vec![2, 2],
+                },
+            ],
+            output_node: "attn".to_string(),
+            // Total numel = 6+6+4+6+6+4+4 = 36 floats = 288 bytes
+            memory_budget_bytes: Some(512),
+        },
+        guarantees: NeirGuarantees {
+            claimed_level: "machine_precision".to_string(),
+            domain_scope: "id_box_only".to_string(),
+            outside_domain_guarantee: "none_unknown".to_string(),
+            formal_proof_status: "unproven".to_string(),
+            open_obligations: vec![
+                "OPEN-3: FloatLib Binary 11 52 f64 rounding proof".to_string(),
+            ],
+        },
+        provenance: NeirProvenance {
+            origin_kind: "edited_neir".to_string(),
+            source_digest_sha256: None,
+            parent_neir_digest_sha256: None,
+            model_digest_sha256: None,
+            tool_version: NERUNE_COMPILER_VERSION.to_string(),
+            cerune_rev: None,
+            history: Vec::new(),
+        },
+        diagnostics: Vec::new(),
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize tensor_graph");
+
+    let text = tg.to_neir_text().expect("print tensor_graph");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse tensor_graph");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let y = parsed.evaluate_vec(&q).expect("eval tensor_graph");
+    assert!(
+        (y[0] - 0.20963929949178747).abs() <= 1.0e-12,
+        "Rust TensorGraph Attention mismatch vs Cerune 4-route: {}",
+        y[0]
+    );
+
+    // Memory budget violation MUST be rejected statically by Verifier
+    let mut over_budget = parsed.clone();
+    if let NeirV2Body::TensorGraph {
+        memory_budget_bytes,
+        ..
+    } = &mut over_budget.body
+    {
+        *memory_budget_bytes = Some(64); // 288 > 64
+    }
+    over_budget.content_digest_sha256 = over_budget.compute_digest().unwrap();
+    assert!(
+        !over_budget.verify().valid,
+        "Verifier must reject TensorGraph exceeding memory_budget_bytes"
+    );
+
+    // Anti-trust: analytic_exact on TensorGraph with Attention/Norm/Noise MUST be rejected
+    let mut overclaim = parsed.clone();
+    overclaim.guarantees.claimed_level = "analytic_exact".to_string();
+    overclaim.content_digest_sha256 = overclaim.compute_digest().unwrap();
+    assert!(
+        !overclaim.verify().valid,
+        "Verifier must reject analytic_exact on TensorGraph with smooth/stochastic ops"
+    );
 }

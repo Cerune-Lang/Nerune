@@ -2,6 +2,7 @@
 // Aligns with Cerune #342 (`std:random` explicit seed/state philosophy) and uses
 // Park-Miller LCG (a = 48271, m = 2147483647) which never overflows checked i64.
 
+import "../../vendor/quantelia/linalg.ceru" as la;
 import "../nn/activation.ceru" as act;
 import "../nn/dense.ceru" as dense;
 import "../nn/mlp.ceru" as mlp;
@@ -12,6 +13,11 @@ pub type RngState {
 
 pub type RngSample {
     value: f64,
+    next: RngState,
+}
+
+pub type RngVecResult {
+    values: [f64],
     next: RngState,
 }
 
@@ -51,6 +57,40 @@ pub fn rng_next_range(rng: RngState, lo: f64, hi: f64) -> RngSample {
     return RngSample {
         value: lo + (hi - lo) * s.value,
         next: s.next,
+    };
+}
+
+pub fn rng_next_normal(rng: RngState, mean: f64, std: f64) -> RngSample {
+    // Deterministic Box-Muller transform using Quantelia pure-Cerune ln/sqrt/cos.
+    // Matches NEIR `tensor_graph` GaussianNoise semantics across Cerune, Rust, and Python.
+    s1: RngSample = rng_next_uniform(rng);
+    s2: RngSample = rng_next_uniform(s1.next);
+    mut u1: f64 = s1.value;
+    if u1 < 1.0e-12 {
+        u1 = 1.0e-12;
+    }
+    two_pi: f64 = 6.28318530717958647692528676655900577;
+    r: f64 = la::sqrt_f64(-2.0 * la::ln_f64(u1));
+    z: f64 = r * la::cos_f64(two_pi * s2.value);
+    return RngSample {
+        value: mean + std * z,
+        next: s2.next,
+    };
+}
+
+pub fn rng_fill_normal(rng: RngState, count: i64, mean: f64, std: f64) -> RngVecResult {
+    mut cur: RngState = rng;
+    mut out: [f64] = array_repeat::<f64>(0.0, count);
+    mut i: i64 = 0;
+    while i < count {
+        sn: RngSample = rng_next_normal(cur, mean, std);
+        out[i] = sn.value;
+        cur = sn.next;
+        i = i + 1;
+    }
+    return RngVecResult {
+        values: out,
+        next: cur,
     };
 }
 

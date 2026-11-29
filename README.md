@@ -28,8 +28,8 @@ Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的�
 
 | 領域 | 主な内容（実装・検証済み） | 場所 |
 | --- | --- | --- |
-| **Nerune Library**（Cerune） | Tensor、汎用計算グラフ Tape AD（`src/autograd/tape.ceru`）、`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`、多層 `MLPModel`・`freeze_mask`、明示状態 PRNG・MSE・Softmax/CE/BCE・SGD/Adam（Cerune 4 実行経路で一致を確認） | `src/`, `examples/`, `vendor/quantelia/` |
-| **Nerune IR（NEIR / `.neir`）& スキーマ** | `nerune-neir-v1`（`cpwl_1layer`）および `nerune-neir-v2`（多出力 `cpwl_multi_output`・残差/結合対応多層 `cpwl_deep_dag`・滑らか活性化 `smooth_hybrid`）、責務別 9 JSON Schema（Draft 2020-12）、Parser / Printer / Verifier / bias-first 独立 Interpreter、13 サブコマンド `nerune-neir` CLI、SHA-256 拘束 15 ファイル観測バンドル & `replay`、レガシー無損失移行 | [NEIR 仕様書](docs/neir-specification.ja.md), [schemas/](schemas/neir.v2.schema.json) |
+| **Nerune Library**（Cerune） | Tensor、Tensor 単位 AD（`src/autograd/tensor_ad.ceru`）・スカラー Tape AD、`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`、`LayerNorm`/`RMSNorm`/`ScaledDotProductAttention`、多層 `MLPModel`・`freeze_mask`、明示状態 PRNG（一様・Box-Muller ガウス）・MSE・Softmax/CE/BCE・SGD/Adam（Cerune 4 実行経路で一致を確認） | `src/`, `examples/`, `vendor/quantelia/` |
+| **Nerune IR（NEIR / `.neir`）& スキーマ** | `nerune-neir-v1`（`cpwl_1layer`）および `nerune-neir-v2`（多出力 `cpwl_multi_output`・残差/結合対応多層 `cpwl_deep_dag`・滑らか活性化 `smooth_hybrid`・多次元静的形状＋メモリ予算契約付き `tensor_graph`）、責務別 9 JSON Schema（Draft 2020-12）、Parser / Printer / Verifier / bias-first 独立 Interpreter、13 サブコマンド `nerune-neir` CLI、SHA-256 拘束 15 ファイル観測バンドル & `replay`、レガシー無損失移行 | [NEIR 仕様書](docs/neir-specification.ja.md), [schemas/](schemas/neir.v2.schema.json) |
 | **Nerune Compiler**（Rust） | 実 `cerune-lang` HIR ⇄ `.neir` ⇄ 単層・2 層入れ子 `relu`・3 隠れ層 `DeepReLUMLP`・滑らか活性化誤差上界付き `SmoothMLP`、7 失敗分類、Python ゼロ学習→部分コンパイル→Cerune 4 経路再推論（統合テスト 14 本） | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
 | **Nerune Verification**（Lean 4.36.0） | ゼロ外部依存 Lean 4 パッケージで **18 全称定理 + 3 機械検証反例**（`sorryAx` / 独自公理ゼロ）、TorchLean / FloatLib 変換境界監査、既存コード批判的監査、Rust⇄Python⇄Lean 相互運用検証 | [experiments/formal_verification](experiments/formal_verification/README.md), [TorchLean 設計メモ](docs/torchlean-formal-verification.ja.md) |
 | **Model Semantic IR 研究**（Python） | Phase 1〜5c（1〜4 層 MLP・対照実験・批判的監査）、Python 独立 NEIR 検証器・自動回帰テスト（32 本）、技術ガイド 10 本 | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
@@ -75,6 +75,7 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 - **設計・仕様**
   - [全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)
   - [Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](docs/neir-specification.ja.md)
+  - [Cerune 汎用 Compute Target（GPU）設計メモ](docs/cerune-gpu-compute-target-design.ja.md)
   - [設計メモ一覧（`docs/`）](docs/README.md) / [研究上の問い（Issue #1）](https://github.com/Cerune-Lang/Nerune/issues/1)
 - **形式検証・監査**
   - [TorchLean 連携調査・変換境界監査・形式検証設計](docs/torchlean-formal-verification.ja.md)

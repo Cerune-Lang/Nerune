@@ -126,6 +126,63 @@ pub struct DagNode {
     pub out_dim: usize,
 }
 
+/// Multi-dimensional Tensor Graph operation (foundation for VAE / GAN / Diffusion / Transformer).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum TensorOp {
+    Input,
+    Constant {
+        values: Vec<f64>,
+    },
+    /// 2D matrix multiply `[M, K] @ [K, N] -> [M, N]` in deterministic left-to-right k-fold order.
+    MatMul,
+    /// Elementwise residual sum of two identical-shape tensors.
+    Add,
+    /// Elementwise product of two identical-shape tensors (e.g., VAE reparameterization `std * eps`, SwiGLU).
+    Mul,
+    /// Scalar multiplication.
+    Scale {
+        factor: f64,
+    },
+    /// 2D transpose `[R, C] -> [C, R]`.
+    Transpose2D,
+    /// Concatenate 2D tensors along last axis (`axis = -1`).
+    ConcatLastAxis,
+    /// Elementwise activation (`Identity`, `ReLU`, `Softplus`, `SiLU`, `GELU`, `Sigmoid`, `Tanh`).
+    Activation {
+        activation: DagActivation,
+    },
+    /// Row-wise LayerNorm `(x - mean) / sqrt(var + eps)` along last axis.
+    LayerNorm {
+        eps: f64,
+    },
+    /// Row-wise RMSNorm `x / sqrt(mean(x^2) + eps)` along last axis.
+    RMSNorm {
+        eps: f64,
+    },
+    /// Row-wise numerically stable Softmax along last axis.
+    Softmax,
+    /// Scaled Dot-Product Attention: `softmax((Q @ K^T) / sqrt(d_k)) @ V`.
+    /// Inputs: `[Q, K, V]` with shapes `[seq_q, d_k]`, `[seq_k, d_k]`, `[seq_k, d_v]` -> `[seq_q, d_v]`.
+    ScaledDotProductAttention,
+    /// Explicit-seed deterministic Park-Miller LCG + Box-Muller Gaussian noise
+    /// matching Cerune `src/train/rng.ceru` (VAE / GAN / Diffusion).
+    GaussianNoise {
+        seed: i64,
+        mean: f64,
+        std: f64,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TensorGraphNode {
+    pub id: String,
+    pub op: TensorOp,
+    pub inputs: Vec<String>,
+    pub shape: Vec<usize>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NeirV2Body {
@@ -151,6 +208,12 @@ pub enum NeirV2Body {
         deep_dead_chains: Vec<Vec<usize>>,
         quasi_dead_units: Vec<usize>,
         sharpness_gamma: Option<f64>,
+    },
+    TensorGraph {
+        nodes: Vec<TensorGraphNode>,
+        output_node: String,
+        /// Optional static memory budget (bytes = sum(numel(node)) * 8). Exceeding fails Verifier.
+        memory_budget_bytes: Option<usize>,
     },
 }
 
@@ -189,6 +252,53 @@ fn check_canonical_f64(v: f64, label: &str, errors: &mut Vec<String>) {
     } else if v == 0.0 && v.is_sign_negative() {
         errors.push(format!("Non-canonical -0.0 at `{label}`"));
     }
+}
+
+fn row_softmax_2d(a: &[f64], rows: usize, cols: usize) -> Vec<f64> {
+    let mut out = vec![0.0_f64; rows * cols];
+    for r in 0..rows {
+        let base = r * cols;
+        let mut max_v = a[base];
+        for c in 1..cols {
+            if a[base + c] > max_v {
+                max_v = a[base + c];
+            }
+        }
+        let mut sum_e = 0.0_f64;
+        for c in 0..cols {
+            let e = (a[base + c] - max_v).exp();
+            out[base + c] = e;
+            sum_e += e;
+        }
+        for c in 0..cols {
+            let y = out[base + c] / sum_e;
+            out[base + c] = if y == 0.0 { 0.0 } else { y };
+        }
+    }
+    out
+}
+
+/// Deterministic Park-Miller LCG + Box-Muller Gaussian generator matching Cerune `src/train/rng.ceru`.
+pub fn park_miller_box_muller(seed: i64, count: usize, mean: f64, std: f64) -> Vec<f64> {
+    const M: i64 = 2_147_483_647;
+    const A: i64 = 48_271;
+    let mut s = seed % (M - 1);
+    if s < 0 {
+        s = -s;
+    }
+    let mut state = s + 1;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        state = (state * A) % M;
+        let u1 = ((state as f64) / (M as f64)).max(1.0e-12);
+        state = (state * A) % M;
+        let u2 = (state as f64) / (M as f64);
+        let r = (-2.0 * u1.ln()).sqrt();
+        let z = r * (std::f64::consts::TAU * u2).cos();
+        let y = mean + std * z;
+        out.push(if y == 0.0 { 0.0 } else { y });
+    }
+    out
 }
 
 fn canonicalize_dag_nodes(nodes: &mut [DagNode]) -> Result<(), CompilerDiagnostic> {
@@ -273,6 +383,32 @@ impl NeirV2Document {
                     *sharpness_gamma = Some(canonicalize_f64(g, "body.sharpness_gamma")?);
                 }
             }
+            NeirV2Body::TensorGraph { nodes, .. } => {
+                for (i, node) in nodes.iter_mut().enumerate() {
+                    match &mut node.op {
+                        TensorOp::Constant { values } => {
+                            *values =
+                                canonicalize_vec_f64(values, &format!("nodes[{i}].values"))?;
+                        }
+                        TensorOp::Scale { factor } => {
+                            *factor = canonicalize_f64(*factor, &format!("nodes[{i}].factor"))?;
+                        }
+                        TensorOp::Activation {
+                            activation: DagActivation::Softplus { beta },
+                        } => {
+                            *beta = canonicalize_f64(*beta, &format!("nodes[{i}].beta"))?;
+                        }
+                        TensorOp::LayerNorm { eps } | TensorOp::RMSNorm { eps } => {
+                            *eps = canonicalize_f64(*eps, &format!("nodes[{i}].eps"))?;
+                        }
+                        TensorOp::GaussianNoise { mean, std, .. } => {
+                            *mean = canonicalize_f64(*mean, &format!("nodes[{i}].mean"))?;
+                            *std = canonicalize_f64(*std, &format!("nodes[{i}].std"))?;
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
         self.content_digest_sha256 = self.compute_digest()?;
         Ok(self)
@@ -332,6 +468,7 @@ impl NeirV2Document {
             NeirV2Body::CpwlMultiOutput { .. } => "cpwl_multi_output",
             NeirV2Body::CpwlDeepDag { .. } => "cpwl_deep_dag",
             NeirV2Body::SmoothHybrid { .. } => "smooth_hybrid",
+            NeirV2Body::TensorGraph { .. } => "tensor_graph",
         };
         if self.ir_kind != body_kind {
             errors.push(format!(
@@ -704,6 +841,206 @@ impl NeirV2Document {
                     _ => {}
                 }
             }
+            NeirV2Body::TensorGraph {
+                nodes,
+                output_node,
+                memory_budget_bytes,
+            } => {
+                if nodes.is_empty() {
+                    errors.push("TensorGraph body.nodes must be non-empty".to_string());
+                }
+                let mut shapes: HashMap<&str, Vec<usize>> = HashMap::new();
+                let mut input_cnt = 0usize;
+                let mut total_bytes = 0usize;
+                for (idx, node) in nodes.iter().enumerate() {
+                    if node.id.trim().is_empty() || shapes.contains_key(node.id.as_str()) {
+                        errors.push(format!("Invalid or duplicate TensorGraph node id `{}`", node.id));
+                        continue;
+                    }
+                    if node.shape.is_empty() || node.shape.contains(&0) {
+                        errors.push(format!("TensorGraph node `{}` has invalid shape {:?}", node.id, node.shape));
+                        continue;
+                    }
+                    let numel: usize = node.shape.iter().product();
+                    total_bytes = total_bytes.saturating_add(numel.saturating_mul(8));
+
+                    let mut in_shapes: Vec<&Vec<usize>> = Vec::with_capacity(node.inputs.len());
+                    for inp in &node.inputs {
+                        if let Some(sh) = shapes.get(inp.as_str()) {
+                            in_shapes.push(sh);
+                        } else {
+                            errors.push(format!(
+                                "TensorGraph node `{}` references unknown or non-topological input `{inp}`",
+                                node.id
+                            ));
+                        }
+                    }
+
+                    match &node.op {
+                        TensorOp::Input => {
+                            input_cnt += 1;
+                            if !node.inputs.is_empty() {
+                                errors.push(format!("Input node `{}` must have 0 inputs", node.id));
+                            }
+                            if numel != self.function.input_dim {
+                                errors.push(format!(
+                                    "Input node `{}` numel {numel} != function.input_dim {}",
+                                    node.id, self.function.input_dim
+                                ));
+                            }
+                        }
+                        TensorOp::Constant { values } => {
+                            if !node.inputs.is_empty() {
+                                errors.push(format!("Constant node `{}` must have 0 inputs", node.id));
+                            }
+                            if values.len() != numel {
+                                errors.push(format!(
+                                    "Constant node `{}` values len {} != shape numel {numel}",
+                                    node.id,
+                                    values.len()
+                                ));
+                            }
+                            for (j, &v) in values.iter().enumerate() {
+                                check_canonical_f64(v, &format!("nodes[{idx}].values[{j}]"), &mut errors);
+                            }
+                        }
+                        TensorOp::MatMul => {
+                            if in_shapes.len() != 2 || in_shapes[0].len() != 2 || in_shapes[1].len() != 2 || node.shape.len() != 2 {
+                                errors.push(format!("MatMul node `{}` requires two 2D inputs and 2D output", node.id));
+                            } else if in_shapes[0][1] != in_shapes[1][0]
+                                || node.shape[0] != in_shapes[0][0]
+                                || node.shape[1] != in_shapes[1][1]
+                            {
+                                errors.push(format!(
+                                    "MatMul node `{}` shape mismatch: {:?} @ {:?} != {:?}",
+                                    node.id, in_shapes[0], in_shapes[1], node.shape
+                                ));
+                            }
+                        }
+                        TensorOp::Add | TensorOp::Mul => {
+                            if in_shapes.len() != 2 || in_shapes[0] != in_shapes[1] || in_shapes[0] != &node.shape {
+                                errors.push(format!("Elementwise binary node `{}` shape mismatch", node.id));
+                            }
+                        }
+                        TensorOp::Scale { factor } => {
+                            check_canonical_f64(*factor, &format!("nodes[{idx}].factor"), &mut errors);
+                            if in_shapes.len() != 1 || in_shapes[0] != &node.shape {
+                                errors.push(format!("Scale node `{}` shape mismatch", node.id));
+                            }
+                        }
+                        TensorOp::Transpose2D => {
+                            if in_shapes.len() != 1 || in_shapes[0].len() != 2 || node.shape.len() != 2
+                                || node.shape[0] != in_shapes[0][1] || node.shape[1] != in_shapes[0][0]
+                            {
+                                errors.push(format!("Transpose2D node `{}` shape mismatch", node.id));
+                            }
+                        }
+                        TensorOp::ConcatLastAxis => {
+                            if in_shapes.is_empty() || node.shape.len() != 2 {
+                                errors.push(format!("ConcatLastAxis node `{}` requires >=1 2D inputs", node.id));
+                            } else {
+                                let rows = node.shape[0];
+                                let mut col_sum = 0usize;
+                                for sh in &in_shapes {
+                                    if sh.len() != 2 || sh[0] != rows {
+                                        errors.push(format!("ConcatLastAxis node `{}` row mismatch", node.id));
+                                    } else {
+                                        col_sum += sh[1];
+                                    }
+                                }
+                                if col_sum != node.shape[1] {
+                                    errors.push(format!("ConcatLastAxis node `{}` col sum mismatch", node.id));
+                                }
+                            }
+                        }
+                        TensorOp::Activation { activation } => {
+                            if activation.is_smooth() {
+                                has_smooth_op = true;
+                            }
+                            if let DagActivation::Softplus { beta } = activation {
+                                check_canonical_f64(*beta, &format!("nodes[{idx}].beta"), &mut errors);
+                                if *beta <= 0.0 {
+                                    errors.push(format!("Softplus beta <= 0 in node `{}`", node.id));
+                                }
+                            }
+                            if in_shapes.len() != 1 || in_shapes[0] != &node.shape {
+                                errors.push(format!("Activation node `{}` shape mismatch", node.id));
+                            }
+                        }
+                        TensorOp::LayerNorm { eps } | TensorOp::RMSNorm { eps } => {
+                            has_smooth_op = true;
+                            check_canonical_f64(*eps, &format!("nodes[{idx}].eps"), &mut errors);
+                            if *eps <= 0.0 {
+                                errors.push(format!("Norm eps must be > 0 in node `{}`", node.id));
+                            }
+                            if in_shapes.len() != 1 || in_shapes[0] != &node.shape || node.shape.len() != 2 {
+                                errors.push(format!("Norm node `{}` requires 2D input/output of equal shape", node.id));
+                            }
+                        }
+                        TensorOp::Softmax => {
+                            has_smooth_op = true;
+                            if in_shapes.len() != 1 || in_shapes[0] != &node.shape || node.shape.len() != 2 {
+                                errors.push(format!("Softmax node `{}` requires 2D input/output of equal shape", node.id));
+                            }
+                        }
+                        TensorOp::ScaledDotProductAttention => {
+                            has_smooth_op = true;
+                            if in_shapes.len() != 3
+                                || in_shapes[0].len() != 2
+                                || in_shapes[1].len() != 2
+                                || in_shapes[2].len() != 2
+                                || node.shape.len() != 2
+                            {
+                                errors.push(format!("Attention node `{}` requires 3 2D inputs [Q, K, V]", node.id));
+                            } else {
+                                let (sq, dk) = (in_shapes[0][0], in_shapes[0][1]);
+                                let (sk, dk2) = (in_shapes[1][0], in_shapes[1][1]);
+                                let (sk2, dv) = (in_shapes[2][0], in_shapes[2][1]);
+                                if dk != dk2 || sk != sk2 || node.shape[0] != sq || node.shape[1] != dv {
+                                    errors.push(format!(
+                                        "Attention node `{}` shape mismatch: Q={:?}, K={:?}, V={:?}, out={:?}",
+                                        node.id, in_shapes[0], in_shapes[1], in_shapes[2], node.shape
+                                    ));
+                                }
+                            }
+                        }
+                        TensorOp::GaussianNoise { mean, std, .. } => {
+                            has_smooth_op = true;
+                            check_canonical_f64(*mean, &format!("nodes[{idx}].mean"), &mut errors);
+                            check_canonical_f64(*std, &format!("nodes[{idx}].std"), &mut errors);
+                            if *std < 0.0 {
+                                errors.push(format!("GaussianNoise std < 0 in node `{}`", node.id));
+                            }
+                            if !node.inputs.is_empty() {
+                                errors.push(format!("GaussianNoise node `{}` must have 0 inputs", node.id));
+                            }
+                        }
+                    }
+                    shapes.insert(node.id.as_str(), node.shape.clone());
+                }
+                if input_cnt != 1 {
+                    errors.push(format!("TensorGraph must have exactly 1 Input node (found {input_cnt})"));
+                }
+                if let Some(budget) = memory_budget_bytes {
+                    if total_bytes > *budget {
+                        errors.push(format!(
+                            "TensorGraph static memory usage {total_bytes} bytes exceeds memory_budget_bytes={budget}"
+                        ));
+                    }
+                }
+                match shapes.get(output_node.as_str()) {
+                    None => errors.push(format!("output_node `{output_node}` not found in TensorGraph")),
+                    Some(sh) => {
+                        let out_numel: usize = sh.iter().product();
+                        if out_numel != self.function.output_dim {
+                            errors.push(format!(
+                                "output_node `{output_node}` numel {out_numel} != function.output_dim {}",
+                                self.function.output_dim
+                            ));
+                        }
+                    }
+                }
+            }
         }
 
         if !matches!(
@@ -962,6 +1299,195 @@ impl NeirV2Document {
                         None,
                     )
                 })
+            }
+            NeirV2Body::TensorGraph {
+                nodes, output_node, ..
+            } => {
+                let mut vals: HashMap<&str, (Vec<usize>, Vec<f64>)> =
+                    HashMap::with_capacity(nodes.len());
+                for node in nodes {
+                    let data = match &node.op {
+                        TensorOp::Input => x.to_vec(),
+                        TensorOp::Constant { values } => values.clone(),
+                        TensorOp::MatMul => {
+                            let (sh_a, a) = &vals[node.inputs[0].as_str()];
+                            let (sh_b, b) = &vals[node.inputs[1].as_str()];
+                            let (m, k, n) = (sh_a[0], sh_a[1], sh_b[1]);
+                            let mut out = vec![0.0_f64; m * n];
+                            for i in 0..m {
+                                for j in 0..n {
+                                    let mut acc = 0.0_f64;
+                                    for p in 0..k {
+                                        acc += a[i * k + p] * b[p * n + j];
+                                    }
+                                    out[i * n + j] = if acc == 0.0 { 0.0 } else { acc };
+                                }
+                            }
+                            out
+                        }
+                        TensorOp::Add => {
+                            let (_, a) = &vals[node.inputs[0].as_str()];
+                            let (_, b) = &vals[node.inputs[1].as_str()];
+                            a.iter()
+                                .zip(b.iter())
+                                .map(|(&u, &v)| {
+                                    let s = u + v;
+                                    if s == 0.0 { 0.0 } else { s }
+                                })
+                                .collect()
+                        }
+                        TensorOp::Mul => {
+                            let (_, a) = &vals[node.inputs[0].as_str()];
+                            let (_, b) = &vals[node.inputs[1].as_str()];
+                            a.iter()
+                                .zip(b.iter())
+                                .map(|(&u, &v)| {
+                                    let p = u * v;
+                                    if p == 0.0 { 0.0 } else { p }
+                                })
+                                .collect()
+                        }
+                        TensorOp::Scale { factor } => {
+                            let (_, a) = &vals[node.inputs[0].as_str()];
+                            a.iter()
+                                .map(|&u| {
+                                    let p = u * *factor;
+                                    if p == 0.0 { 0.0 } else { p }
+                                })
+                                .collect()
+                        }
+                        TensorOp::Transpose2D => {
+                            let (sh, a) = &vals[node.inputs[0].as_str()];
+                            let (r, c) = (sh[0], sh[1]);
+                            let mut out = vec![0.0_f64; r * c];
+                            for i in 0..r {
+                                for j in 0..c {
+                                    out[j * r + i] = a[i * c + j];
+                                }
+                            }
+                            out
+                        }
+                        TensorOp::ConcatLastAxis => {
+                            let rows = node.shape[0];
+                            let total_cols = node.shape[1];
+                            let mut out = vec![0.0_f64; rows * total_cols];
+                            let mut col_off = 0usize;
+                            for inp_id in &node.inputs {
+                                let (sh, a) = &vals[inp_id.as_str()];
+                                let c = sh[1];
+                                for r in 0..rows {
+                                    for j in 0..c {
+                                        out[r * total_cols + col_off + j] = a[r * c + j];
+                                    }
+                                }
+                                col_off += c;
+                            }
+                            out
+                        }
+                        TensorOp::Activation { activation } => {
+                            let (_, a) = &vals[node.inputs[0].as_str()];
+                            a.iter()
+                                .map(|&z| {
+                                    let y = activation.eval(z);
+                                    if y == 0.0 { 0.0 } else { y }
+                                })
+                                .collect()
+                        }
+                        TensorOp::LayerNorm { eps } => {
+                            let (sh, a) = &vals[node.inputs[0].as_str()];
+                            let (rows, cols) = (sh[0], sh[1]);
+                            let inv_c = 1.0 / (cols as f64);
+                            let mut out = vec![0.0_f64; rows * cols];
+                            for r in 0..rows {
+                                let base = r * cols;
+                                let mut sum = 0.0;
+                                for c in 0..cols {
+                                    sum += a[base + c];
+                                }
+                                let mean = sum * inv_c;
+                                let mut var_sum = 0.0;
+                                for c in 0..cols {
+                                    let d = a[base + c] - mean;
+                                    var_sum += d * d;
+                                }
+                                let inv_std = 1.0 / (var_sum * inv_c + *eps).sqrt();
+                                for c in 0..cols {
+                                    let y = (a[base + c] - mean) * inv_std;
+                                    out[base + c] = if y == 0.0 { 0.0 } else { y };
+                                }
+                            }
+                            out
+                        }
+                        TensorOp::RMSNorm { eps } => {
+                            let (sh, a) = &vals[node.inputs[0].as_str()];
+                            let (rows, cols) = (sh[0], sh[1]);
+                            let inv_c = 1.0 / (cols as f64);
+                            let mut out = vec![0.0_f64; rows * cols];
+                            for r in 0..rows {
+                                let base = r * cols;
+                                let mut sq_sum = 0.0;
+                                for c in 0..cols {
+                                    sq_sum += a[base + c] * a[base + c];
+                                }
+                                let inv_rms = 1.0 / (sq_sum * inv_c + *eps).sqrt();
+                                for c in 0..cols {
+                                    let y = a[base + c] * inv_rms;
+                                    out[base + c] = if y == 0.0 { 0.0 } else { y };
+                                }
+                            }
+                            out
+                        }
+                        TensorOp::Softmax => {
+                            let (sh, a) = &vals[node.inputs[0].as_str()];
+                            row_softmax_2d(a, sh[0], sh[1])
+                        }
+                        TensorOp::ScaledDotProductAttention => {
+                            let (sh_q, q) = &vals[node.inputs[0].as_str()];
+                            let (sh_k, k) = &vals[node.inputs[1].as_str()];
+                            let (sh_v, v) = &vals[node.inputs[2].as_str()];
+                            let (sq, dk, sk, dv) = (sh_q[0], sh_q[1], sh_k[0], sh_v[1]);
+                            let scale = 1.0 / (dk as f64).sqrt();
+                            let mut scores = vec![0.0_f64; sq * sk];
+                            for i in 0..sq {
+                                for j in 0..sk {
+                                    let mut acc = 0.0;
+                                    for p in 0..dk {
+                                        acc += q[i * dk + p] * k[j * dk + p];
+                                    }
+                                    scores[i * sk + j] = acc * scale;
+                                }
+                            }
+                            let weights = row_softmax_2d(&scores, sq, sk);
+                            let mut out = vec![0.0_f64; sq * dv];
+                            for i in 0..sq {
+                                for j in 0..dv {
+                                    let mut acc = 0.0;
+                                    for p in 0..sk {
+                                        acc += weights[i * sk + p] * v[p * dv + j];
+                                    }
+                                    out[i * dv + j] = if acc == 0.0 { 0.0 } else { acc };
+                                }
+                            }
+                            out
+                        }
+                        TensorOp::GaussianNoise { seed, mean, std } => {
+                            let numel: usize = node.shape.iter().product();
+                            park_miller_box_muller(*seed, numel, *mean, *std)
+                        }
+                    };
+                    vals.insert(node.id.as_str(), (node.shape.clone(), data));
+                }
+                vals.remove(output_node.as_str())
+                    .map(|(_, d)| d)
+                    .ok_or_else(|| {
+                        CompilerDiagnostic::new(
+                            FailureCategory::UnverifiableOrGuaranteeFailure,
+                            "neir_v2_interpreter",
+                            format!("output_node `{output_node}` missing after TensorGraph eval"),
+                            None,
+                            None,
+                        )
+                    })
             }
         }
     }

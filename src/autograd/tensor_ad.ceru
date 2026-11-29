@@ -1,0 +1,428 @@
+// Nerune Library: Tensor-level Reverse-Mode Automatic Differentiation (Tensor AD).
+//
+// Eliminates the O(N^2) scalar node-copy bottleneck of `src/autograd/tape.ceru`:
+// each 2D Tensor op (MatMul, Add, Scale, Activation, RowLayerNorm, RowSoftmax, SumSq)
+// occupies a single TensorNode, reducing graph size by O(d^2) with an explicit
+// memory budget contract (`max_nodes`, `max_floats`, `budget_exceeded`).
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "../nn/activation.ceru" as act;
+
+pub enum TensorOp {
+    Leaf,
+    MatMul,
+    Add,
+    Scale { factor: f64 },
+    ReLU,
+    Softplus { beta: f64 },
+    SiLU,
+    GELU,
+    RowLayerNorm { eps: f64 },
+    RowSoftmax,
+    SumSq,
+}
+
+pub type TensorNode {
+    op: TensorOp,
+    lhs: i64,
+    rhs: i64,
+    rows: i64,
+    cols: i64,
+    data: [f64],
+}
+
+pub type TensorTape {
+    nodes: [TensorNode],
+    len: i64,
+    max_nodes: i64,
+    floats_allocated: i64,
+    max_floats: i64,
+    budget_exceeded: bool,
+}
+
+pub type TensorPush {
+    tape: TensorTape,
+    id: i64,
+}
+
+pub type TensorGradTable {
+    grads: [[f64]],
+}
+
+fn empty_tensor_node() -> TensorNode {
+    return TensorNode {
+        op: TensorOp::Leaf {},
+        lhs: -1,
+        rhs: -1,
+        rows: 0,
+        cols: 0,
+        data: array_repeat::<f64>(0.0, 0),
+    };
+}
+
+pub fn tensor_tape_new(max_nodes: i64, max_floats: i64) -> TensorTape {
+    mut cap: i64 = max_nodes;
+    if cap < 4 {
+        cap = 4;
+    }
+    return TensorTape {
+        nodes: array_repeat::<TensorNode>(empty_tensor_node(), cap),
+        len: 0,
+        max_nodes: cap,
+        floats_allocated: 0,
+        max_floats: max_floats,
+        budget_exceeded: false,
+    };
+}
+
+fn push_tensor_node(tape: TensorTape, node: TensorNode) -> TensorPush {
+    n_elems: i64 = array_len(node.data);
+    next_floats: i64 = tape.floats_allocated + n_elems;
+    if tape.budget_exceeded || tape.len >= tape.max_nodes || (tape.max_floats > 0 && next_floats > tape.max_floats) {
+        return TensorPush {
+            tape: TensorTape {
+                nodes: tape.nodes,
+                len: tape.len,
+                max_nodes: tape.max_nodes,
+                floats_allocated: next_floats,
+                max_floats: tape.max_floats,
+                budget_exceeded: true,
+            },
+            id: -1,
+        };
+    }
+    mut cur_nodes: [TensorNode] = array_copy(tape.nodes);
+    id: i64 = tape.len;
+    cur_nodes[id] = node;
+    return TensorPush {
+        tape: TensorTape {
+            nodes: cur_nodes,
+            len: id + 1,
+            max_nodes: tape.max_nodes,
+            floats_allocated: next_floats,
+            max_floats: tape.max_floats,
+            budget_exceeded: false,
+        },
+        id: id,
+    };
+}
+
+pub fn tt_var(tape: TensorTape, rows: i64, cols: i64, data: [f64]) -> TensorPush {
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::Leaf {},
+            lhs: -1,
+            rhs: -1,
+            rows: rows,
+            cols: cols,
+            data: array_copy(data),
+        },
+    );
+}
+
+pub fn tt_matmul(tape: TensorTape, a_id: i64, b_id: i64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    nb: TensorNode = tape.nodes[b_id];
+    out: [f64] = la::matmul_f64(na.data, nb.data, na.rows, na.cols, nb.cols);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::MatMul {},
+            lhs: a_id,
+            rhs: b_id,
+            rows: na.rows,
+            cols: nb.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_add(tape: TensorTape, a_id: i64, b_id: i64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    nb: TensorNode = tape.nodes[b_id];
+    out: [f64] = la::vec_add_f64(na.data, nb.data);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::Add {},
+            lhs: a_id,
+            rhs: b_id,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_scale(tape: TensorTape, a_id: i64, factor: f64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    out: [f64] = la::vec_scale_f64(na.data, factor);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::Scale { factor: factor },
+            lhs: a_id,
+            rhs: -1,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_relu(tape: TensorTape, a_id: i64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    out: [f64] = act::eval_vec(act::Activation::ReLU {}, na.data);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::ReLU {},
+            lhs: a_id,
+            rhs: -1,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_gelu(tape: TensorTape, a_id: i64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    out: [f64] = act::eval_vec(act::Activation::GELU {}, na.data);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::GELU {},
+            lhs: a_id,
+            rhs: -1,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_silu(tape: TensorTape, a_id: i64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    out: [f64] = act::eval_vec(act::Activation::SiLU {}, na.data);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::SiLU {},
+            lhs: a_id,
+            rhs: -1,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_row_layer_norm(tape: TensorTape, a_id: i64, eps: f64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    out: [f64] = la::row_layer_norm_f64(na.data, na.rows, na.cols, eps);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::RowLayerNorm { eps: eps },
+            lhs: a_id,
+            rhs: -1,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_row_softmax(tape: TensorTape, a_id: i64) -> TensorPush {
+    na: TensorNode = tape.nodes[a_id];
+    out: [f64] = la::row_softmax_f64(na.data, na.rows, na.cols);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::RowSoftmax {},
+            lhs: a_id,
+            rhs: -1,
+            rows: na.rows,
+            cols: na.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_sum_sq(tape: TensorTape, a_id: i64) -> TensorPush {
+    // Scalar loss L = 0.5 * sum(a[i]^2), stored as [1, 1] tensor.
+    na: TensorNode = tape.nodes[a_id];
+    n: i64 = array_len(na.data);
+    mut acc: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < n {
+        v: f64 = na.data[i];
+        acc = acc + 0.5 * v * v;
+        i = i + 1;
+    }
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::SumSq {},
+            lhs: a_id,
+            rhs: -1,
+            rows: 1,
+            cols: 1,
+            data: array_copy([acc]),
+        },
+    );
+}
+
+fn row_layer_norm_backward(x: [f64], dy: [f64], rows: i64, cols: i64, eps: f64) -> [f64] {
+    mut dx: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    inv_c: f64 = 1.0 / f64(cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut sum: f64 = 0.0;
+        mut c: i64 = 0;
+        while c < cols {
+            sum = sum + x[base + c];
+            c = c + 1;
+        }
+        mean: f64 = sum * inv_c;
+        mut var_sum: f64 = 0.0;
+        mut c2: i64 = 0;
+        while c2 < cols {
+            d: f64 = x[base + c2] - mean;
+            var_sum = var_sum + d * d;
+            c2 = c2 + 1;
+        }
+        inv_std: f64 = 1.0 / la::sqrt_f64(var_sum * inv_c + eps);
+
+        mut sum_dy: f64 = 0.0;
+        mut sum_dy_xhat: f64 = 0.0;
+        mut c3: i64 = 0;
+        while c3 < cols {
+            xhat: f64 = (x[base + c3] - mean) * inv_std;
+            g: f64 = dy[base + c3];
+            sum_dy = sum_dy + g;
+            sum_dy_xhat = sum_dy_xhat + g * xhat;
+            c3 = c3 + 1;
+        }
+        mut c4: i64 = 0;
+        while c4 < cols {
+            xhat: f64 = (x[base + c4] - mean) * inv_std;
+            dx[base + c4] = (dy[base + c4] - sum_dy * inv_c - xhat * (sum_dy_xhat * inv_c)) * inv_std;
+            c4 = c4 + 1;
+        }
+        r = r + 1;
+    }
+    return dx;
+}
+
+fn row_softmax_backward(y: [f64], dy: [f64], rows: i64, cols: i64) -> [f64] {
+    mut dx: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut dot_ydy: f64 = 0.0;
+        mut c: i64 = 0;
+        while c < cols {
+            dot_ydy = dot_ydy + y[base + c] * dy[base + c];
+            c = c + 1;
+        }
+        mut c2: i64 = 0;
+        while c2 < cols {
+            dx[base + c2] = y[base + c2] * (dy[base + c2] - dot_ydy);
+            c2 = c2 + 1;
+        }
+        r = r + 1;
+    }
+    return dx;
+}
+
+fn unary_tensor_backward(op: TensorOp, x: [f64], y: [f64], dy: [f64], rows: i64, cols: i64) -> [f64] {
+    return match op {
+        TensorOp::Leaf {} => array_repeat::<f64>(0.0, array_len(x)),
+        TensorOp::MatMul {} => array_repeat::<f64>(0.0, array_len(x)),
+        TensorOp::Add {} => dy,
+        TensorOp::Scale { factor: f } => la::vec_scale_f64(dy, f),
+        TensorOp::ReLU {} => act::deriv_mul_vec(act::Activation::ReLU {}, x, dy),
+        TensorOp::Softplus { beta: b } => act::deriv_mul_vec(act::Activation::Softplus { beta: b }, x, dy),
+        TensorOp::SiLU {} => act::deriv_mul_vec(act::Activation::SiLU {}, x, dy),
+        TensorOp::GELU {} => act::deriv_mul_vec(act::Activation::GELU {}, x, dy),
+        TensorOp::RowLayerNorm { eps: e } => row_layer_norm_backward(x, dy, rows, cols, e),
+        TensorOp::RowSoftmax {} => row_softmax_backward(y, dy, rows, cols),
+        TensorOp::SumSq {} => la::vec_scale_f64(x, dy[0]),
+    };
+}
+
+fn is_op_matmul(op: TensorOp) -> bool {
+    return match op {
+        TensorOp::MatMul {} => true,
+        TensorOp::Leaf {} => false,
+        TensorOp::Add {} => false,
+        TensorOp::Scale { factor: _ } => false,
+        TensorOp::ReLU {} => false,
+        TensorOp::Softplus { beta: _ } => false,
+        TensorOp::SiLU {} => false,
+        TensorOp::GELU {} => false,
+        TensorOp::RowLayerNorm { eps: _ } => false,
+        TensorOp::RowSoftmax {} => false,
+        TensorOp::SumSq {} => false,
+    };
+}
+
+fn is_op_add(op: TensorOp) -> bool {
+    return match op {
+        TensorOp::Add {} => true,
+        TensorOp::Leaf {} => false,
+        TensorOp::MatMul {} => false,
+        TensorOp::Scale { factor: _ } => false,
+        TensorOp::ReLU {} => false,
+        TensorOp::Softplus { beta: _ } => false,
+        TensorOp::SiLU {} => false,
+        TensorOp::GELU {} => false,
+        TensorOp::RowLayerNorm { eps: _ } => false,
+        TensorOp::RowSoftmax {} => false,
+        TensorOp::SumSq {} => false,
+    };
+}
+
+pub fn tensor_backward(tape: TensorTape, root_id: i64) -> TensorGradTable {
+    // Reverse-mode accumulation over TensorNodes (1 node per 2D tensor op).
+    mut grads: [[f64]] = array_repeat::<[f64]>(array_repeat::<f64>(0.0, 0), tape.len);
+    mut k: i64 = 0;
+    while k < tape.len {
+        grads[k] = array_repeat::<f64>(0.0, array_len(tape.nodes[k].data));
+        k = k + 1;
+    }
+    grads[root_id] = array_repeat::<f64>(1.0, array_len(tape.nodes[root_id].data));
+
+    mut i: i64 = root_id;
+    while i >= 0 {
+        node: TensorNode = tape.nodes[i];
+        dy: [f64] = grads[i];
+        if node.lhs >= 0 {
+            if is_op_matmul(node.op) {
+                na: TensorNode = tape.nodes[node.lhs];
+                nb: TensorNode = tape.nodes[node.rhs];
+                // dA = dY @ B^T ([m, n] @ [n, k] -> [m, k])
+                da: [f64] = la::matmul_transpose_b_f64(dy, nb.data, na.rows, nb.cols, na.cols);
+                // dB = A^T @ dY ([k, m] @ [m, n] -> [k, n])
+                db: [f64] = la::matmul_transpose_a_f64(na.data, dy, na.rows, na.cols, nb.cols);
+                grads[node.lhs] = la::vec_add_f64(grads[node.lhs], da);
+                grads[node.rhs] = la::vec_add_f64(grads[node.rhs], db);
+            } else {
+                if is_op_add(node.op) {
+                    grads[node.lhs] = la::vec_add_f64(grads[node.lhs], dy);
+                    grads[node.rhs] = la::vec_add_f64(grads[node.rhs], dy);
+                } else {
+                    nl: TensorNode = tape.nodes[node.lhs];
+                    dx: [f64] = unary_tensor_backward(node.op, nl.data, node.data, dy, nl.rows, nl.cols);
+                    grads[node.lhs] = la::vec_add_f64(grads[node.lhs], dx);
+                }
+            }
+        }
+        i = i - 1;
+    }
+    return TensorGradTable { grads: grads };
+}
