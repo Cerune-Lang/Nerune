@@ -55,6 +55,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 
 # Phase 3 (P3-3) 多層編集部位・層間 Dead-Unit 配線実験の実行（observations_phase3_p33_multilayer.json を出力）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase3_p33_multilayer.py
+
+# Phase 4a 厳密 IR v2 監査・交絡分離対照実験・Locked Holdout の実行（observations_phase4a.json を出力）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase4a.py
 ```
 
 ファイル構成は次のとおりです。
@@ -66,21 +69,25 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 | `writeback.py` | Stage 1 解析的パッチ（事前競合予測付き）、Stage 2 IR 制約付きソルバ、評価と失敗分類 |
 | `run_phase1.py` | Phase 1 一括実行ドライバ（全 14 モデル＋対称性対照 × 3 編集 × 2 段階） |
 | `test_phase1.py` | Phase 1 自動検証テスト（抽出正確性、対称性不変性、不正編集の拒否） |
-| `observations_phase1.json` | Phase 1 実行分の観測記録 |
+| `observations_phase1.json` | Phase 1 実行分の観測記録（凍結保存） |
 | `phase2_ir_v1.py` | Phase 2（IR v1）：束正規化（H2）、決定境界抽出・Stage 1.5 出力層のみ編集（H1）、死んだユニット再割当て（H3a）、logit 安定化 Stage 2（H3b）、2 隠れ層 MLP と多層正規化 IR（H4b） |
 | `run_phase2.py` | Phase 2 一括実行ドライバ（H1〜H4 の全検証） |
 | `test_phase2.py` | Phase 2 自動検証テスト（束統合、死んだユニット無漏洩割当て、Stage 1.5、2 層対称性不変性） |
-| `observations_phase2.json` | Phase 2 実行分の観測記録 |
+| `observations_phase2.json` | Phase 2 実行分の観測記録（凍結保存） |
 | `phase3_highdim.py` | Phase 3（P3-1）：格子不要の一般 $d$ 次元 IR（$\ell_1$ 超立方体解析境界＋モンテカルロ近傍プローブ）、密回転基底タスク、高次元書き戻し |
 | `run_phase3_p31.py` | Phase 3（P3-1）高次元スケーリング実験ドライバ（$d = 8, 16, 32$） |
 | `test_phase3_p31.py` | P3-1 自動検証テスト（$\ell_1$ 厳密 dead vs 希隅ユニット識別、$d=8, 16, 32$ 対称性・無漏洩編集） |
-| `observations_phase3_p31.json` | Phase 3（P3-1）実行分の観測記録 |
+| `observations_phase3_p31.json` | Phase 3（P3-1）実行分の観測記録（凍結保存） |
 | `run_phase3_p32_ood.py` | Phase 3（P3-2）分布外 OOD シェル外挿安全性・dead ユニット OOD 監査ドライバ |
 | `test_phase3_p32.py` | P3-2 自動検証テスト（OOD シェル生成、ID dead / OOD 目覚めユニット判定） |
-| `observations_phase3_p32_ood.json` | Phase 3（P3-2）実行分の観測記録 |
+| `observations_phase3_p32_ood.json` | Phase 3（P3-2）実行分の観測記録（凍結保存） |
 | `run_phase3_p33_multilayer.py` | Phase 3（P3-3）2 隠れ層 MLP 編集部位比較（L1/L2/L3/全層/層間 Dead-Unit 配線）ドライバ |
 | `test_phase3_p33.py` | P3-3 自動検証テスト（2 層ペア dead チャンネル・既存 L1→L2 dead タップ配線） |
-| `observations_phase3_p33_multilayer.json` | Phase 3（P3-3）実行分の観測記録 |
+| `observations_phase3_p33_multilayer.json` | Phase 3（P3-3）実行分の観測記録（凍結保存） |
+| `phase4a_strict_ir.py` | Phase 4a（IR v2）：5 状態厳密ユニット分離（定数活性欠陥修正）、未丸め誤差階層分類、Cerune 整合 5 メタデータ契約、2 隠れ層領域テーブル独立評価器 |
+| `run_phase4a.py` | Phase 4a 実行ドライバ（Part A 厳密監査、Part B 交絡分離対照実験、Part C 封印済み Locked Holdout） |
+| `test_phase4a.py` | Phase 4a 自動検証テスト（5 状態分離・定数活性修正・誤差階層・2 層領域ミス明示） |
+| `observations_phase4a.json` | Phase 4a 実行分の未丸め観測記録 |
 
 ---
 
@@ -288,6 +295,58 @@ Phase 2 により、小規模 1〜2 隠れ層 ReLU MLP における IR 抽出・
 ## P3-4 横断統合分析とエコシステム還元設計
 
 Phase 1・Phase 2・Phase 3（P3-1〜P3-3）の全結果から抽出された 6 つの共通原理と、Quantelia / Nerune / Cerune への還元設計（優先プリミティブと 4 つの実験モジュール要件）は、[Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）](../../docs/model-semantic-ir-synthesis-p34.ja.md) にまとめました。
+
+---
+
+## 2026-11-29 の Phase 4a 実測結果（IR v2 厳密化・交絡分離・Locked Holdout）
+
+[研究設計文書の第 10 節・第 11 節](../../docs/model-semantic-ir-research-design.ja.md) に記録した外部レビューの独立検証を受け、既存の Phase 1〜3 成果物を一切改変せず凍結保存したまま、Phase 4a（`phase4a_strict_ir.py`, `run_phase4a.py`, `test_phase4a.py`）を追加実装・実行しました。全 16 自動テストが通過し、未丸め生値を [observations_phase4a.json](observations_phase4a.json) へ記録しています。
+
+### 修正前後の差異（Phase 1〜3 → Phase 4a IR v2）
+
+| 項目 | Phase 1〜3（凍結版） | Phase 4a（IR v2）での改善と根拠 |
+| --- | --- | --- |
+| ユニット状態分類 | `n2 < norm_tol`・`max_cube <= 0`・`v_eff < output_tol` を `provably_dead` へ混在（$w=0, b>0$ の定数活性を誤分類する潜在欠陥あり） | `mathematically_dead` / `constant_active` / `mathematically_always_on` / `exact_zero_output` / `negligible_contrib`（誤差上界付き）/ `empirically_unobserved_rare_corner` / `observed_boundary` へ厳密分離。定数活性欠陥を `test_phase4a.py` で回帰防止。 |
+| 誤差の数値記録 | `round(..., 6)` / `round(..., 12)` により $10^{-16} \sim 10^{-14}$ が `0.0` と表記 | IEEE 754 float64 生値をそのまま保存し、`exact_zero` / `machine_precision` ($\le 10^{-12}$) / `within_tolerance` / `exceeds_tolerance` の 4 階層を明示記録。 |
+| 2 隠れ層 IR 評価 | `canon_model.forward(X)` のみ（領域取りこぼしが見えない） | `evaluate_canon_model(X)` と独立の `evaluate_region_table(X)`（未観測パターンを `unknown_region` として明示計上）へ分離。 |
+
+### Part A：2 層独立領域テーブル網羅性と高次元 5 状態監査（未丸め実測）
+
+- **2 隠れ層モデルのプローブ密度と未観測領域率（5,000 点評価）**：
+  - `2L_reg_s101`：`steps = 21` で `1.620%`（81/5000 点）→ `steps = 41` で `0.840%`（42/5000 点）→ `steps = 81` で `0.000%`（0/5000 点）。
+  - `2L_cla_s202`：`steps = 21` で `0.460%` → `steps = 41` で `0.020%` → `steps = 81` でも **`0.020%`（1/5000 点）** の微小スリバー領域が残存することを明示的に検出。
+  - ヒット領域上の最大誤差はすべて **`machine_precision`**（回帰 $7.77 \times 10^{-16} \sim 1.11 \times 10^{-15}$、分類 $4.26 \times 10^{-14} \sim 5.68 \times 10^{-14}$）。
+- **高次元 5 状態監査（$d = 8, 16, 32$）**：
+  - 全 9 モデルで `constant_active = 0`・`exact_zero_output = 0`・`negligible_contrib = 0` であり、正規化平面評価の最大誤差は $8.88 \times 10^{-16} \sim 1.55 \times 10^{-15}$（`machine_precision`）、4,096 点プローブ領域テーブルの未観測率は $0.000\% \sim 0.100\%$ でした。
+
+### Part B：損失関数 vs タスク構造の交絡分離対照実験
+
+#### 4a-1：同一の 4 出力モデル（`2 -> 12 -> 4`）・同一の `argmax` 分類編集（5 seed × 2 編集 = 10 件）
+
+| 訓練損失（同一構造・同一教師） | Bundle Stage 1 合格 | Stage 1 平均 `best_cos` | Stage 1 平均 Eff / Loc | Stage 1.5（出力層のみ）合格 | Stage 2 全層合格 |
+| --- | --- | --- | --- | --- | --- |
+| **`Cross-Entropy`**（順位のみ拘束） | **0 / 10** | 0.9856 | 0.201 / 1.000 | **9 / 10** | 10 / 10 |
+| **`MSE-on-Logits`**（連続 logit 値を拘束） | **10 / 10** | **0.9999999** | **1.000 / 1.000** | 7 / 10 | 10 / 10 |
+
+#### 4a-2：同一の 1 出力 2 値分類モデル（`2 -> 12 -> 1`）・同一の境界移動編集（5 seed = 5 件）
+
+| 訓練損失（同一 1 出力 2 値分類） | Bundle Stage 1 合格 | Stage 1 平均 `best_cos` | Stage 1 平均 Eff / Loc |
+| --- | --- | --- | --- |
+| **`BCE`（Binary Cross-Entropy）** | **1 / 5** | 0.9559 | 0.646 / 0.994 |
+| **`Squared Hinge`（有界マージン）** | **2 / 5** | 0.9728 | 0.734 / 1.000 |
+| **`MSE-on-Margin`（連続マージン値）** | **5 / 5** | **0.999999994** | **1.000 / 1.000** |
+
+**交絡分離で確定した事実**：出力次元（4 vs 1）や `argmax` の不連続性ではなく、**損失関数による幾何的拘束の強さ（順位のみ ＜ 有界マージン ＜ 連続関数値）**が単調に隠れユニットの超平面整列度と Stage 1 直接編集性を決定しています。さらに 4a-1 では、連続値拘束（`MSE-on-Logits`）で冗長な斜めユニットが消えると、Stage 1 は `10/10` になる反面、Stage 1.5（出力層のみ）は `9/10 → 7/10` へ下がる**構造的双対性**が実証されました。
+
+### Part C：封印済み独立評価スイート（Locked Holdout、1 回限り実行）
+
+Phase 1〜3 で未使用の $37^\circ$ 回転 4 ヒンジ回帰（$d = 2$ および未検証次元 $d = 12$）、未知シード `(801..805)`、未知ホールドアウト集合（5,000 点）に対し、固定済みハイパーパラメータのまま 1 回だけ評価しました。
+
+| 封印済み未知タスク（各 5 seed × 2 編集 = 10 件） | Bundle Stage 1 | 未警告失敗（FN） | 純粋 `mathematically_dead` 割当て | Stage 2 | ハイブリッド |
+| --- | --- | --- | --- | --- | --- |
+| **`locked_4hinge_d2`**（$37^\circ$ 斜め 4 ヒンジ） | **10 / 10** | **0** | **10 / 10** | **10 / 10** | **10 / 10** |
+| **`locked_4hinge_d12`**（12D 密回転 4 ヒンジ） | **10 / 10** | **0** | **9 / 9** | **10 / 10** | **10 / 10** |
+
 
 
 
