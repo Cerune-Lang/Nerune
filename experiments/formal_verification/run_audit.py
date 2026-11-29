@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 26 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 30 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -459,6 +459,39 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.residual_ffn_dead_lane_eib_exact"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase6a_transformer_circuits.py::patch_ffn_reserved_dead_lane",
         },
+        {
+            "id": "T18",
+            "priority_area": 7,
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.mha_head_swap_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ H1, H2 over [LinearOrderedField F]",
+            "statement_summary": "Multi-Head Attention additive head-swap invariance: H1 + H2 = H2 + H1",
+            "axioms": axioms.get("NeruneVerify.mha_head_swap_invariant"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase6b_mha_causal.py::apply_mha_symmetry",
+        },
+        {
+            "id": "T19",
+            "priority_area": 7,
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.causal_prefix_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ T, d, causal W, prefix-agreeing V, V' over [LinearOrderedField F]",
+            "statement_summary": "Exact autoregressive prefix invariance under lower-triangular causal attention masking",
+            "axioms": axioms.get("NeruneVerify.causal_prefix_invariant"),
+            "mapped_nerune_code": "src/nn/norm_and_attn.ceru::causal_scaled_dot_product_attention",
+        },
+        {
+            "id": "T20",
+            "priority_area": 7,
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.reserved_dead_head_additive_isolation",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Hactive, zero Hdead over [LinearOrderedField F]",
+            "statement_summary": "Zero-output reserved attention head leaves Multi-Head Attention identically unchanged",
+            "axioms": axioms.get("NeruneVerify.reserved_dead_head_additive_isolation"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase6b_mha_causal.py::MultiHeadAttention",
+        },
     ]
 
     lean_counterexamples = [
@@ -489,6 +522,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.layernorm_cross_coordinate_coupling_counterexample",
             "axioms": axioms.get("NeruneVerify.layernorm_cross_coordinate_coupling_counterexample"),
             "summary": "Editing coordinate 0 alone shifts untouched coordinate 1 via LayerNorm mean coupling (+1 -> -1)",
+        },
+        {
+            "id": "CE6",
+            "module": "NeruneVerify.TransformerCircuits",
+            "declaration": "NeruneVerify.unmasked_future_token_leakage_counterexample",
+            "axioms": axioms.get("NeruneVerify.unmasked_future_token_leakage_counterexample"),
+            "summary": "Unmasked upper-triangular weight W[0,1]=1 leaks future token V[1] edit into past output y[0]",
         },
         {
             "id": "CE3",
@@ -700,7 +740,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/26 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/30 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

@@ -165,6 +165,9 @@ pub enum TensorOp {
     /// Scaled Dot-Product Attention: `softmax((Q @ K^T) / sqrt(d_k)) @ V`.
     /// Inputs: `[Q, K, V]` with shapes `[seq_q, d_k]`, `[seq_k, d_k]`, `[seq_k, d_v]` -> `[seq_q, d_v]`.
     ScaledDotProductAttention,
+    /// Exact lower-triangular Causal Scaled Dot-Product Attention (j <= i only, 0.0 future weight).
+    /// Inputs: `[Q, K, V]` with shapes `[seq, d_k]`, `[seq, d_k]`, `[seq, d_v]` -> `[seq, d_v]`.
+    CausalScaledDotProductAttention,
     /// Explicit-seed deterministic Park-Miller LCG + Box-Muller Gaussian noise
     /// matching Cerune `src/train/rng.ceru` (VAE / GAN / Diffusion).
     GaussianNoise {
@@ -1065,7 +1068,8 @@ impl NeirV2Document {
                                 errors.push(format!("Softmax node `{}` requires 2D input/output of equal shape", node.id));
                             }
                         }
-                        TensorOp::ScaledDotProductAttention => {
+                        TensorOp::ScaledDotProductAttention
+                        | TensorOp::CausalScaledDotProductAttention => {
                             has_smooth_op = true;
                             if in_shapes.len() != 3
                                 || in_shapes[0].len() != 2
@@ -1078,7 +1082,8 @@ impl NeirV2Document {
                                 let (sq, dk) = (in_shapes[0][0], in_shapes[0][1]);
                                 let (sk, dk2) = (in_shapes[1][0], in_shapes[1][1]);
                                 let (sk2, dv) = (in_shapes[2][0], in_shapes[2][1]);
-                                if dk != dk2 || sk != sk2 || node.shape[0] != sq || node.shape[1] != dv {
+                                let causal_bad = matches!(node.op, TensorOp::CausalScaledDotProductAttention) && sq != sk;
+                                if dk != dk2 || sk != sk2 || node.shape[0] != sq || node.shape[1] != dv || causal_bad {
                                     errors.push(format!(
                                         "Attention node `{}` shape mismatch: Q={:?}, K={:?}, V={:?}, out={:?}",
                                         node.id, in_shapes[0], in_shapes[1], in_shapes[2], node.shape
@@ -1546,6 +1551,48 @@ impl NeirV2Document {
                                     let mut acc = 0.0;
                                     for p in 0..sk {
                                         acc += weights[i * sk + p] * v[p * dv + j];
+                                    }
+                                    out[i * dv + j] = if acc == 0.0 { 0.0 } else { acc };
+                                }
+                            }
+                            out
+                        }
+                        TensorOp::CausalScaledDotProductAttention => {
+                            let (sh_q, q) = &vals[node.inputs[0].as_str()];
+                            let (_, k) = &vals[node.inputs[1].as_str()];
+                            let (sh_v, v) = &vals[node.inputs[2].as_str()];
+                            let (seq, dk, dv) = (sh_q[0], sh_q[1], sh_v[1]);
+                            let scale = 1.0 / (dk as f64).sqrt();
+                            let mut weights = vec![0.0_f64; seq * seq];
+                            for i in 0..seq {
+                                let mut max_s = f64::NEG_INFINITY;
+                                for j in 0..=i {
+                                    let mut acc = 0.0;
+                                    for p in 0..dk {
+                                        acc += q[i * dk + p] * k[j * dk + p];
+                                    }
+                                    let sc = acc * scale;
+                                    weights[i * seq + j] = sc;
+                                    if sc > max_s {
+                                        max_s = sc;
+                                    }
+                                }
+                                let mut sum_e = 0.0;
+                                for j in 0..=i {
+                                    let e = (weights[i * seq + j] - max_s).exp();
+                                    weights[i * seq + j] = e;
+                                    sum_e += e;
+                                }
+                                for j in 0..=i {
+                                    weights[i * seq + j] /= sum_e;
+                                }
+                            }
+                            let mut out = vec![0.0_f64; seq * dv];
+                            for i in 0..seq {
+                                for j in 0..dv {
+                                    let mut acc = 0.0;
+                                    for p in 0..=i {
+                                        acc += weights[i * seq + p] * v[p * dv + j];
                                     }
                                     out[i * dv + j] = if acc == 0.0 { 0.0 } else { acc };
                                 }

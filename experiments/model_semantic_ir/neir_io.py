@@ -582,7 +582,7 @@ def verify_neir_v2_dict(doc: dict[str, Any], raw_text: str | None = None) -> dic
                 has_smooth = True
                 if len(in_shapes) != 1 or in_shapes[0] != sh or len(sh) != 2:
                     errors.append(f"Softmax node `{nid}` shape mismatch")
-            elif okind == "scaled_dot_product_attention":
+            elif okind in ("scaled_dot_product_attention", "causal_scaled_dot_product_attention"):
                 has_smooth = True
                 if len(in_shapes) != 3 or any(len(s) != 2 for s in in_shapes) or len(sh) != 2:
                     errors.append(f"Attention node `{nid}` requires 3 2D inputs")
@@ -590,7 +590,7 @@ def verify_neir_v2_dict(doc: dict[str, Any], raw_text: str | None = None) -> dic
                     sq, dk = in_shapes[0]
                     sk, dk2 = in_shapes[1]
                     sk2, dv = in_shapes[2]
-                    if dk != dk2 or sk != sk2 or sh != [sq, dv]:
+                    if dk != dk2 or sk != sk2 or sh != [sq, dv] or (okind == "causal_scaled_dot_product_attention" and sq != sk):
                         errors.append(f"Attention node `{nid}` shape mismatch")
             elif okind == "gaussian_noise":
                 has_smooth = True
@@ -849,6 +849,32 @@ def evaluate_neir_v2_vec(doc: dict[str, Any], x: list[float]) -> list[float]:
                         acc = 0.0
                         for p in range(sk):
                             acc += w[i * sk + p] * v[p * dv + j]
+                        data[i * dv + j] = 0.0 if acc == 0.0 else acc
+            elif ok == "causal_scaled_dot_product_attention":
+                shq, q = tvals[node["inputs"][0]]
+                _, k = tvals[node["inputs"][1]]
+                shv, v = tvals[node["inputs"][2]]
+                seq, dk, dv = shq[0], shq[1], shv[1]
+                sc = 1.0 / math.sqrt(dk)
+                w = [0.0] * (seq * seq)
+                for i in range(seq):
+                    row = []
+                    for j in range(i + 1):
+                        acc = 0.0
+                        for p in range(dk):
+                            acc += q[i * dk + p] * k[j * dk + p]
+                        row.append(acc * sc)
+                    mv = max(row)
+                    exps = [math.exp(s - mv) for s in row]
+                    se = sum(exps)
+                    for j in range(i + 1):
+                        w[i * seq + j] = exps[j] / se
+                data = [0.0] * (seq * dv)
+                for i in range(seq):
+                    for j in range(dv):
+                        acc = 0.0
+                        for p in range(i + 1):
+                            acc += w[i * seq + p] * v[p * dv + j]
                         data[i * dv + j] = 0.0 if acc == 0.0 else acc
             elif ok == "gaussian_noise":
                 m_lcg = 2147483647

@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-29T14:10:26.338302+00:00",
+  "generated_at_utc": "2026-11-29T14:18:50.656010+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 21,
-      "counterexample_count": 5
+      "theorem_count": 24,
+      "counterexample_count": 6
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 26,
+    "declarations_audited": 30,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -86,8 +86,18 @@
         "Quot.sound"
       ],
       "NeruneVerify.residual_ffn_dead_lane_eib_exact": [],
+      "NeruneVerify.mha_head_swap_invariant": [
+        "Quot.sound"
+      ],
+      "NeruneVerify.causal_prefix_invariant": [
+        "Quot.sound"
+      ],
+      "NeruneVerify.reserved_dead_head_additive_isolation": [
+        "Quot.sound"
+      ],
       "NeruneVerify.layernorm_eps_breaks_scale_invariance_counterexample": [],
       "NeruneVerify.layernorm_cross_coordinate_coupling_counterexample": [],
+      "NeruneVerify.unmasked_future_token_leakage_counterexample": [],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -360,6 +370,45 @@
       "statement_summary": "Exact (E, I) edit contract for patching a dead FFN lane in a Pre-Norm Transformer residual block",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase6a_transformer_circuits.py::patch_ffn_reserved_dead_lane"
+    },
+    {
+      "id": "T18",
+      "priority_area": 7,
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.mha_head_swap_invariant",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ H1, H2 over [LinearOrderedField F]",
+      "statement_summary": "Multi-Head Attention additive head-swap invariance: H1 + H2 = H2 + H1",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase6b_mha_causal.py::apply_mha_symmetry"
+    },
+    {
+      "id": "T19",
+      "priority_area": 7,
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.causal_prefix_invariant",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ T, d, causal W, prefix-agreeing V, V' over [LinearOrderedField F]",
+      "statement_summary": "Exact autoregressive prefix invariance under lower-triangular causal attention masking",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "src/nn/norm_and_attn.ceru::causal_scaled_dot_product_attention"
+    },
+    {
+      "id": "T20",
+      "priority_area": 7,
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.reserved_dead_head_additive_isolation",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ Hactive, zero Hdead over [LinearOrderedField F]",
+      "statement_summary": "Zero-output reserved attention head leaves Multi-Head Attention identically unchanged",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase6b_mha_causal.py::MultiHeadAttention"
     }
   ],
   "lean_counterexamples": [
@@ -390,6 +439,13 @@
       "declaration": "NeruneVerify.layernorm_cross_coordinate_coupling_counterexample",
       "axioms": [],
       "summary": "Editing coordinate 0 alone shifts untouched coordinate 1 via LayerNorm mean coupling (+1 -> -1)"
+    },
+    {
+      "id": "CE6",
+      "module": "NeruneVerify.TransformerCircuits",
+      "declaration": "NeruneVerify.unmasked_future_token_leakage_counterexample",
+      "axioms": [],
+      "summary": "Unmasked upper-triangular weight W[0,1]=1 leaks future token V[1] edit into past output y[0]"
     },
     {
       "id": "CE3",

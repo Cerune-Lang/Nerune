@@ -30,12 +30,16 @@ import NeruneVerify
 #print axioms NeruneVerify.smooth_quasi_dead_patch_i_bound_sound
 #print axioms NeruneVerify.smooth_quasi_dead_patch_e_bound_sound
 
--- Phase 6a: Transformer Circuits & LayerNorm Counterexamples
+-- Phase 6a & 6b: Transformer Circuits, Multi-Head Causal Attention & Counterexamples
 #print axioms NeruneVerify.ov_bilinear_gauge_invariant
 #print axioms NeruneVerify.qk_bilinear_gauge_invariant
 #print axioms NeruneVerify.residual_ffn_dead_lane_eib_exact
+#print axioms NeruneVerify.mha_head_swap_invariant
+#print axioms NeruneVerify.causal_prefix_invariant
+#print axioms NeruneVerify.reserved_dead_head_additive_isolation
 #print axioms NeruneVerify.layernorm_eps_breaks_scale_invariance_counterexample
 #print axioms NeruneVerify.layernorm_cross_coordinate_coupling_counterexample
+#print axioms NeruneVerify.unmasked_future_token_leakage_counterexample
 
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample

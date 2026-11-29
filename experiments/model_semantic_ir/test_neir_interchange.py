@@ -359,6 +359,33 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         self.assertAlmostEqual(y_tf[0], 0.31651900236525204, places=12)
         self.assertAlmostEqual(y_tf[5], 0.60244738618691929, places=12)
 
+        # 6. Phase 6b: CausalScaledDotProductAttention exact prefix invariance in Python neir_io
+        ca_doc, ca_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {
+                "name": "causal_attn",
+                "input_dim": 6,
+                "output_dim": 6,
+                "param_names": [f"x{i}" for i in range(6)],
+                "output_names": [f"y{i}" for i in range(6)],
+            },
+            "domain": {"kind": "l_inf_box", "dim": 6, "radius": 5.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "x", "op": {"op": "input"}, "inputs": [], "shape": [3, 2]},
+                    {"id": "ca", "op": {"op": "causal_scaled_dot_product_attention"}, "inputs": ["x", "x", "x"], "shape": [3, 2]},
+                ],
+                "output_node": "ca",
+                "memory_budget_bytes": 256,
+            },
+        })
+        self.assertTrue(verify_neir_v2_dict(ca_doc, raw_text=ca_raw)["valid"])
+        ya = evaluate_neir_v2_vec(ca_doc, [0.5, -0.3, 0.2, 0.8, -0.4, 0.1])
+        yb = evaluate_neir_v2_vec(ca_doc, [0.5, -0.3, 0.2, 0.8, 3.6, -2.9])
+        self.assertEqual(ya[:4], yb[:4])
+
 
 if __name__ == "__main__":
     unittest.main()

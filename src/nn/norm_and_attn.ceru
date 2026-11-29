@@ -86,3 +86,54 @@ pub fn scaled_dot_product_attention(
     weights: [f64] = la::row_softmax_f64(scores, seq_q, seq_k);
     return la::matmul_f64(weights, v, seq_q, seq_k, d_v);
 }
+
+pub fn causal_scaled_dot_product_attention(
+    q: [f64],
+    k: [f64],
+    v: [f64],
+    seq_len: i64,
+    d_k: i64,
+    d_v: i64,
+) -> [f64] {
+    // Exact lower-triangular causal attention: skips j > i strictly (no -1e9 leakage),
+    // guaranteeing bit-exact 0.0 future-to-past leakage for autoregressive GPT blocks.
+    scale: f64 = 1.0 / la::sqrt_f64(f64(d_k));
+    mut weights: [f64] = array_repeat::<f64>(0.0, seq_len * seq_len);
+    mut i: i64 = 0;
+    while i < seq_len {
+        q_base: i64 = i * d_k;
+        w_base: i64 = i * seq_len;
+        mut max_s: f64 = -1.0e300;
+        mut j: i64 = 0;
+        while j <= i {
+            k_base: i64 = j * d_k;
+            mut acc: f64 = 0.0;
+            mut p: i64 = 0;
+            while p < d_k {
+                acc = acc + q[q_base + p] * k[k_base + p];
+                p = p + 1;
+            }
+            sc: f64 = acc * scale;
+            weights[w_base + j] = sc;
+            if j == 0 || sc > max_s {
+                max_s = sc;
+            }
+            j = j + 1;
+        }
+        mut sum_e: f64 = 0.0;
+        mut j2: i64 = 0;
+        while j2 <= i {
+            e: f64 = la::exp_f64(weights[w_base + j2] - max_s);
+            weights[w_base + j2] = e;
+            sum_e = sum_e + e;
+            j2 = j2 + 1;
+        }
+        mut j3: i64 = 0;
+        while j3 <= i {
+            weights[w_base + j3] = weights[w_base + j3] / sum_e;
+            j3 = j3 + 1;
+        }
+        i = i + 1;
+    }
+    return la::matmul_f64(weights, v, seq_len, seq_len, d_v);
+}

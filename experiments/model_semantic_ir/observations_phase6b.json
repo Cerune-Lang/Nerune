@@ -1,0 +1,27 @@
+{
+  "schema": "nerune-phase6b-observations-v1",
+  "phase": "6b_multihead_causal_mask_kv_cache",
+  "rq6b_1_mha_symmetry_and_canonicalization": {
+    "num_heads": 3,
+    "permutation": [
+      2,
+      0,
+      1
+    ],
+    "max_output_diff": 5.551115123125783e-17,
+    "max_canonical_circuit_diff": 2.7755575615628914e-17
+  },
+  "rq6b_2_causal_prefix_and_kv_cache": {
+    "max_causal_future_to_past_leakage": 0.0,
+    "exact_zero_future_leakage": true,
+    "max_kv_cache_vs_full_causal_diff": 5.551115123125783e-17
+  },
+  "ce6_unmasked_future_token_leakage": {
+    "max_unmasked_future_to_past_leakage": 0.3009849857906608,
+    "counterexample_triggered": true
+  },
+  "rq6b_3_reserved_dead_head_isolation": {
+    "max_idle_dead_head_diff": 0.0,
+    "max_additive_patch_delta_err": 5.551115123125783e-17
+  }
+}

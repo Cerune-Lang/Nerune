@@ -45,12 +45,27 @@ fn main() -> void {
     rms_out: [f64] = na::rms_norm_forward(rms_layer, q, 2);
     attn_out: [f64] = na::scaled_dot_product_attention(q, k, v, 2, 2, 3, 2);
 
+    // Causal attention prefix-invariance check (3 tokens, d_k=2, d_v=2):
+    // modifying future token t=2 MUST leave t=0,1 outputs strictly identical (0.0 diff).
+    cs_a: [f64] = array_copy([0.5, -0.3, 0.2, 0.8, -0.4, 0.1]);
+    cs_b: [f64] = array_copy([0.5, -0.3, 0.2, 0.8, 3.6, -2.9]);
+    ca_a: [f64] = na::causal_scaled_dot_product_attention(cs_a, cs_a, cs_a, 3, 2, 2);
+    ca_b: [f64] = na::causal_scaled_dot_product_attention(cs_b, cs_b, cs_b, 3, 2, 2);
+    mut causal_leak: f64 = 0.0;
+    mut ci: i64 = 0;
+    while ci < 4 {
+        causal_leak = la::max_f64(causal_leak, la::abs_f64(ca_a[ci] - ca_b[ci]));
+        ci = ci + 1;
+    }
+
     print("ln_out[0]:");
     print(ln_out[0]);
     print("rms_out[0]:");
     print(rms_out[0]);
     print("attn_out[0]:");
     print(attn_out[0]);
+    print("causal_prefix_leak:");
+    print(causal_leak);
 
     // 3. Tensor-level AD forward + backward + finite-difference verification
     w: [f64] = array_copy([0.6, -0.3, 0.2, 0.4, 0.8, -0.5, -0.2, 0.5, 0.7]);
@@ -98,7 +113,7 @@ fn main() -> void {
     print(tp.floats_allocated);
     print("max_fd_err:");
     print(max_fd_err);
-    all_ok: bool = tight.budget_exceeded && !tp.budget_exceeded && max_fd_err < 1.0e-6;
+    all_ok: bool = tight.budget_exceeded && !tp.budget_exceeded && max_fd_err < 1.0e-6 && causal_leak == 0.0;
     print("ALL_NERUNE_TENSOR_FOUNDATION_OK:");
     print(all_ok);
     return;

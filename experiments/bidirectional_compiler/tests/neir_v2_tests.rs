@@ -662,4 +662,90 @@ fn test_neir_v2_transformer_block_three_language_parity_with_cerune() {
     for idx in 0..y.len() {
         assert!((y[idx] - y_g[idx]).abs() <= 1.0e-14);
     }
+
+    // Phase 6b independent Rust reproduction: CausalScaledDotProductAttention exact prefix invariance
+    // vs unmasked ScaledDotProductAttention future leakage (CE6)
+    let build_attn_doc = |causal: bool| {
+        NeirV2Document {
+            schema: NEIR_SCHEMA_V2.to_string(),
+            ir_kind: "tensor_graph".to_string(),
+            function: NeirV2FunctionSig {
+                name: if causal { "causal_attn" } else { "full_attn" }.to_string(),
+                input_dim: 6,
+                output_dim: 6,
+                param_names: (0..6).map(|i| format!("x{i}")).collect(),
+                output_names: (0..6).map(|i| format!("y{i}")).collect(),
+            },
+            domain: DomainSpec {
+                kind: "l_inf_box".to_string(),
+                dim: 6,
+                radius: 5.0,
+                outside_status: "unknown".to_string(),
+            },
+            semantics: NeirV2Semantics {
+                precision: "ieee754_binary64".to_string(),
+                real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+                accumulation_order: "bias_first_left_fold".to_string(),
+                approx_error_bound: Some(0.0),
+            },
+            body: NeirV2Body::TensorGraph {
+                nodes: vec![
+                    TensorGraphNode {
+                        id: "x".to_string(),
+                        op: TensorOp::Input,
+                        inputs: Vec::new(),
+                        shape: vec![3, 2],
+                    },
+                    TensorGraphNode {
+                        id: "attn".to_string(),
+                        op: if causal {
+                            TensorOp::CausalScaledDotProductAttention
+                        } else {
+                            TensorOp::ScaledDotProductAttention
+                        },
+                        inputs: vec!["x".to_string(), "x".to_string(), "x".to_string()],
+                        shape: vec![3, 2],
+                    },
+                ],
+                output_node: "attn".to_string(),
+                memory_budget_bytes: Some(256),
+            },
+            guarantees: NeirGuarantees {
+                claimed_level: "machine_precision".to_string(),
+                domain_scope: "id_box_only".to_string(),
+                outside_domain_guarantee: "none_unknown".to_string(),
+                formal_proof_status: "unproven".to_string(),
+                open_obligations: Vec::new(),
+            },
+            provenance: NeirProvenance {
+                origin_kind: "edited_neir".to_string(),
+                source_digest_sha256: None,
+                parent_neir_digest_sha256: None,
+                model_digest_sha256: None,
+                tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                cerune_rev: None,
+                history: Vec::new(),
+            },
+            diagnostics: Vec::new(),
+            content_digest_sha256: String::new(),
+        }
+        .finalize()
+        .expect("finalize attn")
+    };
+    let causal_doc = build_attn_doc(true);
+    let full_doc = build_attn_doc(false);
+    let seq_a = vec![0.5, -0.3, 0.2, 0.8, -0.4, 0.1];
+    let seq_b = vec![0.5, -0.3, 0.2, 0.8, 3.6, -2.9]; // only future token t=2 changed!
+    let yc_a = causal_doc.evaluate_vec(&seq_a).unwrap();
+    let yc_b = causal_doc.evaluate_vec(&seq_b).unwrap();
+    // Tokens t=0,1 (indices 0..4) MUST be bit-exact 0.0 difference under causal masking!
+    assert_eq!(&yc_a[..4], &yc_b[..4], "Causal attention must have exact 0.0 future leakage");
+
+    // CE6: Unmasked attention leaks future token t=2 into past token t=0!
+    let yf_a = full_doc.evaluate_vec(&seq_a).unwrap();
+    let yf_b = full_doc.evaluate_vec(&seq_b).unwrap();
+    assert!(
+        (yf_a[0] - yf_b[0]).abs() > 1.0e-2,
+        "CE6: Unmasked attention must exhibit future-to-past leakage"
+    );
 }

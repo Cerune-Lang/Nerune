@@ -178,4 +178,56 @@ theorem layernorm_cross_coordinate_coupling_counterexample :
     ((2 - (0 + 2) / 2 : Int) ≠ (2 - (4 + 2) / 2 : Int)) := by
   decide
 
+section MultiHeadAndCausal
+
+variable {F : Type} [LinearOrderedField F]
+
+/-- **Theorem 18 (Multi-Head Attention Head-Swap Invariance)**:
+    In additive Multi-Head Attention `MHA = H1 + H2`, swapping head order leaves
+    every token coordinate identically unchanged. -/
+theorem mha_head_swap_invariant {m d : Nat}
+    (H1 H2 : Fin m → Fin d → F) :
+    (fun i j => add (H1 i j) (H2 i j)) = (fun i j => add (H2 i j) (H1 i j)) := by
+  funext i j
+  exact add_comm (H1 i j) (H2 i j)
+
+/-- **Theorem 19 (Causal Attention Exact Prefix Invariance)**:
+    For ANY sequence length `T`, dimension `d`, lower-triangular causal attention weights `W`
+    (`∀ j, i.val < j.val → W i j = 0`), and ANY two value sequences `V, V'` agreeing on the
+    prefix `j.val ≤ i.val`, the causal output at position `i` is identically equal. -/
+theorem causal_prefix_invariant {T d : Nat}
+    (W : Fin T → Fin T → F) (V V' : Fin T → Fin d → F) (i : Fin T)
+    (hcausal : ∀ j : Fin T, i.val < j.val → W i j = zero)
+    (hprefix : ∀ j : Fin T, j.val ≤ i.val → ∀ c : Fin d, V j c = V' j c) :
+    ∀ c : Fin d, matMul W V i c = matMul W V' i c := by
+  intro c
+  unfold matMul
+  apply finSum_congr
+  intro j
+  by_cases h : j.val ≤ i.val
+  · rw [hprefix j h c]
+  · have hlt : i.val < j.val := Nat.lt_of_not_ge h
+    rw [hcausal j hlt, zero_mul, zero_mul]
+
+/-- **Theorem 20 (Reserved Dead Head Additive Isolation)**:
+    Adding a zero-output dead head (`∀ i j, Hdead i j = 0`) leaves Multi-Head Attention
+    output identically unchanged. -/
+theorem reserved_dead_head_additive_isolation {m d : Nat}
+    (Hactive Hdead : Fin m → Fin d → F)
+    (hdead : ∀ i j, Hdead i j = zero) :
+    (fun i j => add (Hactive i j) (Hdead i j)) = Hactive := by
+  funext i j
+  rw [hdead i j, add_zero]
+
+end MultiHeadAndCausal
+
+/-- **Counterexample 6 (Unmasked Attention Leaks Future Token Edits to Past Positions)**:
+    With non-zero upper-triangular weight `W[0,1] = 1`, changing future token `V[1]`
+    from `0` to `2` changes past position 0's output from `0` to `2 ≠ 0`. -/
+theorem unmasked_future_token_leakage_counterexample :
+    ((1 * 0 + 1 * 0 : Int) = 0) ∧
+    ((1 * 0 + 1 * 2 : Int) = 2) ∧
+    ((1 * 0 + 1 * 0 : Int) ≠ (1 * 0 + 1 * 2 : Int)) := by
+  decide
+
 end NeruneVerify
