@@ -354,4 +354,37 @@ Phase 4（4a〜4c）および Cerune 独立再現によって、ノイズのな�
 | **1. 深さスケーリングと深層 Dead チャンネル配線** | 隠れ層数 $L = 1, 2, 3, 4$ の ReLU MLP で、多層分解の非一意性・領域爆発（`unknown_region_rate`）・層間 dead チャンネル配線（`L1 -> L2 -> L3` 等）の有効性を比較する。 | 深さが増したとき、全層領域列挙と Layer 1 意味対応がどの速度で破綻するか、また深層 dead チャンネル配線や出力近傍層限定編集（Stage 1.5 型）がどの深さまで実用的な逃げ道として残るかを検証する。 |
 | **2. Quantelia / Nerune 責務分離の検証** | Cerune 還元（`src/semantic_ir.ceru`）で見えた配列コピー性能知見も踏まえ、汎用数値プリミティブ（Quantelia 側）と ML 固有 IR 契約（Nerune 側）の境界を整理する。 | 実験から言語・ライブラリ設計へ持ち帰る最小インタフェースを確定する。 |
 
+---
+
+## 13. Phase 5 完了時点の総括と Quantelia / Nerune 責務境界
+
+Phase 1〜5c（全 27 自動テスト、未丸め観測 JSON 11 本、Cerune 4 実行経路独立再現）を通じて判明した「Model Semantic IR が成立する条件と崩壊する条件」およびエコシステム間の責務分離を整理します。
+
+### 13.1 Phase 5（5a・5b・5c）で見えた拡張限界と成立メカニズム
+
+| 軸 | 成立領域・有効手段 | 崩壊境界・失敗メカニズム |
+| --- | --- | --- |
+| **観測ノイズ（5a-A）** | 真のヒンジ構造がある MSE 回帰では $\sigma \le 0.10$（相対ノイズ約 15%）までブラインド発見 `Precision = 1.0, Recall = 1.0`、全 30 件で `FN = 0`・OOD 漏洩も FT の 1/10 以下。 | $\sigma = 0.20$（約 30%）でノイズ吸収ユニットが有意閾値を超えて偽束発生（`Precision = 0.790`, $N_{\text{eff}} = 6.85$）。 |
+| **滑らかな曲線・相関表形式（5a-B）** | モデル自身の束に対する代数的 IR 自己整合性は `6/6`（$I = 0.0$）、厳密 Dead 割当ては Friedman #1 でも成立（`1/1`, $I = 0.0$）、事前警告も `TP = 6, FN = 0`。 | 24 ユニットが圧縮されず細分化（**Bundle Shattering**、圧縮比 `1.00〜1.02`）。人間の単一束パッチは `0/6`、閉形式 `Stage 1.5` も OOD で外挿崩壊（`1/6`）し、OOD は `FT+Replay`（`5/6`）が優位。 |
+| **滑らかな活性化関数（5b）** | $S_H$ 置換対称性は全 21 モデルで厳密維持。非単調極値 $z^*$ を含む $\ell_1$ 区間上界は違反 0 件。凸単調 `Softplus` は直接パッチ `3/3`。$\varepsilon$-準 Dead 割当て＋鋭さダイヤル $\gamma > |z^*|/\epsilon$ で `Softplus / GELU / SiLU` すべて ID/OOD 合格・タイト上界 `18/18` 健全。 | $\mathbb{R}_+^*$ 正スケーリング対称性が崩壊。非単調な **GELU / SiLU** は負のくぼみ相殺のため同一法線に 2 本のシフト対を自発形成し、単純直接パッチは `0/3` へ崩壊（マージン `0.30` でも漏洩が消えない）。 |
+| **深さ $L = 1 \to 4$（5c）** | 全層対称性正規化（$\le 1.3 \times 10^{-15}$）と層別 IBP 認証（違反 0 件）は 4 層まで厳密成立。孤立 Dead チャンネル鎖（自然 `5/5`・予約 `24/24`）は深さ非依存で ID/OOD とも漏洩厳密 `0.0`。 | 深さが増すと、最終層 `Readout-Only` は ID でも `3/3 → 0/3` へ崩壊、`FT+Replay` も OOD で `3/3 → 0/3`（`additive`）へ外挿崩壊。`and_xor` の未観測領域率は `0.04% → 0.34%` へ増加。 |
+
+### 13.2 エコシステム責務分離（Quantelia / Nerune / Whitebase / Cerune）
+
+[Quantelia の設計原則](https://github.com/Cerune-Lang/Quantelia)（ML 非依存・観測可能な汎用数値計算）および Cerune 還元（[src/semantic_ir.ceru](../../src/semantic_ir.ceru)）で得た配列値コピー性能知見を踏まえ、各リポジトリの責務境界を次のように確定します。
+
+1. **Quantelia（ML 非依存・汎用数値計算基盤）**：
+   - 1 次元バッファ＋shape の汎用 Tensor、行ごとの $\ell_1 / \ell_2$ ノルム・内積（全バッファをループ内で値コピーしないスライス／行参照パターンを設計段階で考慮）。
+   - 区間演算（Interval Arithmetic：`[l, u]` 上の線形写像と正負分割 $W^+, W^-$ による健全な区間境界伝播 IBP）。
+   - IEEE 754 浮動小数点誤差階層分類（`ExactZero` / `MachinePrecision` / `WithinTolerance` / `ExceedsTolerance`）および実行経路間（IR / MIR / SSA / VM）一致検証の小さな数値例。
+2. **Nerune（ML・Model Semantic IR 契約と編集・検証層）**：
+   - `ReLUMLP` / `SmoothMLP` / `DeepReLUMLP` モデル表現と $S_H$・$\mathbb{R}_+^*$ 対称性正規化、鋭さパラメータ $\gamma = \|w_1\|_2$ 分離。
+   - 7 状態ユニット分類・$\varepsilon$-準 Dead 認証・事前競合警告・汎用 IR 編集 DSL・事前固定 $(E, I, B)$ 反証ハーネス。
+   - 深層ネットワーク向けの予約 Dead チャンネル（Editable IR Lane）および鋭さダイヤル $\gamma_{\text{alloc}}$ 割当て機構。
+3. **Whitebase（計測・比較・ベンチマーク層）**：
+   - `IR_direct_hybrid` / `Stage 1.5` / `FT_with_replay` / `Full_retrain` / `BlackBox_residual` 間の実行時間・勾配評価回数・OOD 劣化比較の計測ハーネス。
+4. **Cerune 本体（言語・コンパイラ・実行経路）**：
+   - 現時点では ML 専用構文や最適化の追加を急がず、IR / MIR / SSA / VM 間の数値決定論性（今回の 4 経路完全一致で実証済み）と、将来的な配列スライス／借用・コピーコストの可観測性を重視する。
+
+
 
