@@ -1,0 +1,1667 @@
+{
+  "experiment": "model_semantic_ir_phase3_p31_highdim",
+  "issue": "https://github.com/Cerune-Lang/Nerune/issues/1",
+  "timestamp_utc": "2026-11-29T01:59:35.229713+00:00",
+  "environment": {
+    "python": "3.14.7",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26100-SP0"
+  },
+  "summary": {
+    "d8": {
+      "classification": {
+        "mean_oracle_acc": 0.9879,
+        "symmetry_matches": "3/3",
+        "rare_corner_units_total": 0,
+        "stage1_5_mc_readout_pass": "5/6",
+        "stage2_mc_solver_pass": "6/6"
+      },
+      "regression": {
+        "mean_oracle_mae": 0.00027,
+        "symmetry_matches": "3/3",
+        "rare_corner_units_total": 1,
+        "bundle_stage1_pass": "6/6",
+        "bundle_stage1_unwarned_FN": 0,
+        "provably_dead_alloc": "6/6",
+        "stage2_mc_solver_pass": "6/6"
+      }
+    },
+    "d16": {
+      "classification": {
+        "mean_oracle_acc": 0.9764,
+        "symmetry_matches": "3/3",
+        "rare_corner_units_total": 0,
+        "stage1_5_mc_readout_pass": "4/6",
+        "stage2_mc_solver_pass": "6/6"
+      },
+      "regression": {
+        "mean_oracle_mae": 0.0003,
+        "symmetry_matches": "3/3",
+        "rare_corner_units_total": 2,
+        "bundle_stage1_pass": "6/6",
+        "bundle_stage1_unwarned_FN": 0,
+        "provably_dead_alloc": "6/6",
+        "stage2_mc_solver_pass": "6/6"
+      }
+    },
+    "d32": {
+      "classification": {
+        "mean_oracle_acc": 0.9585,
+        "symmetry_matches": "3/3",
+        "rare_corner_units_total": 0,
+        "stage1_5_mc_readout_pass": "4/6",
+        "stage2_mc_solver_pass": "3/6"
+      },
+      "regression": {
+        "mean_oracle_mae": 0.00025,
+        "symmetry_matches": "3/3",
+        "rare_corner_units_total": 5,
+        "bundle_stage1_pass": "6/6",
+        "bundle_stage1_unwarned_FN": 0,
+        "provably_dead_alloc": "5/5",
+        "stage2_mc_solver_pass": "6/6"
+      }
+    }
+  },
+  "by_dim": {
+    "d8": {
+      "classification": [
+        {
+          "model_id": "A_d8_h12_s101",
+          "train_meta": {
+            "d": 8,
+            "hidden_dim": 12,
+            "seed": 101,
+            "train_accuracy": 0.999333
+          },
+          "oracle_heldout_accuracy": 0.9858,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 170,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 300,
+                "n_I": 3790,
+                "n_B": 910
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.963588,
+                "anchor_E": 179,
+                "anchor_I": 2301,
+                "param_l2_change": 37.864346
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.987335,
+                "anchor_E": 179,
+                "anchor_I": 2301,
+                "param_l2_change": 14.030663
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 820,
+                "n_I": 3508,
+                "n_B": 672
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 0.99878,
+                "locality_I_vs_orig": 0.965507,
+                "anchor_E": 496,
+                "anchor_I": 2065,
+                "param_l2_change": 41.198109
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.989168,
+                "anchor_E": 496,
+                "anchor_I": 2065,
+                "param_l2_change": 13.868554
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "A_d8_h12_s202",
+          "train_meta": {
+            "d": 8,
+            "hidden_dim": 12,
+            "seed": 202,
+            "train_accuracy": 1.0
+          },
+          "oracle_heldout_accuracy": 0.9894,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 157,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 301,
+                "n_I": 3789,
+                "n_B": 910
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.971496,
+                "anchor_E": 177,
+                "anchor_I": 2303,
+                "param_l2_change": 40.664471
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.987332,
+                "anchor_E": 177,
+                "anchor_I": 2303,
+                "param_l2_change": 12.714609
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 820,
+                "n_I": 3508,
+                "n_B": 672
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 0.996341,
+                "locality_I_vs_orig": 0.970924,
+                "anchor_E": 497,
+                "anchor_I": 2064,
+                "param_l2_change": 44.000559
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.99878,
+                "locality_I_vs_orig": 0.974059,
+                "anchor_E": 497,
+                "anchor_I": 2064,
+                "param_l2_change": 8.771399
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "A_d8_h12_s303",
+          "train_meta": {
+            "d": 8,
+            "hidden_dim": 12,
+            "seed": 303,
+            "train_accuracy": 0.998667
+          },
+          "oracle_heldout_accuracy": 0.9884,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 11,
+            "provably_always_on": 1,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 11,
+          "observed_regions_probe": 191,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 299,
+                "n_I": 3791,
+                "n_B": 910
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.970456,
+                "anchor_E": 174,
+                "anchor_I": 2306,
+                "param_l2_change": 40.572138
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.990504,
+                "anchor_E": 174,
+                "anchor_I": 2306,
+                "param_l2_change": 11.351105
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 820,
+                "n_I": 3508,
+                "n_B": 672
+              },
+              "stage1_5_mc_readout": {
+                "passed": false,
+                "efficacy_E": 0.978049,
+                "locality_I_vs_orig": 0.940137,
+                "anchor_E": 497,
+                "anchor_I": 2064,
+                "param_l2_change": 46.20472
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.997561,
+                "locality_I_vs_orig": 0.986032,
+                "anchor_E": 497,
+                "anchor_I": 2064,
+                "param_l2_change": 13.978838
+              }
+            }
+          ]
+        }
+      ],
+      "regression": [
+        {
+          "model_id": "B_d8_h12_s101",
+          "train_meta": {
+            "d": 8,
+            "hidden_dim": 12,
+            "seed": 101,
+            "train_mae": 0.00025
+          },
+          "oracle_heldout_mae": 0.000258,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 5,
+            "provably_always_on": 2,
+            "provably_dead": 5,
+            "empirically_dead_rare_corner": 1,
+            "zero_output": 0
+          },
+          "num_bundles": 5,
+          "observed_regions_probe": 6,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1771,
+                "n_I": 2985,
+                "n_B": 244
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000295,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B0"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 5
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000173,
+                "mae_I_vs_orig": 9.4e-05,
+                "anchor_E": 1040,
+                "anchor_I": 1806,
+                "param_l2_change": 1.499836
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2628,
+                "n_I": 1807,
+                "n_B": 565
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000347,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B2"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 5
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000656,
+                "mae_I_vs_orig": 0.000606,
+                "anchor_E": 1549,
+                "anchor_I": 1137,
+                "param_l2_change": 0.51048
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "B_d8_h12_s202",
+          "train_meta": {
+            "d": 8,
+            "hidden_dim": 12,
+            "seed": 202,
+            "train_mae": 0.000167
+          },
+          "oracle_heldout_mae": 0.000165,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 5,
+            "provably_always_on": 0,
+            "provably_dead": 7,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 5,
+          "observed_regions_probe": 10,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1771,
+                "n_I": 2985,
+                "n_B": 244
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.00024,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B0"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 7
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 3e-06,
+                "mae_I_vs_orig": 1e-06,
+                "anchor_E": 1040,
+                "anchor_I": 1806,
+                "param_l2_change": 0.710319
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2628,
+                "n_I": 1807,
+                "n_B": 565
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000201,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B1"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 7
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000114,
+                "mae_I_vs_orig": 1.7e-05,
+                "anchor_E": 1549,
+                "anchor_I": 1137,
+                "param_l2_change": 0.298424
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "B_d8_h12_s303",
+          "train_meta": {
+            "d": 8,
+            "hidden_dim": 12,
+            "seed": 303,
+            "train_mae": 0.000384
+          },
+          "oracle_heldout_mae": 0.000396,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 3,
+            "provably_always_on": 2,
+            "provably_dead": 7,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 3,
+          "observed_regions_probe": 6,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1771,
+                "n_I": 2985,
+                "n_B": 244
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.001256,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B0"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 7
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 7.8e-05,
+                "mae_I_vs_orig": 0.000177,
+                "anchor_E": 1040,
+                "anchor_I": 1806,
+                "param_l2_change": 0.723878
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2628,
+                "n_I": 1807,
+                "n_B": 565
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000288,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B1"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 7
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000228,
+                "mae_I_vs_orig": 0.000194,
+                "anchor_E": 1549,
+                "anchor_I": 1137,
+                "param_l2_change": 0.33845
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "d16": {
+      "classification": [
+        {
+          "model_id": "A_d16_h12_s101",
+          "train_meta": {
+            "d": 16,
+            "hidden_dim": 12,
+            "seed": 101,
+            "train_accuracy": 0.999667
+          },
+          "oracle_heldout_accuracy": 0.9728,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 417,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 335,
+                "n_I": 3740,
+                "n_B": 925
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.964973,
+                "anchor_E": 228,
+                "anchor_I": 2235,
+                "param_l2_change": 39.113869
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.978075,
+                "anchor_E": 228,
+                "anchor_I": 2235,
+                "param_l2_change": 9.440269
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 768,
+                "n_I": 3508,
+                "n_B": 724
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 0.994792,
+                "locality_I_vs_orig": 0.962087,
+                "anchor_E": 462,
+                "anchor_I": 2090,
+                "param_l2_change": 44.120858
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.986979,
+                "locality_I_vs_orig": 0.971779,
+                "anchor_E": 462,
+                "anchor_I": 2090,
+                "param_l2_change": 11.908913
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "A_d16_h12_s202",
+          "train_meta": {
+            "d": 16,
+            "hidden_dim": 12,
+            "seed": 202,
+            "train_accuracy": 0.999333
+          },
+          "oracle_heldout_accuracy": 0.9764,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 268,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 329,
+                "n_I": 3746,
+                "n_B": 925
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.97544,
+                "anchor_E": 225,
+                "anchor_I": 2238,
+                "param_l2_change": 35.982847
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.979445,
+                "anchor_E": 225,
+                "anchor_I": 2238,
+                "param_l2_change": 10.8366
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 768,
+                "n_I": 3508,
+                "n_B": 724
+              },
+              "stage1_5_mc_readout": {
+                "passed": false,
+                "efficacy_E": 0.972656,
+                "locality_I_vs_orig": 0.93016,
+                "anchor_E": 462,
+                "anchor_I": 2090,
+                "param_l2_change": 40.14427
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.988281,
+                "locality_I_vs_orig": 0.964367,
+                "anchor_E": 462,
+                "anchor_I": 2090,
+                "param_l2_change": 11.851879
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "A_d16_h12_s303",
+          "train_meta": {
+            "d": 16,
+            "hidden_dim": 12,
+            "seed": 303,
+            "train_accuracy": 0.999
+          },
+          "oracle_heldout_accuracy": 0.98,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 287,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 326,
+                "n_I": 3749,
+                "n_B": 925
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 0.996933,
+                "locality_I_vs_orig": 0.97466,
+                "anchor_E": 220,
+                "anchor_I": 2243,
+                "param_l2_change": 39.156568
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.98693,
+                "anchor_E": 220,
+                "anchor_I": 2243,
+                "param_l2_change": 10.506409
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 772,
+                "n_I": 3504,
+                "n_B": 724
+              },
+              "stage1_5_mc_readout": {
+                "passed": false,
+                "efficacy_E": 0.966321,
+                "locality_I_vs_orig": 0.911244,
+                "anchor_E": 462,
+                "anchor_I": 2090,
+                "param_l2_change": 44.631445
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.997409,
+                "locality_I_vs_orig": 0.972032,
+                "anchor_E": 462,
+                "anchor_I": 2090,
+                "param_l2_change": 6.616243
+              }
+            }
+          ]
+        }
+      ],
+      "regression": [
+        {
+          "model_id": "B_d16_h12_s101",
+          "train_meta": {
+            "d": 16,
+            "hidden_dim": 12,
+            "seed": 101,
+            "train_mae": 0.000303
+          },
+          "oracle_heldout_mae": 0.000303,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 4,
+            "provably_always_on": 5,
+            "provably_dead": 3,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 3,
+          "observed_regions_probe": 10,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1745,
+                "n_I": 2984,
+                "n_B": 271
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000479,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B0"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 3
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.00019,
+                "mae_I_vs_orig": 0.000101,
+                "anchor_E": 1017,
+                "anchor_I": 1826,
+                "param_l2_change": 1.074348
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2594,
+                "n_I": 1869,
+                "n_B": 537
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000237,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B2"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 3
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000239,
+                "mae_I_vs_orig": 0.000204,
+                "anchor_E": 1550,
+                "anchor_I": 1121,
+                "param_l2_change": 2.452034
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "B_d16_h12_s202",
+          "train_meta": {
+            "d": 16,
+            "hidden_dim": 12,
+            "seed": 202,
+            "train_mae": 0.000276
+          },
+          "oracle_heldout_mae": 0.000294,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 8,
+            "provably_always_on": 0,
+            "provably_dead": 4,
+            "empirically_dead_rare_corner": 1,
+            "zero_output": 0
+          },
+          "num_bundles": 7,
+          "observed_regions_probe": 30,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1745,
+                "n_I": 2984,
+                "n_B": 271
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000314,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B3"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 4
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 7e-06,
+                "mae_I_vs_orig": 5e-06,
+                "anchor_E": 1017,
+                "anchor_I": 1826,
+                "param_l2_change": 0.721379
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2594,
+                "n_I": 1869,
+                "n_B": 537
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000281,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B6"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 4
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000156,
+                "mae_I_vs_orig": 4.6e-05,
+                "anchor_E": 1550,
+                "anchor_I": 1121,
+                "param_l2_change": 0.311353
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "B_d16_h12_s303",
+          "train_meta": {
+            "d": 16,
+            "hidden_dim": 12,
+            "seed": 303,
+            "train_mae": 0.000333
+          },
+          "oracle_heldout_mae": 0.000316,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 7,
+            "provably_always_on": 0,
+            "provably_dead": 5,
+            "empirically_dead_rare_corner": 1,
+            "zero_output": 0
+          },
+          "num_bundles": 7,
+          "observed_regions_probe": 14,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1745,
+                "n_I": 2984,
+                "n_B": 271
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000239,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B0"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 5
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 2.6e-05,
+                "mae_I_vs_orig": 4e-05,
+                "anchor_E": 1017,
+                "anchor_I": 1826,
+                "param_l2_change": 0.718413
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2594,
+                "n_I": 1869,
+                "n_B": 537
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000166,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B5"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 5
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 9.9e-05,
+                "mae_I_vs_orig": 3e-05,
+                "anchor_E": 1550,
+                "anchor_I": 1121,
+                "param_l2_change": 0.302451
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "d32": {
+      "classification": [
+        {
+          "model_id": "A_d32_h12_s101",
+          "train_meta": {
+            "d": 32,
+            "hidden_dim": 12,
+            "seed": 101,
+            "train_accuracy": 1.0
+          },
+          "oracle_heldout_accuracy": 0.9594,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 516,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 295,
+                "n_I": 3755,
+                "n_B": 950
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 0.99661,
+                "locality_I_vs_orig": 0.95739,
+                "anchor_E": 165,
+                "anchor_I": 2305,
+                "param_l2_change": 32.988923
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.99661,
+                "locality_I_vs_orig": 0.966711,
+                "anchor_E": 165,
+                "anchor_I": 2305,
+                "param_l2_change": 7.410756
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 794,
+                "n_I": 3493,
+                "n_B": 713
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 0.981108,
+                "locality_I_vs_orig": 0.953908,
+                "anchor_E": 465,
+                "anchor_I": 2094,
+                "param_l2_change": 37.347928
+              },
+              "stage2_mc_solver": {
+                "passed": false,
+                "efficacy_E": 0.974811,
+                "locality_I_vs_orig": 0.931577,
+                "anchor_E": 465,
+                "anchor_I": 2094,
+                "param_l2_change": 14.414769
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "A_d32_h12_s202",
+          "train_meta": {
+            "d": 32,
+            "hidden_dim": 12,
+            "seed": 202,
+            "train_accuracy": 1.0
+          },
+          "oracle_heldout_accuracy": 0.963,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 528,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 297,
+                "n_I": 3753,
+                "n_B": 950
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.96616,
+                "anchor_E": 164,
+                "anchor_I": 2306,
+                "param_l2_change": 38.827263
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.962963,
+                "locality_I_vs_orig": 0.956835,
+                "anchor_E": 164,
+                "anchor_I": 2306,
+                "param_l2_change": 13.194702
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 788,
+                "n_I": 3499,
+                "n_B": 713
+              },
+              "stage1_5_mc_readout": {
+                "passed": false,
+                "efficacy_E": 0.979695,
+                "locality_I_vs_orig": 0.909403,
+                "anchor_E": 461,
+                "anchor_I": 2098,
+                "param_l2_change": 46.172072
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "efficacy_E": 0.986041,
+                "locality_I_vs_orig": 0.953129,
+                "anchor_E": 461,
+                "anchor_I": 2098,
+                "param_l2_change": 10.352648
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "A_d32_h12_s303",
+          "train_meta": {
+            "d": 32,
+            "hidden_dim": 12,
+            "seed": 303,
+            "train_accuracy": 1.0
+          },
+          "oracle_heldout_accuracy": 0.9532,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 12,
+            "provably_always_on": 0,
+            "provably_dead": 0,
+            "empirically_dead_rare_corner": 0,
+            "zero_output": 0
+          },
+          "num_bundles": 12,
+          "observed_regions_probe": 523,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "A1_nd_shift_right",
+              "sets": {
+                "n_E": 286,
+                "n_I": 3764,
+                "n_B": 950
+              },
+              "stage1_5_mc_readout": {
+                "passed": true,
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.967322,
+                "anchor_E": 167,
+                "anchor_I": 2303,
+                "param_l2_change": 38.343717
+              },
+              "stage2_mc_solver": {
+                "passed": false,
+                "efficacy_E": 0.944056,
+                "locality_I_vs_orig": 0.951382,
+                "anchor_E": 167,
+                "anchor_I": 2303,
+                "param_l2_change": 9.995521
+              }
+            },
+            {
+              "edit_id": "A3_nd_relabel_top",
+              "sets": {
+                "n_E": 792,
+                "n_I": 3495,
+                "n_B": 713
+              },
+              "stage1_5_mc_readout": {
+                "passed": false,
+                "efficacy_E": 0.958333,
+                "locality_I_vs_orig": 0.862661,
+                "anchor_E": 465,
+                "anchor_I": 2094,
+                "param_l2_change": 44.696554
+              },
+              "stage2_mc_solver": {
+                "passed": false,
+                "efficacy_E": 0.989899,
+                "locality_I_vs_orig": 0.923319,
+                "anchor_E": 465,
+                "anchor_I": 2094,
+                "param_l2_change": 15.805058
+              }
+            }
+          ]
+        }
+      ],
+      "regression": [
+        {
+          "model_id": "B_d32_h12_s101",
+          "train_meta": {
+            "d": 32,
+            "hidden_dim": 12,
+            "seed": 101,
+            "train_mae": 0.000257
+          },
+          "oracle_heldout_mae": 0.000278,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 10,
+            "provably_always_on": 0,
+            "provably_dead": 2,
+            "empirically_dead_rare_corner": 1,
+            "zero_output": 0
+          },
+          "num_bundles": 9,
+          "observed_regions_probe": 24,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1685,
+                "n_I": 3081,
+                "n_B": 234
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000315,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B1"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 2
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000143,
+                "mae_I_vs_orig": 0.00034,
+                "anchor_E": 985,
+                "anchor_I": 1883,
+                "param_l2_change": 0.981696
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2571,
+                "n_I": 1921,
+                "n_B": 508
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.00024,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B2"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 2
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000187,
+                "mae_I_vs_orig": 0.000104,
+                "anchor_E": 1567,
+                "anchor_I": 1122,
+                "param_l2_change": 0.445888
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "B_d32_h12_s202",
+          "train_meta": {
+            "d": 32,
+            "hidden_dim": 12,
+            "seed": 202,
+            "train_mae": 0.000191
+          },
+          "oracle_heldout_mae": 0.00023,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 7,
+            "provably_always_on": 0,
+            "provably_dead": 5,
+            "empirically_dead_rare_corner": 1,
+            "zero_output": 0
+          },
+          "num_bundles": 6,
+          "observed_regions_probe": 14,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1685,
+                "n_I": 3081,
+                "n_B": 234
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.00022,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B1"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 5
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 9.4e-05,
+                "mae_I_vs_orig": 0.000369,
+                "anchor_E": 985,
+                "anchor_I": 1883,
+                "param_l2_change": 1.067548
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2571,
+                "n_I": 1921,
+                "n_B": 508
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000187,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B3"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 2,
+                  "dead_available": 5
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000194,
+                "mae_I_vs_orig": 0.000167,
+                "anchor_E": 1567,
+                "anchor_I": 1122,
+                "param_l2_change": 0.593312
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "B_d32_h12_s303",
+          "train_meta": {
+            "d": 32,
+            "hidden_dim": 12,
+            "seed": 303,
+            "train_mae": 0.000243
+          },
+          "oracle_heldout_mae": 0.000251,
+          "ir_max_diff": 0.0,
+          "unit_summary": {
+            "total": 12,
+            "boundary": 11,
+            "provably_always_on": 0,
+            "provably_dead": 1,
+            "empirically_dead_rare_corner": 3,
+            "zero_output": 0
+          },
+          "num_bundles": 11,
+          "observed_regions_probe": 29,
+          "symmetry_matched": true,
+          "symmetry_sig_diff": 0.0,
+          "edits": [
+            {
+              "edit_id": "B1_nd_scale_right_slope",
+              "sets": {
+                "n_E": 1685,
+                "n_I": 3081,
+                "n_B": 234
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000344,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B1"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": true,
+                  "allocated": 1,
+                  "dead_available": 1
+                },
+                "eval": {
+                  "passed": true,
+                  "mae_E": 0.0,
+                  "mae_I_vs_orig": 0.0
+                }
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 4.5e-05,
+                "mae_I_vs_orig": 4.1e-05,
+                "anchor_E": 985,
+                "anchor_I": 1883,
+                "param_l2_change": 0.733688
+              }
+            },
+            {
+              "edit_id": "B2_nd_shift_top_hinge",
+              "sets": {
+                "n_E": 2571,
+                "n_I": 1921,
+                "n_B": 508
+              },
+              "bundle_stage1": {
+                "passed": true,
+                "mae_E": 0.000242,
+                "mae_I_vs_orig": 0.0,
+                "conflict_predicted": false,
+                "conflict_reasons": [],
+                "best_cos_to_target": 1.0,
+                "matched_bundles": [
+                  "B3"
+                ]
+              },
+              "provably_dead_alloc": {
+                "status": {
+                  "applicable": false,
+                  "reason": "insufficient_provably_dead",
+                  "dead": 1
+                },
+                "eval": null
+              },
+              "stage2_mc_solver": {
+                "passed": true,
+                "mae_E": 0.000144,
+                "mae_I_vs_orig": 2.9e-05,
+                "anchor_E": 1567,
+                "anchor_I": 1122,
+                "param_l2_change": 0.303849
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
