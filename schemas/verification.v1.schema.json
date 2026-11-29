@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/verification.v1.schema.json",
+  "title": "Nerune Verification Report v1 (verification.json)",
+  "description": "Separates empirical finite-grid differential checks from analytic bounds and Lean formal proofs, bound to target artifact SHA-256 digests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target_bindings",
+    "verification_regime",
+    "passed",
+    "three_way_id",
+    "three_way_ood",
+    "eib_id",
+    "eib_ood",
+    "reconstructed_source_check",
+    "neir_verifier_report",
+    "notes",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "nerune-verification-v1" },
+    "target_bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orig_neir_digest_sha256",
+        "edited_neir_digest_sha256",
+        "orig_model_digest_sha256",
+        "patched_model_digest_sha256",
+        "edit_contract_digest_sha256"
+      ],
+      "properties": {
+        "orig_neir_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "edited_neir_digest_sha256": { "type": ["string", "null"] },
+        "orig_model_digest_sha256": { "type": ["string", "null"] },
+        "patched_model_digest_sha256": { "type": ["string", "null"] },
+        "edit_contract_digest_sha256": { "type": ["string", "null"] }
+      }
+    },
+    "verification_regime": {
+      "type": "string",
+      "enum": ["empirical_finite_grid_plus_structural_verifier", "structural_verifier_only"]
+    },
+    "passed": { "type": "boolean" },
+    "three_way_id": { "type": ["object", "null"] },
+    "three_way_ood": { "type": ["object", "null"] },
+    "eib_id": { "type": ["object", "null"] },
+    "eib_ood": { "type": ["object", "null"] },
+    "reconstructed_source_check": { "type": ["object", "null"] },
+    "neir_verifier_report": { "type": "object" },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "content_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

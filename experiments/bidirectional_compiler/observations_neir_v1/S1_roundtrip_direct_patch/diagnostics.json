@@ -1,0 +1,7 @@
+{
+  "schema": "nerune-diagnostics-v1",
+  "status": "ok",
+  "diagnostics": [],
+  "counterexamples": [],
+  "content_digest_sha256": "sha256:aa880999061c23f98759d770ab666af37ea3957f61c050defbef81facd3e6f50"
+}

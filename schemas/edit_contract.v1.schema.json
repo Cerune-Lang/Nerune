@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/edit_contract.v1.schema.json",
+  "title": "Nerune Edit Contract v1 (edit_contract.json)",
+  "description": "Pre-frozen (E, I, B) edit contract defining domain, boundary margin, tolerances, and artifact digest bindings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "strategy",
+    "orig_neir_digest_sha256",
+    "edited_neir_digest_sha256",
+    "diff_digest_sha256",
+    "domain_radius_id",
+    "ood_outer_radius",
+    "boundary_margin_eps",
+    "tolerance_e",
+    "tolerance_i",
+    "outside_domain_status",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "nerune-edit-contract-v1" },
+    "strategy": {
+      "type": "string",
+      "enum": ["full_recompile", "direct_bundle_patch", "certified_dead_alloc", "deep_chain_patch", "smooth_quasi_dead_patch"]
+    },
+    "orig_neir_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "edited_neir_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "diff_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "domain_radius_id": { "type": "number", "exclusiveMinimum": 0 },
+    "ood_outer_radius": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "boundary_margin_eps": { "type": "number", "minimum": 0 },
+    "tolerance_e": { "type": "number", "minimum": 0 },
+    "tolerance_i": { "type": "number", "minimum": 0 },
+    "outside_domain_status": { "const": "unknown_empirical_only" },
+    "content_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

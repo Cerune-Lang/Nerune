@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/model.v1.schema.json",
+  "title": "Nerune Model Artifact v1 (.model.json)",
+  "description": "Language-neutral model weight, activation, optional training metadata, and reserved-lane persistence format.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "model_kind",
+    "precision",
+    "accumulation_order",
+    "d_in",
+    "d_out",
+    "layers",
+    "training_metadata",
+    "reserved_metadata",
+    "provenance",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "nerune-model-v1" },
+    "model_kind": {
+      "type": "string",
+      "enum": ["relu_mlp_1layer", "deep_relu_mlp", "smooth_mlp"]
+    },
+    "precision": { "const": "ieee754_binary64" },
+    "accumulation_order": { "const": "bias_first_left_fold" },
+    "d_in": { "type": "integer", "minimum": 1 },
+    "d_out": { "type": "integer", "minimum": 1 },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["in_dim", "out_dim", "activation", "activation_param", "weight", "bias", "freeze_mask"],
+        "properties": {
+          "in_dim": { "type": "integer", "minimum": 1 },
+          "out_dim": { "type": "integer", "minimum": 1 },
+          "activation": {
+            "type": "string",
+            "enum": ["identity", "relu", "softplus", "silu", "gelu_tanh"]
+          },
+          "activation_param": { "type": ["number", "null"] },
+          "weight": { "type": "array", "items": { "type": "number" } },
+          "bias": { "type": "array", "items": { "type": "number" } },
+          "freeze_mask": { "type": ["array", "null"], "items": { "type": "integer", "enum": [0, 1] } }
+        }
+      }
+    },
+    "training_metadata": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["origin", "seed", "optimizer", "loss", "epochs", "notes"],
+      "properties": {
+        "origin": { "type": "string" },
+        "seed": { "type": ["integer", "null"] },
+        "optimizer": { "type": ["string", "null"] },
+        "loss": { "type": ["string", "null"] },
+        "epochs": { "type": ["integer", "null"], "minimum": 0 },
+        "notes": { "type": "string" }
+      }
+    },
+    "reserved_metadata": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["reserved_dead_lanes", "deep_dead_chains", "dead_lane_bias"],
+      "properties": {
+        "reserved_dead_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "deep_dead_chains": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+        },
+        "dead_lane_bias": { "type": ["number", "null"] }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["created_by", "parent_model_digest_sha256", "neir_digest_sha256"],
+      "properties": {
+        "created_by": { "type": "string" },
+        "parent_model_digest_sha256": { "type": ["string", "null"] },
+        "neir_digest_sha256": { "type": ["string", "null"] }
+      }
+    },
+    "content_digest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

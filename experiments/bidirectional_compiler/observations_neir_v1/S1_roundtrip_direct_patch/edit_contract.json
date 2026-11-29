@@ -1,0 +1,14 @@
+{
+  "schema": "nerune-edit-contract-v1",
+  "strategy": "direct_bundle_patch",
+  "orig_neir_digest_sha256": "sha256:a02c8fbfe8339ab54a2ae71ac485cc0ae003f29618a61537eb3a94c5518c30c8",
+  "edited_neir_digest_sha256": "sha256:bd6b63a354e2b317226436b3df5670305fe4826eabf49be2ca0bdcff4c5565eb",
+  "diff_digest_sha256": "sha256:c54ac1aed770ce7bf327e9c227bc7c1805b0b23d7534314296982f787869d4da",
+  "domain_radius_id": 1.0,
+  "ood_outer_radius": 2.0,
+  "boundary_margin_eps": 0.04,
+  "tolerance_e": 1e-6,
+  "tolerance_i": 1e-6,
+  "outside_domain_status": "unknown_empirical_only",
+  "content_digest_sha256": "sha256:f0df7a995edee139a30e9bbf0d83cb3a9713f43cff99012d7d90f44bb98dc284"
+}

@@ -8,6 +8,8 @@ pub mod hir_to_ir;
 pub mod ir_to_nn;
 pub mod ir_to_source;
 pub mod model;
+pub mod neir;
+pub mod neir_bundle;
 pub mod nerune_lib_bridge;
 pub mod nn_to_ir;
 pub mod partial_patch;

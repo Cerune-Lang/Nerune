@@ -1,0 +1,150 @@
+{
+  "schema": "nerune-verification-v1",
+  "target_bindings": {
+    "orig_neir_digest_sha256": "sha256:a02c8fbfe8339ab54a2ae71ac485cc0ae003f29618a61537eb3a94c5518c30c8",
+    "edited_neir_digest_sha256": "sha256:bd6b63a354e2b317226436b3df5670305fe4826eabf49be2ca0bdcff4c5565eb",
+    "orig_model_digest_sha256": "sha256:89e25897c738f63da4ea1becffad959de594d6a9393051546c73254fb5d39fd7",
+    "patched_model_digest_sha256": "sha256:9d779909b395032ab9b6f58c0979d955f790fe732ba9f01182ba3b61087367e6",
+    "edit_contract_digest_sha256": "sha256:f0df7a995edee139a30e9bbf0d83cb3a9713f43cff99012d7d90f44bb98dc284"
+  },
+  "verification_regime": "empirical_finite_grid_plus_structural_verifier",
+  "passed": true,
+  "three_way_id": {
+    "num_points": 441,
+    "hir_vs_ir_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-9
+    },
+    "ir_vs_nn_max_diff": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-9
+    },
+    "hir_vs_nn_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-9
+    },
+    "hir_exec_ms": 8.6023,
+    "ir_exec_ms": 0.0663,
+    "nn_exec_ms": 0.1382,
+    "passed": true
+  },
+  "three_way_ood": {
+    "num_points": 320,
+    "hir_vs_ir_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-9
+    },
+    "ir_vs_nn_max_diff": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-9
+    },
+    "hir_vs_nn_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-9
+    },
+    "hir_exec_ms": 6.1817,
+    "ir_exec_ms": 0.0547,
+    "nn_exec_ms": 0.1025,
+    "passed": true
+  },
+  "eib_id": {
+    "domain_label": "ID",
+    "margin_eps": 0.04,
+    "n_e": 168,
+    "n_i": 252,
+    "n_b": 21,
+    "mae_e": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "max_e": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "mae_i": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "max_i": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "passed": true
+  },
+  "eib_ood": {
+    "domain_label": "OOD",
+    "margin_eps": 0.04,
+    "n_e": 145,
+    "n_i": 165,
+    "n_b": 10,
+    "mae_e": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "max_e": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "mae_i": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "max_i": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-6
+    },
+    "passed": true
+  },
+  "reconstructed_source_check": {
+    "num_points": 441,
+    "hir_vs_ir_max_diff": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-9
+    },
+    "ir_vs_nn_max_diff": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-9
+    },
+    "hir_vs_nn_max_diff": {
+      "value": 0.0,
+      "tier": "exact_zero",
+      "tolerance": 1e-9
+    },
+    "hir_exec_ms": 8.3963,
+    "ir_exec_ms": 0.0657,
+    "nn_exec_ms": 0.13779999999999998,
+    "passed": true
+  },
+  "neir_verifier_report": {
+    "valid": true,
+    "content_digest_verified": true,
+    "claimed_guarantee_level": "machine_precision",
+    "effective_guarantee_level": "machine_precision",
+    "downgraded_reason": null,
+    "max_bundle_cos_spread": 0.0,
+    "max_bundle_offset_spread": 2.7755575615628914e-17,
+    "warnings": [],
+    "errors": []
+  },
+  "notes": [
+    "Finite-grid checks test concrete weights at sampled points and do NOT constitute a universal proof.",
+    "Universal algebraic core properties are referenced in certificate.json & proof_obligations.lean."
+  ],
+  "content_digest_sha256": "sha256:323cb430e12df585f629812d597bfb492614a4e56bcf3b87e14644d2057dad89"
+}

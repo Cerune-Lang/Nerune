@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/diagnostics.v1.schema.json",
+  "title": "Nerune Diagnostics Artifact v1 (diagnostics.json)",
+  "description": "Structured compiler, verifier, failure-taxonomy, and counterexample diagnostics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "status", "diagnostics", "counterexamples", "content_digest_sha256"],
+  "properties": {
+    "schema": { "const": "nerune-diagnostics-v1" },
+    "status": { "type": "string", "enum": ["ok", "warning", "failed"] },
+    "diagnostics": { "type": "array", "items": { "type": "object" } },
+    "counterexamples": { "type": "array", "items": { "type": "object" } },
+    "content_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

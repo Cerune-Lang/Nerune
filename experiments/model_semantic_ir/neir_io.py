@@ -1,0 +1,283 @@
+"""
+Independent Python Parser, Printer, Verifier, and Interpreter for Nerune IR (NEIR v1, `.neir`)
+and Observation Bundles (`nerune-observation-v1`).
+
+Guarantees cross-language interchange (Rust <-> Python <-> Cerune <-> Lean):
+  - Verifies FIPS-180-4 SHA-256 content digests (`sha256:<64 hex>`)
+  - Strictly rejects NaN / +/-Infinity, unknown schemas, unsupported `ir_kind`,
+    non-unit normals, and tampered guarantee claims (NEVER trusts embedded flags blindly)
+  - Executes bias-first left-fold NEIR semantics matching Quantelia `matvec_affine_f64`
+  - Verifies certificate-to-model / NEIR SHA-256 bindings and Theorem T8 f64 dead safety margin
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+NEIR_SCHEMA_V1 = "nerune-neir-v1"
+MODEL_SCHEMA_V1 = "nerune-model-v1"
+CERTIFICATE_SCHEMA_V1 = "nerune-certificate-v1"
+MANIFEST_SCHEMA_V1 = "nerune-observation-v1"
+
+F64_EPS = sys.float_info.epsilon
+
+
+def sha256_prefixed(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant rejected: {token}")
+
+
+def parse_strict_json(text: str) -> Any:
+    """Parse JSON strictly rejecting NaN, Infinity, and -Infinity."""
+    return json.loads(text, parse_constant=_reject_non_finite_constant)
+
+
+def _check_finite_no_neg_zero(val: Any, path: str, errors: list[str]) -> None:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        errors.append(f"{path}: expected finite number, got {type(val).__name__}")
+        return
+    fv = float(val)
+    if not math.isfinite(fv):
+        errors.append(f"{path}: non-finite number {fv}")
+    elif fv == 0.0 and math.copysign(1.0, fv) < 0.0:
+        errors.append(f"{path}: non-canonical -0.0")
+
+
+def recommended_f64_dead_margin(d_in: int, radius: float, l1_norm: float, bias: float) -> float:
+    scale = max(radius * l1_norm + abs(bias), 1.0)
+    return float(d_in + 2) * F64_EPS * scale
+
+
+def verify_neir_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[str, Any]:
+    """Independent NEIR v1 structural, numeric, semantic, and guarantee verifier."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if not isinstance(doc, dict):
+        return {"valid": False, "errors": ["NEIR root must be a JSON object"], "warnings": []}
+
+    if doc.get("schema") != NEIR_SCHEMA_V1:
+        errors.append(f"Unsupported schema `{doc.get('schema')}` (expected `{NEIR_SCHEMA_V1}`)")
+    if doc.get("ir_kind") != "cpwl_1layer":
+        errors.append(f"Unsupported ir_kind `{doc.get('ir_kind')}`")
+
+    fn = doc.get("function", {})
+    dom = doc.get("domain", {})
+    sem = doc.get("semantics", {})
+    body = doc.get("body", {})
+    guar = doc.get("guarantees", {})
+
+    in_dim = fn.get("input_dim", 0)
+    if not isinstance(in_dim, int) or in_dim < 1:
+        errors.append(f"Invalid function.input_dim={in_dim}")
+    if fn.get("output_dim") != 1:
+        errors.append(f"Unsupported function.output_dim={fn.get('output_dim')}")
+    pnames = fn.get("param_names", [])
+    if not isinstance(pnames, list) or len(pnames) != in_dim or len(set(pnames)) != in_dim:
+        errors.append("Invalid or duplicate function.param_names")
+
+    if dom.get("kind") != "l_inf_box":
+        errors.append(f"Unsupported domain.kind `{dom.get('kind')}`")
+    if dom.get("dim") != in_dim:
+        errors.append("domain.dim != function.input_dim")
+    radius = dom.get("radius", -1.0)
+    _check_finite_no_neg_zero(radius, "domain.radius", errors)
+    if isinstance(radius, (int, float)) and radius <= 0.0:
+        errors.append("domain.radius must be > 0")
+    if dom.get("outside_status") != "unknown":
+        errors.append(f"domain.outside_status must be `unknown`, got `{dom.get('outside_status')}`")
+
+    if sem.get("precision") != "ieee754_binary64":
+        errors.append(f"Unsupported precision `{sem.get('precision')}`")
+    if sem.get("accumulation_order") != "bias_first_left_fold":
+        errors.append(f"Unsupported accumulation_order `{sem.get('accumulation_order')}`")
+    active_rep = sem.get("active_representation")
+    if active_rep not in ("exact_planes", "bundles"):
+        errors.append(f"Invalid active_representation `{active_rep}`")
+
+    global_a = body.get("global_a", [])
+    if not isinstance(global_a, list) or len(global_a) != in_dim:
+        errors.append("body.global_a length mismatch")
+    else:
+        for j, v in enumerate(global_a):
+            _check_finite_no_neg_zero(v, f"body.global_a[{j}]", errors)
+    _check_finite_no_neg_zero(body.get("global_b"), "body.global_b", errors)
+
+    plane_ids: set[str] = set()
+    for i, p in enumerate(body.get("planes", [])):
+        pid = p.get("plane_id", "")
+        if not pid or pid in plane_ids:
+            errors.append(f"Duplicate or empty plane_id `{pid}`")
+        plane_ids.add(pid)
+        n = p.get("normal", [])
+        if len(n) != in_dim:
+            errors.append(f"planes[{i}].normal length mismatch")
+        else:
+            for j, v in enumerate(n):
+                _check_finite_no_neg_zero(v, f"planes[{i}].normal[{j}]", errors)
+            nrm = math.sqrt(sum(float(v) * float(v) for v in n))
+            if abs(nrm - 1.0) > 1.0e-7:
+                errors.append(f"planes[{i}] normal not unit length (||n||_2={nrm})")
+        _check_finite_no_neg_zero(p.get("offset"), f"planes[{i}].offset", errors)
+        _check_finite_no_neg_zero(p.get("output_slope"), f"planes[{i}].output_slope", errors)
+
+    max_cos = 0.0
+    max_off = 0.0
+    for i, b in enumerate(body.get("bundles", [])):
+        for pid in b.get("member_plane_ids", []):
+            if pid not in plane_ids:
+                errors.append(f"bundles[{i}] references unknown plane_id `{pid}`")
+        cs = float(b.get("max_cos_spread", 0.0))
+        os_ = float(b.get("max_offset_spread", 0.0))
+        if cs < 0.0 or os_ < 0.0:
+            errors.append(f"bundles[{i}] negative spread")
+        max_cos = max(max_cos, cs)
+        max_off = max(max_off, os_)
+
+    if guar.get("outside_domain_guarantee") != "none_unknown":
+        errors.append("guarantees.outside_domain_guarantee must be `none_unknown`")
+    if guar.get("formal_proof_status") not in ("lean_algebraic_core_only", "unproven"):
+        errors.append(f"Overclaimed formal_proof_status `{guar.get('formal_proof_status')}`")
+
+    claimed = guar.get("claimed_level", "unverified")
+    effective = claimed
+    neg_bound = float(body.get("negligible_error_upper_bound", 0.0))
+    if claimed == "analytic_exact":
+        if neg_bound > 0.0:
+            errors.append("Claimed `analytic_exact` contradicts non-zero negligible_error_upper_bound")
+            effective = "within_tolerance"
+        elif active_rep == "bundles" and (max_cos > 1.0e-11 or max_off > 1.0e-11):
+            errors.append("Claimed `analytic_exact` with non-zero bundle approximation spread")
+            effective = "within_tolerance"
+
+    # Cross-check raw_text SHA-256 if content_digest_sha256 exists
+    digest_val = doc.get("content_digest_sha256", "")
+    digest_ok = isinstance(digest_val, str) and digest_val.startswith("sha256:") and len(digest_val) == 71
+    if not digest_ok:
+        errors.append(f"Malformed content_digest_sha256 `{digest_val}`")
+    elif raw_text is not None:
+        # Exact text replacement of the stored digest with empty string verifies Rust's exact digest!
+        marker = f'"content_digest_sha256": "{digest_val}"'
+        if marker in raw_text:
+            blanked = raw_text.replace(marker, '"content_digest_sha256": ""', 1)
+            recomputed = sha256_prefixed(blanked.encode("utf-8"))
+            if recomputed != digest_val:
+                errors.append(
+                    f"content_digest_sha256 mismatch: file `{digest_val}`, recomputed `{recomputed}`"
+                )
+                digest_ok = False
+
+    return {
+        "valid": len(errors) == 0,
+        "content_digest_verified": digest_ok,
+        "claimed_guarantee_level": claimed,
+        "effective_guarantee_level": effective,
+        "warnings": warnings,
+        "errors": errors,
+    }
+
+
+def load_neir(path: str | Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    raw = Path(path).read_text(encoding="utf-8")
+    doc = parse_strict_json(raw)
+    rep = verify_neir_dict(doc, raw_text=raw)
+    if not rep["valid"]:
+        raise ValueError(f"Invalid NEIR `{path}`: {'; '.join(rep['errors'])}")
+    return doc, rep
+
+
+def evaluate_neir_one(doc: dict[str, Any], x: list[float], mode: str | None = None) -> float:
+    """Standalone bias-first left-fold NEIR interpreter matching Quantelia & Rust."""
+    in_dim = doc["function"]["input_dim"]
+    if len(x) != in_dim:
+        raise ValueError(f"Expected input dim {in_dim}, got {len(x)}")
+    for j, v in enumerate(x):
+        if not math.isfinite(v):
+            raise ValueError(f"Non-finite input x[{j}]={v}")
+
+    body = doc["body"]
+    rep = mode or doc["semantics"]["active_representation"]
+    out = float(body["global_b"])
+    for j in range(in_dim):
+        out += float(body["global_a"][j]) * float(x[j])
+
+    if rep == "exact_planes":
+        for p in body["planes"]:
+            z = float(p["offset"])
+            for j in range(in_dim):
+                z += float(p["normal"][j]) * float(x[j])
+            if z > 0.0:
+                out += float(p["output_slope"]) * z
+    elif rep == "bundles":
+        for b in body["bundles"]:
+            z = float(b["offset"])
+            for j in range(in_dim):
+                z += float(b["normal"][j]) * float(x[j])
+            if z > 0.0:
+                out += float(b["total_output_slope"]) * z
+    else:
+        raise ValueError(f"Unsupported evaluation mode `{rep}`")
+
+    return 0.0 if out == 0.0 else out
+
+
+def verify_bundle_from_python(bundle_dir: str | Path) -> dict[str, Any]:
+    """Verify every file SHA-256, NEIR digest, and certificate binding in a Rust-generated bundle."""
+    bdir = Path(bundle_dir)
+    manifest = parse_strict_json((bdir / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema") != MANIFEST_SCHEMA_V1:
+        raise ValueError(f"Unexpected manifest schema: {manifest.get('schema')}")
+
+    verified_files = 0
+    for key, entry in manifest["artifacts"].items():
+        data = (bdir / entry["path"]).read_bytes()
+        actual = sha256_prefixed(data)
+        if actual != entry["sha256"]:
+            raise ValueError(
+                f"Manifest SHA-256 mismatch for `{key}`: expected {entry['sha256']}, got {actual}"
+            )
+        verified_files += 1
+
+    extracted_neir, neir_rep = load_neir(bdir / "extracted.neir")
+    model = parse_strict_json((bdir / "original.model.json").read_text(encoding="utf-8"))
+    cert = parse_strict_json((bdir / "certificate.json").read_text(encoding="utf-8"))
+    contract = parse_strict_json((bdir / "edit_contract.json").read_text(encoding="utf-8"))
+
+    if cert["target_bindings"]["neir_digest_sha256"] != extracted_neir["content_digest_sha256"]:
+        raise ValueError("Certificate neir_digest mismatch")
+    if cert["target_bindings"]["model_digest_sha256"] != model["content_digest_sha256"]:
+        raise ValueError("Certificate model_digest mismatch")
+    if cert["target_bindings"]["edit_contract_digest_sha256"] != contract["content_digest_sha256"]:
+        raise ValueError("Certificate edit_contract_digest mismatch")
+
+    # Re-check dead-unit Theorem T8 safety margins directly on model weights
+    layer0 = model["layers"][0]
+    d_in = layer0["in_dim"]
+    w1 = layer0["weight"]
+    b1 = layer0["bias"]
+    r = float(extracted_neir["domain"]["radius"])
+    for dc in cert["dead_unit_certificates"]:
+        idx = dc["unit_index"]
+        l1 = sum(abs(float(w1[idx * d_in + j])) for j in range(d_in))
+        bias = float(b1[idx])
+        upper = r * l1 + bias
+        delta = recommended_f64_dead_margin(d_in, r, l1, bias)
+        if dc["margin_satisfied"] and upper > -delta:
+            raise ValueError(f"AUDIT-1 violation on unit {idx}: upper={upper} > -delta={-delta}")
+
+    return {
+        "bundle_id": manifest["bundle_id"],
+        "verified_files": verified_files,
+        "neir_valid": neir_rep["valid"],
+        "certificate_bindings_ok": True,
+        "extracted_neir": extracted_neir,
+        "model": model,
+    }

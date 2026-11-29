@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/semantic_diff.v1.schema.json",
+  "title": "Nerune Semantic Diff v1 (semantic_diff.json)",
+  "description": "Structural semantic diff between two NEIR documents bound by content SHA-256 digests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "orig_neir_digest_sha256",
+    "edited_neir_digest_sha256",
+    "delta_global_b",
+    "delta_global_a",
+    "ops",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "nerune-semantic-diff-v1" },
+    "orig_neir_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "edited_neir_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "delta_global_b": { "type": "number" },
+    "delta_global_a": { "type": "array", "items": { "type": "number" } },
+    "ops": { "type": "array", "items": { "type": "object" } },
+    "content_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

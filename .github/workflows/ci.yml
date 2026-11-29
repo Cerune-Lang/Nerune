@@ -81,7 +81,10 @@ jobs:
         run: cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
 
       - name: Run bidirectional compiler observation harness
-        run: cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
+        run: cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-bidir-exp
+
+      - name: Replay and verify archived NEIR v1 observation bundle
+        run: cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
   formal-verification:
     name: Lean 4 formal verification & axiom audit
@@ -101,3 +104,6 @@ jobs:
 
       - name: Build NeruneVerify Lean 4 proofs and verify axioms & counterexamples
         run: python3 experiments/formal_verification/run_audit.py
+
+      - name: Type-check archived NEIR bundle proof_obligations.lean in Lean 4
+        run: lake --dir experiments/formal_verification env lean experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch/proof_obligations.lean

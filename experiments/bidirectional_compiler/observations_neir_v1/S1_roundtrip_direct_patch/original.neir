@@ -1,0 +1,171 @@
+{
+  "schema": "nerune-neir-v1",
+  "ir_kind": "cpwl_1layer",
+  "function": {
+    "name": "model_fn",
+    "input_dim": 2,
+    "output_dim": 1,
+    "param_names": [
+      "x0",
+      "x1"
+    ]
+  },
+  "domain": {
+    "kind": "l_inf_box",
+    "dim": 2,
+    "radius": 1.0,
+    "outside_status": "unknown"
+  },
+  "semantics": {
+    "precision": "ieee754_binary64",
+    "real_vs_float": "real_algebraic_spec_with_f64_interpreter",
+    "accumulation_order": "bias_first_left_fold",
+    "active_representation": "exact_planes",
+    "bundle_approx_error_bound": 4.163336342344337e-17
+  },
+  "body": {
+    "global_a": [
+      0.3,
+      0.0
+    ],
+    "global_b": 0.25,
+    "planes": [
+      {
+        "plane_id": "P0",
+        "normal": [
+          -1.0,
+          0.0
+        ],
+        "offset": -0.3,
+        "output_slope": -1.2,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 28,
+        "source_span": {
+          "source_id": 0,
+          "start": 224,
+          "end": 242
+        }
+      },
+      {
+        "plane_id": "P1",
+        "normal": [
+          0.0,
+          1.0
+        ],
+        "offset": -0.15,
+        "output_slope": 1.0,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 38,
+        "source_span": {
+          "source_id": 0,
+          "start": 267,
+          "end": 282
+        }
+      },
+      {
+        "plane_id": "P2",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.2,
+        "output_slope": 1.5,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 19,
+        "source_span": {
+          "source_id": 0,
+          "start": 184,
+          "end": 199
+        }
+      }
+    ],
+    "bundles": [
+      {
+        "bundle_id": "B0",
+        "normal": [
+          -1.0,
+          0.0
+        ],
+        "offset": -0.3,
+        "total_output_slope": -1.2,
+        "member_plane_ids": [
+          "P0"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B1",
+        "normal": [
+          0.0,
+          1.0
+        ],
+        "offset": -0.15,
+        "total_output_slope": 1.0,
+        "member_plane_ids": [
+          "P1"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B2",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.20000000000000004,
+        "total_output_slope": 1.5,
+        "member_plane_ids": [
+          "P2"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 2.7755575615628914e-17
+      }
+    ],
+    "reserved_lanes": {
+      "math_dead_indices": [],
+      "safety_margin_delta": 0.0,
+      "certification_method": "none"
+    },
+    "unit_state_counts": null,
+    "negligible_error_upper_bound": 0.0
+  },
+  "guarantees": {
+    "claimed_level": "analytic_exact",
+    "domain_scope": "all_real_space",
+    "outside_domain_guarantee": "none_unknown",
+    "formal_proof_status": "lean_algebraic_core_only",
+    "open_obligations": [
+      "OPEN-1",
+      "OPEN-3",
+      "OPEN-4"
+    ]
+  },
+  "provenance": {
+    "origin_kind": "cerune_hir",
+    "source_digest_sha256": "sha256:b0c20a4400dd0a81d6df95271891262ae5e3429befc13b81fb433b88b1b9a531",
+    "parent_neir_digest_sha256": null,
+    "model_digest_sha256": null,
+    "tool_version": "nerune-compiler-v0.1",
+    "cerune_rev": "d9ff142b1f1882f743fcca953ad175165273318e",
+    "history": [
+      {
+        "step": 0,
+        "pass": "cerune_hir_to_neir_v1",
+        "input_digests": [
+          "sha256:b0c20a4400dd0a81d6df95271891262ae5e3429befc13b81fb433b88b1b9a531"
+        ],
+        "notes": "Compiled from Cerune HIR"
+      }
+    ]
+  },
+  "diagnostics": [],
+  "content_digest_sha256": "sha256:cb59f9e7ccd0b32ffcd55b68e13f17d5f7d40f789406fd88e1495bfba16826d8"
+}

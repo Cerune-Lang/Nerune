@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/certificate.v1.schema.json",
+  "title": "Nerune Verification Certificate v1 (certificate.json)",
+  "description": "Hash-bound verification certificate linking dead-unit / IBP / smooth bounds, safety margin delta (Theorem T8), Lean theorem IDs, and explicitly unproven open obligations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target_bindings",
+    "guarantee_status",
+    "domain_radius_id",
+    "outside_domain_guarantee",
+    "f64_safety_margin_delta",
+    "dead_unit_certificates",
+    "lean_theorems_referenced",
+    "open_proof_obligations",
+    "counterexample_guards",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "nerune-certificate-v1" },
+    "target_bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["neir_digest_sha256", "model_digest_sha256", "edit_contract_digest_sha256"],
+      "properties": {
+        "neir_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "model_digest_sha256": { "type": ["string", "null"] },
+        "edit_contract_digest_sha256": { "type": ["string", "null"] }
+      }
+    },
+    "guarantee_status": {
+      "type": "string",
+      "enum": ["algebraic_core_proved_runtime_open", "empirical_only", "downgraded_insufficient_margin", "rejected"]
+    },
+    "domain_radius_id": { "type": "number", "exclusiveMinimum": 0 },
+    "outside_domain_guarantee": { "const": "none_unknown" },
+    "f64_safety_margin_delta": { "type": "number", "minimum": 0 },
+    "dead_unit_certificates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["unit_index", "l1_upper_bound", "required_margin_delta", "margin_satisfied"],
+        "properties": {
+          "unit_index": { "type": "integer", "minimum": 0 },
+          "l1_upper_bound": { "type": "number" },
+          "required_margin_delta": { "type": "number", "minimum": 0 },
+          "margin_satisfied": { "type": "boolean" }
+        }
+      }
+    },
+    "lean_theorems_referenced": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "open_proof_obligations": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "counterexample_guards": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "content_digest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

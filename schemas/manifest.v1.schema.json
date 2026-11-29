@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/manifest.v1.schema.json",
+  "title": "Nerune Observation Bundle Manifest v1 (manifest.json)",
+  "description": "Cerune-inspired deterministic manifest indexing all independent files in a Nerune observation bundle with SHA-256 digests and transformation lineage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "bundle_id",
+    "outcome",
+    "tool_versions",
+    "experiment_config",
+    "artifacts",
+    "transformations",
+    "artifact_inputs",
+    "open_obligations"
+  ],
+  "properties": {
+    "schema": { "const": "nerune-observation-v1" },
+    "bundle_id": { "type": "string", "minLength": 1 },
+    "outcome": { "type": "string", "enum": ["success", "expected_failure", "failed"] },
+    "tool_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nerune_compiler", "cerune_rev", "lean_toolchain"],
+      "properties": {
+        "nerune_compiler": { "type": "string" },
+        "cerune_rev": { "type": "string" },
+        "lean_toolchain": { "type": "string" }
+      }
+    },
+    "experiment_config": { "type": "object" },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "role", "schema", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "minLength": 1 },
+          "schema": { "type": ["string", "null"] },
+          "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "transformations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["order", "pass", "inputs", "outputs"],
+        "properties": {
+          "order": { "type": "integer", "minimum": 0 },
+          "pass": { "type": "string", "minLength": 1 },
+          "inputs": { "type": "array", "items": { "type": "string" } },
+          "outputs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "artifact_inputs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" }
+      }
+    },
+    "open_obligations": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

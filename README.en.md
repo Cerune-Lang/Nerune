@@ -29,7 +29,7 @@ Nerune assumes the following separation of responsibilities across the Cerune ec
 | --- | --- | --- |
 | **Cerune implementation (Library / IR v2)** | Tensors, `src/autograd/tape.ceru` (general computation-graph Tape AD), `src/nn/` (`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`, `DenseLayer`, `freeze_mask`, multi-layer `MLPModel`, explicit backward), `src/train/` (explicit-state PRNG, MSE, Softmax/CE/BCE, SGD/Adam), and Model Semantic IR v2 verified across all 4 Cerune execution routes | `src/`, `examples/`, `vendor/quantelia/` |
 | **Model Semantic IR research (Phases 1–5c)** | Experiments on 1–4 layer MLPs (ReLU / Softplus / GELU / SiLU) and synthetic benchmarks, critical audit & control experiments, 29 regression tests, and a 10-document technical guide (Japanese) | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
-| **Minimal bidirectional compiler harness** | Links real `cerune-lang` HIR (`ir::Program`) ⇄ Model Semantic IR ⇄ 1-layer, 2-layer nested-ReLU, 3-layer `DeepReLUMLP`, and error-bounded `SmoothMLP`, 7 explicit failure categories, zero-Python roundtrip & partial patching on Nerune-trained models across all 4 Cerune routes (8 integration tests), and 10 archived observation cases | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
+| **Bidirectional compiler & Nerune IR (NEIR / `.neir`)** | Links real `cerune-lang` HIR (`ir::Program`) ⇄ standalone `.neir` (`nerune-neir-v1` Parser/Printer/Verifier/Interpreter, 12-subcommand `nerune-neir` CLI, 8 JSON Schemas) ⇄ 1-layer, 2-layer nested-ReLU, 3-layer `DeepReLUMLP`, and error-bounded `SmoothMLP`, SHA-256 hash-bound 15-file observation bundles & `replay`, and zero-Python Nerune-trained roundtrip across all 4 Cerune routes (14 integration tests) | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md), [NEIR Spec (Japanese)](docs/neir-specification.ja.md), [schemas/](schemas/neir.v1.schema.json) |
 | **Lean 4 formal verification & TorchLean audit** | Standalone zero-dependency Lean 4.36.0 suite proving 18 universal theorems and 3 machine-checked counterexamples (zero `sorryAx`, zero custom axioms), source-verified TorchLean / FloatLib conversion-boundary audit, critical audit of existing code (2 bugs fixed + executable FP64 counterexample), and 5 explicitly tracked open proof obligations | [experiments/formal_verification](experiments/formal_verification/README.md), [Design Doc (Japanese)](docs/torchlean-formal-verification.ja.md) |
 | **Not yet implemented / unverified** | >=3-layer nested HIR→NN lowering, multi-output HIR lowering, higher-rank tensor Tape AD, Mathlib transcendental / `FloatLib Binary 11 52` certificates, and applicability to general deep architectures (Attention/Normalization) or real-world datasets | [Limitations & open questions (Japanese)](docs/guide/09-limitations-and-open-questions.ja.md) |
 
@@ -50,9 +50,11 @@ cerune run examples/deep_and_smooth_mlp.ceru
 cerune run examples/tape_and_classification.ceru
 cerune run examples/model_semantic_ir_v2.ceru
 
-# 2. Minimal bidirectional compiler harness (requires Rust 1.98.0)
+# 2. Minimal bidirectional compiler harness & Nerune IR (NEIR) CLI (requires Rust 1.98.0)
 cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
-cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-bidir-exp
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- \
+  replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
 # 3. Python experiment regression tests and walkthrough tutorial (requires numpy / scipy)
 python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
@@ -70,6 +72,7 @@ When using a development build of Cerune, replace `cerune` with the command appr
 ## Documentation Entry Points
 
 - **[Architecture, Responsibilities & Dual Roadmap (Japanese)](docs/architecture-and-roadmap.ja.md)**
+- **[Nerune IR (NEIR / `.neir`) Specification, JSON Schemas & Observation Bundles (Japanese)](docs/neir-specification.ja.md)**
 - **[TorchLean Audit, Conversion Boundaries & Formal Verification Design (Japanese)](docs/torchlean-formal-verification.ja.md)** / **[Lean 4 Verification README (Japanese)](experiments/formal_verification/README.md)**
 - **[Model Semantic IR Technical Guide, Phases 1–5c (Japanese)](docs/guide/README.ja.md)**
 - **[Minimal Bidirectional Compiler Harness README (Japanese)](experiments/bidirectional_compiler/README.md)**

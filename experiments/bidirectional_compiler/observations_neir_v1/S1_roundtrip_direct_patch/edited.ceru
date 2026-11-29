@@ -1,0 +1,14 @@
+fn relu(z: f64) -> f64 {
+    if z > 0.0 {
+        return z;
+    }
+    return 0.0;
+}
+
+fn model_fn(x0: f64, x1: f64) -> f64 {
+    mut acc: f64 = 0.25 + 0.30 * x0;
+    acc = acc + 3.00 * relu(x0 - 0.20);
+    acc = acc - 1.20 * relu((-x0) - 0.30);
+    acc = acc + 1.00 * relu(x1 - 0.15);
+    return acc;
+}

@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/neir.v1.schema.json",
+  "title": "Nerune IR (NEIR) v1 Document (.neir)",
+  "description": "Standalone, readable, executable, verifiable, and re-compilable Nerune Intermediate Representation (NEIR) file format.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "ir_kind",
+    "function",
+    "domain",
+    "semantics",
+    "body",
+    "guarantees",
+    "provenance",
+    "diagnostics",
+    "content_digest_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "nerune-neir-v1"
+    },
+    "ir_kind": {
+      "type": "string",
+      "enum": ["cpwl_1layer"],
+      "description": "Currently implemented executable IR kind. Future kinds (cpwl_deep_dag, smooth_hybrid, tensor_graph) are reserved and must be rejected until implemented."
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "input_dim", "output_dim", "param_names"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "input_dim": { "type": "integer", "minimum": 1 },
+        "output_dim": { "type": "integer", "const": 1 },
+        "param_names": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "dim", "radius", "outside_status"],
+      "properties": {
+        "kind": { "const": "l_inf_box" },
+        "dim": { "type": "integer", "minimum": 1 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "outside_status": { "const": "unknown" }
+      }
+    },
+    "semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "precision",
+        "real_vs_float",
+        "accumulation_order",
+        "active_representation",
+        "bundle_approx_error_bound"
+      ],
+      "properties": {
+        "precision": { "const": "ieee754_binary64" },
+        "real_vs_float": {
+          "type": "string",
+          "enum": ["real_algebraic_spec_with_f64_interpreter"]
+        },
+        "accumulation_order": { "const": "bias_first_left_fold" },
+        "active_representation": {
+          "type": "string",
+          "enum": ["exact_planes", "bundles"]
+        },
+        "bundle_approx_error_bound": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "global_a",
+        "global_b",
+        "planes",
+        "bundles",
+        "reserved_lanes",
+        "unit_state_counts",
+        "negligible_error_upper_bound"
+      ],
+      "properties": {
+        "global_a": { "type": "array", "items": { "type": "number" } },
+        "global_b": { "type": "number" },
+        "planes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "plane_id",
+              "normal",
+              "offset",
+              "output_slope",
+              "raw_unit_index",
+              "raw_weight_norm",
+              "source_hir_node_id",
+              "source_span"
+            ],
+            "properties": {
+              "plane_id": { "type": "string", "minLength": 1 },
+              "normal": { "type": "array", "items": { "type": "number" } },
+              "offset": { "type": "number" },
+              "output_slope": { "type": "number" },
+              "raw_unit_index": { "type": ["integer", "null"], "minimum": 0 },
+              "raw_weight_norm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+              "source_hir_node_id": { "type": ["integer", "null"], "minimum": 0 },
+              "source_span": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["source_id", "start", "end"],
+                "properties": {
+                  "source_id": { "type": "integer", "minimum": 0 },
+                  "start": { "type": "integer", "minimum": 0 },
+                  "end": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "bundles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bundle_id",
+              "normal",
+              "offset",
+              "total_output_slope",
+              "member_plane_ids",
+              "member_raw_units",
+              "max_cos_spread",
+              "max_offset_spread"
+            ],
+            "properties": {
+              "bundle_id": { "type": "string", "minLength": 1 },
+              "normal": { "type": "array", "items": { "type": "number" } },
+              "offset": { "type": "number" },
+              "total_output_slope": { "type": "number" },
+              "member_plane_ids": { "type": "array", "items": { "type": "string" } },
+              "member_raw_units": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+              "max_cos_spread": { "type": "number", "minimum": 0 },
+              "max_offset_spread": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "reserved_lanes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["math_dead_indices", "safety_margin_delta", "certification_method"],
+          "properties": {
+            "math_dead_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+            "safety_margin_delta": { "type": "number", "minimum": 0 },
+            "certification_method": {
+              "type": "string",
+              "enum": ["none", "exact_l1_zero_margin", "l1_with_f64_margin", "ibp_f64_margin"]
+            }
+          }
+        },
+        "unit_state_counts": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": [
+            "mathematically_dead",
+            "constant_active",
+            "mathematically_always_on",
+            "exact_zero_output",
+            "negligible_contrib",
+            "empirically_unobserved_rare_corner",
+            "observed_boundary"
+          ],
+          "properties": {
+            "mathematically_dead": { "type": "integer", "minimum": 0 },
+            "constant_active": { "type": "integer", "minimum": 0 },
+            "mathematically_always_on": { "type": "integer", "minimum": 0 },
+            "exact_zero_output": { "type": "integer", "minimum": 0 },
+            "negligible_contrib": { "type": "integer", "minimum": 0 },
+            "empirically_unobserved_rare_corner": { "type": "integer", "minimum": 0 },
+            "observed_boundary": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "negligible_error_upper_bound": { "type": "number", "minimum": 0 }
+      }
+    },
+    "guarantees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimed_level",
+        "domain_scope",
+        "outside_domain_guarantee",
+        "formal_proof_status",
+        "open_obligations"
+      ],
+      "properties": {
+        "claimed_level": {
+          "type": "string",
+          "enum": ["analytic_exact", "machine_precision", "within_tolerance", "empirical_only", "unverified"]
+        },
+        "domain_scope": {
+          "type": "string",
+          "enum": ["all_real_space", "id_box_only"]
+        },
+        "outside_domain_guarantee": { "const": "none_unknown" },
+        "formal_proof_status": {
+          "type": "string",
+          "enum": ["lean_algebraic_core_only", "unproven"]
+        },
+        "open_obligations": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin_kind",
+        "source_digest_sha256",
+        "parent_neir_digest_sha256",
+        "model_digest_sha256",
+        "tool_version",
+        "cerune_rev",
+        "history"
+      ],
+      "properties": {
+        "origin_kind": {
+          "type": "string",
+          "enum": [
+            "cerune_hir",
+            "relu_mlp_weights",
+            "deep_relu_mlp_weights",
+            "smooth_mlp_weights",
+            "migrated_legacy_semantic_ir_v2",
+            "edited_neir"
+          ]
+        },
+        "source_digest_sha256": { "type": ["string", "null"] },
+        "parent_neir_digest_sha256": { "type": ["string", "null"] },
+        "model_digest_sha256": { "type": ["string", "null"] },
+        "tool_version": { "type": "string", "minLength": 1 },
+        "cerune_rev": { "type": ["string", "null"] },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["step", "pass", "input_digests", "notes"],
+            "properties": {
+              "step": { "type": "integer", "minimum": 0 },
+              "pass": { "type": "string", "minLength": 1 },
+              "input_digests": { "type": "array", "items": { "type": "string" } },
+              "notes": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "content_digest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

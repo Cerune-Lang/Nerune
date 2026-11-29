@@ -1,0 +1,45 @@
+{
+  "schema": "nerune-certificate-v1",
+  "target_bindings": {
+    "neir_digest_sha256": "sha256:a02c8fbfe8339ab54a2ae71ac485cc0ae003f29618a61537eb3a94c5518c30c8",
+    "model_digest_sha256": "sha256:89e25897c738f63da4ea1becffad959de594d6a9393051546c73254fb5d39fd7",
+    "edit_contract_digest_sha256": "sha256:f0df7a995edee139a30e9bbf0d83cb3a9713f43cff99012d7d90f44bb98dc284"
+  },
+  "guarantee_status": "algebraic_core_proved_runtime_open",
+  "domain_radius_id": 1.0,
+  "outside_domain_guarantee": "none_unknown",
+  "f64_safety_margin_delta": 4.440892098500626e-14,
+  "dead_unit_certificates": [
+    {
+      "unit_index": 5,
+      "l1_upper_bound": -50.0,
+      "required_margin_delta": 4.440892098500626e-14,
+      "margin_satisfied": true
+    },
+    {
+      "unit_index": 6,
+      "l1_upper_bound": -50.0,
+      "required_margin_delta": 4.440892098500626e-14,
+      "margin_satisfied": true
+    }
+  ],
+  "lean_theorems_referenced": [
+    "T1:NeruneVerify.lower_ir_to_mlp_exact",
+    "T2:NeruneVerify.unit_positive_scale_invariant",
+    "T3a:NeruneVerify.dead_unit_eval_zero",
+    "T8:NeruneVerify.rounded_dead_cert_margin_sound",
+    "T9:NeruneVerify.direct_bundle_patch_eib_exact",
+    "T10:NeruneVerify.certified_dead_alloc_eib_exact",
+    "T11:NeruneVerify.deleted_hinge_cancel_exact"
+  ],
+  "open_proof_obligations": [
+    "OPEN-1:Cerune_HIR_Source_operational_semantics",
+    "OPEN-3:FloatLib_Binary11_52_bias_first_roundoff",
+    "OPEN-4:Cerune_4route_f64_equivalence"
+  ],
+  "counterexample_guards": [
+    "CE1:ood_dead_wakeup_counterexample",
+    "CE3:naive_zero_margin_roundoff_counterexample(AUDIT-1)"
+  ],
+  "content_digest_sha256": "sha256:b1cc814aec288ce3d80de3ed4fafe0abec597286ac4422be659085f79358fba1"
+}

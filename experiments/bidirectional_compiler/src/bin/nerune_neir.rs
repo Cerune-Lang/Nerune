@@ -1,0 +1,535 @@
+//! Standalone Nerune IR (NEIR) CLI (`nerune-neir`).
+//!
+//! Subcommands:
+//!   from-source  --input <file.ceru> --fn <name> [--radius R] --out <out.neir>
+//!   extract      --model <model.json> --fn <name> [--radius R] --out <out.neir>
+//!   inspect      <file.neir>
+//!   eval         <file.neir> --point <x0,x1,...> [--mode exact_planes|bundles]
+//!   verify       <file.neir> [--certificate <cert.json>] [--model <model.json>] [--edit-contract <ec.json>]
+//!   to-source    <file.neir> --out <out.ceru> [--granularity exact_planes|bundles]
+//!   to-model     <file.neir> --out <out.model.json> [--max-hidden N] [--reserved-dead K]
+//!   diff         --orig <a.neir> --edited <b.neir> --out <semantic_diff.json>
+//!   patch        --model <orig.model.json> --orig-neir <a.neir> --edited-neir <b.neir>
+//!                --strategy direct|dead_alloc --out-model <patched.model.json>
+//!                [--out-contract <edit_contract.json>] [--out-verify <verification.json>]
+//!   bundle       --source <orig.ceru> --edited <edited.ceru> --fn <name> --out-dir <new_dir>
+//!                [--strategy direct|dead_alloc] [--radius R] [--bundle-id ID]
+//!   replay       <bundle_dir>
+//!   migrate      --legacy-ir <legacy.json> --out <out.neir>
+//!                | --legacy-fixture <fixture.json> --out <out.model.json>
+
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+use std::process;
+
+use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
+use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
+use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
+use nerune_bidir_exp::model::ExportedPythonModelFixture;
+use nerune_bidir_exp::neir::{
+    ActiveRepresentation, CERUNE_PINNED_REV, ModelArtifactV1, ModelProvenanceV1,
+    NERUNE_COMPILER_VERSION, NeirDocument, NeirProvenance, ReservedMetadataV1, TransformStep,
+    migrate_legacy_semantic_ir_json, recommended_f64_dead_margin, sha256_prefixed,
+    to_canonical_json_string,
+};
+use nerune_bidir_exp::neir_bundle::{
+    BundleGenerationConfig, CertificateArtifactV1, EditContractArtifactV1, SemanticDiffArtifactV1,
+    VERIFICATION_SCHEMA_V1, VerificationArtifactV1, VerificationTargetBindingsV1,
+    generate_full_observation_bundle, replay_observation_bundle,
+};
+use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
+use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch};
+use nerune_bidir_exp::verify::{evaluate_prefrozen_eib, make_eval_grid_2d};
+
+fn print_usage() {
+    eprintln!(
+        "nerune-neir (Nerune IR v1 CLI)\n\
+         Usage:\n\
+           nerune-neir from-source --input <file.ceru> --fn <name> [--radius R] --out <out.neir>\n\
+           nerune-neir extract     --model <model.json> --fn <name> [--radius R] --out <out.neir>\n\
+           nerune-neir inspect     <file.neir>\n\
+           nerune-neir eval        <file.neir> --point <x0,x1,...> [--mode exact_planes|bundles]\n\
+           nerune-neir verify      <file.neir> [--certificate <cert.json>] [--model <model.json>] [--edit-contract <ec.json>]\n\
+           nerune-neir to-source   <file.neir> --out <out.ceru> [--granularity exact_planes|bundles]\n\
+           nerune-neir to-model    <file.neir> --out <out.model.json> [--max-hidden N] [--reserved-dead K]\n\
+           nerune-neir diff        --orig <a.neir> --edited <b.neir> --out <semantic_diff.json>\n\
+           nerune-neir patch       --model <m.json> --orig-neir <a.neir> --edited-neir <b.neir> --strategy direct|dead_alloc --out-model <out.json> [--out-contract <ec.json>] [--out-verify <ver.json>]\n\
+           nerune-neir bundle      --source <orig.ceru> --edited <ed.ceru> --fn <name> --out-dir <dir> [--strategy direct|dead_alloc] [--radius R] [--bundle-id ID]\n\
+           nerune-neir replay      <bundle_dir>\n\
+           nerune-neir migrate     (--legacy-ir <legacy.json> | --legacy-fixture <fixture.json>) --out <out>"
+    );
+}
+
+fn flag_val(args: &[String], name: &str) -> Option<String> {
+    args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone())
+}
+
+fn require_flag(args: &[String], name: &str) -> Result<String, String> {
+    flag_val(args, name).ok_or_else(|| format!("Missing required flag `{name}`"))
+}
+
+fn parse_strategy(s: &str) -> Result<PartialStrategy, String> {
+    match s {
+        "direct" | "direct_bundle_patch" => Ok(PartialStrategy::DirectBundlePatch),
+        "dead_alloc" | "certified_dead_alloc" => Ok(PartialStrategy::CertifiedDeadAlloc),
+        other => Err(format!(
+            "Unsupported strategy `{other}` (expected `direct` or `dead_alloc`)"
+        )),
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = env::args().collect();
+    if args.len() < 2 {
+        print_usage();
+        return Err("No subcommand provided".to_string());
+    }
+    let cmd = args[1].as_str();
+    let rest = &args[2..];
+
+    match cmd {
+        "from-source" => {
+            let input = require_flag(rest, "--input")?;
+            let fn_name = require_flag(rest, "--fn")?;
+            let out = require_flag(rest, "--out")?;
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let src = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let src_digest = sha256_prefixed(src.as_bytes());
+            let hir = cerune_lang::compile_to_ir(&src)
+                .map_err(|d| format!("Cerune compile_to_ir failed: {d:?}"))?;
+            let legacy_ir =
+                compile_hir_to_semantic_ir(&hir, &fn_name, radius).map_err(|d| d.to_string())?;
+            let neir = NeirDocument::from_semantic_ir(
+                &legacy_ir,
+                ActiveRepresentation::ExactPlanes,
+                NeirProvenance {
+                    origin_kind: "cerune_hir".to_string(),
+                    source_digest_sha256: Some(src_digest.clone()),
+                    parent_neir_digest_sha256: None,
+                    model_digest_sha256: None,
+                    tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                    cerune_rev: Some(CERUNE_PINNED_REV.to_string()),
+                    history: vec![TransformStep {
+                        step: 0,
+                        pass: "nerune_neir_from_source".to_string(),
+                        input_digests: vec![src_digest],
+                        notes: format!("Compiled function `{fn_name}` from Cerune HIR"),
+                    }],
+                },
+                0.0,
+                "none",
+                Vec::new(),
+            )
+            .map_err(|d| d.to_string())?;
+            let text = neir.to_neir_text().map_err(|d| d.to_string())?;
+            fs::write(&out, text).map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!("Wrote NEIR `{out}` ({})", neir.content_digest_sha256);
+            Ok(())
+        }
+        "extract" => {
+            let model_path = require_flag(rest, "--model")?;
+            let fn_name = require_flag(rest, "--fn")?;
+            let out = require_flag(rest, "--out")?;
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let mtext =
+                fs::read_to_string(&model_path).map_err(|e| format!("Read `{model_path}`: {e}"))?;
+            let model_art = ModelArtifactV1::from_json_text(&mtext).map_err(|d| d.to_string())?;
+            let mlp = model_art.to_relu_mlp().map_err(|d| d.to_string())?;
+            let legacy_ir = extract_ir_from_relu_mlp(&mlp, &fn_name, None, radius, 1.0e-7);
+
+            let mut max_margin = 0.0_f64;
+            let mut all_ok = true;
+            for &idx in &legacy_ir.math_dead_indices {
+                let l1 = mlp.row_l1_norm(idx);
+                let b = mlp.b1[idx];
+                let delta = recommended_f64_dead_margin(mlp.d_in, radius, l1, b);
+                if radius * l1 + b > -delta {
+                    all_ok = false;
+                }
+                max_margin = max_margin.max(delta);
+            }
+            let cert_method = if legacy_ir.math_dead_indices.is_empty() {
+                "none"
+            } else if all_ok {
+                "l1_with_f64_margin"
+            } else {
+                "exact_l1_zero_margin"
+            };
+            let neir = NeirDocument::from_semantic_ir(
+                &legacy_ir,
+                ActiveRepresentation::ExactPlanes,
+                NeirProvenance {
+                    origin_kind: "relu_mlp_weights".to_string(),
+                    source_digest_sha256: None,
+                    parent_neir_digest_sha256: None,
+                    model_digest_sha256: Some(model_art.content_digest_sha256.clone()),
+                    tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                    cerune_rev: Some(CERUNE_PINNED_REV.to_string()),
+                    history: vec![TransformStep {
+                        step: 0,
+                        pass: "nerune_neir_extract".to_string(),
+                        input_digests: vec![model_art.content_digest_sha256],
+                        notes: format!("Extracted NEIR with certification_method=`{cert_method}`"),
+                    }],
+                },
+                max_margin,
+                cert_method,
+                Vec::new(),
+            )
+            .map_err(|d| d.to_string())?;
+            let text = neir.to_neir_text().map_err(|d| d.to_string())?;
+            fs::write(&out, text).map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!("Extracted NEIR `{out}` ({})", neir.content_digest_sha256);
+            Ok(())
+        }
+        "inspect" => {
+            let path = rest.first().ok_or("Missing <file.neir>")?;
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let (neir, rep) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+            let summary = serde_json::json!({
+                "schema": neir.schema,
+                "ir_kind": neir.ir_kind,
+                "function": neir.function,
+                "domain": neir.domain,
+                "semantics": neir.semantics,
+                "planes_count": neir.body.planes.len(),
+                "bundles_count": neir.body.bundles.len(),
+                "reserved_dead_count": neir.body.reserved_lanes.math_dead_indices.len(),
+                "guarantees": neir.guarantees,
+                "verifier_report": rep,
+                "content_digest_sha256": neir.content_digest_sha256,
+            });
+            println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+            Ok(())
+        }
+        "eval" => {
+            let path = rest.first().ok_or("Missing <file.neir>")?;
+            let pt_str = require_flag(rest, "--point")?;
+            let pt: Vec<f64> = pt_str
+                .split(',')
+                .map(|s| {
+                    s.trim()
+                        .parse::<f64>()
+                        .map_err(|_| format!("Invalid coordinate `{s}`"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let (neir, _) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+            let mode = match flag_val(rest, "--mode").as_deref() {
+                None => neir.semantics.active_representation,
+                Some("exact_planes") => ActiveRepresentation::ExactPlanes,
+                Some("bundles") => ActiveRepresentation::Bundles,
+                Some(other) => return Err(format!("Invalid --mode `{other}`")),
+            };
+            let val = neir
+                .evaluate_with_mode(&pt, mode)
+                .map_err(|d| d.to_string())?;
+            println!("{val:.17}");
+            Ok(())
+        }
+        "verify" => {
+            let path = rest.first().ok_or("Missing <file.neir>")?;
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let (neir, rep) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+            let model_opt = match flag_val(rest, "--model") {
+                Some(mp) => {
+                    let mt = fs::read_to_string(&mp).map_err(|e| format!("Read `{mp}`: {e}"))?;
+                    Some(ModelArtifactV1::from_json_text(&mt).map_err(|d| d.to_string())?)
+                }
+                None => None,
+            };
+            let ec_opt = match flag_val(rest, "--edit-contract") {
+                Some(ep) => {
+                    let et = fs::read_to_string(&ep).map_err(|e| format!("Read `{ep}`: {e}"))?;
+                    let ec: EditContractArtifactV1 =
+                        serde_json::from_str(&et).map_err(|e| format!("Parse `{ep}`: {e}"))?;
+                    ec.verify().map_err(|d| d.to_string())?;
+                    Some(ec)
+                }
+                None => None,
+            };
+            if let Some(cp) = flag_val(rest, "--certificate") {
+                let ct = fs::read_to_string(&cp).map_err(|e| format!("Read `{cp}`: {e}"))?;
+                let cert: CertificateArtifactV1 =
+                    serde_json::from_str(&ct).map_err(|e| format!("Parse `{cp}`: {e}"))?;
+                cert.verify_against(&neir, model_opt.as_ref(), ec_opt.as_ref())
+                    .map_err(|d| d.to_string())?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep).unwrap());
+            Ok(())
+        }
+        "to-source" => {
+            let path = rest.first().ok_or("Missing <file.neir>")?;
+            let out = require_flag(rest, "--out")?;
+            let gran = match flag_val(rest, "--granularity").as_deref() {
+                None | Some("exact_planes") => SourceEmissionGranularity::ExactPlanes,
+                Some("bundles") => SourceEmissionGranularity::Bundles,
+                Some(other) => return Err(format!("Invalid --granularity `{other}`")),
+            };
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let (neir, _) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+            let legacy_ir = neir.to_semantic_ir().map_err(|d| d.to_string())?;
+            let src = reconstruct_cerune_source(&legacy_ir, gran);
+            fs::write(&out, src).map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!("Reconstructed Cerune source `{out}`");
+            Ok(())
+        }
+        "to-model" => {
+            let path = rest.first().ok_or("Missing <file.neir>")?;
+            let out = require_flag(rest, "--out")?;
+            let max_hidden: usize = flag_val(rest, "--max-hidden")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-hidden `{s}`")))
+                .transpose()?
+                .unwrap_or(16);
+            let reserved_dead: usize = flag_val(rest, "--reserved-dead")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --reserved-dead `{s}`")))
+                .transpose()?
+                .unwrap_or(2);
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let (neir, _) = NeirDocument::from_neir_text(&text).map_err(|d| d.to_string())?;
+            let legacy_ir = neir.to_semantic_ir().map_err(|d| d.to_string())?;
+            let cfg = SingleLayerReLUBackendConfig {
+                max_hidden_units: max_hidden,
+                reserved_dead_lanes: reserved_dead,
+                dead_lane_bias: -50.0,
+            };
+            let (mlp, rep) = lower_ir_to_relu_mlp(&legacy_ir, &cfg).map_err(|d| d.to_string())?;
+            let art = ModelArtifactV1::from_relu_mlp(
+                &mlp,
+                None,
+                Some(ReservedMetadataV1 {
+                    reserved_dead_lanes: rep.reserved_dead_indices,
+                    deep_dead_chains: Vec::new(),
+                    dead_lane_bias: Some(-50.0),
+                }),
+                ModelProvenanceV1 {
+                    created_by: NERUNE_COMPILER_VERSION.to_string(),
+                    parent_model_digest_sha256: None,
+                    neir_digest_sha256: Some(neir.content_digest_sha256),
+                },
+            )
+            .map_err(|d| d.to_string())?;
+            fs::write(&out, art.to_json_text().map_err(|d| d.to_string())?)
+                .map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!("Wrote ModelArtifactV1 `{out}` ({})", art.content_digest_sha256);
+            Ok(())
+        }
+        "diff" => {
+            let orig_path = require_flag(rest, "--orig")?;
+            let edited_path = require_flag(rest, "--edited")?;
+            let out = require_flag(rest, "--out")?;
+            let (orig, _) = NeirDocument::from_neir_text(
+                &fs::read_to_string(&orig_path).map_err(|e| format!("Read `{orig_path}`: {e}"))?,
+            )
+            .map_err(|d| d.to_string())?;
+            let (edited, _) = NeirDocument::from_neir_text(
+                &fs::read_to_string(&edited_path)
+                    .map_err(|e| format!("Read `{edited_path}`: {e}"))?,
+            )
+            .map_err(|d| d.to_string())?;
+            let (diff_art, _) =
+                SemanticDiffArtifactV1::from_neir_pair(&orig, &edited).map_err(|d| d.to_string())?;
+            fs::write(&out, to_canonical_json_string(&diff_art).map_err(|d| d.to_string())?)
+                .map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!("Wrote semantic diff `{out}` ({})", diff_art.content_digest_sha256);
+            Ok(())
+        }
+        "patch" => {
+            let model_path = require_flag(rest, "--model")?;
+            let orig_path = require_flag(rest, "--orig-neir")?;
+            let edited_path = require_flag(rest, "--edited-neir")?;
+            let strategy = parse_strategy(&require_flag(rest, "--strategy")?)?;
+            let out_model = require_flag(rest, "--out-model")?;
+
+            let model_art = ModelArtifactV1::from_json_text(
+                &fs::read_to_string(&model_path)
+                    .map_err(|e| format!("Read `{model_path}`: {e}"))?,
+            )
+            .map_err(|d| d.to_string())?;
+            let orig_mlp = model_art.to_relu_mlp().map_err(|d| d.to_string())?;
+            let (orig_neir, orig_rep) = NeirDocument::from_neir_text(
+                &fs::read_to_string(&orig_path).map_err(|e| format!("Read `{orig_path}`: {e}"))?,
+            )
+            .map_err(|d| d.to_string())?;
+            let (edited_neir, _) = NeirDocument::from_neir_text(
+                &fs::read_to_string(&edited_path)
+                    .map_err(|e| format!("Read `{edited_path}`: {e}"))?,
+            )
+            .map_err(|d| d.to_string())?;
+
+            let (diff_art, raw_diff) = SemanticDiffArtifactV1::from_neir_pair(&orig_neir, &edited_neir)
+                .map_err(|d| d.to_string())?;
+            let orig_ir = orig_neir.to_semantic_ir().map_err(|d| d.to_string())?;
+            let edited_ir = edited_neir.to_semantic_ir().map_err(|d| d.to_string())?;
+
+            let patched_mlp = apply_partial_patch(&orig_mlp, &orig_ir, &raw_diff, strategy)
+                .map_err(|d| d.to_string())?;
+            let strat_name = match strategy {
+                PartialStrategy::DirectBundlePatch => "direct_bundle_patch",
+                PartialStrategy::CertifiedDeadAlloc => "certified_dead_alloc",
+            };
+            let patched_art = ModelArtifactV1::from_relu_mlp(
+                &patched_mlp,
+                model_art.training_metadata.clone(),
+                model_art.reserved_metadata.clone(),
+                ModelProvenanceV1 {
+                    created_by: format!("{NERUNE_COMPILER_VERSION}/{strat_name}"),
+                    parent_model_digest_sha256: Some(model_art.content_digest_sha256.clone()),
+                    neir_digest_sha256: Some(edited_neir.content_digest_sha256.clone()),
+                },
+            )
+            .map_err(|d| d.to_string())?;
+            fs::write(&out_model, patched_art.to_json_text().map_err(|d| d.to_string())?)
+                .map_err(|e| format!("Write `{out_model}`: {e}"))?;
+
+            let contract = EditContractArtifactV1::new(
+                strat_name,
+                orig_neir.content_digest_sha256.clone(),
+                edited_neir.content_digest_sha256.clone(),
+                diff_art.content_digest_sha256.clone(),
+                orig_neir.domain.radius,
+                Some(orig_neir.domain.radius * 2.0),
+                0.04,
+                1.0e-6,
+                1.0e-6,
+            )
+            .map_err(|d| d.to_string())?;
+            if let Some(cp) = flag_val(rest, "--out-contract") {
+                fs::write(&cp, to_canonical_json_string(&contract).map_err(|d| d.to_string())?)
+                    .map_err(|e| format!("Write `{cp}`: {e}"))?;
+            }
+            if let Some(vp) = flag_val(rest, "--out-verify") {
+                let pts_id = make_eval_grid_2d(21, orig_neir.domain.radius);
+                let eib_id = evaluate_prefrozen_eib(
+                    "ID",
+                    &orig_mlp,
+                    &patched_mlp,
+                    &orig_ir,
+                    &edited_ir,
+                    &raw_diff,
+                    &pts_id,
+                    0.04,
+                    1.0e-6,
+                );
+                let ver = VerificationArtifactV1 {
+                    schema: VERIFICATION_SCHEMA_V1.to_string(),
+                    target_bindings: VerificationTargetBindingsV1 {
+                        orig_neir_digest_sha256: orig_neir.content_digest_sha256,
+                        edited_neir_digest_sha256: Some(edited_neir.content_digest_sha256),
+                        orig_model_digest_sha256: Some(model_art.content_digest_sha256),
+                        patched_model_digest_sha256: Some(patched_art.content_digest_sha256.clone()),
+                        edit_contract_digest_sha256: Some(contract.content_digest_sha256),
+                    },
+                    verification_regime: "empirical_finite_grid_plus_structural_verifier".to_string(),
+                    passed: eib_id.passed,
+                    three_way_id: None,
+                    three_way_ood: None,
+                    eib_id: Some(eib_id),
+                    eib_ood: None,
+                    reconstructed_source_check: None,
+                    neir_verifier_report: orig_rep,
+                    notes: vec!["Patched via nerune-neir CLI".to_string()],
+                    content_digest_sha256: String::new(),
+                }
+                .finalize()
+                .map_err(|d| d.to_string())?;
+                fs::write(&vp, to_canonical_json_string(&ver).map_err(|d| d.to_string())?)
+                    .map_err(|e| format!("Write `{vp}`: {e}"))?;
+            }
+            println!(
+                "Patched model `{out_model}` ({})",
+                patched_art.content_digest_sha256
+            );
+            Ok(())
+        }
+        "bundle" => {
+            let src_path = require_flag(rest, "--source")?;
+            let ed_path = require_flag(rest, "--edited")?;
+            let fn_name = require_flag(rest, "--fn")?;
+            let out_dir = PathBuf::from(require_flag(rest, "--out-dir")?);
+            let strategy = match flag_val(rest, "--strategy") {
+                Some(s) => parse_strategy(&s)?,
+                None => PartialStrategy::DirectBundlePatch,
+            };
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let bundle_id =
+                flag_val(rest, "--bundle-id").unwrap_or_else(|| "neir_cli_bundle".to_string());
+            let src = fs::read_to_string(&src_path).map_err(|e| format!("Read `{src_path}`: {e}"))?;
+            let ed = fs::read_to_string(&ed_path).map_err(|e| format!("Read `{ed_path}`: {e}"))?;
+            let cfg = BundleGenerationConfig {
+                bundle_id,
+                function_name: fn_name,
+                domain_radius: radius,
+                strategy,
+                ..Default::default()
+            };
+            let manifest = generate_full_observation_bundle(&src, &ed, &cfg, &out_dir)
+                .map_err(|d| d.to_string())?;
+            println!(
+                "Generated bundle `{}` (outcome={}, {} artifacts)",
+                out_dir.display(),
+                manifest.outcome,
+                manifest.artifacts.len()
+            );
+            Ok(())
+        }
+        "replay" => {
+            let dir = PathBuf::from(rest.first().ok_or("Missing <bundle_dir>")?);
+            let rep = replay_observation_bundle(&dir).map_err(|d| d.to_string())?;
+            println!("{}", serde_json::to_string_pretty(&rep).unwrap());
+            Ok(())
+        }
+        "migrate" => {
+            let out = require_flag(rest, "--out")?;
+            if let Some(leg_ir) = flag_val(rest, "--legacy-ir") {
+                let text =
+                    fs::read_to_string(&leg_ir).map_err(|e| format!("Read `{leg_ir}`: {e}"))?;
+                let neir = migrate_legacy_semantic_ir_json(&text).map_err(|d| d.to_string())?;
+                fs::write(&out, neir.to_neir_text().map_err(|d| d.to_string())?)
+                    .map_err(|e| format!("Write `{out}`: {e}"))?;
+                println!(
+                    "Migrated legacy IR `{leg_ir}` -> `{out}` ({})",
+                    neir.content_digest_sha256
+                );
+                Ok(())
+            } else if let Some(leg_fx) = flag_val(rest, "--legacy-fixture") {
+                let text =
+                    fs::read_to_string(&leg_fx).map_err(|e| format!("Read `{leg_fx}`: {e}"))?;
+                let fx: ExportedPythonModelFixture =
+                    serde_json::from_str(&text).map_err(|e| format!("Parse `{leg_fx}`: {e}"))?;
+                let art = ModelArtifactV1::from_legacy_python_fixture(&fx)
+                    .map_err(|d| d.to_string())?;
+                fs::write(&out, art.to_json_text().map_err(|d| d.to_string())?)
+                    .map_err(|e| format!("Write `{out}`: {e}"))?;
+                println!(
+                    "Migrated legacy fixture `{leg_fx}` -> `{out}` ({})",
+                    art.content_digest_sha256
+                );
+                Ok(())
+            } else {
+                Err("Specify either `--legacy-ir <file>` or `--legacy-fixture <file>`".to_string())
+            }
+        }
+        _ => {
+            print_usage();
+            Err(format!("Unknown subcommand `{cmd}`"))
+        }
+    }
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("error: {e}");
+        process::exit(1);
+    }
+}

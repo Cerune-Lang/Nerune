@@ -1,0 +1,257 @@
+{
+  "schema": "nerune-observation-v1",
+  "bundle_id": "S1_roundtrip_direct_patch",
+  "outcome": "success",
+  "tool_versions": {
+    "nerune_compiler": "nerune-compiler-v0.1",
+    "cerune_rev": "d9ff142b1f1882f743fcca953ad175165273318e",
+    "lean_toolchain": "leanprover/lean4:v4.36.0"
+  },
+  "experiment_config": {
+    "domain_radius_id": 1.0,
+    "function_name": "model_fn",
+    "grid_steps": 21,
+    "ood_outer_radius": 2.0,
+    "strategy": "direct_bundle_patch"
+  },
+  "artifacts": {
+    "certificate": {
+      "path": "certificate.json",
+      "role": "certificate",
+      "schema": "nerune-certificate-v1",
+      "sha256": "sha256:337f7681e10b665d636b2f2c69022b05bc96fe7519cfb8e52ecdf0b123c38d5f"
+    },
+    "diagnostics": {
+      "path": "diagnostics.json",
+      "role": "diagnostics",
+      "schema": "nerune-diagnostics-v1",
+      "sha256": "sha256:00954eb125bb36840921db165f70cbdd1ccc5f8e276c4f85d6bd764dd757b69d"
+    },
+    "edit_contract": {
+      "path": "edit_contract.json",
+      "role": "edit_contract",
+      "schema": "nerune-edit-contract-v1",
+      "sha256": "sha256:3888bcc2a56184f7a623bc9f9c5a035e02ab0ac7da5e4cff18106332d06fe35e"
+    },
+    "edited_neir": {
+      "path": "edited.neir",
+      "role": "edited_neir",
+      "schema": "nerune-neir-v1",
+      "sha256": "sha256:3268392cbfcd06295c21165cb27c5000865b6203cd8deb9d6ffb4d55387855eb"
+    },
+    "edited_source": {
+      "path": "edited.ceru",
+      "role": "edited_source",
+      "schema": null,
+      "sha256": "sha256:881aef369d16abd014f444cf4ecde2a7e09a31c15100d110483b83b18e78a2ec"
+    },
+    "extracted_neir": {
+      "path": "extracted.neir",
+      "role": "extracted_neir",
+      "schema": "nerune-neir-v1",
+      "sha256": "sha256:1ed38f8acaf78f54bc909131cc91a22b10685dc2469ae8fda39e7d22bbdad17f"
+    },
+    "original_ceir": {
+      "path": "original.ceir",
+      "role": "original_ceir",
+      "schema": null,
+      "sha256": "sha256:5650b8d432b1c348bfcc81bedbdfe4f02fcca70f07cb7e4800d498e4683a5686"
+    },
+    "original_model": {
+      "path": "original.model.json",
+      "role": "original_model",
+      "schema": "nerune-model-v1",
+      "sha256": "sha256:b86cfa887a5794c145eee625b6750b956887387fe7c52ea5625554e5a9e1dac7"
+    },
+    "original_neir": {
+      "path": "original.neir",
+      "role": "original_neir",
+      "schema": "nerune-neir-v1",
+      "sha256": "sha256:48c313396abcae6c67cc658eb188e41564ccc552b93dddd3303c04e8c17681c0"
+    },
+    "original_source": {
+      "path": "original.ceru",
+      "role": "original_source",
+      "schema": null,
+      "sha256": "sha256:b0c20a4400dd0a81d6df95271891262ae5e3429befc13b81fb433b88b1b9a531"
+    },
+    "patched_model": {
+      "path": "patched.model.json",
+      "role": "patched_model",
+      "schema": "nerune-model-v1",
+      "sha256": "sha256:4847688fc0a1ff59717f6c4de83f0ce93d34cfe72fbb0f1ad42eb0de99c7ffd5"
+    },
+    "proof_obligations": {
+      "path": "proof_obligations.lean",
+      "role": "proof_obligations",
+      "schema": null,
+      "sha256": "sha256:f4088e75cbaf3c95481ef7b37bc7ec6d25499402da031fa9aa353315202333a0"
+    },
+    "reconstructed_source": {
+      "path": "reconstructed.ceru",
+      "role": "reconstructed_source",
+      "schema": null,
+      "sha256": "sha256:c0b8ea8bf32458725ee14453b1380d239d53324bb7e418352214dbaaee6a9d2d"
+    },
+    "semantic_diff": {
+      "path": "semantic_diff.json",
+      "role": "semantic_diff",
+      "schema": "nerune-semantic-diff-v1",
+      "sha256": "sha256:48a3c7ba09d9e1d2918b87ed301f5592b61f64bf6e7cdef5c7eeae0bd236fe68"
+    },
+    "verification": {
+      "path": "verification.json",
+      "role": "verification",
+      "schema": "nerune-verification-v1",
+      "sha256": "sha256:340fddcbd4b89177bfef04ea6215226f76e9ca045fcf8365e6c8a91b10451c50"
+    }
+  },
+  "transformations": [
+    {
+      "order": 0,
+      "pass": "cerune_source_to_hir",
+      "inputs": [
+        "original_source"
+      ],
+      "outputs": [
+        "original_ceir"
+      ]
+    },
+    {
+      "order": 1,
+      "pass": "hir_to_neir_v1",
+      "inputs": [
+        "original_ceir"
+      ],
+      "outputs": [
+        "original_neir"
+      ]
+    },
+    {
+      "order": 2,
+      "pass": "neir_to_relu_mlp_v1",
+      "inputs": [
+        "original_neir"
+      ],
+      "outputs": [
+        "original_model"
+      ]
+    },
+    {
+      "order": 3,
+      "pass": "relu_mlp_to_neir_v1",
+      "inputs": [
+        "original_model"
+      ],
+      "outputs": [
+        "extracted_neir"
+      ]
+    },
+    {
+      "order": 4,
+      "pass": "neir_to_source_v1",
+      "inputs": [
+        "extracted_neir"
+      ],
+      "outputs": [
+        "reconstructed_source"
+      ]
+    },
+    {
+      "order": 5,
+      "pass": "neir_semantic_diff_v1",
+      "inputs": [
+        "extracted_neir",
+        "edited_neir"
+      ],
+      "outputs": [
+        "semantic_diff",
+        "edit_contract"
+      ]
+    },
+    {
+      "order": 6,
+      "pass": "partial_compile_direct_bundle_patch",
+      "inputs": [
+        "original_model",
+        "extracted_neir",
+        "semantic_diff"
+      ],
+      "outputs": [
+        "patched_model"
+      ]
+    },
+    {
+      "order": 7,
+      "pass": "verify_and_certify_v1",
+      "inputs": [
+        "original_model",
+        "patched_model",
+        "extracted_neir",
+        "edited_neir",
+        "edit_contract"
+      ],
+      "outputs": [
+        "verification",
+        "certificate",
+        "proof_obligations"
+      ]
+    }
+  ],
+  "artifact_inputs": {
+    "certificate": [
+      "original_model",
+      "patched_model",
+      "extracted_neir",
+      "edited_neir",
+      "edit_contract"
+    ],
+    "edit_contract": [
+      "extracted_neir",
+      "edited_neir"
+    ],
+    "extracted_neir": [
+      "original_model"
+    ],
+    "original_ceir": [
+      "original_source"
+    ],
+    "original_model": [
+      "original_neir"
+    ],
+    "original_neir": [
+      "original_ceir"
+    ],
+    "patched_model": [
+      "original_model",
+      "extracted_neir",
+      "semantic_diff"
+    ],
+    "proof_obligations": [
+      "original_model",
+      "patched_model",
+      "extracted_neir",
+      "edited_neir",
+      "edit_contract"
+    ],
+    "reconstructed_source": [
+      "extracted_neir"
+    ],
+    "semantic_diff": [
+      "extracted_neir",
+      "edited_neir"
+    ],
+    "verification": [
+      "original_model",
+      "patched_model",
+      "extracted_neir",
+      "edited_neir",
+      "edit_contract"
+    ]
+  },
+  "open_obligations": [
+    "OPEN-1:Cerune_HIR_Source_operational_semantics",
+    "OPEN-3:FloatLib_Binary11_52_bias_first_roundoff",
+    "OPEN-4:Cerune_4route_f64_equivalence"
+  ]
+}

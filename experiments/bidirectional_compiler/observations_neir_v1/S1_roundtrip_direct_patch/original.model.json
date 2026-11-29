@@ -1,0 +1,76 @@
+{
+  "schema": "nerune-model-v1",
+  "model_kind": "relu_mlp_1layer",
+  "precision": "ieee754_binary64",
+  "accumulation_order": "bias_first_left_fold",
+  "d_in": 2,
+  "d_out": 1,
+  "layers": [
+    {
+      "in_dim": 2,
+      "out_dim": 7,
+      "activation": "relu",
+      "activation_param": null,
+      "weight": [
+        1.0,
+        0.0,
+        -1.0,
+        0.0,
+        -1.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bias": [
+        0.0,
+        0.0,
+        -0.3,
+        -0.15,
+        -0.2,
+        -50.0,
+        -50.0
+      ],
+      "freeze_mask": null
+    },
+    {
+      "in_dim": 7,
+      "out_dim": 1,
+      "activation": "identity",
+      "activation_param": null,
+      "weight": [
+        0.3,
+        -0.3,
+        -1.2,
+        1.0,
+        1.5,
+        0.0,
+        0.0
+      ],
+      "bias": [
+        0.25
+      ],
+      "freeze_mask": null
+    }
+  ],
+  "training_metadata": null,
+  "reserved_metadata": {
+    "reserved_dead_lanes": [
+      5,
+      6
+    ],
+    "deep_dead_chains": [],
+    "dead_lane_bias": -50.0
+  },
+  "provenance": {
+    "created_by": "nerune-compiler-v0.1",
+    "parent_model_digest_sha256": null,
+    "neir_digest_sha256": "sha256:cb59f9e7ccd0b32ffcd55b68e13f17d5f7d40f789406fd88e1495bfba16826d8"
+  },
+  "content_digest_sha256": "sha256:89e25897c738f63da4ea1becffad959de594d6a9393051546c73254fb5d39fd7"
+}
