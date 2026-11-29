@@ -12,6 +12,12 @@ pub fn mse_loss_and_grad(pred: [f64], target: [f64]) -> LossAndGrad {
     // Computes L = (1/m) * sum_k (pred[k] - target[k])^2
     // and dL/dpred[k] = (2/m) * (pred[k] - target[k]).
     m: i64 = array_len(pred);
+    if m == 0 || array_len(target) != m {
+        return LossAndGrad {
+            loss: 0.0,
+            grad_pred: array_repeat::<f64>(0.0, 0),
+        };
+    }
     inv_m: f64 = 1.0 / f64(m);
     mut sum_sq: f64 = 0.0;
     mut grad: [f64] = array_repeat::<f64>(0.0, m);
@@ -31,6 +37,9 @@ pub fn mse_loss_and_grad(pred: [f64], target: [f64]) -> LossAndGrad {
 pub fn softmax_f64(logits: [f64]) -> [f64] {
     // Numerically stable softmax via max-shift: p_c = exp(z_c - m) / sum_j exp(z_j - m).
     n: i64 = array_len(logits);
+    if n == 0 {
+        return array_repeat::<f64>(0.0, 0);
+    }
     mut max_z: f64 = logits[0];
     mut i: i64 = 1;
     while i < n {
@@ -59,6 +68,9 @@ pub fn softmax_f64(logits: [f64]) -> [f64] {
 
 pub fn argmax_f64(values: [f64]) -> i64 {
     n: i64 = array_len(values);
+    if n == 0 {
+        return -1;
+    }
     mut best_i: i64 = 0;
     mut best_v: f64 = values[0];
     mut i: i64 = 1;
@@ -77,6 +89,12 @@ pub fn cross_entropy_loss_and_grad(logits: [f64], target_class: i64) -> LossAndG
     //   L = log(sum_c exp(z_c - m)) - (z_y - m)
     //   dL/dz_c = softmax(z)_c - 1[c == y]
     n: i64 = array_len(logits);
+    if n == 0 || target_class < 0 || target_class >= n {
+        return LossAndGrad {
+            loss: 0.0,
+            grad_pred: array_repeat::<f64>(0.0, 0),
+        };
+    }
     mut max_z: f64 = logits[0];
     mut i: i64 = 1;
     while i < n {

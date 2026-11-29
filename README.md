@@ -59,7 +59,7 @@ cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin ne
   replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
 # 3. Nerune Verification（Lean 4.36.0 が必要）
-lake --dir experiments/formal_verification build
+(cd experiments/formal_verification && lake build)
 python experiments/formal_verification/run_audit.py
 
 # 4. Model Semantic IR Python 実験・相互運用テスト（numpy / scipy が必要）

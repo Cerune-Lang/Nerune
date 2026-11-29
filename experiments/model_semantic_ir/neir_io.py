@@ -97,6 +97,8 @@ def verify_neir_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[s
 
     if sem.get("precision") != "ieee754_binary64":
         errors.append(f"Unsupported precision `{sem.get('precision')}`")
+    if sem.get("real_vs_float") != "real_algebraic_spec_with_f64_interpreter":
+        errors.append(f"Unsupported real_vs_float `{sem.get('real_vs_float')}`")
     if sem.get("accumulation_order") != "bias_first_left_fold":
         errors.append(f"Unsupported accumulation_order `{sem.get('accumulation_order')}`")
     active_rep = sem.get("active_representation")
@@ -131,7 +133,25 @@ def verify_neir_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[s
 
     max_cos = 0.0
     max_off = 0.0
+    bundle_ids: set[str] = set()
     for i, b in enumerate(body.get("bundles", [])):
+        bid = b.get("bundle_id", "")
+        if not bid or bid in bundle_ids:
+            errors.append(f"Duplicate or empty bundle_id `{bid}`")
+        bundle_ids.add(bid)
+        bn = b.get("normal", [])
+        if len(bn) != in_dim:
+            errors.append(f"bundles[{i}].normal length mismatch")
+        else:
+            for j, v in enumerate(bn):
+                _check_finite_no_neg_zero(v, f"bundles[{i}].normal[{j}]", errors)
+            bnrm = math.sqrt(sum(float(v) * float(v) for v in bn))
+            if not math.isfinite(bnrm) or abs(bnrm - 1.0) > 1.0e-7:
+                errors.append(f"bundles[{i}] normal not unit length (||n||_2={bnrm})")
+        _check_finite_no_neg_zero(b.get("offset"), f"bundles[{i}].offset", errors)
+        _check_finite_no_neg_zero(b.get("total_output_slope"), f"bundles[{i}].total_output_slope", errors)
+        _check_finite_no_neg_zero(b.get("max_cos_spread"), f"bundles[{i}].max_cos_spread", errors)
+        _check_finite_no_neg_zero(b.get("max_offset_spread"), f"bundles[{i}].max_offset_spread", errors)
         for pid in b.get("member_plane_ids", []):
             if pid not in plane_ids:
                 errors.append(f"bundles[{i}] references unknown plane_id `{pid}`")
@@ -142,14 +162,47 @@ def verify_neir_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[s
         max_cos = max(max_cos, cs)
         max_off = max(max_off, os_)
 
+    res_lanes = body.get("reserved_lanes", {})
+    cert_method = res_lanes.get("certification_method")
+    if cert_method not in ("none", "exact_l1_zero_margin", "l1_with_f64_margin", "ibp_f64_margin"):
+        errors.append(f"Unsupported reserved_lanes.certification_method `{cert_method}`")
+    _check_finite_no_neg_zero(res_lanes.get("safety_margin_delta"), "reserved_lanes.safety_margin_delta", errors)
+    if isinstance(res_lanes.get("safety_margin_delta"), (int, float)) and float(res_lanes["safety_margin_delta"]) < 0.0:
+        errors.append("reserved_lanes.safety_margin_delta must be >= 0")
+
+    _check_finite_no_neg_zero(body.get("negligible_error_upper_bound"), "body.negligible_error_upper_bound", errors)
+
+    if guar.get("claimed_level") not in (
+        "analytic_exact",
+        "machine_precision",
+        "within_tolerance",
+        "empirical_only",
+        "unverified",
+    ):
+        errors.append(f"Unsupported guarantees.claimed_level `{guar.get('claimed_level')}`")
+    if guar.get("domain_scope") not in ("all_real_space", "id_box_only"):
+        errors.append(f"Unsupported guarantees.domain_scope `{guar.get('domain_scope')}`")
     if guar.get("outside_domain_guarantee") != "none_unknown":
         errors.append("guarantees.outside_domain_guarantee must be `none_unknown`")
     if guar.get("formal_proof_status") not in ("lean_algebraic_core_only", "unproven"):
         errors.append(f"Overclaimed formal_proof_status `{guar.get('formal_proof_status')}`")
 
+    prov = doc.get("provenance", {})
+    if prov.get("origin_kind") not in (
+        "cerune_hir",
+        "relu_mlp_weights",
+        "deep_relu_mlp_weights",
+        "smooth_mlp_weights",
+        "migrated_legacy_semantic_ir_v2",
+        "edited_neir",
+    ):
+        errors.append(f"Unsupported provenance.origin_kind `{prov.get('origin_kind')}`")
+
     claimed = guar.get("claimed_level", "unverified")
     effective = claimed
     neg_bound = float(body.get("negligible_error_upper_bound", 0.0))
+    if neg_bound < 0.0:
+        errors.append("body.negligible_error_upper_bound must be >= 0")
     if claimed == "analytic_exact":
         if neg_bound > 0.0:
             errors.append("Claimed `analytic_exact` contradicts non-zero negligible_error_upper_bound")
@@ -158,15 +211,19 @@ def verify_neir_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[s
             errors.append("Claimed `analytic_exact` with non-zero bundle approximation spread")
             effective = "within_tolerance"
 
-    # Cross-check raw_text SHA-256 if content_digest_sha256 exists
+    # Cross-check raw_text SHA-256 strictly (never silently skip on formatting mismatch!)
     digest_val = doc.get("content_digest_sha256", "")
     digest_ok = isinstance(digest_val, str) and digest_val.startswith("sha256:") and len(digest_val) == 71
     if not digest_ok:
         errors.append(f"Malformed content_digest_sha256 `{digest_val}`")
     elif raw_text is not None:
-        # Exact text replacement of the stored digest with empty string verifies Rust's exact digest!
         marker = f'"content_digest_sha256": "{digest_val}"'
-        if marker in raw_text:
+        if marker not in raw_text:
+            errors.append(
+                "Non-canonical NEIR formatting: canonical content_digest_sha256 field not found; refusing to skip SHA-256 verification"
+            )
+            digest_ok = False
+        else:
             blanked = raw_text.replace(marker, '"content_digest_sha256": ""', 1)
             recomputed = sha256_prefixed(blanked.encode("utf-8"))
             if recomputed != digest_val:
@@ -174,6 +231,8 @@ def verify_neir_dict(doc: dict[str, Any], raw_text: str | None = None) -> dict[s
                     f"content_digest_sha256 mismatch: file `{digest_val}`, recomputed `{recomputed}`"
                 )
                 digest_ok = False
+    else:
+        digest_ok = False
 
     return {
         "valid": len(errors) == 0,

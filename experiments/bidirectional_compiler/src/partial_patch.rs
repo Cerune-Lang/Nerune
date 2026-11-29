@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diagnostics::{CompilerDiagnostic, FailureCategory};
 use crate::model::ReLUMLP;
+use crate::neir::recommended_f64_dead_margin;
 use crate::semantic_ir::{ModelSemanticIR, PlaneBundle, dot, l2_norm};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -248,6 +249,9 @@ pub fn apply_partial_patch(
                                 None,
                             ));
                         }
+                        // Full cancellation (deleted hinge): zero every member's w2 directly so
+                        // mixed-sign bundles cannot leave opposing non-zero residual planes.
+                        let is_full_cancel = (b.total_output_slope + *delta_slope).abs() <= 1.0e-12;
                         let w_sum: f64 = members
                             .iter()
                             .map(|m| m.output_slope.abs().max(1.0e-12))
@@ -262,9 +266,13 @@ pub fn apply_partial_patch(
                                     None,
                                 )
                             })?;
-                            let norm = m.raw_weight_norm.unwrap_or(1.0);
-                            let share = m.output_slope.abs().max(1.0e-12) / w_sum;
-                            edited.w2[raw_i] += (*delta_slope * share) / norm;
+                            if is_full_cancel {
+                                edited.w2[raw_i] = 0.0;
+                            } else {
+                                let norm = m.raw_weight_norm.unwrap_or(1.0);
+                                let share = m.output_slope.abs().max(1.0e-12) / w_sum;
+                                edited.w2[raw_i] += (*delta_slope * share) / norm;
+                            }
                         }
                     }
                     BundleDiffOp::ShiftOffset {
@@ -286,6 +294,15 @@ pub fn apply_partial_patch(
                             .iter()
                             .filter(|p| b.member_plane_ids.contains(&p.plane_id))
                             .collect();
+                        if members.is_empty() {
+                            return Err(CompilerDiagnostic::new(
+                                FailureCategory::LoweringFailure,
+                                "partial_patch",
+                                format!("Bundle `{orig_bundle_id}` has no weight provenance"),
+                                None,
+                                None,
+                            ));
+                        }
                         for m in members {
                             let raw_i = m.raw_unit_index.ok_or_else(|| {
                                 CompilerDiagnostic::new(
@@ -314,8 +331,42 @@ pub fn apply_partial_patch(
             Ok(edited)
         }
         PartialStrategy::CertifiedDeadAlloc => {
-            let mut dead_pool = orig_ir.math_dead_indices.clone();
             let d = orig_model.d_in;
+            let radius = orig_ir.domain.radius;
+            // Re-verify Theorem T8 f64 dead safety margin on every candidate dead unit
+            // directly against orig_model weights (guards against AUDIT-1 zero-margin certificates).
+            let mut dead_pool: Vec<usize> = Vec::with_capacity(orig_ir.math_dead_indices.len());
+            for &idx in &orig_ir.math_dead_indices {
+                if idx >= orig_model.hidden_dim {
+                    return Err(CompilerDiagnostic::new(
+                        FailureCategory::UnverifiableOrGuaranteeFailure,
+                        "partial_patch",
+                        format!(
+                            "Dead unit index {idx} out of range (hidden_dim={})",
+                            orig_model.hidden_dim
+                        ),
+                        None,
+                        None,
+                    ));
+                }
+                let l1 = orig_model.row_l1_norm(idx);
+                let b = orig_model.b1[idx];
+                let upper = radius * l1 + b;
+                let delta = recommended_f64_dead_margin(d, radius, l1, b);
+                if upper > -delta {
+                    return Err(CompilerDiagnostic::new(
+                        FailureCategory::UnverifiableOrGuaranteeFailure,
+                        "partial_patch",
+                        format!(
+                            "AUDIT-1 rejection: dead unit {idx} fails Theorem T8 f64 safety margin (upper={upper:.3e} > -delta={:.3e})",
+                            -delta
+                        ),
+                        None,
+                        None,
+                    ));
+                }
+                dead_pool.push(idx);
+            }
             for op in &diff.ops {
                 match op {
                     BundleDiffOp::ScaleSlope {

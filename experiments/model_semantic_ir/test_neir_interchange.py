@@ -108,6 +108,22 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         self.assertFalse(rep_t["valid"])
         self.assertFalse(rep_t["content_digest_verified"])
 
+        # Minified / non-canonical JSON MUST NOT silently skip SHA-256 verification
+        minified = json.dumps(json.loads(tampered), separators=(",", ":"))
+        rep_min = verify_neir_dict(json.loads(minified), raw_text=minified)
+        self.assertFalse(rep_min["valid"])
+        self.assertFalse(rep_min["content_digest_verified"])
+
+        # Non-unit bundle normal and unknown enum values MUST be rejected
+        bad_bundle = copy.deepcopy(neir)
+        if bad_bundle["body"]["bundles"]:
+            bad_bundle["body"]["bundles"][0]["normal"] = [2.0, 0.0]
+            self.assertFalse(verify_neir_dict(bad_bundle)["valid"])
+
+        bad_enum = copy.deepcopy(neir)
+        bad_enum["semantics"]["real_vs_float"] = "invented_mode"
+        self.assertFalse(verify_neir_dict(bad_enum)["valid"])
+
     def test_sha256_matches_nist_and_rust(self) -> None:
         self.assertEqual(
             sha256_prefixed(b"abc"),

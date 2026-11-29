@@ -258,12 +258,13 @@ fn test_neir_rejects_corrupted_invalid_overclaimed_and_audit1_violations() {
         },
     )
     .expect("model");
-    let legacy_ir = extract_ir_from_relu_mlp(&audit1_mlp, "audit1_fn", None, 1.0, 1.0e-7);
-    assert_eq!(
-        legacy_ir.math_dead_indices,
-        vec![0],
-        "Naive zero-margin check claims unit 0 is dead"
+    let mut legacy_ir = extract_ir_from_relu_mlp(&audit1_mlp, "audit1_fn", None, 1.0, 1.0e-7);
+    assert!(
+        legacy_ir.math_dead_indices.is_empty(),
+        "Extractor with Theorem T8 f64 margin must NOT certify unit 0 as MathematicallyDead"
     );
+    // Simulate a legacy zero-margin IR claiming unit 0 is dead, to verify CertificateArtifactV1 defense-in-depth
+    legacy_ir.math_dead_indices = vec![0];
     let audit1_neir = NeirDocument::from_semantic_ir(
         &legacy_ir,
         ActiveRepresentation::ExactPlanes,
@@ -614,4 +615,109 @@ fn test_nerune_neir_cli_end_to_end_workflow() {
     );
 
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn test_audit_regressions_t8_margin_mixed_sign_cancel_and_verifier_strictness() {
+    use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
+    use nerune_bidir_exp::model::ReLUMLP;
+    use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
+    use nerune_bidir_exp::partial_patch::{
+        BundleDiffOp, PartialStrategy, SemanticIrDiff, apply_partial_patch,
+    };
+
+    // 1. AUDIT-1: zero-margin unit (R * ||w||_1 + b == 0.0) MUST NOT be certified MathematicallyDead
+    let zero_margin_mlp = ReLUMLP {
+        d_in: 2,
+        hidden_dim: 2,
+        w1: vec![1.0, 0.0, 1.0, 0.0],
+        b1: vec![-1.0, -50.0], // unit 0 has max_pre = 1*1 - 1 = 0.0 (unsafe in f64); unit 1 is safely dead
+        w2: vec![1.0, 0.0],
+        b2: 0.0,
+    };
+    let extracted_zm = extract_ir_from_relu_mlp(&zero_margin_mlp, "zm", None, 1.0, 0.0);
+    assert!(
+        !extracted_zm.math_dead_indices.contains(&0),
+        "Unit 0 with zero f64 margin must NOT be certified MathematicallyDead"
+    );
+    assert!(
+        extracted_zm.math_dead_indices.contains(&1),
+        "Unit 1 with b=-50.0 must be certified MathematicallyDead"
+    );
+
+    // Fabricating unit 0 into math_dead_indices MUST be rejected by CertifiedDeadAlloc
+    let mut forged_ir = extracted_zm.clone();
+    forged_ir.math_dead_indices = vec![0];
+    let dummy_diff = SemanticIrDiff {
+        delta_global_b: 0.0,
+        delta_global_a: vec![0.0, 0.0],
+        ops: vec![BundleDiffOp::AddNewHinge {
+            normal: vec![1.0, 0.0],
+            offset: 0.0,
+            slope: 1.0,
+        }],
+    };
+    let alloc_err = apply_partial_patch(
+        &zero_margin_mlp,
+        &forged_ir,
+        &dummy_diff,
+        PartialStrategy::CertifiedDeadAlloc,
+    )
+    .expect_err("CertifiedDeadAlloc must reject zero-margin dead unit (AUDIT-1)");
+    assert!(
+        alloc_err.message.contains("AUDIT-1"),
+        "Unexpected error: {}",
+        alloc_err.message
+    );
+
+    // 2. Mixed-sign bundle full cancellation MUST zero all member w2 weights cleanly
+    let mixed_mlp = ReLUMLP {
+        d_in: 2,
+        hidden_dim: 2,
+        // Slightly different offsets within bundle merge tolerance (0.10) and opposite-sign slopes
+        w1: vec![1.0, 0.0, 1.0, 0.0],
+        b1: vec![-0.20, -0.22],
+        w2: vec![2.0, -1.0],
+        b2: 0.5,
+    };
+    let mixed_ir = extract_ir_from_relu_mlp(&mixed_mlp, "mixed", None, 1.0, 0.0);
+    assert_eq!(mixed_ir.bundles.len(), 1, "Expected 2 nearby planes to merge into 1 bundle");
+    let cancel_diff = SemanticIrDiff {
+        delta_global_b: 0.0,
+        delta_global_a: vec![0.0, 0.0],
+        ops: vec![BundleDiffOp::ScaleSlope {
+            orig_bundle_id: mixed_ir.bundles[0].bundle_id.clone(),
+            normal: mixed_ir.bundles[0].normal.clone(),
+            offset: mixed_ir.bundles[0].offset,
+            delta_slope: -mixed_ir.bundles[0].total_output_slope,
+        }],
+    };
+    let canceled = apply_partial_patch(
+        &mixed_mlp,
+        &mixed_ir,
+        &cancel_diff,
+        PartialStrategy::DirectBundlePatch,
+    )
+    .expect("direct cancel");
+    assert_eq!(canceled.w2, vec![0.0, 0.0], "Full cancellation must zero every member's w2");
+
+    // 3. ir_to_source emits bias_first_left_fold order
+    let src = reconstruct_cerune_source(&mixed_ir, SourceEmissionGranularity::ExactPlanes);
+    assert!(
+        src.contains("relu((-0.2) + x0)") || src.contains("relu((-0.22) + x0)"),
+        "Expected bias-first affine expression in reconstructed source:\n{src}"
+    );
+
+    // 4. NEIR verifier rejects unknown enum values and -0.0 in plane/bundle fields
+    let mut doc = build_neir_from_source(ORIG_SOURCE, 1.0);
+    doc.guarantees.claimed_level = "invented_level".to_string();
+    assert!(!doc.verify().valid, "Must reject unknown claimed_level");
+
+    let mut doc2 = build_neir_from_source(ORIG_SOURCE, 1.0);
+    doc2.semantics.real_vs_float = "magic_real".to_string();
+    assert!(!doc2.verify().valid, "Must reject unknown real_vs_float");
+
+    let mut doc3 = build_neir_from_source(ORIG_SOURCE, 1.0);
+    doc3.body.planes[0].output_slope = -0.0;
+    assert!(!doc3.verify().valid, "Must reject -0.0 in plane output_slope");
 }

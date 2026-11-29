@@ -67,9 +67,9 @@ flowchart TB
 1. **Cerune で記述されたモデル解析・編集プログラムを既存の Cerune 実行経路で動かすこと（実装済み）**：
    - 例：`examples/model_semantic_ir_v2.ceru` を `cerune run` / `run-mir` / `run-mir --ssa` / `run-vm` で実行すること。
    - これは「Cerune をホスト言語として書かれた解析・編集ライブラリを Cerune 実行器で実行している」状態であり、モデル構造をデータとして操作しているにすぎません。
-2. **Cerune HIR からニューラルネットワークそのものを生成すること（未実装・将来の Nerune Compiler 責務）**：
-   - 例：Cerune で書かれた純粋関数（区分線形規則等）を `ir::Program`（HIR）として受け取り、Model Semantic IR を経由して等価なニューラルネットワーク重み（または既存モデルへの部分パッチ）を合成すること。
-   - 両者はまったく異なる段階の仕組みであり、前者の完了をもって後者が実装済みとみなすことはしません。
+2. **Cerune HIR からニューラルネットワークそのものを生成すること（最小試作済み・段階的拡張中：Nerune Compiler 責務）**：
+   - 例：Cerune で書かれた純粋関数（区分線形規則等）を `ir::Program`（HIR）として受け取り、Model Semantic IR（NEIR）を経由して等価なニューラルネットワーク重み（または既存モデルへの部分パッチ）を合成すること。
+   - 両者はまったく異なる段階の仕組みであり、前者の完了をもって後者が全面実装済みとみなすことはしません（現在は 1 層および 2 層入れ子 ReLU・滑らか活性化誤差上界付きまで最小実証済み）。
 
 ---
 
@@ -144,9 +144,9 @@ Cerune 本体の `examples/ir_stages`、観測 bundle（`docs/design/observation
 
 Quantelia の設計文書（`docs/design/architecture.ja.md`）にも記載されているとおり、現行 Cerune の `import` は相対パスの `.ceru` ファイル解決であり、パッケージマネージャは先行導入しません。したがって次の 3 段階で安全に移行します。
 
-- **段階 1（現在・重複の明示管理）**：Nerune 単体クローンで CI が通る状態を保つため、既存の `src/tensor.ceru` や `src/semantic_ir.ceru` の大規模移動は急がない。ただし新規の汎用数値プリミティブ（例：行列積、一般ボックス区間伝播、統計処理）は **最初から Quantelia にのみ追加** し、Nerune 側での新規重複を増やさない。
-- **段階 2（固定コミット参照による接続）**：Nerune 側へ Quantelia を固定コミットの git submodule（例：`vendor/quantelia` または `deps/quantelia`）として取り込む設計を検証し、`Nerune → Quantelia → Cerune` の単方向依存を CI 上で再現可能にする。
-- **段階 3（重複除去と再公開整理）**：段階 2 の接続が CI（4 実行経路）で安定した時点で、`Nerune/src/tensor.ceru` や `src/semantic_ir.ceru` の汎用数値・区間・誤差階層部分を Quantelia からの `import` へ差し替える。
+- **段階 1（完了・重複の明示管理）**：Nerune 単体クローンで CI が通る状態を保ちつつ、新規の汎用数値プリミティブ（例：行列積、初等関数、一般ボックス区間伝播）は **最初から Quantelia にのみ追加** し、Nerune 側での新規重複を増やさない。
+- **段階 2（実施中・固定コミット参照による接続）**：Quantelia を固定コミット（`24316ac`）で `vendor/quantelia/` に同期し、`scripts/sync_quantelia.py --check` によるハッシュ検証 CI で `Nerune → Quantelia → Cerune` の単方向依存を再現可能にした。新規の `src/nn/*`, `src/train/*`, `src/autograd/*` はすべて `vendor/quantelia/` を `import` している。
+- **段階 3（予定・レガシー重複除去と CPS 移行）**：Cerune のパッケージシステム（CPS）導入後に `vendor/quantelia/` を撤去し、レガシーの `src/tensor.ceru` および `src/semantic_ir.ceru` 内の残存重複も Quantelia からの `import` へ統一する。
 
 ---
 

@@ -28,7 +28,7 @@ use crate::neir::{
     TransformStep, canonicalize_f64, canonicalize_vec_f64, recommended_f64_dead_margin,
     sha256_prefixed, to_canonical_json_string,
 };
-use crate::nn_to_ir::extract_ir_from_relu_mlp;
+use crate::nn_to_ir::{extract_ir_from_relu_mlp, make_deterministic_probe_grid};
 use crate::partial_patch::{
     BundleDiffOp, PartialStrategy, SemanticIrDiff, apply_partial_patch, diff_semantic_ir,
 };
@@ -1545,11 +1545,35 @@ pub fn replay_observation_bundle(dir: &Path) -> Result<BundleReplayReport, Compi
         )
     })?;
     ver_art.verify_digest()?;
+    if ver_art.target_bindings.orig_neir_digest_sha256 != extracted_neir.content_digest_sha256
+        || ver_art.target_bindings.edited_neir_digest_sha256.as_deref()
+            != Some(edited_neir.content_digest_sha256.as_str())
+        || ver_art.target_bindings.orig_model_digest_sha256.as_deref()
+            != Some(orig_model.content_digest_sha256.as_str())
+        || ver_art.target_bindings.patched_model_digest_sha256.as_deref()
+            != Some(patched_model.content_digest_sha256.as_str())
+        || ver_art.target_bindings.edit_contract_digest_sha256.as_deref()
+            != Some(edit_contract.content_digest_sha256.as_str())
+    {
+        return Err(CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "bundle_replay",
+            "verification.json target_bindings do not match bundle NEIR / model / edit_contract digests"
+                .to_string(),
+            None,
+            None,
+        ));
+    }
 
     // 3. Re-execute standalone NEIR interpreter vs model forward + re-run E/I/B contract on disk artifacts!
     let orig_mlp: ReLUMLP = orig_model.to_relu_mlp()?;
     let patched_mlp: ReLUMLP = patched_model.to_relu_mlp()?;
-    let pts_id = make_eval_grid_2d(15, edit_contract.domain_radius_id);
+    let d_in = extracted_neir.function.input_dim;
+    let pts_id = if d_in == 2 {
+        make_eval_grid_2d(15, edit_contract.domain_radius_id)
+    } else {
+        make_deterministic_probe_grid(d_in, edit_contract.domain_radius_id)
+    };
 
     let mut max_diff = 0.0_f64;
     for pt in &pts_id {
@@ -1572,6 +1596,33 @@ pub fn replay_observation_bundle(dir: &Path) -> Result<BundleReplayReport, Compi
         edit_contract.boundary_margin_eps,
         edit_contract.tolerance_e,
     );
+
+    if manifest.outcome != "failed" {
+        let neir_tol = edit_contract.tolerance_e.max(1.0e-9);
+        if max_diff > neir_tol {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "bundle_replay",
+                format!(
+                    "Replayed NEIR vs original model max_diff={max_diff:.3e} exceeds tolerance {neir_tol:.3e}"
+                ),
+                None,
+                None,
+            ));
+        }
+        if !eib_id.passed {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "bundle_replay",
+                format!(
+                    "Replayed E/I/B contract FAILED on ID (n_e={}, n_i={}, mae_e={:.3e}, mae_i={:.3e})",
+                    eib_id.n_e, eib_id.n_i, eib_id.mae_e.value, eib_id.mae_i.value
+                ),
+                None,
+                None,
+            ));
+        }
+    }
 
     Ok(BundleReplayReport {
         bundle_id: manifest.bundle_id,

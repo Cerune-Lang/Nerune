@@ -4,6 +4,7 @@
 //! and parallel plane bundle merging.
 
 use crate::model::ReLUMLP;
+use crate::neir::recommended_f64_dead_margin;
 use crate::semantic_ir::{
     BoundaryPlane, DomainSpec, ModelSemanticIR, UnitState, UnitStateCounts, build_bundles,
 };
@@ -57,8 +58,11 @@ pub fn classify_unit_on_domain(
 
     let max_pre = domain_radius * l1 + b_i;
     let min_pre = -domain_radius * l1 + b_i;
+    // Lean Theorem T8 (`rounded_dead_cert_margin_sound` / AUDIT-1):
+    // Require explicit f64 rounding safety margin before certifying MathematicallyDead.
+    let dead_margin = recommended_f64_dead_margin(m.d_in, domain_radius, l1, b_i);
 
-    if max_pre <= 0.0 {
+    if max_pre <= -dead_margin {
         return UnitState::MathematicallyDead;
     }
     if l2 == 0.0 {
@@ -206,23 +210,33 @@ pub fn extract_ir_from_relu_mlp(
         .filter_map(|(idx, p)| if consumed[idx] { None } else { Some(p) })
         .collect();
 
-    // Canonical sort removing S_H permutation symmetry
-    planes.sort_by(|a, b| {
-        for k in 0..d {
-            let da = (a.normal[k] * 1.0e7).round() as i64;
-            let db = (b.normal[k] * 1.0e7).round() as i64;
-            if da != db {
-                return da.cmp(&db);
+    // Canonical sort removing S_H permutation symmetry (quantized primary key + exact total_cmp tie-breaker)
+    fn cmp_canonical_f64(a: f64, b: f64) -> std::cmp::Ordering {
+        if a.abs() < 1.0e11 && b.abs() < 1.0e11 {
+            let qa = (a * 1.0e7).round() as i64;
+            let qb = (b * 1.0e7).round() as i64;
+            if qa != qb {
+                return qa.cmp(&qb);
             }
         }
-        let oa = (a.offset * 1.0e7).round() as i64;
-        let ob = (b.offset * 1.0e7).round() as i64;
-        if oa != ob {
-            return oa.cmp(&ob);
+        a.total_cmp(&b)
+    }
+    planes.sort_by(|a, b| {
+        for k in 0..d {
+            let ord = cmp_canonical_f64(a.normal[k], b.normal[k]);
+            if ord != std::cmp::Ordering::Equal {
+                return ord;
+            }
         }
-        let va = (a.output_slope.abs() * 1.0e7).round() as i64;
-        let vb = (b.output_slope.abs() * 1.0e7).round() as i64;
-        va.cmp(&vb)
+        let ord_off = cmp_canonical_f64(a.offset, b.offset);
+        if ord_off != std::cmp::Ordering::Equal {
+            return ord_off;
+        }
+        let ord_abs = cmp_canonical_f64(a.output_slope.abs(), b.output_slope.abs());
+        if ord_abs != std::cmp::Ordering::Equal {
+            return ord_abs;
+        }
+        a.output_slope.total_cmp(&b.output_slope)
     });
     for (idx, p) in planes.iter_mut().enumerate() {
         p.plane_id = format!("P{idx}");

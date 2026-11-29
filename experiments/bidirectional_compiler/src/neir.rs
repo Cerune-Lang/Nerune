@@ -444,6 +444,12 @@ impl NeirDocument {
                 self.semantics.precision
             ));
         }
+        if self.semantics.real_vs_float != "real_algebraic_spec_with_f64_interpreter" {
+            errors.push(format!(
+                "Unsupported semantics.real_vs_float `{}`",
+                self.semantics.real_vs_float
+            ));
+        }
         if self.semantics.accumulation_order != "bias_first_left_fold" {
             errors.push(format!(
                 "Unsupported semantics.accumulation_order `{}`",
@@ -455,6 +461,8 @@ impl NeirDocument {
                 errors.push(format!(
                     "semantics.bundle_approx_error_bound must be finite >= 0 (got {bound})"
                 ));
+            } else if bound == 0.0 && bound.is_sign_negative() {
+                errors.push("Non-canonical -0.0 at semantics.bundle_approx_error_bound".to_string());
             }
         }
 
@@ -506,6 +514,13 @@ impl NeirDocument {
             }
             if !p.offset.is_finite() || !p.output_slope.is_finite() {
                 errors.push(format!("Non-finite offset or slope in planes[{i}]"));
+            } else {
+                if p.offset == 0.0 && p.offset.is_sign_negative() {
+                    errors.push(format!("Non-canonical -0.0 at planes[{i}].offset"));
+                }
+                if p.output_slope == 0.0 && p.output_slope.is_sign_negative() {
+                    errors.push(format!("Non-canonical -0.0 at planes[{i}].output_slope"));
+                }
             }
             if let Some(rn) = p.raw_weight_norm {
                 if !rn.is_finite() || rn <= 0.0 {
@@ -524,6 +539,13 @@ impl NeirDocument {
             if b.normal.len() != self.function.input_dim {
                 errors.push(format!("bundles[{i}].normal dim mismatch"));
             } else {
+                for (j, &v) in b.normal.iter().enumerate() {
+                    if !v.is_finite() {
+                        errors.push(format!("Non-finite bundles[{i}].normal[{j}]"));
+                    } else if v == 0.0 && v.is_sign_negative() {
+                        errors.push(format!("Non-canonical -0.0 at bundles[{i}].normal[{j}]"));
+                    }
+                }
                 let nrm = l2_norm(&b.normal);
                 if !nrm.is_finite() || (nrm - 1.0).abs() > 1.0e-7 {
                     errors.push(format!(
@@ -539,6 +561,19 @@ impl NeirDocument {
                 || b.max_offset_spread < 0.0
             {
                 errors.push(format!("Invalid numeric fields in bundles[{i}]"));
+            } else {
+                if b.offset == 0.0 && b.offset.is_sign_negative() {
+                    errors.push(format!("Non-canonical -0.0 at bundles[{i}].offset"));
+                }
+                if b.total_output_slope == 0.0 && b.total_output_slope.is_sign_negative() {
+                    errors.push(format!("Non-canonical -0.0 at bundles[{i}].total_output_slope"));
+                }
+                if b.max_cos_spread == 0.0 && b.max_cos_spread.is_sign_negative() {
+                    errors.push(format!("Non-canonical -0.0 at bundles[{i}].max_cos_spread"));
+                }
+                if b.max_offset_spread == 0.0 && b.max_offset_spread.is_sign_negative() {
+                    errors.push(format!("Non-canonical -0.0 at bundles[{i}].max_offset_spread"));
+                }
             }
             max_cos_spread = max_cos_spread.max(b.max_cos_spread);
             max_offset_spread = max_offset_spread.max(b.max_offset_spread);
@@ -555,13 +590,52 @@ impl NeirDocument {
             || self.body.negligible_error_upper_bound < 0.0
         {
             errors.push("body.negligible_error_upper_bound must be finite >= 0".to_string());
+        } else if self.body.negligible_error_upper_bound == 0.0
+            && self.body.negligible_error_upper_bound.is_sign_negative()
+        {
+            errors.push("Non-canonical -0.0 at body.negligible_error_upper_bound".to_string());
         }
         if !self.body.reserved_lanes.safety_margin_delta.is_finite()
             || self.body.reserved_lanes.safety_margin_delta < 0.0
         {
             errors.push("reserved_lanes.safety_margin_delta must be finite >= 0".to_string());
+        } else if self.body.reserved_lanes.safety_margin_delta == 0.0
+            && self.body.reserved_lanes.safety_margin_delta.is_sign_negative()
+        {
+            errors.push("Non-canonical -0.0 at reserved_lanes.safety_margin_delta".to_string());
+        }
+        if !matches!(
+            self.body.reserved_lanes.certification_method.as_str(),
+            "none" | "exact_l1_zero_margin" | "l1_with_f64_margin" | "ibp_f64_margin"
+        ) {
+            errors.push(format!(
+                "Unsupported reserved_lanes.certification_method `{}`",
+                self.body.reserved_lanes.certification_method
+            ));
         }
 
+        if !matches!(
+            self.guarantees.claimed_level.as_str(),
+            "analytic_exact"
+                | "machine_precision"
+                | "within_tolerance"
+                | "empirical_only"
+                | "unverified"
+        ) {
+            errors.push(format!(
+                "Unsupported guarantees.claimed_level `{}`",
+                self.guarantees.claimed_level
+            ));
+        }
+        if !matches!(
+            self.guarantees.domain_scope.as_str(),
+            "all_real_space" | "id_box_only"
+        ) {
+            errors.push(format!(
+                "Unsupported guarantees.domain_scope `{}`",
+                self.guarantees.domain_scope
+            ));
+        }
         if self.guarantees.outside_domain_guarantee != "none_unknown" {
             errors.push(format!(
                 "guarantees.outside_domain_guarantee must be `none_unknown` (got `{}`)",
@@ -574,6 +648,20 @@ impl NeirDocument {
             errors.push(format!(
                 "Unsupported or overclaimed formal_proof_status `{}`",
                 self.guarantees.formal_proof_status
+            ));
+        }
+        if !matches!(
+            self.provenance.origin_kind.as_str(),
+            "cerune_hir"
+                | "relu_mlp_weights"
+                | "deep_relu_mlp_weights"
+                | "smooth_mlp_weights"
+                | "migrated_legacy_semantic_ir_v2"
+                | "edited_neir"
+        ) {
+            errors.push(format!(
+                "Unsupported provenance.origin_kind `{}`",
+                self.provenance.origin_kind
             ));
         }
 

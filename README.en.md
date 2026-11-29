@@ -59,7 +59,7 @@ cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin ne
   replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
 # 3. Nerune Verification (requires Lean 4.36.0)
-lake --dir experiments/formal_verification build
+(cd experiments/formal_verification && lake build)
 python experiments/formal_verification/run_audit.py
 
 # 4. Model Semantic IR Python experiments & NEIR interchange tests (requires numpy / scipy)
