@@ -67,6 +67,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 
 # Phase 5a ノイズ耐性曲線・非区分線形相関表形式タスクの実行（observations_phase5a.json を出力）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase5a.py
+
+# Phase 5b 滑らかな非 ReLU 活性化関数（Softplus / GELU / SiLU）連続体実験の実行（observations_phase5b.json を出力）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase5b.py
 ```
 
 ファイル構成は次のとおりです。
@@ -109,6 +112,10 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 | `run_phase5a.py` | Phase 5a 実行ドライバ（Part A ノイズスイープ $\sigma \in [0, 0.20]$＋Part B 非区分線形曲線タスク 2 種） |
 | `test_phase5a.py` | Phase 5a 自動検証テスト（相関サンプラ境界・束細分化と代数的自己整合性の分離・Friedman #1） |
 | `observations_phase5a.json` | Phase 5a 実行分の未丸め観測記録 |
+| `phase5b_smooth_activations.py` | Phase 5b：滑らか活性化連続体（ReLU / Softplus$_\beta$ / GELU / SiLU）、非単調極値 $z^*$ を含む $\ell_1$ 区間上界と $\varepsilon$-準 Dead 認証、鋭さダイヤル $\gamma_{\text{alloc}}$ 割当て |
+| `run_phase5b.py` | Phase 5b 実行ドライバ（Part A/B 7 活性化連続体の対称性・テール漏洩比較＋Part C 鋭さダイヤル掃引） |
+| `test_phase5b.py` | Phase 5b 自動検証テスト（$S_H$ vs $\mathbb{R}_+^*$ 対称性縮退、GELU/SiLU 非単調極値上界健全性、鋭さダイヤル検証） |
+| `observations_phase5b.json` | Phase 5b 実行分の未丸め観測記録 |
 
 ---
 
@@ -467,6 +474,41 @@ Phase 1〜3 で未使用の $37^\circ$ 回転 4 ヒンジ回帰（$d = 2$ およ
 2. **真の関数が滑らかな曲線（非区分線形）になると、束細分化（Bundle Shattering）により「モデル自身の代数的 IR 自己整合性」と「人間の意味編集」が完全に乖離する**：`curved_risk_corr_d6` と `friedman1_tabular_d6` では 24 ユニットがほぼ圧縮されず（圧縮比 `1.00〜1.02`, $N_{\text{eff}} = 10.2 \sim 13.6$）、モデル自身の束に対する汎用 DSL 編集は `6/6`（ID・OOD とも $I$ 漏洩 `0.0`）で完全整合する一方、人間の意図した単一束直接編集（Bundle Stage 1）は `0/6` で全滅し、かつ事前警告が全件を捕捉した（`TP = 6, FN = 0`）。
 3. **厳密 `mathematically_dead` 割当ては教師関数が非区分線形（Friedman #1）でも成立する**：Friedman #1 学習モデルのうち 1 個だけ自然発生した厳密 dead ユニットを用いた割当ては、曲線モデルに対しても ID MAE $E = 2.77 \times 10^{-16}$・ID/OOD MAE $I = 0.0$ を達成した。
 4. **曲線モデルでのフォールバック境界（Stage 1.5 vs FT+Replay）**：細分化された 24 本のスプライン基底のおかげで閉形式リッジ回帰 `Stage 1.5`（約 `2.5 ms`・勾配 0 回）は ID では `6/6` 全勝したが、OOD では打ち消し合う大きな出力重みが外挿崩壊し（`1/6`、Friedman #1 では `0/3`・OOD MAE $E = 0.105, I = 0.081$）、OOD 安全性では `FT_with_replay`（`5/6`・OOD MAE $I = 0.015 \sim 0.028$）が明確に優位となった。
+
+---
+
+## 2026-11-29 の Phase 5b 実測結果（滑らかな非 ReLU 活性化関数：Softplus / GELU / SiLU）
+
+厳密な折れ曲がり境界と正スケーリング同次性を持たない滑らかな活性化関数群（`Softplus(β=20, 10, 5, 2)`・`GELU`・`SiLU`）を `ReLU` と同一条件（2D 3 ヒンジ回帰・幅 12 × 3 seed）で比較し、対称性群の縮退、非単調極値 $z^*$ を含む $\ell_1$ 区間上界、テール漏洩、および鋭さダイヤル $\gamma_{\text{alloc}} = \|w_1\|_2$ 付き $\varepsilon$-準 Dead 割当てを検証しました。全 25 自動テスト通過済み、未丸め生値を [observations_phase5b.json](observations_phase5b.json) に保存しています。
+
+### Part A/B：7 活性化関数連続体の対称性・テール漏洩・書き戻し比較（各 3 seed）
+
+| 活性化関数 | Val MAE | $S_H$ 一致 / $\mathbb{R}_+^*$ 破れ | 学習された鋭さ $\gamma$ | 照合束数 | Bundle S1（ID） | B1 MAE $I$ ($\epsilon = 0.04 \to 0.30$) | Stage 1.5（ID / OOD） | FT+Replay（ID / OOD） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `relu` | 0.0014 | 3/3 / **`0.000`** | 0.86 | 1 | **3 / 3** | `0.00000` → `0.00000` | 3/3 / 3/3 | 3/3 / 3/3 |
+| `softplus_b20` | 0.0057 | 3/3 / `0.039` | 1.30 | 1 | **3 / 3** | `0.00065` → `0.00000` | 3/3 / 3/3 | 3/3 / 3/3 |
+| `softplus_b10` | 0.0105 | 3/3 / `0.068` | 1.55 | 1 | **3 / 3** | `0.00320` → `0.00007` | 3/3 / 3/3 | 3/3 / 3/3 |
+| `softplus_b5` | 0.0174 | 3/3 / `0.153` | 2.03 | 1 | **3 / 3** | `0.00933` → `0.00090` | 3/3 / 3/3 | 3/3 / 3/3 |
+| `softplus_b2` | 0.0322 | 3/3 / `0.527` | 2.52 | 1 | **3 / 3** | `0.02714` → `0.00956` | 3/3 / 0/3 | 3/3 / 0/3 |
+| **`gelu`** | 0.0246 | 3/3 / `0.205` | 2.21 | **2（対形成）** | **0 / 3** | **`0.06450` → `0.06458`** | 3/3 / 1/3 | 3/3 / 0/3 |
+| **`silu`** | 0.0355 | 3/3 / `0.284` | 2.54 | **2（対形成）** | **0 / 3** | **`0.11876` → `0.13115`** | 3/3 / 0/3 | 3/3 / 3/3 |
+
+全 21 モデル・全ユニットで $\ell_1$ 区間上界（GELU の $z^* = -0.7518$・SiLU の $z^* = -1.2785$ を含む）の違反は **0 件**でした。
+
+### Part C：鋭さダイヤル $\gamma_{\text{alloc}}$ 付き $\varepsilon$-準 Dead 割当て（$\epsilon = 0.04$、全 18 点で解析上界健全 `sound=True`）
+
+| 活性化関数 | $\gamma = 1.0$（MAE $I$ / Max $I$ / 上界） | $\gamma = 5.0$ | $\gamma = 10.0$ | $\gamma = 25.0$ | $\gamma = 50.0$（ID/OOD 合格） |
+| --- | --- | --- | --- | --- | --- |
+| `softplus_b2` | `2.19e-1` / `4.90e-1` / `4.91e-1` (Fail) | `7.15e-3` (Pass) | `1.26e-3` (Pass) | `6.77e-5` (Pass) | **`2.34e-6`** / `2.65e-4` / `2.72e-4` (**Pass**) |
+| `gelu` | `2.07e-1` / `2.55e-1` / `2.55e-1` (Fail) | `1.20e-2` (Pass) | `2.62e-3` (Pass) | `2.51e-4` (Pass) | **`1.01e-5`** / `1.33e-3` / `1.37e-3` (**Pass**) |
+| `silu` | `2.92e-1` / `4.17e-1` / `4.17e-1` (Fail) | `4.13e-2` (Fail) | `9.81e-3` (Pass) | `1.27e-3` (Pass) | **`1.97e-4`** / `7.11e-3` / `7.16e-3` (**Pass**) |
+
+### Phase 5b で確定した法則と崩壊メカニズム
+
+1. **対称性群の縮退と鋭さパラメータ化**：滑らかな活性化関数では $\mathbb{R}_+^*$ 正スケーリング対称性が厳密に破れ（最大出力差 `0.039〜0.527`）、$S_H$ 置換対称性のみが厳密に残る。一方で $\|w_1\|_2 = \gamma$ は冗長ゲージではなく「遷移幅の鋭さ」という物理量になり、勾配法自身も滑らかな関数ほど $\gamma$ を自発的に引き上げて（`0.86 → 2.54`）ヒンジへ近づける挙動を示した。
+2. **凸単調（Softplus）と非単調（GELU / SiLU）の決定的な断絶**：凸単調な `Softplus` は $\beta = 2$ まで単一束パッチが `3/3` 成立し、境界マージン $\epsilon = 0.04 \to 0.30$ でテール漏洩が指数的に消滅した。対照的に、負のくぼみ（negative lobe）を持つ `GELU`・`SiLU` では、学習器が負のくぼみを打ち消すために**同一法線上に 2 本のシフト対（`matched_count = 2`）を自発的に形成**し、単純な直接パッチが相殺バランスを壊して **`0/3` へ崩壊**（マージンを `0.30` へ広げても漏洩が減らず逆に増加）した。
+3. **臨界鋭さ法則 $\gamma_{\text{crit}}(\epsilon) = |z^*| / \epsilon$ と $\varepsilon$-準 Dead 割当て**：非単調極値 $z^*$ を組み込んだ解析上界は全 18 点で実測 `max_I` と 3〜4 桁精度で一致するタイトな健全上界を与えた。負のくぼみを不変集合 $I$ から境界マージン $B$ 内へ追い出す臨界鋭さは $\gamma_{\text{crit}} = |z^*| / \epsilon$（$\epsilon = 0.04$ で GELU `18.8`、SiLU `32.0`）で決まり、$\gamma_{\text{alloc}}$ をダイヤルとして上げることで、`Softplus(β=2)`・`GELU`・`SiLU` のすべてで ID/OOD とも合格かつ $I$ 漏洩を $10^{-6} \sim 10^{-4}$ へ圧縮できた。
+
 
 
 
