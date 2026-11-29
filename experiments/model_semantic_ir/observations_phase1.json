@@ -1,0 +1,6776 @@
+{
+  "experiment": "model_semantic_ir_phase1",
+  "issue": "https://github.com/Cerune-Lang/Nerune/issues/1",
+  "timestamp_utc": "2026-11-29T01:38:59.439151+00:00",
+  "environment": {
+    "python": "3.14.7",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26100-SP0"
+  },
+  "protocol": {
+    "domain": [
+      -1.0,
+      1.0
+    ],
+    "heldout_pool_size": 4000,
+    "heldout_seed": 20261129,
+    "boundary_margin_eps": 0.04,
+    "probe_grid_steps": 81,
+    "stage2_anchor_steps": 41,
+    "classification_pass_threshold": 0.95,
+    "regression_pass_mae_threshold": 0.05
+  },
+  "summary": {
+    "task_a_classification": {
+      "handcrafted": {
+        "num_models": 1,
+        "num_edit_cases": 3,
+        "canonical_ir_symmetry_matches": "1/1",
+        "stage1_pass_rate": "3/3",
+        "stage2_pass_rate": "3/3",
+        "stage1_symmetry_max_output_diff": 0.0,
+        "stage2_symmetry_max_output_diff": 0.0,
+        "stage1_calibration": {
+          "TN_clean_and_passed": 3
+        },
+        "stage1_failure_modes": {},
+        "stage1_mean_efficacy_E": 1.0,
+        "stage1_mean_locality_I": 0.9949,
+        "stage2_mean_efficacy_E": 1.0,
+        "stage2_mean_locality_I": 0.9843
+      },
+      "trained": {
+        "num_models": 6,
+        "num_edit_cases": 18,
+        "canonical_ir_symmetry_matches": "6/6",
+        "stage1_pass_rate": "0/18",
+        "stage2_pass_rate": "18/18",
+        "stage1_symmetry_max_output_diff": 0.0,
+        "stage2_symmetry_max_output_diff": 94.5428363361,
+        "stage1_calibration": {
+          "TP_warned_and_failed": 18
+        },
+        "stage1_failure_modes": {
+          "insufficient_efficacy": 18,
+          "locality_leakage": 2,
+          "structural_inseparability": 2
+        },
+        "stage1_mean_efficacy_E": 0.4899,
+        "stage1_mean_locality_I": 0.9826,
+        "stage2_mean_efficacy_E": 0.9993,
+        "stage2_mean_locality_I": 0.9899
+      }
+    },
+    "task_b_regression": {
+      "handcrafted": {
+        "num_models": 1,
+        "num_edit_cases": 3,
+        "canonical_ir_symmetry_matches": "1/1",
+        "stage1_pass_rate": "3/3",
+        "stage2_pass_rate": "3/3",
+        "stage1_symmetry_max_output_diff": 0.0,
+        "stage2_symmetry_max_output_diff": 1.7359e-06,
+        "stage1_calibration": {
+          "TN_clean_and_passed": 3
+        },
+        "stage1_failure_modes": {},
+        "stage1_mean_mae_E": 0.0,
+        "stage1_mean_mae_I": 0.0,
+        "stage2_mean_mae_E": 0.0,
+        "stage2_mean_mae_I": 0.0
+      },
+      "trained": {
+        "num_models": 6,
+        "num_edit_cases": 18,
+        "canonical_ir_symmetry_matches": "6/6",
+        "stage1_pass_rate": "15/18",
+        "stage2_pass_rate": "16/18",
+        "stage1_symmetry_max_output_diff": 0.0,
+        "stage2_symmetry_max_output_diff": 0.0037213182,
+        "stage1_calibration": {
+          "TN_clean_and_passed": 11,
+          "TP_warned_and_failed": 3,
+          "FP_warned_but_passed": 4
+        },
+        "stage1_failure_modes": {
+          "insufficient_efficacy": 3,
+          "locality_leakage": 1,
+          "structural_inseparability": 1
+        },
+        "stage1_mean_mae_E": 0.1094,
+        "stage1_mean_mae_I": 0.0492,
+        "stage2_mean_mae_E": 0.0055,
+        "stage2_mean_mae_I": 0.0043
+      }
+    }
+  },
+  "task_a_classification": [
+    {
+      "model_id": "A_handcrafted_h3",
+      "family": "handcrafted",
+      "provenance": {
+        "kind": "handcrafted",
+        "hidden_dim": 3
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 1.0
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 3,
+          "boundary": 3,
+          "always_on": 0,
+          "dead": 0,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 3,
+        "num_observed_regions": 6,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 1.0,
+            "normal": [
+              -1.0,
+              0.0
+            ],
+            "offset": -0.3,
+            "output_vector": [
+              4.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "output_norm": 4.0,
+            "active_fraction": 0.345679,
+            "active_region_ids": [
+              "R1",
+              "R4"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 1.0,
+            "normal": [
+              0.0,
+              1.0
+            ],
+            "offset": -0.35,
+            "output_vector": [
+              0.0,
+              0.0,
+              0.0,
+              4.0
+            ],
+            "output_norm": 4.0,
+            "active_fraction": 0.333333,
+            "active_region_ids": [
+              "R3",
+              "R4",
+              "R5"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 1.0,
+            "normal": [
+              1.0,
+              0.0
+            ],
+            "offset": -0.3,
+            "output_vector": [
+              0.0,
+              0.0,
+              4.0,
+              0.0
+            ],
+            "output_norm": 4.0,
+            "active_fraction": 0.358025,
+            "active_region_ids": [
+              "R0",
+              "R3"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 9101,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 210,
+            "n_I": 3112,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P2"
+            ],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 1.0
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 17.902541,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.987147,
+              "locality_I_vs_ir": 0.987147,
+              "leakage_rate_I": 0.012853,
+              "boundary_match_B": 0.957227
+            },
+            "diagnostics": {
+              "anchor_E_count": 115,
+              "anchor_I_count": 1345,
+              "final_objective": 0.4495306,
+              "nit": 279,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 153,
+            "n_I": 3181,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P0"
+            ],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.984596,
+              "locality_I_vs_ir": 0.984596,
+              "leakage_rate_I": 0.015404,
+              "boundary_match_B": 0.956456
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 18.997364,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.984282,
+              "locality_I_vs_ir": 0.984282,
+              "leakage_rate_I": 0.015718,
+              "boundary_match_B": 0.945946
+            },
+            "diagnostics": {
+              "anchor_E_count": 79,
+              "anchor_I_count": 1375,
+              "final_objective": 0.84426341,
+              "nit": 389,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P1"
+            ],
+            "param_l2_change_canon": 5.656854,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 1.0
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 19.409878,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.981336,
+              "locality_I_vs_ir": 0.981336,
+              "leakage_rate_I": 0.018664,
+              "boundary_match_B": 0.965404
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.5139742,
+              "nit": 248,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "A_trained_h6_s101",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 101,
+        "hidden_dim": 6,
+        "n_train": 2400,
+        "l2_reg": 0.0001,
+        "final_loss": 0.040719,
+        "train_accuracy": 0.996667,
+        "nit": 500
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 0.9955
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 6,
+          "boundary": 5,
+          "always_on": 0,
+          "dead": 1,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 5,
+        "num_observed_regions": 9,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 6.259987,
+            "normal": [
+              -0.985021,
+              -0.172433
+            ],
+            "offset": -0.263378,
+            "output_vector": [
+              31.078063,
+              -21.652992,
+              0.030452,
+              -9.408675
+            ],
+            "output_norm": 39.028478,
+            "active_fraction": 0.368084,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 6.209352,
+            "normal": [
+              -0.894126,
+              -0.447815
+            ],
+            "offset": 0.949488,
+            "output_vector": [
+              24.282509,
+              11.49796,
+              -21.670818,
+              -14.092588
+            ],
+            "output_norm": 37.283625,
+            "active_fraction": 0.947874,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R7",
+              "R8"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 6.93607,
+            "normal": [
+              0.040953,
+              0.999161
+            ],
+            "offset": 0.311693,
+            "output_vector": [
+              -15.72644,
+              -13.831384,
+              -11.787751,
+              41.375691
+            ],
+            "output_norm": 47.849002,
+            "active_fraction": 0.654016,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R4",
+              "R5",
+              "R6",
+              "R8"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 6.703942,
+            "normal": [
+              0.895574,
+              -0.444912
+            ],
+            "offset": 0.790828,
+            "output_vector": [
+              -25.290584,
+              11.688901,
+              30.407768,
+              -16.774787
+            ],
+            "output_norm": 44.522689,
+            "active_fraction": 0.90093,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R6",
+              "R7"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 5.697257,
+            "normal": [
+              0.983324,
+              -0.181864
+            ],
+            "offset": -0.245271,
+            "output_vector": [
+              0.002815,
+              -17.608737,
+              25.81109,
+              -8.187858
+            ],
+            "output_norm": 32.30048,
+            "active_fraction": 0.376772,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R6"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 9701,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 209,
+            "n_I": 3113,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P4"
+            ],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.416268,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.849558
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P4"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 7.909096,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.995824,
+              "locality_I_vs_ir": 0.995824,
+              "leakage_rate_I": 0.004176,
+              "boundary_match_B": 0.936578
+            },
+            "diagnostics": {
+              "anchor_E_count": 112,
+              "anchor_I_count": 1348,
+              "final_objective": 0.16320166,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.8268891986
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 154,
+            "n_I": 3180,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P0"
+            ],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.551948,
+              "locality_I_vs_orig": 0.988679,
+              "locality_I_vs_ir": 0.988679,
+              "leakage_rate_I": 0.011321,
+              "boundary_match_B": 0.896396
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 9.905723,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.990566,
+              "locality_I_vs_ir": 0.990566,
+              "leakage_rate_I": 0.009434,
+              "boundary_match_B": 0.938438
+            },
+            "diagnostics": {
+              "anchor_E_count": 81,
+              "anchor_I_count": 1373,
+              "final_objective": 0.20413026,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 4.4140240743
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy",
+              "locality_leakage",
+              "structural_inseparability"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 58.514063,
+            "metrics": {
+              "efficacy_E": 0.894958,
+              "locality_I_vs_orig": 0.942889,
+              "locality_I_vs_ir": 0.942889,
+              "leakage_rate_I": 0.057111,
+              "boundary_match_B": 0.83855
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 6.707821,
+            "metrics": {
+              "efficacy_E": 0.998599,
+              "locality_I_vs_orig": 0.991415,
+              "locality_I_vs_ir": 0.991415,
+              "leakage_rate_I": 0.008585,
+              "boundary_match_B": 0.92257
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.34041875,
+              "nit": 94,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 94.5428363361
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "A_trained_h6_s202",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 202,
+        "hidden_dim": 6,
+        "n_train": 2400,
+        "l2_reg": 0.0001,
+        "final_loss": 0.040887,
+        "train_accuracy": 0.99625,
+        "nit": 490
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 0.99325
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 6,
+          "boundary": 4,
+          "always_on": 1,
+          "dead": 1,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 4,
+        "num_observed_regions": 7,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 9.426768,
+            "normal": [
+              -0.871189,
+              -0.490948
+            ],
+            "offset": 0.555959,
+            "output_vector": [
+              67.571607,
+              12.118277,
+              -43.616849,
+              -36.197335
+            ],
+            "output_norm": 89.025004,
+            "active_fraction": 0.806889,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R3",
+              "R4",
+              "R5"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 4.831252,
+            "normal": [
+              -0.164773,
+              0.986332
+            ],
+            "offset": 0.589495,
+            "output_vector": [
+              -4.520732,
+              -9.153591,
+              -6.735414,
+              20.393713
+            ],
+            "output_norm": 23.780129,
+            "active_fraction": 0.795306,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R4"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 8.823315,
+            "normal": [
+              0.84591,
+              -0.533326
+            ],
+            "offset": 0.784816,
+            "output_vector": [
+              -37.811964,
+              15.172827,
+              57.086214,
+              -34.567595
+            ],
+            "output_norm": 78.190241,
+            "active_fraction": 0.898948,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R5",
+              "R6"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 2.607832,
+            "normal": [
+              0.99287,
+              0.1192
+            ],
+            "offset": 0.110006,
+            "output_vector": [
+              -0.005004,
+              -5.272869,
+              4.178699,
+              1.064664
+            ],
+            "output_norm": 6.811622,
+            "active_fraction": 0.554489,
+            "active_region_ids": [
+              "R1",
+              "R2",
+              "R3",
+              "R6"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 9802,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 204,
+            "n_I": 3118,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.014706,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.784661
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P3"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 3.604887,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.987171,
+              "locality_I_vs_ir": 0.987171,
+              "leakage_rate_I": 0.012829,
+              "boundary_match_B": 0.955752
+            },
+            "diagnostics": {
+              "anchor_E_count": 106,
+              "anchor_I_count": 1354,
+              "final_objective": 0.0264229,
+              "nit": 232,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.0536771286
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 153,
+            "n_I": 3181,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy",
+              "locality_leakage",
+              "structural_inseparability"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.705882,
+              "locality_I_vs_orig": 0.928639,
+              "locality_I_vs_ir": 0.928639,
+              "leakage_rate_I": 0.071361,
+              "boundary_match_B": 0.762763
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 13.855832,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.990255,
+              "locality_I_vs_ir": 0.990255,
+              "leakage_rate_I": 0.009745,
+              "boundary_match_B": 0.933934
+            },
+            "diagnostics": {
+              "anchor_E_count": 82,
+              "anchor_I_count": 1372,
+              "final_objective": 0.38091533,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 13.3939314339
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 28.841065,
+            "metrics": {
+              "efficacy_E": 0.406162,
+              "locality_I_vs_orig": 0.964166,
+              "locality_I_vs_ir": 0.964166,
+              "leakage_rate_I": 0.035834,
+              "boundary_match_B": 0.881384
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 13.573563,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.985442,
+              "locality_I_vs_ir": 0.985442,
+              "leakage_rate_I": 0.014558,
+              "boundary_match_B": 0.957166
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.28781521,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 65.0693644353
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "A_trained_h6_s303",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 303,
+        "hidden_dim": 6,
+        "n_train": 2400,
+        "l2_reg": 0.0001,
+        "final_loss": 0.039231,
+        "train_accuracy": 0.997083,
+        "nit": 500
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 0.99275
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 6,
+          "boundary": 6,
+          "always_on": 0,
+          "dead": 0,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 6,
+        "num_observed_regions": 15,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 4.332457,
+            "normal": [
+              -0.986153,
+              -0.165836
+            ],
+            "offset": -0.261585,
+            "output_vector": [
+              14.309468,
+              -10.684294,
+              0.630723,
+              -3.665183
+            ],
+            "output_norm": 18.241338,
+            "active_fraction": 0.369151,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R12",
+              "R14"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 3.120901,
+            "normal": [
+              -0.975979,
+              -0.217866
+            ],
+            "offset": -0.238904,
+            "output_vector": [
+              8.5272,
+              -5.281619,
+              -0.146066,
+              -2.176051
+            ],
+            "output_norm": 10.264754,
+            "active_fraction": 0.379058,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R9",
+              "R11"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 7.249835,
+            "normal": [
+              -0.872259,
+              -0.489044
+            ],
+            "offset": 0.64146,
+            "output_vector": [
+              37.700881,
+              11.665409,
+              -24.66627,
+              -23.140525
+            ],
+            "output_norm": 51.974484,
+            "active_fraction": 0.844841,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R11",
+              "R12",
+              "R14"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 6.515428,
+            "normal": [
+              0.022626,
+              0.999744
+            ],
+            "offset": 0.362833,
+            "output_vector": [
+              -12.629579,
+              -10.505275,
+              -10.378535,
+              34.701298
+            ],
+            "output_norm": 39.771361,
+            "active_fraction": 0.679165,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R10",
+              "R11",
+              "R12",
+              "R14"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 7.002309,
+            "normal": [
+              0.832176,
+              -0.554511
+            ],
+            "offset": 0.666074,
+            "output_vector": [
+              -23.75858,
+              12.531236,
+              33.112424,
+              -22.026154
+            ],
+            "output_norm": 47.990479,
+            "active_fraction": 0.857339,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R5",
+              "R6",
+              "R7",
+              "R9",
+              "R10",
+              "R11",
+              "R13",
+              "R14"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P5",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 6.381096,
+            "normal": [
+              0.99256,
+              -0.121754
+            ],
+            "offset": -0.27092,
+            "output_vector": [
+              0.203456,
+              -24.482412,
+              32.377925,
+              -6.48166
+            ],
+            "output_norm": 41.106834,
+            "active_fraction": 0.365188,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R6",
+              "R13"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 9903,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 208,
+            "n_I": 3114,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P5"
+            ],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.5,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.849558
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P5"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 5.845069,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.991972,
+              "locality_I_vs_ir": 0.991972,
+              "leakage_rate_I": 0.008028,
+              "boundary_match_B": 0.926254
+            },
+            "diagnostics": {
+              "anchor_E_count": 112,
+              "anchor_I_count": 1348,
+              "final_objective": 0.10696534,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 4.710313083
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 154,
+            "n_I": 3180,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units",
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P0",
+              "P1"
+            ],
+            "param_l2_change_canon": 0.282843,
+            "metrics": {
+              "efficacy_E": 0.363636,
+              "locality_I_vs_orig": 0.992767,
+              "locality_I_vs_ir": 0.992767,
+              "leakage_rate_I": 0.007233,
+              "boundary_match_B": 0.893393
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0",
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 6.9079,
+            "metrics": {
+              "efficacy_E": 0.993506,
+              "locality_I_vs_orig": 0.989308,
+              "locality_I_vs_ir": 0.989308,
+              "leakage_rate_I": 0.010692,
+              "boundary_match_B": 0.923423
+            },
+            "diagnostics": {
+              "anchor_E_count": 82,
+              "anchor_I_count": 1372,
+              "final_objective": 0.57920206,
+              "nit": 149,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.139449909
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 49.075047,
+            "metrics": {
+              "efficacy_E": 0.812325,
+              "locality_I_vs_orig": 0.95558,
+              "locality_I_vs_ir": 0.95558,
+              "leakage_rate_I": 0.04442,
+              "boundary_match_B": 0.841845
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P3"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 7.593864,
+            "metrics": {
+              "efficacy_E": 0.998599,
+              "locality_I_vs_orig": 0.989548,
+              "locality_I_vs_ir": 0.989548,
+              "leakage_rate_I": 0.010452,
+              "boundary_match_B": 0.92257
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.2537383,
+              "nit": 269,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 4.1023351174
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "A_trained_h12_s101",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 101,
+        "hidden_dim": 12,
+        "n_train": 2400,
+        "l2_reg": 0.0001,
+        "final_loss": 0.04033,
+        "train_accuracy": 0.9975,
+        "nit": 500
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 0.99575
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 12,
+          "boundary": 12,
+          "always_on": 0,
+          "dead": 0,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 12,
+        "num_observed_regions": 44,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 5.152462,
+            "normal": [
+              -0.958774,
+              -0.284169
+            ],
+            "offset": -0.212311,
+            "output_vector": [
+              20.77011,
+              -15.511119,
+              -0.043769,
+              -5.331692
+            ],
+            "output_norm": 26.46547,
+            "active_fraction": 0.390489,
+            "active_region_ids": [
+              "R4",
+              "R5",
+              "R7",
+              "R8",
+              "R10",
+              "R12",
+              "R13",
+              "R16",
+              "R17",
+              "R21",
+              "R23",
+              "R25",
+              "R26",
+              "R29",
+              "R31",
+              "R34",
+              "R39",
+              "R40"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 10,
+            "raw_weight_norm": 3.339165,
+            "normal": [
+              -0.949077,
+              -0.315044
+            ],
+            "offset": -0.195354,
+            "output_vector": [
+              8.826123,
+              -6.251765,
+              -0.068254,
+              -2.60726
+            ],
+            "output_norm": 11.125982,
+            "active_fraction": 0.399177,
+            "active_region_ids": [
+              "R4",
+              "R5",
+              "R7",
+              "R8",
+              "R10",
+              "R12",
+              "R13",
+              "R16",
+              "R17",
+              "R21",
+              "R23",
+              "R25",
+              "R26",
+              "R27",
+              "R28",
+              "R29",
+              "R31",
+              "R32",
+              "R33",
+              "R36",
+              "R37",
+              "R38",
+              "R40",
+              "R41"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 9,
+            "raw_weight_norm": 4.628027,
+            "normal": [
+              -0.887465,
+              -0.460875
+            ],
+            "offset": 0.964232,
+            "output_vector": [
+              15.303377,
+              5.434981,
+              -12.977828,
+              -7.716367
+            ],
+            "output_norm": 22.17428,
+            "active_fraction": 0.951989,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R20",
+              "R21",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R27",
+              "R28",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R35",
+              "R36",
+              "R37",
+              "R38",
+              "R39",
+              "R40",
+              "R41",
+              "R42",
+              "R43"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 3.741307,
+            "normal": [
+              -0.782781,
+              -0.622297
+            ],
+            "offset": 1.236323,
+            "output_vector": [
+              9.324326,
+              4.931951,
+              -6.094399,
+              -8.097931
+            ],
+            "output_norm": 14.628239,
+            "active_fraction": 0.991312,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R20",
+              "R21",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R27",
+              "R28",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R35",
+              "R36",
+              "R37",
+              "R38",
+              "R39",
+              "R40",
+              "R41",
+              "R42",
+              "R43"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 7,
+            "raw_weight_norm": 4.341904,
+            "normal": [
+              -0.188225,
+              0.982126
+            ],
+            "offset": 0.521808,
+            "output_vector": [
+              -2.1917,
+              -6.448928,
+              -7.275896,
+              15.76258
+            ],
+            "output_norm": 18.649124,
+            "active_fraction": 0.762231,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R17",
+              "R19",
+              "R20",
+              "R21",
+              "R22",
+              "R24",
+              "R26",
+              "R27",
+              "R30",
+              "R34",
+              "R36",
+              "R37",
+              "R38",
+              "R39",
+              "R43"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P5",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 3.418451,
+            "normal": [
+              0.082951,
+              0.996554
+            ],
+            "offset": 0.781246,
+            "output_vector": [
+              -2.905911,
+              -4.720762,
+              -1.804323,
+              9.308059
+            ],
+            "output_norm": 10.982962,
+            "active_fraction": 0.887517,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R21",
+              "R22",
+              "R24",
+              "R26",
+              "R27",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R35",
+              "R36",
+              "R37",
+              "R38",
+              "R39",
+              "R40",
+              "R41",
+              "R42",
+              "R43"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P6",
+            "raw_unit_index": 6,
+            "raw_weight_norm": 2.788067,
+            "normal": [
+              0.165275,
+              0.986248
+            ],
+            "offset": -0.142969,
+            "output_vector": [
+              -2.100336,
+              -4.107739,
+              -0.118074,
+              6.265423
+            ],
+            "output_norm": 7.781671,
+            "active_fraction": 0.428898,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R5",
+              "R6",
+              "R9",
+              "R10",
+              "R19",
+              "R22",
+              "R24",
+              "R34",
+              "R38",
+              "R39"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P7",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 3.420807,
+            "normal": [
+              0.624559,
+              0.780978
+            ],
+            "offset": 0.417498,
+            "output_vector": [
+              -8.269813,
+              -2.177045,
+              2.812188,
+              7.539127
+            ],
+            "output_norm": 11.742068,
+            "active_fraction": 0.74638,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R14",
+              "R17",
+              "R19",
+              "R20",
+              "R22",
+              "R24",
+              "R26",
+              "R27",
+              "R30",
+              "R34",
+              "R37",
+              "R38",
+              "R39",
+              "R42"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P8",
+            "raw_unit_index": 11,
+            "raw_weight_norm": 0.910368,
+            "normal": [
+              0.842039,
+              -0.539416
+            ],
+            "offset": 0.214652,
+            "output_vector": [
+              -0.453094,
+              0.220278,
+              0.595772,
+              -0.406157
+            ],
+            "output_norm": 0.879616,
+            "active_fraction": 0.625819,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R3",
+              "R6",
+              "R7",
+              "R9",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R25",
+              "R27",
+              "R28",
+              "R29",
+              "R32",
+              "R33",
+              "R35",
+              "R36",
+              "R40",
+              "R41",
+              "R42",
+              "R43"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P9",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 6.611187,
+            "normal": [
+              0.854164,
+              -0.520003
+            ],
+            "offset": 0.818708,
+            "output_vector": [
+              -24.61312,
+              13.666152,
+              28.391843,
+              -17.680002
+            ],
+            "output_norm": 43.717829,
+            "active_fraction": 0.909922,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R25",
+              "R27",
+              "R28",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R35",
+              "R36",
+              "R37",
+              "R38",
+              "R39",
+              "R40",
+              "R41",
+              "R42",
+              "R43"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P10",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 1.537485,
+            "normal": [
+              0.951426,
+              -0.307877
+            ],
+            "offset": -0.142083,
+            "output_vector": [
+              -0.154801,
+              -1.281977,
+              1.891872,
+              -0.493946
+            ],
+            "output_norm": 2.343201,
+            "active_fraction": 0.426155,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R3",
+              "R9",
+              "R14",
+              "R15",
+              "R18",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R25",
+              "R28",
+              "R29",
+              "R32",
+              "R33",
+              "R35",
+              "R40",
+              "R42"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P11",
+            "raw_unit_index": 8,
+            "raw_weight_norm": 5.912849,
+            "normal": [
+              0.96096,
+              -0.276687
+            ],
+            "offset": -0.18801,
+            "output_vector": [
+              -0.306269,
+              -19.769772,
+              27.579343,
+              -7.656671
+            ],
+            "output_norm": 34.787676,
+            "active_fraction": 0.403292,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R3",
+              "R9",
+              "R14",
+              "R15",
+              "R18",
+              "R19",
+              "R23",
+              "R28",
+              "R33",
+              "R40"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10301,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 210,
+            "n_I": 3112,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units",
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P10",
+              "P11"
+            ],
+            "param_l2_change_canon": 0.282843,
+            "metrics": {
+              "efficacy_E": 0.571429,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.849558
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P10",
+                "P11"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 6.903258,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.993573,
+              "locality_I_vs_ir": 0.993573,
+              "leakage_rate_I": 0.006427,
+              "boundary_match_B": 0.943953
+            },
+            "diagnostics": {
+              "anchor_E_count": 110,
+              "anchor_I_count": 1350,
+              "final_objective": 0.13571175,
+              "nit": 263,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 17.8971926236
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 153,
+            "n_I": 3181,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units",
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P0",
+              "P1"
+            ],
+            "param_l2_change_canon": 0.282843,
+            "metrics": {
+              "efficacy_E": 0.555556,
+              "locality_I_vs_orig": 0.98994,
+              "locality_I_vs_ir": 0.98994,
+              "leakage_rate_I": 0.01006,
+              "boundary_match_B": 0.894895
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0",
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 10.700629,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.99277,
+              "locality_I_vs_ir": 0.99277,
+              "leakage_rate_I": 0.00723,
+              "boundary_match_B": 0.933934
+            },
+            "diagnostics": {
+              "anchor_E_count": 81,
+              "anchor_I_count": 1373,
+              "final_objective": 0.26129996,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 14.1699748845
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "oblique_misalignment",
+              "global_affine_class_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P6"
+            ],
+            "param_l2_change_canon": 8.860646,
+            "metrics": {
+              "efficacy_E": 0.016807,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.91598
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P6"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 10.538448,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.988802,
+              "locality_I_vs_ir": 0.988802,
+              "leakage_rate_I": 0.011198,
+              "boundary_match_B": 0.939044
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.2034494,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 38.9800345853
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "A_trained_h12_s202",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 202,
+        "hidden_dim": 12,
+        "n_train": 2400,
+        "l2_reg": 0.0001,
+        "final_loss": 0.041216,
+        "train_accuracy": 0.99625,
+        "nit": 500
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 0.99375
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 12,
+          "boundary": 11,
+          "always_on": 0,
+          "dead": 1,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 11,
+        "num_observed_regions": 40,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 9,
+            "raw_weight_norm": 4.520063,
+            "normal": [
+              -0.944989,
+              -0.327102
+            ],
+            "offset": 0.483188,
+            "output_vector": [
+              16.002697,
+              0.515473,
+              -11.434296,
+              -5.430476
+            ],
+            "output_norm": 20.410419,
+            "active_fraction": 0.752324,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R7",
+              "R8",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R21",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R28",
+              "R30",
+              "R35",
+              "R37",
+              "R38"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 1.572379,
+            "normal": [
+              -0.921814,
+              -0.387633
+            ],
+            "offset": 0.747931,
+            "output_vector": [
+              1.832249,
+              0.312543,
+              -1.414402,
+              -0.744649
+            ],
+            "output_norm": 2.451501,
+            "active_fraction": 0.885993,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R21",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R27",
+              "R28",
+              "R30",
+              "R31",
+              "R33",
+              "R35",
+              "R37",
+              "R38"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 5.831759,
+            "normal": [
+              -0.829284,
+              -0.558827
+            ],
+            "offset": 0.913936,
+            "output_vector": [
+              23.93411,
+              7.147121,
+              -14.878982,
+              -16.768837
+            ],
+            "output_norm": 33.563387,
+            "active_fraction": 0.93629,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R21",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R27",
+              "R28",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R35",
+              "R37",
+              "R38",
+              "R39"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 5.563281,
+            "normal": [
+              -0.06789,
+              0.997693
+            ],
+            "offset": 0.383151,
+            "output_vector": [
+              -5.123807,
+              -12.635837,
+              -8.839042,
+              26.302172
+            ],
+            "output_norm": 30.916835,
+            "active_fraction": 0.689529,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R10",
+              "R11",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R28",
+              "R29",
+              "R31",
+              "R32",
+              "R33",
+              "R35",
+              "R36",
+              "R38"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 4.19865,
+            "normal": [
+              0.16034,
+              0.987062
+            ],
+            "offset": 0.233393,
+            "output_vector": [
+              -8.182008,
+              -2.575373,
+              -4.356765,
+              14.688344
+            ],
+            "output_norm": 17.558663,
+            "active_fraction": 0.616674,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R10",
+              "R14",
+              "R15",
+              "R17",
+              "R22",
+              "R24",
+              "R26",
+              "R27",
+              "R29",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R36",
+              "R38"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P5",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 1.007284,
+            "normal": [
+              0.758253,
+              -0.651961
+            ],
+            "offset": 0.124555,
+            "output_vector": [
+              -0.274342,
+              0.083822,
+              0.757425,
+              -0.617202
+            ],
+            "output_norm": 1.018292,
+            "active_fraction": 0.581161,
+            "active_region_ids": [
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R10",
+              "R12",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R23",
+              "R24",
+              "R25",
+              "R27",
+              "R30",
+              "R31",
+              "R34",
+              "R37",
+              "R38",
+              "R39"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P6",
+            "raw_unit_index": 8,
+            "raw_weight_norm": 5.714903,
+            "normal": [
+              0.875186,
+              -0.483786
+            ],
+            "offset": 0.674067,
+            "output_vector": [
+              -17.944807,
+              11.967869,
+              20.456718,
+              -14.291194
+            ],
+            "output_norm": 32.984262,
+            "active_fraction": 0.858101,
+            "active_region_ids": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R21",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R27",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R35",
+              "R36",
+              "R37",
+              "R38",
+              "R39"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P7",
+            "raw_unit_index": 7,
+            "raw_weight_norm": 6.328109,
+            "normal": [
+              0.968486,
+              -0.249069
+            ],
+            "offset": -0.228249,
+            "output_vector": [
+              -0.181692,
+              -23.442942,
+              31.145982,
+              -9.017257
+            ],
+            "output_norm": 40.012344,
+            "active_fraction": 0.383783,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R18",
+              "R19",
+              "R22",
+              "R27",
+              "R29",
+              "R33",
+              "R34",
+              "R39"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P8",
+            "raw_unit_index": 11,
+            "raw_weight_norm": 1.452358,
+            "normal": [
+              0.979859,
+              -0.199689
+            ],
+            "offset": 0.03496,
+            "output_vector": [
+              -0.044133,
+              -1.153278,
+              1.659613,
+              -0.618636
+            ],
+            "output_norm": 2.114007,
+            "active_fraction": 0.517604,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R10",
+              "R12",
+              "R14",
+              "R15",
+              "R18",
+              "R19",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R27",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R36",
+              "R39"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P9",
+            "raw_unit_index": 6,
+            "raw_weight_norm": 1.345225,
+            "normal": [
+              0.982756,
+              0.18491
+            ],
+            "offset": 0.01608,
+            "output_vector": [
+              -0.022261,
+              -1.441898,
+              1.078459,
+              0.219385
+            ],
+            "output_norm": 1.814048,
+            "active_fraction": 0.508154,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R14",
+              "R15",
+              "R19",
+              "R22",
+              "R25",
+              "R27",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R36",
+              "R38",
+              "R39"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P10",
+            "raw_unit_index": 10,
+            "raw_weight_norm": 5.503801,
+            "normal": [
+              0.9995,
+              0.03163
+            ],
+            "offset": 0.986261,
+            "output_vector": [
+              -25.151575,
+              9.063939,
+              13.476248,
+              2.88013
+            ],
+            "output_norm": 30.077585,
+            "active_fraction": 0.987349,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R27",
+              "R29",
+              "R30",
+              "R31",
+              "R32",
+              "R33",
+              "R34",
+              "R36",
+              "R38",
+              "R39"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10402,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 205,
+            "n_I": 3117,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P7"
+            ],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.517073,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.851032
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P7"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 4.005466,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.987809,
+              "locality_I_vs_ir": 0.987809,
+              "leakage_rate_I": 0.012191,
+              "boundary_match_B": 0.963127
+            },
+            "diagnostics": {
+              "anchor_E_count": 106,
+              "anchor_I_count": 1354,
+              "final_objective": 0.04381765,
+              "nit": 356,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 2.7838607086
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 154,
+            "n_I": 3180,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.2,
+            "metrics": {
+              "efficacy_E": 0.045455,
+              "locality_I_vs_orig": 0.98805,
+              "locality_I_vs_ir": 0.98805,
+              "leakage_rate_I": 0.01195,
+              "boundary_match_B": 0.863363
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 7.232934,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.988365,
+              "locality_I_vs_ir": 0.988365,
+              "leakage_rate_I": 0.011635,
+              "boundary_match_B": 0.929429
+            },
+            "diagnostics": {
+              "anchor_E_count": 82,
+              "anchor_I_count": 1372,
+              "final_objective": 0.0810869,
+              "nit": 321,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 6.6034247118
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 20.772455,
+            "metrics": {
+              "efficacy_E": 0.170868,
+              "locality_I_vs_orig": 0.991788,
+              "locality_I_vs_ir": 0.991788,
+              "leakage_rate_I": 0.008212,
+              "boundary_match_B": 0.917628
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P4"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 9.613573,
+            "metrics": {
+              "efficacy_E": 0.998599,
+              "locality_I_vs_orig": 0.983203,
+              "locality_I_vs_ir": 0.983203,
+              "leakage_rate_I": 0.016797,
+              "boundary_match_B": 0.934102
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.1355869,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 81.2008920596
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "A_trained_h12_s303",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 303,
+        "hidden_dim": 12,
+        "n_train": 2400,
+        "l2_reg": 0.0001,
+        "final_loss": 0.03932,
+        "train_accuracy": 0.997917,
+        "nit": 500
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_agreement": 1.0,
+        "ir_vs_model_max_logit_diff": 0.0,
+        "model_vs_oracle_accuracy": 0.99175
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 12,
+          "boundary": 9,
+          "always_on": 1,
+          "dead": 2,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 9,
+        "num_observed_regions": 29,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 5.307447,
+            "normal": [
+              -0.975662,
+              -0.219279
+            ],
+            "offset": -0.233577,
+            "output_vector": [
+              22.342025,
+              -16.117394,
+              0.037406,
+              -6.066881
+            ],
+            "output_norm": 28.208951,
+            "active_fraction": 0.381802,
+            "active_region_ids": [
+              "R1",
+              "R2",
+              "R6",
+              "R8",
+              "R17",
+              "R24",
+              "R25",
+              "R28"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 2.911574,
+            "normal": [
+              -0.970209,
+              -0.242269
+            ],
+            "offset": -0.226386,
+            "output_vector": [
+              6.888558,
+              -4.534971,
+              -0.123858,
+              -2.135585
+            ],
+            "output_norm": 8.520227,
+            "active_fraction": 0.38424,
+            "active_region_ids": [
+              "R1",
+              "R2",
+              "R6",
+              "R8",
+              "R17",
+              "R20",
+              "R23"
+            ],
+            "active_classes": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 8,
+            "raw_weight_norm": 6.26618,
+            "normal": [
+              -0.886348,
+              -0.463019
+            ],
+            "offset": 0.538003,
+            "output_vector": [
+              27.954881,
+              8.933362,
+              -21.760267,
+              -14.931811
+            ],
+            "output_norm": 39.468323,
+            "active_fraction": 0.796068,
+            "active_region_ids": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R10",
+              "R11",
+              "R14",
+              "R15",
+              "R16",
+              "R17",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R28"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 10,
+            "raw_weight_norm": 0.486283,
+            "normal": [
+              0.044072,
+              -0.999028
+            ],
+            "offset": 0.832205,
+            "output_vector": [
+              0.06065,
+              0.110667,
+              0.015277,
+              -0.178394
+            ],
+            "output_norm": 0.219052,
+            "active_fraction": 0.910989,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R10",
+              "R13",
+              "R15",
+              "R16",
+              "R17",
+              "R18",
+              "R19",
+              "R20",
+              "R22",
+              "R23",
+              "R25",
+              "R26",
+              "R28"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 7,
+            "raw_weight_norm": 5.8847,
+            "normal": [
+              0.106938,
+              0.994266
+            ],
+            "offset": 0.386966,
+            "output_vector": [
+              -11.364826,
+              -9.182581,
+              -9.006794,
+              29.774191
+            ],
+            "output_norm": 34.367191,
+            "active_fraction": 0.69212,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R3",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R11",
+              "R12",
+              "R13",
+              "R14",
+              "R15",
+              "R21",
+              "R22",
+              "R23",
+              "R24",
+              "R25",
+              "R26",
+              "R27",
+              "R28"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P5",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 5.917756,
+            "normal": [
+              0.857538,
+              -0.51442
+            ],
+            "offset": 0.562467,
+            "output_vector": [
+              -18.287284,
+              10.063959,
+              23.608564,
+              -15.374848
+            ],
+            "output_norm": 35.063632,
+            "active_fraction": 0.811766,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R9",
+              "R10",
+              "R12",
+              "R13",
+              "R14",
+              "R16",
+              "R18",
+              "R19",
+              "R20",
+              "R21",
+              "R22",
+              "R23",
+              "R26",
+              "R27",
+              "R28"
+            ],
+            "active_classes": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P6",
+            "raw_unit_index": 9,
+            "raw_weight_norm": 6.199353,
+            "normal": [
+              0.982779,
+              -0.184785
+            ],
+            "offset": -0.251607,
+            "output_vector": [
+              0.05832,
+              -22.447735,
+              30.193392,
+              -7.706398
+            ],
+            "output_norm": 38.404866,
+            "active_fraction": 0.373571,
+            "active_region_ids": [
+              "R0",
+              "R4",
+              "R5",
+              "R9",
+              "R18",
+              "R19",
+              "R22"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P7",
+            "raw_unit_index": 6,
+            "raw_weight_norm": 2.529497,
+            "normal": [
+              0.986757,
+              -0.162208
+            ],
+            "offset": -0.263939,
+            "output_vector": [
+              0.007239,
+              -3.829076,
+              4.997239,
+              -1.125944
+            ],
+            "output_norm": 6.395469,
+            "active_fraction": 0.367779,
+            "active_region_ids": [
+              "R0",
+              "R4",
+              "R5",
+              "R9",
+              "R18",
+              "R26",
+              "R27"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "plane_id": "P8",
+            "raw_unit_index": 11,
+            "raw_weight_norm": 2.591198,
+            "normal": [
+              0.997633,
+              -0.068766
+            ],
+            "offset": -0.120797,
+            "output_vector": [
+              0.005571,
+              -4.335217,
+              5.116551,
+              -0.789522
+            ],
+            "output_norm": 6.752524,
+            "active_fraction": 0.440024,
+            "active_region_ids": [
+              "R0",
+              "R4",
+              "R5",
+              "R7",
+              "R9",
+              "R12",
+              "R13",
+              "R16",
+              "R18",
+              "R19",
+              "R22",
+              "R26",
+              "R27"
+            ],
+            "active_classes": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10503,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "A1_shift_right_boundary",
+          "op_type": "shift_boundary",
+          "description": "RIGHT境界を x1=0.35 から x1=0.15 へ移動する（RIGHTを左へ0.20拡大）",
+          "frozen_sets": {
+            "edit_id": "A1_shift_right_boundary",
+            "n_E": 208,
+            "n_I": 3114,
+            "n_B": 678,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units",
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P6",
+              "P7",
+              "P8"
+            ],
+            "param_l2_change_canon": 0.34641,
+            "metrics": {
+              "efficacy_E": 0.759615,
+              "locality_I_vs_orig": 1.0,
+              "locality_I_vs_ir": 1.0,
+              "leakage_rate_I": 0.0,
+              "boundary_match_B": 0.852507
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P6",
+                "P7",
+                "P8"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 5.774559,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.992293,
+              "locality_I_vs_ir": 0.992293,
+              "leakage_rate_I": 0.007707,
+              "boundary_match_B": 0.921829
+            },
+            "diagnostics": {
+              "anchor_E_count": 112,
+              "anchor_I_count": 1348,
+              "final_objective": 0.11424766,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 15.0027834426
+          }
+        },
+        {
+          "edit_id": "A2_shift_left_boundary",
+          "op_type": "shift_boundary",
+          "description": "LEFT境界を x1=-0.35 から x1=-0.55 へ移動する（LEFTを0.20縮小）",
+          "frozen_sets": {
+            "edit_id": "A2_shift_left_boundary",
+            "n_E": 153,
+            "n_I": 3181,
+            "n_B": 666,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units",
+              "oblique_misalignment",
+              "multi_class_output_coupling"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [
+              "P0",
+              "P1"
+            ],
+            "param_l2_change_canon": 0.282843,
+            "metrics": {
+              "efficacy_E": 0.614379,
+              "locality_I_vs_orig": 0.988054,
+              "locality_I_vs_ir": 0.988054,
+              "leakage_rate_I": 0.011946,
+              "boundary_match_B": 0.896396
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0",
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 10.694263,
+            "metrics": {
+              "efficacy_E": 1.0,
+              "locality_I_vs_orig": 0.989626,
+              "locality_I_vs_ir": 0.989626,
+              "leakage_rate_I": 0.010374,
+              "boundary_match_B": 0.948949
+            },
+            "diagnostics": {
+              "anchor_E_count": 82,
+              "anchor_I_count": 1372,
+              "final_objective": 0.20322582,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 19.372713761
+          }
+        },
+        {
+          "edit_id": "A3_relabel_top_to_left",
+          "op_type": "relabel_region",
+          "description": "TOP領域（class 3）の出力クラスを LEFT（class 0）へ再割当てする",
+          "frozen_sets": {
+            "edit_id": "A3_relabel_top_to_left",
+            "n_E": 714,
+            "n_I": 2679,
+            "n_B": 607,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 42.107065,
+            "metrics": {
+              "efficacy_E": 0.901961,
+              "locality_I_vs_orig": 0.9567,
+              "locality_I_vs_ir": 0.9567,
+              "leakage_rate_I": 0.0433,
+              "boundary_match_B": 0.83855
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P4"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 8.972154,
+            "metrics": {
+              "efficacy_E": 0.998599,
+              "locality_I_vs_orig": 0.990295,
+              "locality_I_vs_ir": 0.990295,
+              "leakage_rate_I": 0.009705,
+              "boundary_match_B": 0.939044
+            },
+            "diagnostics": {
+              "anchor_E_count": 288,
+              "anchor_I_count": 1123,
+              "final_objective": 0.17342292,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 21.2097364835
+          }
+        }
+      ]
+    }
+  ],
+  "task_b_regression": [
+    {
+      "model_id": "B_handcrafted_h3",
+      "family": "handcrafted",
+      "provenance": {
+        "kind": "handcrafted",
+        "hidden_dim": 3
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.0,
+        "model_vs_oracle_max_err": 0.0
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 3,
+          "boundary": 3,
+          "always_on": 0,
+          "dead": 0,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 3,
+        "num_observed_regions": 6,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 1.0,
+            "normal": [
+              -1.0,
+              0.0
+            ],
+            "offset": -0.3,
+            "output_vector": [
+              -1.2
+            ],
+            "output_norm": 1.2,
+            "active_fraction": 0.345679,
+            "active_region_ids": [
+              "R1",
+              "R3"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 1.0,
+            "normal": [
+              0.0,
+              1.0
+            ],
+            "offset": -0.15,
+            "output_vector": [
+              1.0
+            ],
+            "output_norm": 1.0,
+            "active_fraction": 0.432099,
+            "active_region_ids": [
+              "R2",
+              "R3",
+              "R5"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 1.0,
+            "normal": [
+              1.0,
+              0.0
+            ],
+            "offset": -0.2,
+            "output_vector": [
+              1.5
+            ],
+            "output_norm": 1.5,
+            "active_fraction": 0.407407,
+            "active_region_ids": [
+              "R0",
+              "R2"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 9201,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P2"
+            ],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.0,
+              "max_err_E": 0.0,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.0
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.709945,
+            "metrics": {
+              "mae_E": 3e-06,
+              "max_err_E": 1e-05,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 1e-06,
+              "max_err_I_vs_orig": 3e-06,
+              "mae_I_vs_ir": 1e-06,
+              "within_tol_I": 1.0,
+              "mae_B": 4e-06
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 2.52e-05,
+              "nit": 165,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.7359e-06
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P1"
+            ],
+            "param_l2_change_canon": 0.3,
+            "metrics": {
+              "mae_E": 0.0,
+              "max_err_E": 0.0,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.0
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.298358,
+            "metrics": {
+              "mae_E": 2e-06,
+              "max_err_E": 5e-06,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 1e-06,
+              "max_err_I_vs_orig": 3e-06,
+              "mae_I_vs_ir": 1e-06,
+              "within_tol_I": 1.0,
+              "mae_B": 3e-06
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 4.45e-06,
+              "nit": 93,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.5339e-06
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P0"
+            ],
+            "param_l2_change_canon": 2.0,
+            "metrics": {
+              "mae_E": 0.0,
+              "max_err_E": 0.0,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.0
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.809466,
+            "metrics": {
+              "mae_E": 1.7e-05,
+              "max_err_E": 4.2e-05,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 3e-06,
+              "max_err_I_vs_orig": 1e-05,
+              "mae_I_vs_ir": 3e-06,
+              "within_tol_I": 1.0,
+              "mae_B": 2.1e-05
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 0.00016372,
+              "nit": 96,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.4973e-06
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "B_trained_h6_s101",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 101,
+        "hidden_dim": 6,
+        "n_train": 2400,
+        "l2_reg": 1e-05,
+        "final_loss": 3.968e-05,
+        "train_mae": 0.000147,
+        "train_max_err": 0.001442,
+        "nit": 161
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.000146,
+        "model_vs_oracle_max_err": 0.001283
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 6,
+          "boundary": 5,
+          "always_on": 0,
+          "dead": 1,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 5,
+        "num_observed_regions": 10,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 1.092714,
+            "normal": [
+              -1.0,
+              5.4e-05
+            ],
+            "offset": -0.299819,
+            "output_vector": [
+              -1.199375
+            ],
+            "output_norm": 1.199375,
+            "active_fraction": 0.358025,
+            "active_region_ids": [
+              "R0",
+              "R3",
+              "R7"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 0.333586,
+            "normal": [
+              -0.17412,
+              -0.984725
+            ],
+            "offset": 0.609306,
+            "output_vector": [
+              -0.000375
+            ],
+            "output_norm": 0.000375,
+            "active_fraction": 0.805365,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R5",
+              "R6",
+              "R9"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 0.934029,
+            "normal": [
+              -3.5e-05,
+              1.0
+            ],
+            "offset": -0.150091,
+            "output_vector": [
+              0.999342
+            ],
+            "output_norm": 0.999342,
+            "active_fraction": 0.419753,
+            "active_region_ids": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 0.456938,
+            "normal": [
+              0.755696,
+              -0.654922
+            ],
+            "offset": -1.045891,
+            "output_vector": [
+              0.006351
+            ],
+            "output_norm": 0.006351,
+            "active_fraction": 0.03597,
+            "active_region_ids": [
+              "R9"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 1.086487,
+            "normal": [
+              1.0,
+              0.000147
+            ],
+            "offset": -0.199878,
+            "output_vector": [
+              1.499279
+            ],
+            "output_norm": 1.499279,
+            "active_fraction": 0.40634,
+            "active_region_ids": [
+              "R1",
+              "R4",
+              "R5",
+              "R9"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10201,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P4"
+            ],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.000186,
+              "max_err_E": 0.000404,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 8e-05
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P4"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.721868,
+            "metrics": {
+              "mae_E": 9.5e-05,
+              "max_err_E": 0.00106,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 2e-05,
+              "max_err_I_vs_orig": 6.6e-05,
+              "mae_I_vs_ir": 2e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 4.6e-05
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 2.663e-05,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0010408654
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P2"
+            ],
+            "param_l2_change_canon": 0.3,
+            "metrics": {
+              "mae_E": 0.000196,
+              "max_err_E": 0.000294,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000139
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.299967,
+            "metrics": {
+              "mae_E": 1.5e-05,
+              "max_err_E": 9e-05,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 1.3e-05,
+              "max_err_I_vs_orig": 0.000158,
+              "mae_I_vs_ir": 1.3e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 4.7e-05
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 4.53e-06,
+              "nit": 99,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 2.8974e-06
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P0"
+            ],
+            "param_l2_change_canon": 2.0,
+            "metrics": {
+              "mae_E": 0.00036,
+              "max_err_E": 0.000469,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000192
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.809329,
+            "metrics": {
+              "mae_E": 1.7e-05,
+              "max_err_E": 4.2e-05,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 4e-06,
+              "max_err_I_vs_orig": 3.5e-05,
+              "mae_I_vs_ir": 4e-06,
+              "within_tol_I": 1.0,
+              "mae_B": 2e-05
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 0.00016369,
+              "nit": 231,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 3.334e-06
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "B_trained_h6_s202",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 202,
+        "hidden_dim": 6,
+        "n_train": 2400,
+        "l2_reg": 1e-05,
+        "final_loss": 0.00541524,
+        "train_mae": 0.082941,
+        "train_max_err": 0.268676,
+        "nit": 146
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.083441,
+        "model_vs_oracle_max_err": 0.278548
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 6,
+          "boundary": 3,
+          "always_on": 0,
+          "dead": 3,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 3,
+        "num_observed_regions": 7,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 0,
+            "raw_weight_norm": 1.124169,
+            "normal": [
+              -0.596133,
+              -0.802886
+            ],
+            "offset": 0.554905,
+            "output_vector": [
+              -1.310163
+            ],
+            "output_norm": 1.310163,
+            "active_fraction": 0.810852,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R4",
+              "R6"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 0.995697,
+            "normal": [
+              0.045453,
+              -0.998966
+            ],
+            "offset": 0.145752,
+            "output_vector": [
+              1.095234
+            ],
+            "output_norm": 1.095234,
+            "active_fraction": 0.572474,
+            "active_region_ids": [
+              "R0",
+              "R4",
+              "R5"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 1.364039,
+            "normal": [
+              0.851573,
+              0.524235
+            ],
+            "offset": -0.570018,
+            "output_vector": [
+              1.698593
+            ],
+            "output_norm": 1.698593,
+            "active_fraction": 0.184728,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10302,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.454864,
+              "max_err_E": 1.19829,
+              "within_tol_E": 0.066284,
+              "mae_I_vs_orig": 0.000252,
+              "max_err_I_vs_orig": 0.094648,
+              "mae_I_vs_ir": 0.000252,
+              "within_tol_I": 0.997364,
+              "mae_B": 0.01839
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "FN_unwarned_failure",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.344944,
+            "metrics": {
+              "mae_E": 0.058476,
+              "max_err_E": 0.210731,
+              "within_tol_E": 0.476737,
+              "mae_I_vs_orig": 0.02284,
+              "max_err_I_vs_orig": 0.25898,
+              "mae_I_vs_ir": 0.02284,
+              "within_tol_I": 0.901582,
+              "mae_B": 0.048246
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 0.12483022,
+              "nit": 216,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 2.73959e-05
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.3,
+            "metrics": {
+              "mae_E": 0.230993,
+              "max_err_E": 0.460139,
+              "within_tol_E": 0.037549,
+              "mae_I_vs_orig": 0.04054,
+              "max_err_I_vs_orig": 0.509578,
+              "mae_I_vs_ir": 0.04054,
+              "within_tol_I": 0.863415,
+              "mae_B": 0.184616
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.412288,
+            "metrics": {
+              "mae_E": 0.007024,
+              "max_err_E": 0.049803,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.000725,
+              "max_err_I_vs_orig": 0.011317,
+              "mae_I_vs_ir": 0.000725,
+              "within_tol_I": 1.0,
+              "mae_B": 0.008999
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 0.00177869,
+              "nit": 107,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 2.2097e-06
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": false,
+            "failure_modes": [
+              "insufficient_efficacy",
+              "locality_leakage",
+              "structural_inseparability"
+            ],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "no_aligned_unit"
+            ],
+            "calibration_outcome": "TP_warned_and_failed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 2.0,
+            "metrics": {
+              "mae_E": 1.246357,
+              "max_err_E": 2.95001,
+              "within_tol_E": 0.034135,
+              "mae_I_vs_orig": 0.844203,
+              "max_err_I_vs_orig": 3.019559,
+              "mae_I_vs_ir": 0.844203,
+              "within_tol_I": 0.30609,
+              "mae_B": 1.360698
+            },
+            "diagnostics": {
+              "fallback_used": true,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": false,
+            "failure_modes": [
+              "locality_leakage"
+            ],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "FN_unwarned_failure",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 2.17703,
+            "metrics": {
+              "mae_E": 0.031172,
+              "max_err_E": 0.087228,
+              "within_tol_E": 0.800621,
+              "mae_I_vs_orig": 0.052226,
+              "max_err_I_vs_orig": 0.288532,
+              "mae_I_vs_ir": 0.052226,
+              "within_tol_I": 0.588998,
+              "mae_B": 0.041074
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 0.15237173,
+              "nit": 99,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": false,
+            "max_output_diff_vs_orig_edit": 0.0001798409
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "B_trained_h6_s303",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 303,
+        "hidden_dim": 6,
+        "n_train": 2400,
+        "l2_reg": 1e-05,
+        "final_loss": 3.959e-05,
+        "train_mae": 0.000316,
+        "train_max_err": 0.002328,
+        "nit": 177
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.000313,
+        "model_vs_oracle_max_err": 0.002042
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 6,
+          "boundary": 5,
+          "always_on": 1,
+          "dead": 0,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 5,
+        "num_observed_regions": 10,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 0.965595,
+            "normal": [
+              -0.999999,
+              -0.001007
+            ],
+            "offset": -0.299056,
+            "output_vector": [
+              -1.207959
+            ],
+            "output_norm": 1.207959,
+            "active_fraction": 0.357567,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R8"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 0.416903,
+            "normal": [
+              -0.966039,
+              -0.258398
+            ],
+            "offset": -0.16243,
+            "output_vector": [
+              0.009064
+            ],
+            "output_norm": 0.009064,
+            "active_fraction": 0.416857,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R6",
+              "R9"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 0.962856,
+            "normal": [
+              0.000297,
+              1.0
+            ],
+            "offset": -0.150196,
+            "output_vector": [
+              0.998453
+            ],
+            "output_norm": 0.998453,
+            "active_fraction": 0.421887,
+            "active_region_ids": [
+              "R2",
+              "R3",
+              "R4",
+              "R8",
+              "R9"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 0.325981,
+            "normal": [
+              0.744885,
+              -0.667192
+            ],
+            "offset": -1.111058,
+            "output_vector": [
+              0.011834
+            ],
+            "output_norm": 0.011834,
+            "active_fraction": 0.024844,
+            "active_region_ids": [
+              "R7"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 4,
+            "raw_weight_norm": 1.16301,
+            "normal": [
+              1.0,
+              -0.000767
+            ],
+            "offset": -0.199663,
+            "output_vector": [
+              1.499046
+            ],
+            "output_norm": 1.499046,
+            "active_fraction": 0.403902,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R7"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10403,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P4"
+            ],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.000688,
+              "max_err_E": 0.001653,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000327
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P4"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.714699,
+            "metrics": {
+              "mae_E": 5.5e-05,
+              "max_err_E": 0.000241,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 9.3e-05,
+              "max_err_I_vs_orig": 0.000825,
+              "mae_I_vs_ir": 9.3e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 7.4e-05
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 2.601e-05,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0006594153
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P2"
+            ],
+            "param_l2_change_canon": 0.3,
+            "metrics": {
+              "mae_E": 0.000454,
+              "max_err_E": 0.000873,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000315
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.308563,
+            "metrics": {
+              "mae_E": 6.9e-05,
+              "max_err_E": 0.000424,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 8e-05,
+              "max_err_I_vs_orig": 0.000606,
+              "mae_I_vs_ir": 8e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000143
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 5.36e-06,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0006563987
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P0"
+            ],
+            "param_l2_change_canon": 2.0,
+            "metrics": {
+              "mae_E": 0.00191,
+              "max_err_E": 0.0039,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000901
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.936317,
+            "metrics": {
+              "mae_E": 5.8e-05,
+              "max_err_E": 0.000669,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.000215,
+              "max_err_I_vs_orig": 0.002107,
+              "mae_I_vs_ir": 0.000215,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000481
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 4.756e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0004117484
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "B_trained_h12_s101",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 101,
+        "hidden_dim": 12,
+        "n_train": 2400,
+        "l2_reg": 1e-05,
+        "final_loss": 3.891e-05,
+        "train_mae": 0.000287,
+        "train_max_err": 0.001889,
+        "nit": 369
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.000287,
+        "model_vs_oracle_max_err": 0.002256
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 12,
+          "boundary": 7,
+          "always_on": 2,
+          "dead": 3,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 7,
+        "num_observed_regions": 15,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 9,
+            "raw_weight_norm": 0.756567,
+            "normal": [
+              -1.0,
+              -0.000797
+            ],
+            "offset": -0.301492,
+            "output_vector": [
+              -0.525892
+            ],
+            "output_norm": 0.525892,
+            "active_fraction": 0.345679,
+            "active_region_ids": [
+              "R0",
+              "R6",
+              "R7",
+              "R8",
+              "R10",
+              "R12"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 10,
+            "raw_weight_norm": 0.865263,
+            "normal": [
+              -1.0,
+              0.000145
+            ],
+            "offset": -0.298712,
+            "output_vector": [
+              -0.669446
+            ],
+            "output_norm": 0.669446,
+            "active_fraction": 0.358025,
+            "active_region_ids": [
+              "R0",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 0.285648,
+            "normal": [
+              -0.872528,
+              0.488565
+            ],
+            "offset": 0.830832,
+            "output_vector": [
+              0.000859
+            ],
+            "output_norm": 0.000859,
+            "active_fraction": 0.914342,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13",
+              "R14"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 6,
+            "raw_weight_norm": 1.078758,
+            "normal": [
+              -0.000494,
+              1.0
+            ],
+            "offset": -0.149462,
+            "output_vector": [
+              0.999054
+            ],
+            "output_norm": 0.999054,
+            "active_fraction": 0.432099,
+            "active_region_ids": [
+              "R1",
+              "R4",
+              "R6",
+              "R7",
+              "R8",
+              "R10",
+              "R11",
+              "R13",
+              "R14"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 0.098219,
+            "normal": [
+              0.666627,
+              -0.745391
+            ],
+            "offset": 0.918005,
+            "output_vector": [
+              0.022076
+            ],
+            "output_norm": 0.022076,
+            "active_fraction": 0.935833,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R11",
+              "R12"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P5",
+            "raw_unit_index": 7,
+            "raw_weight_norm": 0.11567,
+            "normal": [
+              0.86373,
+              -0.503956
+            ],
+            "offset": 0.85702,
+            "output_vector": [
+              -0.023256
+            ],
+            "output_norm": 0.023256,
+            "active_fraction": 0.922116,
+            "active_region_ids": [
+              "R0",
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R9",
+              "R10",
+              "R11",
+              "R13",
+              "R14"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P6",
+            "raw_unit_index": 8,
+            "raw_weight_norm": 1.285495,
+            "normal": [
+              1.0,
+              0.000416
+            ],
+            "offset": -0.200277,
+            "output_vector": [
+              1.497421
+            ],
+            "output_norm": 1.497421,
+            "active_fraction": 0.397196,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R5"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10801,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P6"
+            ],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.000453,
+              "max_err_E": 0.001038,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000215
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P6"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.157414,
+            "metrics": {
+              "mae_E": 9.2e-05,
+              "max_err_E": 0.000394,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.000339,
+              "max_err_I_vs_orig": 0.004621,
+              "mae_I_vs_ir": 0.000339,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000221
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 7.855e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0013767307
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P3"
+            ],
+            "param_l2_change_canon": 0.3,
+            "metrics": {
+              "mae_E": 0.000305,
+              "max_err_E": 0.00099,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000279
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P3"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.750843,
+            "metrics": {
+              "mae_E": 0.000223,
+              "max_err_E": 0.001184,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 8.4e-05,
+              "max_err_I_vs_orig": 0.00064,
+              "mae_I_vs_ir": 8.4e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000229
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 3.028e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0008897334
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units"
+            ],
+            "calibration_outcome": "FP_warned_but_passed",
+            "matched_plane_ids": [
+              "P0",
+              "P1"
+            ],
+            "param_l2_change_canon": 1.414214,
+            "metrics": {
+              "mae_E": 0.00035,
+              "max_err_E": 0.000855,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000223
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0",
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.413759,
+            "metrics": {
+              "mae_E": 0.000165,
+              "max_err_E": 0.000495,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0001,
+              "max_err_I_vs_orig": 0.000305,
+              "mae_I_vs_ir": 0.0001,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000238
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 0.00010094,
+              "nit": 139,
+              "solver_branch": "head_only"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 1.12269e-05
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "B_trained_h12_s202",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 202,
+        "hidden_dim": 12,
+        "n_train": 2400,
+        "l2_reg": 1e-05,
+        "final_loss": 3.711e-05,
+        "train_mae": 0.000152,
+        "train_max_err": 0.006661,
+        "nit": 252
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.000168,
+        "model_vs_oracle_max_err": 0.007122
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 12,
+          "boundary": 4,
+          "always_on": 3,
+          "dead": 5,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 4,
+        "num_observed_regions": 9,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 1.030096,
+            "normal": [
+              -0.999981,
+              -0.006175
+            ],
+            "offset": -0.297948,
+            "output_vector": [
+              -1.054645
+            ],
+            "output_norm": 1.054645,
+            "active_fraction": 0.353909,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R6",
+              "R8"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 0.381784,
+            "normal": [
+              -0.998977,
+              0.045222
+            ],
+            "offset": -0.31296,
+            "output_vector": [
+              -0.146378
+            ],
+            "output_norm": 0.146378,
+            "active_fraction": 0.345374,
+            "active_region_ids": [
+              "R1",
+              "R3",
+              "R7"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 1.003223,
+            "normal": [
+              2.3e-05,
+              1.0
+            ],
+            "offset": -0.149948,
+            "output_vector": [
+              0.999915
+            ],
+            "output_norm": 0.999915,
+            "active_fraction": 0.432099,
+            "active_region_ids": [
+              "R2",
+              "R3",
+              "R5",
+              "R7",
+              "R8"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 6,
+            "raw_weight_norm": 1.233081,
+            "normal": [
+              1.0,
+              1.2e-05
+            ],
+            "offset": -0.199578,
+            "output_vector": [
+              1.500147
+            ],
+            "output_norm": 1.500147,
+            "active_fraction": 0.407407,
+            "active_region_ids": [
+              "R0",
+              "R2"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 10902,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P3"
+            ],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.000633,
+              "max_err_E": 0.000651,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000286
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P3"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.024032,
+            "metrics": {
+              "mae_E": 0.000102,
+              "max_err_E": 0.000434,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.000349,
+              "max_err_I_vs_orig": 0.007503,
+              "mae_I_vs_ir": 0.000349,
+              "within_tol_I": 1.0,
+              "mae_B": 0.0003
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 6.626e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0037213182
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P2"
+            ],
+            "param_l2_change_canon": 0.3,
+            "metrics": {
+              "mae_E": 2.9e-05,
+              "max_err_E": 7e-05,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 2.7e-05
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.564591,
+            "metrics": {
+              "mae_E": 6.6e-05,
+              "max_err_E": 0.000605,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 5.9e-05,
+              "max_err_I_vs_orig": 0.000364,
+              "mae_I_vs_ir": 5.9e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 7.8e-05
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 1.629e-05,
+              "nit": 400,
+              "solver_branch": "full_from_head"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0005681418
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units"
+            ],
+            "calibration_outcome": "FP_warned_but_passed",
+            "matched_plane_ids": [
+              "P0",
+              "P1"
+            ],
+            "param_l2_change_canon": 1.414214,
+            "metrics": {
+              "mae_E": 0.020858,
+              "max_err_E": 0.050528,
+              "within_tol_E": 0.992242,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.006952
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0",
+                "P1"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.359171,
+            "metrics": {
+              "mae_E": 8e-05,
+              "max_err_E": 0.000215,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 4.5e-05,
+              "max_err_I_vs_orig": 0.000209,
+              "mae_I_vs_ir": 4.5e-05,
+              "within_tol_I": 1.0,
+              "mae_B": 0.001043
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 9.264e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.000335201
+          }
+        }
+      ]
+    },
+    {
+      "model_id": "B_trained_h12_s303",
+      "family": "trained",
+      "provenance": {
+        "kind": "trained",
+        "seed": 303,
+        "hidden_dim": 12,
+        "n_train": 2400,
+        "l2_reg": 1e-05,
+        "final_loss": 3.815e-05,
+        "train_mae": 0.00041,
+        "train_max_err": 0.004699,
+        "nit": 455
+      },
+      "extraction_fidelity": {
+        "ir_vs_model_mae": 0.0,
+        "ir_vs_model_max_diff": 0.0,
+        "model_vs_oracle_mae": 0.000408,
+        "model_vs_oracle_max_err": 0.004677
+      },
+      "ir_summary": {
+        "unit_summary": {
+          "total": 12,
+          "boundary": 8,
+          "always_on": 1,
+          "dead": 3,
+          "zero_output": 0
+        },
+        "num_boundary_planes": 8,
+        "num_observed_regions": 21,
+        "boundary_planes": [
+          {
+            "plane_id": "P0",
+            "raw_unit_index": 5,
+            "raw_weight_norm": 0.6686,
+            "normal": [
+              -0.999991,
+              0.004244
+            ],
+            "offset": -0.296518,
+            "output_vector": [
+              -0.522173
+            ],
+            "output_norm": 0.522173,
+            "active_fraction": 0.356805,
+            "active_region_ids": [
+              "R1",
+              "R5",
+              "R6",
+              "R7",
+              "R10",
+              "R11",
+              "R13",
+              "R15",
+              "R16",
+              "R18"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P1",
+            "raw_unit_index": 1,
+            "raw_weight_norm": 0.666229,
+            "normal": [
+              -0.999978,
+              0.006647
+            ],
+            "offset": -0.300302,
+            "output_vector": [
+              -0.434325
+            ],
+            "output_norm": 0.434325,
+            "active_fraction": 0.351623,
+            "active_region_ids": [
+              "R1",
+              "R5",
+              "R6",
+              "R7",
+              "R11",
+              "R13",
+              "R16",
+              "R18"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P2",
+            "raw_unit_index": 8,
+            "raw_weight_norm": 0.474239,
+            "normal": [
+              -0.999802,
+              -0.019887
+            ],
+            "offset": -0.302731,
+            "output_vector": [
+              -0.245007
+            ],
+            "output_norm": 0.245007,
+            "active_fraction": 0.351014,
+            "active_region_ids": [
+              "R1",
+              "R5",
+              "R6",
+              "R7",
+              "R10",
+              "R14"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P3",
+            "raw_unit_index": 2,
+            "raw_weight_norm": 0.15615,
+            "normal": [
+              -0.352438,
+              0.935835
+            ],
+            "offset": -0.847302,
+            "output_vector": [
+              -0.000385
+            ],
+            "output_norm": 0.000385,
+            "active_fraction": 0.077275,
+            "active_region_ids": [
+              "R6",
+              "R9",
+              "R13",
+              "R20"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P4",
+            "raw_unit_index": 3,
+            "raw_weight_norm": 0.627563,
+            "normal": [
+              -0.00339,
+              0.999994
+            ],
+            "offset": -0.150588,
+            "output_vector": [
+              0.40865
+            ],
+            "output_norm": 0.40865,
+            "active_fraction": 0.424935,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R9",
+              "R11",
+              "R12",
+              "R13",
+              "R18",
+              "R19",
+              "R20"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P5",
+            "raw_unit_index": 7,
+            "raw_weight_norm": 0.647486,
+            "normal": [
+              -0.001395,
+              0.999999
+            ],
+            "offset": -0.150292,
+            "output_vector": [
+              0.564117
+            ],
+            "output_norm": 0.564117,
+            "active_fraction": 0.42463,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R9",
+              "R11",
+              "R12",
+              "R13",
+              "R18",
+              "R20"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P6",
+            "raw_unit_index": 9,
+            "raw_weight_norm": 0.149516,
+            "normal": [
+              0.124529,
+              0.992216
+            ],
+            "offset": -0.163982,
+            "output_vector": [
+              0.026045
+            ],
+            "output_norm": 0.026045,
+            "active_fraction": 0.418839,
+            "active_region_ids": [
+              "R2",
+              "R4",
+              "R5",
+              "R6",
+              "R8",
+              "R9",
+              "R11",
+              "R13",
+              "R17",
+              "R20"
+            ],
+            "active_classes": []
+          },
+          {
+            "plane_id": "P7",
+            "raw_unit_index": 11,
+            "raw_weight_norm": 1.201019,
+            "normal": [
+              1.0,
+              -0.000825
+            ],
+            "offset": -0.199563,
+            "output_vector": [
+              1.501833
+            ],
+            "output_norm": 1.501833,
+            "active_fraction": 0.404512,
+            "active_region_ids": [
+              "R0",
+              "R2",
+              "R8",
+              "R20"
+            ],
+            "active_classes": []
+          }
+        ]
+      },
+      "symmetry_control": {
+        "symmetry_seed": 11003,
+        "raw_function_max_diff": 0.0,
+        "canonical_ir_matched": true,
+        "canonical_signature_max_diff": 0.0
+      },
+      "edits": [
+        {
+          "edit_id": "B1_scale_right_slope",
+          "op_type": "scale_slope",
+          "description": "右ヒンジ（x1 > 0.20）の傾き寄与を +1.5 から +3.0 へ倍増する",
+          "frozen_sets": {
+            "edit_id": "B1_scale_right_slope",
+            "n_E": 1569,
+            "n_I": 2276,
+            "n_B": 155,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [
+              "P7"
+            ],
+            "param_l2_change_canon": 1.5,
+            "metrics": {
+              "mae_E": 0.000796,
+              "max_err_E": 0.00189,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.00038
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P7"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.906975,
+            "metrics": {
+              "mae_E": 7.1e-05,
+              "max_err_E": 0.001901,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.000163,
+              "max_err_I_vs_orig": 0.001653,
+              "mae_I_vs_ir": 0.000163,
+              "within_tol_I": 1.0,
+              "mae_B": 0.000114
+            },
+            "diagnostics": {
+              "anchor_E_count": 656,
+              "anchor_I_count": 984,
+              "final_objective": 4.242e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0003481119
+          }
+        },
+        {
+          "edit_id": "B2_shift_top_hinge",
+          "op_type": "shift_boundary",
+          "description": "上ヒンジ（x2 = 0.15）を x2 = -0.15 へ移動する（傾き +1.0 維持）",
+          "frozen_sets": {
+            "edit_id": "B2_shift_top_hinge",
+            "n_E": 2024,
+            "n_I": 1640,
+            "n_B": 336,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units"
+            ],
+            "calibration_outcome": "FP_warned_but_passed",
+            "matched_plane_ids": [
+              "P4",
+              "P5"
+            ],
+            "param_l2_change_canon": 0.424264,
+            "metrics": {
+              "mae_E": 0.007438,
+              "max_err_E": 0.009447,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.004118
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P4",
+                "P5"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 0.957823,
+            "metrics": {
+              "mae_E": 0.000215,
+              "max_err_E": 0.001795,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.000122,
+              "max_err_I_vs_orig": 0.001126,
+              "mae_I_vs_ir": 0.000122,
+              "within_tol_I": 1.0,
+              "mae_B": 0.00205
+            },
+            "diagnostics": {
+              "anchor_E_count": 902,
+              "anchor_I_count": 697,
+              "final_objective": 4.837e-05,
+              "nit": 400,
+              "solver_branch": "full_from_orig"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0022292829
+          }
+        },
+        {
+          "edit_id": "B3_invert_left_slope",
+          "op_type": "scale_slope",
+          "description": "左ヒンジ（x1 < -0.30）の傾き寄与を -1.2 から +0.8 へ反転変更する",
+          "frozen_sets": {
+            "edit_id": "B3_invert_left_slope",
+            "n_E": 1289,
+            "n_I": 2545,
+            "n_B": 166,
+            "margin_eps": 0.04
+          },
+          "stage1": {
+            "stage": "stage1_analytical",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": true,
+            "conflict_reasons": [
+              "distributed_units"
+            ],
+            "calibration_outcome": "FP_warned_but_passed",
+            "matched_plane_ids": [
+              "P0",
+              "P1",
+              "P2"
+            ],
+            "param_l2_change_canon": 1.154701,
+            "metrics": {
+              "mae_E": 0.002938,
+              "max_err_E": 0.006221,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.0,
+              "max_err_I_vs_orig": 0.0,
+              "mae_I_vs_ir": 0.0,
+              "within_tol_I": 1.0,
+              "mae_B": 0.002079
+            },
+            "diagnostics": {
+              "fallback_used": false,
+              "patched_plane_ids": [
+                "P0",
+                "P1",
+                "P2"
+              ]
+            }
+          },
+          "stage1_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 0.0
+          },
+          "stage2": {
+            "stage": "stage2_constrained_solver",
+            "passed": true,
+            "failure_modes": [],
+            "conflict_predicted": false,
+            "conflict_reasons": [],
+            "calibration_outcome": "TN_clean_and_passed",
+            "matched_plane_ids": [],
+            "param_l2_change_canon": 1.185948,
+            "metrics": {
+              "mae_E": 0.000342,
+              "max_err_E": 0.001069,
+              "within_tol_E": 1.0,
+              "mae_I_vs_orig": 0.00014,
+              "max_err_I_vs_orig": 0.000385,
+              "mae_I_vs_ir": 0.00014,
+              "within_tol_I": 1.0,
+              "mae_B": 0.00131
+            },
+            "diagnostics": {
+              "anchor_E_count": 574,
+              "anchor_I_count": 1066,
+              "final_objective": 7.379e-05,
+              "nit": 200,
+              "solver_branch": "head_only"
+            }
+          },
+          "stage2_symmetry_control": {
+            "passed": true,
+            "max_output_diff_vs_orig_edit": 2.22089e-05
+          }
+        }
+      ]
+    }
+  ]
+}

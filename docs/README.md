@@ -8,3 +8,8 @@ Neruneの設計メモを置く場所です。
 - English: `*.en.md`
 
 Tensorの表現、数値演算、Autogradなど、実装を進めながら必要な設計を追加していきます。
+
+## 文書一覧
+
+- [Model Semantic IR 研究設計（Issue #1）](model-semantic-ir-research-design.ja.md)
+
