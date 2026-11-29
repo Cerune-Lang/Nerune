@@ -1,0 +1,17 @@
+; Cerune IR v0.2
+; #N identifies one statement or expression in this compilation
+
+fn %relu@0(%z@0: f64) -> f64 {
+  #0 if.bool #1 gt.f64(#2 %z@0:f64, #3 0.0f64) {
+    #4 return #5 %z@0:f64
+  }
+  #6 return #7 0.0f64
+}
+
+fn %model_fn@1(%x0@1: f64, %x1@2: f64) -> f64 {
+  #8 mut %acc@3: f64 = #9 add.f64(#10 0.25f64, #11 mul.f64(#12 0.30f64, #13 %x0@1:f64))
+  #14 set %acc@3:f64 = #15 add.f64(#16 %acc@3:f64, #17 mul.f64(#18 1.50f64, #19 call %relu@0(#20 sub.f64(#21 %x0@1:f64, #22 0.20f64)):f64))
+  #23 set %acc@3:f64 = #24 sub.f64(#25 %acc@3:f64, #26 mul.f64(#27 1.20f64, #28 call %relu@0(#29 sub.f64(#30 neg.f64(#31 %x0@1:f64), #32 0.30f64)):f64))
+  #33 set %acc@3:f64 = #34 add.f64(#35 %acc@3:f64, #36 mul.f64(#37 1.00f64, #38 call %relu@0(#39 sub.f64(#40 %x1@2:f64, #41 0.15f64)):f64))
+  #42 return #43 %acc@3:f64
+}

@@ -60,21 +60,34 @@ def run_lean_checks() -> dict:
 
     toolchain = (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip()
 
+    # NOTE: cwd=ROOT is required. elan resolves the toolchain from the *current
+    # directory's* `lean-toolchain` file, not from `lake --dir`. Without it, CI
+    # (elan installed with `--default-toolchain none`) fails before building.
     build_proc = subprocess.run(
-        [lake, "--dir", str(ROOT), "build"],
+        [lake, "build"],
+        cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
     build_ok = build_proc.returncode == 0
+    if not build_ok:
+        print("lake build failed:", file=sys.stderr)
+        print(build_proc.stdout[-4000:], file=sys.stderr)
+        print(build_proc.stderr[-4000:], file=sys.stderr)
 
     audit_proc = subprocess.run(
-        [lake, "--dir", str(ROOT), "env", "lean", str(ROOT / "AuditAxioms.lean")],
+        [lake, "env", "lean", "AuditAxioms.lean"],
+        cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
     audit_ok = audit_proc.returncode == 0
+    if not audit_ok:
+        print("Axiom audit failed:", file=sys.stderr)
+        print(audit_proc.stdout[-4000:], file=sys.stderr)
+        print(audit_proc.stderr[-4000:], file=sys.stderr)
 
     axioms_map: dict[str, list[str]] = {}
     disallowed: dict[str, list[str]] = {}

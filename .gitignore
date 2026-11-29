@@ -9,6 +9,10 @@
 *.obj
 *.exe
 
+# Archived, hash-bound observation bundles must be committed verbatim
+# (their manifest.json lists every file, including .ceir).
+!experiments/bidirectional_compiler/observations*/**/*.ceir
+
 # Editor / OS
 .DS_Store
 .vscode/
