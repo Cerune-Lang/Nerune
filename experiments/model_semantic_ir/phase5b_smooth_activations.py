@@ -57,11 +57,25 @@ class ActivationSpec:
         return float(np.max(vals))
 
     def sup_linear_gap_on_interval(self, z_min: float, z_max: float) -> float:
-        """Exact upper bound of |phi(z) - z| over [z_min, z_max] (for quasi-always-on)."""
-        # For ReLU/Softplus/GELU/SiLU with z_min > 0, |phi(z) - z| is maximized at z_min
-        # (monotonically decreasing to 0 as z -> +inf for z > 0). Check dense endpoints + mid.
-        grid = np.linspace(z_min, z_max, 65, dtype=np.float64)
-        return float(np.max(np.abs(self.fn(grid) - grid)))
+        """Exact real-arithmetic supremum of |phi(z) - z| over [z_min, z_max] for z_min >= 0.
+
+        Analytic critical points on z >= 0:
+          - ReLU: phi(z) - z == 0 identically.
+          - Softplus_beta: phi(z) - z = log(1 + exp(-beta*z))/beta is strictly decreasing -> max at z_min.
+          - SiLU: z - z*sigmoid(z) = z*sigmoid(-z) = -SiLU(-z) has unique interior max at z = +|SILU_MIN_Z|.
+          - GELU: z - z*Phi(z) = z*Phi(-z) = -GELU(-z) has unique interior max at z = +|GELU_MIN_Z|.
+        """
+        if self.name == "relu" and z_min >= 0.0:
+            return 0.0
+        pts = [z_min, z_max]
+        if self.critical_z is not None:
+            pos_crit = abs(self.critical_z)
+            if z_min <= pos_crit <= z_max:
+                pts.append(pos_crit)
+            if z_min <= self.critical_z <= z_max:
+                pts.append(self.critical_z)
+        arr = np.array(pts, dtype=np.float64)
+        return float(np.max(np.abs(self.fn(arr) - arr)))
 
 
 def _relu(z: np.ndarray) -> np.ndarray:

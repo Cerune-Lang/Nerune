@@ -272,11 +272,12 @@ def evaluate_generic_writeback(
     frozen: dict[str, Any],
     task_kind: str,
 ) -> dict[str, Any]:
+    non_empty = (frozen["n_E"] > 0) and (frozen["n_I"] > 0)
     if task_kind == "classification":
         eff = (
             float(np.mean(edited_model.predict_class(frozen["X_E"]) == frozen["target_E"]))
             if frozen["n_E"] > 0
-            else 1.0
+            else 0.0
         )
         loc = (
             float(
@@ -286,17 +287,20 @@ def evaluate_generic_writeback(
                 )
             )
             if frozen["n_I"] > 0
-            else 1.0
+            else 0.0
         )
         return {
-            "passed": eff >= 0.95 and loc >= 0.95,
+            "passed": bool(non_empty and eff >= 0.95 and loc >= 0.95),
             "efficacy_E": eff,
             "locality_I": loc,
+            "n_E": int(frozen["n_E"]),
+            "n_I": int(frozen["n_I"]),
+            "n_B": int(frozen["n_B"]),
         }
     mae_e = (
         float(np.mean(np.abs(edited_model.forward(frozen["X_E"]) - frozen["target_E"])))
         if frozen["n_E"] > 0
-        else 0.0
+        else float("inf")
     )
     mae_i = (
         float(
@@ -305,12 +309,15 @@ def evaluate_generic_writeback(
             )
         )
         if frozen["n_I"] > 0
-        else 0.0
+        else float("inf")
     )
     return {
-        "passed": mae_e <= 0.05 and mae_i <= 0.05,
+        "passed": bool(non_empty and mae_e <= 0.05 and mae_i <= 0.05),
         "mae_E": unrounded_metric(mae_e, 0.05),
         "mae_I": unrounded_metric(mae_i, 0.05),
+        "n_E": int(frozen["n_E"]),
+        "n_I": int(frozen["n_I"]),
+        "n_B": int(frozen["n_B"]),
     }
 
 
