@@ -52,6 +52,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 
 # Phase 3 (P3-2) 分布外 OOD 安全性実験の実行（observations_phase3_p32_ood.json を出力）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase3_p32_ood.py
+
+# Phase 3 (P3-3) 多層編集部位・層間 Dead-Unit 配線実験の実行（observations_phase3_p33_multilayer.json を出力）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase3_p33_multilayer.py
 ```
 
 ファイル構成は次のとおりです。
@@ -75,6 +78,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 | `run_phase3_p32_ood.py` | Phase 3（P3-2）分布外 OOD シェル外挿安全性・dead ユニット OOD 監査ドライバ |
 | `test_phase3_p32.py` | P3-2 自動検証テスト（OOD シェル生成、ID dead / OOD 目覚めユニット判定） |
 | `observations_phase3_p32_ood.json` | Phase 3（P3-2）実行分の観測記録 |
+| `run_phase3_p33_multilayer.py` | Phase 3（P3-3）2 隠れ層 MLP 編集部位比較（L1/L2/L3/全層/層間 Dead-Unit 配線）ドライバ |
+| `test_phase3_p33.py` | P3-3 自動検証テスト（2 層ペア dead チャンネル・既存 L1→L2 dead タップ配線） |
+| `observations_phase3_p33_multilayer.json` | Phase 3（P3-3）実行分の観測記録 |
 
 ---
 
@@ -248,6 +254,35 @@ Phase 2 により、小規模 1〜2 隠れ層 ReLU MLP における IR 抽出・
 2. **「ID で厳密 dead」でも「OOD で目覚める」ユニットが実在し、定義域付きの三値認識が不可欠である**
    - 回帰 3 モデル合計で、$D_{\text{ID}}$ 上は厳密 dead だが $D_{\text{OOD}}$ で活性化するユニット（`id_dead_wakes_in_ood`）が 2D で **1 個**（2D での Dead-Unit 割当て OOD MAE $E = 0.00023$ の原因）、16D で **2 個**観測されました。
    - つまり、IR の性質（dead / always-on / 局所規則）は必ず**保証する定義域 $D$ と組にして記述し、$D$ の外側は明示的に `unknown` として扱う**必要があります。
+
+---
+
+## 2026-11-29 の Phase 3（P3-3）実測結果：2 隠れ層 MLP の編集部位比較と層間 Dead-Unit 配線
+
+`2 -> 6 -> 6 -> out` の学習済みモデル（分類・回帰各 3 シード × 3 編集 = 各 9 件）に対し、編集する層を固定分離して ID と OOD を同時に比較しました。詳細は [observations_phase3_p33_multilayer.json](observations_phase3_p33_multilayer.json) に保存しています。
+
+### 編集部位別の比較（2 隠れ層 × 3 seed × 3 編集 = 各 9 件）
+
+| タスク | 編集部位 | ID 合格率 | ID → OOD Efficacy / MAE $E$ | ID → OOD Locality / MAE $I$ | 平均パラメータ変化 (L2) |
+| --- | --- | --- | --- | --- | --- |
+| **分類** | `layer1_only` | 8 / 9 | 0.9982 → 0.8143 | 0.9678 → 0.9187 | 2.93 |
+| **分類** | **`layer2_only`**（中間層） | **9 / 9** | 0.9998 → 0.7717 | 0.9859 → 0.9456 | **2.38**（最小） |
+| **分類** | `layer3_readout_only`（出力層） | 6 / 9 | 0.9608 → **0.8750** | 0.9772 → **0.9756** | 98.68 |
+| **分類** | `full_network` | **9 / 9** | 1.0000 → 0.8684 | 0.9875 → 0.9520 | 4.20 |
+| **回帰** | `layer1_only` | 8 / 9 | 0.01753 → 0.16325 | 0.01134 → 0.03511 | 5.46 |
+| **回帰** | `layer2_only` | 5 / 9 | 0.03144 → 0.20756 | 0.02464 → 0.08870 | 2.05 |
+| **回帰** | `layer3_readout_only` | 6 / 9 | 0.03642 → 0.09730 | 0.01650 → 0.02014 | 3.55 |
+| **回帰** | `full_network` | **9 / 9** | 0.00010 → 0.08969 | 0.00015 → 0.00128 | 0.66 |
+| **回帰** | **`dead_channel_alloc`**（層間配線） | **6 / 6**（適用 6/9 件中） | **0.00056 → 0.00127** | **0.00000 → 0.00000** | — |
+
+### P3-3 から得られた重要知見
+
+1. **多層分類における「層ごとの責務の分化」**
+   - 最小パラメータ変更で ID 編集を通すなら**中間層（`layer2_only`: 9/9、L2 `2.38`）**が最良でした。
+   - 一方、OOD 外挿の安全性（Locality `0.9756`、ID→OOD 劣化ほぼゼロ）では**出力層（`layer3_readout_only`）**が最良であり、入力直後の **`layer1_only`** は下流の折り畳み全体へ波及して ID・OOD とも Locality が最も劣化しました。
+2. **多層回帰における「層間 Dead-Unit 配線」の圧倒的な OOD 優位性**
+   - 適用可能な 6/9 件（L1・L2 ペア dead チャンネル 5 件＋既存整列 L1 ユニットから L2 dead ユニットへのクロスレイヤータップ 1 件）すべてで、**ID・OOD ともに $I$ 漏洩厳密 `0.0`**、OOD MAE $E$ も `0.00127`（`full_network` の `0.08969` と比べ約 70 倍高精度）を達成しました。
+
 
 
 

@@ -1,0 +1,1565 @@
+{
+  "experiment": "model_semantic_ir_phase3_p33_multilayer_sites",
+  "issue": "https://github.com/Cerune-Lang/Nerune/issues/1",
+  "timestamp_utc": "2026-11-29T02:06:38.521674+00:00",
+  "environment": {
+    "python": "3.14.7",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26100-SP0"
+  },
+  "summary": {
+    "classification": {
+      "layer1_only": {
+        "id_pass_rate": "8/9",
+        "mean_eff_id_vs_ood": [
+          0.9982,
+          0.8143
+        ],
+        "mean_loc_id_vs_ood": [
+          0.9678,
+          0.9187
+        ],
+        "mean_l2_change": 2.9292
+      },
+      "layer2_only": {
+        "id_pass_rate": "9/9",
+        "mean_eff_id_vs_ood": [
+          0.9998,
+          0.7717
+        ],
+        "mean_loc_id_vs_ood": [
+          0.9859,
+          0.9456
+        ],
+        "mean_l2_change": 2.3825
+      },
+      "layer3_readout_only": {
+        "id_pass_rate": "6/9",
+        "mean_eff_id_vs_ood": [
+          0.9608,
+          0.875
+        ],
+        "mean_loc_id_vs_ood": [
+          0.9772,
+          0.9756
+        ],
+        "mean_l2_change": 98.6788
+      },
+      "full_network": {
+        "id_pass_rate": "9/9",
+        "mean_eff_id_vs_ood": [
+          1.0,
+          0.8684
+        ],
+        "mean_loc_id_vs_ood": [
+          0.9875,
+          0.952
+        ],
+        "mean_l2_change": 4.2029
+      }
+    },
+    "regression": {
+      "layer1_only": {
+        "id_pass_rate": "8/9",
+        "mean_mae_E_id_vs_ood": [
+          0.01753,
+          0.16325
+        ],
+        "mean_mae_I_id_vs_ood": [
+          0.01134,
+          0.03511
+        ],
+        "mean_l2_change": 5.4623
+      },
+      "layer2_only": {
+        "id_pass_rate": "5/9",
+        "mean_mae_E_id_vs_ood": [
+          0.03144,
+          0.20756
+        ],
+        "mean_mae_I_id_vs_ood": [
+          0.02464,
+          0.0887
+        ],
+        "mean_l2_change": 2.0488
+      },
+      "layer3_readout_only": {
+        "id_pass_rate": "6/9",
+        "mean_mae_E_id_vs_ood": [
+          0.03642,
+          0.0973
+        ],
+        "mean_mae_I_id_vs_ood": [
+          0.0165,
+          0.02014
+        ],
+        "mean_l2_change": 3.5526
+      },
+      "full_network": {
+        "id_pass_rate": "9/9",
+        "mean_mae_E_id_vs_ood": [
+          0.0001,
+          0.08969
+        ],
+        "mean_mae_I_id_vs_ood": [
+          0.00015,
+          0.00128
+        ],
+        "mean_l2_change": 0.6583
+      },
+      "dead_channel_alloc": {
+        "applicable_cases": "6/9",
+        "id_pass_rate": "6/6",
+        "modes": [
+          "cross_layer_l1_tap_to_l2_dead",
+          "paired_l1_l2_dead_channel",
+          "paired_l1_l2_dead_channel",
+          "paired_l1_l2_dead_channel",
+          "paired_l1_l2_dead_channel",
+          "paired_l1_l2_dead_channel"
+        ],
+        "mean_mae_E_id_vs_ood": [
+          0.000555,
+          0.001267
+        ],
+        "mean_mae_I_id_vs_ood": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "details": {
+    "classification": [
+      {
+        "model_id": "2L_cla_h6x6_s101",
+        "train_meta": {
+          "seed": 101,
+          "h1": 6,
+          "h2": 6,
+          "final_loss": 0.021502,
+          "train_accuracy": 0.997917
+        },
+        "dead_l1": [],
+        "dead_l2": [
+          0
+        ],
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.972939
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.926344
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 4.504785
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.988539
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.694915,
+                  "locality_I": 0.914516
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.031557
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": false,
+                  "efficacy_E": 0.92126,
+                  "locality_I": 0.984718
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.97957
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 102.96665
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.988857
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.971237
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 4.359663
+              }
+            },
+            "dead_channel": null
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.972973
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.91254
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 4.175665
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.985089
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.512821,
+                  "locality_I": 0.914424
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 1.848361
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.985294,
+                  "locality_I": 0.97173
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.955597
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 91.372956
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.99037
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.964478
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 3.220064
+              }
+            },
+            "dead_channel": null
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.978339
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.892748,
+                  "locality_I": 0.987243
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 4.193681
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.977256
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.882533,
+                  "locality_I": 0.981219
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.490343
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.977444,
+                  "locality_I": 0.971841
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.909091,
+                  "locality_I": 0.986534
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 101.663333
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.982671
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.897855,
+                  "locality_I": 0.95287
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 3.739134
+              }
+            },
+            "dead_channel": null
+          }
+        ]
+      },
+      {
+        "model_id": "2L_cla_h6x6_s202",
+        "train_meta": {
+          "seed": 202,
+          "h1": 6,
+          "h2": 6,
+          "final_loss": 0.022192,
+          "train_accuracy": 0.999167
+        },
+        "dead_l1": [
+          1
+        ],
+        "dead_l2": [
+          1
+        ],
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.983126
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.925414
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 2.19459
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.991404
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.96013
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.241043
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": false,
+                  "efficacy_E": 0.948819,
+                  "locality_I": 0.990767
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.771739,
+                  "locality_I": 0.990236
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 87.511529
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.992996
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.663043,
+                  "locality_I": 0.920532
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 4.610796
+              }
+            },
+            "dead_channel": null
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.980423
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.928591
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 2.270437
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.986016
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.947525
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.144915
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.970803,
+                  "locality_I": 0.96675
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.844828,
+                  "locality_I": 0.952935
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 89.644385
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.986638
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.948276,
+                  "locality_I": 0.914796
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 3.573674
+              }
+            },
+            "dead_channel": null
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": false,
+                  "efficacy_E": 0.998496,
+                  "locality_I": 0.945126
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.755747,
+                  "locality_I": 0.94523
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 2.407986
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.983394
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.925287,
+                  "locality_I": 0.984403
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 1.947018
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": false,
+                  "efficacy_E": 0.899248,
+                  "locality_I": 0.970758
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.41954,
+                  "locality_I": 0.972797
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 122.159382
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.983755
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 0.996169,
+                  "locality_I": 0.981864
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 5.465069
+              }
+            },
+            "dead_channel": null
+          }
+        ]
+      },
+      {
+        "model_id": "2L_cla_h6x6_s303",
+        "train_meta": {
+          "seed": 303,
+          "h1": 6,
+          "h2": 6,
+          "final_loss": 0.01991,
+          "train_accuracy": 0.999167
+        },
+        "dead_l1": [
+          1
+        ],
+        "dead_l2": [],
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.961134
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.712121,
+                  "locality_I": 0.915432
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 2.324793
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.996177
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.348485,
+                  "locality_I": 0.953946
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 4.551338
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.976562,
+                  "locality_I": 0.98885
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.982763
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 99.823695
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.990443
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.590909,
+                  "locality_I": 0.961756
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 4.472054
+              }
+            },
+            "dead_channel": null
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.956184
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.435897,
+                  "locality_I": 0.910118
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 1.851851
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.981666
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.641026,
+                  "locality_I": 0.932454
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.059448
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.978102,
+                  "locality_I": 0.972032
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.971475
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 94.762023
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.986638
+                },
+                "ood": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.979548
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 3.487225
+              }
+            },
+            "dead_channel": null
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.984962,
+                  "locality_I": 0.960289
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.532632,
+                  "locality_I": 0.817608
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 2.438878
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.998496,
+                  "locality_I": 0.983755
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.94,
+                  "locality_I": 0.921431
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.128746
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 0.989474,
+                  "locality_I": 0.977256
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.929474,
+                  "locality_I": 0.988425
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 28,
+                "param_l2_change": 98.205128
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "efficacy_E": 1.0,
+                  "locality_I": 0.98556
+                },
+                "ood": {
+                  "passed": false,
+                  "efficacy_E": 0.718947,
+                  "locality_I": 0.92073
+                },
+                "site": "full_network",
+                "trainable_params": 88,
+                "param_l2_change": 4.898331
+              }
+            },
+            "dead_channel": null
+          }
+        ]
+      }
+    ],
+    "regression": [
+      {
+        "model_id": "2L_reg_h6x6_s101",
+        "train_meta": {
+          "seed": 101,
+          "h1": 6,
+          "h2": 6,
+          "final_loss": 5.1e-05,
+          "train_mae": 0.000406
+        },
+        "dead_l1": [],
+        "dead_l2": [
+          0,
+          3,
+          5
+        ],
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 6.8e-05,
+                  "mae_I": 0.000183
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000196,
+                  "mae_I": 0.000475
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 1.277002
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 6.7e-05,
+                  "mae_I": 0.000134
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000198,
+                  "mae_I": 0.00021
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 1.102886
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.004723,
+                  "mae_I": 0.001036
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.008427,
+                  "mae_I": 0.002752
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 1.079361
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000111,
+                  "mae_I": 0.000214
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000116,
+                  "mae_I": 0.000187
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.754761
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": true,
+                "mode": "cross_layer_l1_tap_to_l2_dead",
+                "tapped_l1_unit": 4,
+                "l2_dead_unit": 0,
+                "cos": 0.99999
+              },
+              "id": {
+                "passed": true,
+                "mae_E": 0.003329,
+                "mae_I": 0.0
+              },
+              "ood": {
+                "passed": true,
+                "mae_E": 0.007603,
+                "mae_I": 0.0
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000635,
+                  "mae_I": 0.000277
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.001693,
+                  "mae_I": 0.000789
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 0.308678
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.00221,
+                  "mae_I": 0.000709
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.003651,
+                  "mae_I": 0.001943
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 2.161293
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.101754,
+                  "mae_I": 0.041462
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.25992,
+                  "mae_I": 0.0389
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 0.683204
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000161,
+                  "mae_I": 4.4e-05
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000451,
+                  "mae_I": 0.000115
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.452321
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": false,
+                "reason": "insufficient_dead_channels",
+                "dead_l1": 0,
+                "dead_l2": 3
+              },
+              "id": null,
+              "ood": null
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.001981,
+                  "mae_I": 0.002767
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.187928,
+                  "mae_I": 0.017796
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 4.90536
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000957,
+                  "mae_I": 0.001386
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.115641,
+                  "mae_I": 0.009408
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 3.559548
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000796,
+                  "mae_I": 0.000325
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.002294,
+                  "mae_I": 0.000753
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 2.015985
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000341,
+                  "mae_I": 0.000459
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.108941,
+                  "mae_I": 0.001262
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 1.313375
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": false,
+                "reason": "insufficient_dead_channels",
+                "dead_l1": 0,
+                "dead_l2": 3
+              },
+              "id": null,
+              "ood": null
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "2L_reg_h6x6_s202",
+        "train_meta": {
+          "seed": 202,
+          "h1": 6,
+          "h2": 6,
+          "final_loss": 4.6e-05,
+          "train_mae": 0.000148
+        },
+        "dead_l1": [
+          0,
+          1,
+          5
+        ],
+        "dead_l2": [
+          1,
+          4,
+          5
+        ],
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 9e-06,
+                  "mae_I": 1e-06
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 3.3e-05,
+                  "mae_I": 3e-06
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 1.020031
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.044346,
+                  "mae_I": 0.084843
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.184609,
+                  "mae_I": 0.272998
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 1.098368
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.010417,
+                  "mae_I": 0.01358
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.028,
+                  "mae_I": 0.032659
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 2.799608
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 1e-06,
+                  "mae_I": 0.0
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 5e-06,
+                  "mae_I": 0.003833
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.480328
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": true,
+                "mode": "paired_l1_l2_dead_channel",
+                "dead_l1": 3,
+                "dead_l2": 3
+              },
+              "id": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              },
+              "ood": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 4.9e-05,
+                  "mae_I": 8e-06
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000124,
+                  "mae_I": 3.4e-05
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 0.299972
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.102457,
+                  "mae_I": 0.042063
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.259787,
+                  "mae_I": 0.042005
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 0.345856
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.102546,
+                  "mae_I": 0.04219
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.258917,
+                  "mae_I": 0.045242
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 1.380938
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 4.8e-05,
+                  "mae_I": 4e-06
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000118,
+                  "mae_I": 8e-06
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.309258
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": true,
+                "mode": "paired_l1_l2_dead_channel",
+                "dead_l1": 3,
+                "dead_l2": 3
+              },
+              "id": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              },
+              "ood": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.122762,
+                  "mae_I": 0.087279
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.383568,
+                  "mae_I": 0.275465
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 1.214389
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.055012,
+                  "mae_I": 0.036339
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.426302,
+                  "mae_I": 0.068172
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 0.643125
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000205,
+                  "mae_I": 8.9e-05
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000526,
+                  "mae_I": 0.000156
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 2.034214
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 5.3e-05,
+                  "mae_I": 0.000112
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.381489,
+                  "mae_I": 9.5e-05
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.661596
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": true,
+                "mode": "paired_l1_l2_dead_channel",
+                "dead_l1": 3,
+                "dead_l2": 3
+              },
+              "id": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              },
+              "ood": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "2L_reg_h6x6_s303",
+        "train_meta": {
+          "seed": 303,
+          "h1": 6,
+          "h2": 6,
+          "final_loss": 4.5e-05,
+          "train_mae": 0.000349
+        },
+        "dead_l1": [
+          0
+        ],
+        "dead_l2": [
+          2
+        ],
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 3.6e-05,
+                  "mae_I": 0.000138
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000294,
+                  "mae_I": 0.00259
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 1.031906
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000253,
+                  "mae_I": 0.000172
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.001668,
+                  "mae_I": 0.000392
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 0.947464
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.008452,
+                  "mae_I": 0.009899
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.061158,
+                  "mae_I": 0.027751
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 15.651214
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 4.9e-05,
+                  "mae_I": 9.6e-05
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.002685,
+                  "mae_I": 0.001201
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.86733
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": true,
+                "mode": "paired_l1_l2_dead_channel",
+                "dead_l1": 1,
+                "dead_l2": 1
+              },
+              "id": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              },
+              "ood": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 3.9e-05,
+                  "mae_I": 6e-06
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 9.4e-05,
+                  "mae_I": 1.4e-05
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 0.300287
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.051455,
+                  "mae_I": 0.042439
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.459553,
+                  "mae_I": 0.3492
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 7.814556
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": false,
+                  "mae_E": 0.098678,
+                  "mae_I": 0.03974
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.2558,
+                  "mae_I": 0.032181
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 4.694119
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000115,
+                  "mae_I": 0.000135
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.003117,
+                  "mae_I": 0.002019
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.319111
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": false,
+                "reason": "insufficient_dead_channels",
+                "dead_l1": 1,
+                "dead_l2": 1
+              },
+              "id": null,
+              "ood": null
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "sites": {
+              "layer1_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.032192,
+                  "mae_I": 0.011389
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.895327,
+                  "mae_I": 0.018811
+                },
+                "site": "layer1_only",
+                "trainable_params": 18,
+                "param_l2_change": 38.803276
+              },
+              "layer2_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.026198,
+                  "mae_I": 0.013698
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.416669,
+                  "mae_I": 0.053965
+                },
+                "site": "layer2_only",
+                "trainable_params": 42,
+                "param_l2_change": 0.766129
+              },
+              "layer3_readout_only": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 0.000218,
+                  "mae_I": 0.000216
+                },
+                "ood": {
+                  "passed": true,
+                  "mae_E": 0.000698,
+                  "mae_I": 0.000831
+                },
+                "site": "layer3_readout_only",
+                "trainable_params": 7,
+                "param_l2_change": 1.634312
+              },
+              "full_network": {
+                "id": {
+                  "passed": true,
+                  "mae_E": 2.5e-05,
+                  "mae_I": 0.00031
+                },
+                "ood": {
+                  "passed": false,
+                  "mae_E": 0.310284,
+                  "mae_I": 0.002788
+                },
+                "site": "full_network",
+                "trainable_params": 67,
+                "param_l2_change": 0.766615
+              }
+            },
+            "dead_channel": {
+              "status": {
+                "applicable": true,
+                "mode": "paired_l1_l2_dead_channel",
+                "dead_l1": 1,
+                "dead_l2": 1
+              },
+              "id": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              },
+              "ood": {
+                "passed": true,
+                "mae_E": 0.0,
+                "mae_I": 0.0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
