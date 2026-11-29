@@ -11,10 +11,12 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 ## 文書一覧
 
+- **[Nerune 研究・開発成果総括（Phase 1〜8b）](research-summary-phase1-to-8b.ja.md)**（全 Phase 結果マトリクス、Lean 4 38 定理 + 11 反例 = 49/49 宣言、3 言語パリティ、GPU 判断総括、未証明義務一覧）
+- **[Phase 8a/8b 学習済み Causal Transformer スケーリング実測・GPU 導入判断レポート](phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)**（1 層・2 層・4 層 CPU `f64` 実測、Cerune 4 経路比較、CE10/CE11、GPU Go/No-Go 基準）
 - **[Nerune 全体アーキテクチャ・責務分離・二系統ロードマップ](architecture-and-roadmap.ja.md)**（7 論理責務・既存コード対応・Cerune 再利用・Quantelia 重複整理・Library / Compiler 独立ロードマップ）
 - **[Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](neir-specification.ja.md)**（公式命名、既存形式棚卸し、9 本の JSON Schema、`nerune-neir` CLI、NEIR v2 / `tensor_graph`、SHA-256 拘束証明書、無損失移行）
 - **[Cerune 汎用 Compute Target（GPU）設計メモ](cerune-gpu-compute-target-design.ja.md)**（ML 非依存 GPU Compute Target、暗黙精度低下禁止、固定木リダクション、デバイスメモリ予算、CPU 実測に基づく導入判断）
-- **[TorchLean 連携調査・変換境界監査・形式検証設計](torchlean-formal-verification.ja.md)**（TorchLean / FloatLib 一次ソース監査、`f64` 変換境界、既存コード批判的監査、18 定理・3 反例・5 未解決証明義務）
+- **[TorchLean 連携調査・変換境界監査・形式検証設計](torchlean-formal-verification.ja.md)**（TorchLean / FloatLib 一次ソース監査、`f64` 変換境界、既存コード批判的監査、形式検証アーキテクチャ）
 - **[独立 Lean 4 形式検証実験パッケージ（`formal_verification`）](../experiments/formal_verification/README.md)**（Lean 4.36.0 ゼロ依存カーネル検証・公理監査・IEEE-754 `f64` 反例・観測バンドル）
 - **[最小双方向コンパイラ実験ハーネス（`bidirectional_compiler`）](../experiments/bidirectional_compiler/README.md)**（Cerune 実 HIR ⇄ Model Semantic IR ⇄ 1 隠れ層 ReLU MLP の最小 8 工程・7 失敗分類・Python 学習済みモデル検証・観測バンドル）
 - **[Model Semantic IR 人間向け技術ガイド（Phase 1〜5c 総合入口）](guide/README.ja.md)**（再点検・数学解説・Phase 1〜5c 解説・IR 仕様・入門チュートリアル・Python/Cerune API リファレンス・編集手法選択ガイド・制約一覧）

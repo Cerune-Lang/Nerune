@@ -28,16 +28,16 @@ Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的�
 
 | 領域 | 主な内容（実装・検証済み） | 場所 |
 | --- | --- | --- |
-| **Nerune Library**（Cerune） | Tensor、Tensor 単位 AD（`src/autograd/tensor_ad.ceru`）・スカラー Tape AD、`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`、`LayerNorm`/`RMSNorm`/`ScaledDotProductAttention`、多層 `MLPModel`・`freeze_mask`、明示状態 PRNG（一様・Box-Muller ガウス）・MSE・Softmax/CE/BCE・SGD/Adam（Cerune 4 実行経路で一致を確認） | `src/`, `examples/`, `vendor/quantelia/` |
-| **Nerune IR（NEIR / `.neir`）& スキーマ** | `nerune-neir-v1`（`cpwl_1layer`）および `nerune-neir-v2`（多出力 `cpwl_multi_output`・残差/結合対応多層 `cpwl_deep_dag`・滑らか活性化 `smooth_hybrid`・多次元静的形状＋メモリ予算契約付き `tensor_graph`）、責務別 9 JSON Schema（Draft 2020-12）、Parser / Printer / Verifier / bias-first 独立 Interpreter、13 サブコマンド `nerune-neir` CLI、SHA-256 拘束 15 ファイル観測バンドル & `replay`、レガシー無損失移行 | [NEIR 仕様書](docs/neir-specification.ja.md), [schemas/](schemas/neir.v2.schema.json) |
-| **Nerune Compiler**（Rust） | 実 `cerune-lang` HIR ⇄ `.neir` ⇄ 単層・2 層入れ子 `relu`・3 隠れ層 `DeepReLUMLP`・滑らか活性化誤差上界付き `SmoothMLP`、7 失敗分類、Python ゼロ学習→部分コンパイル→Cerune 4 経路再推論（統合テスト 14 本） | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
-| **Nerune Verification**（Lean 4.36.0） | ゼロ外部依存 Lean 4 パッケージで **18 全称定理 + 3 機械検証反例**（`sorryAx` / 独自公理ゼロ）、TorchLean / FloatLib 変換境界監査、既存コード批判的監査、Rust⇄Python⇄Lean 相互運用検証 | [experiments/formal_verification](experiments/formal_verification/README.md), [TorchLean 設計メモ](docs/torchlean-formal-verification.ja.md) |
-| **Model Semantic IR 研究**（Python） | Phase 1〜5c（1〜4 層 MLP・対照実験・批判的監査）、Python 独立 NEIR 検証器・自動回帰テスト（32 本）、技術ガイド 10 本 | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
+| **Nerune Library**（Cerune） | Tensor、Tensor 単位 AD（`src/autograd/tensor_ad.ceru`）・スカラー Tape AD、`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`、`LayerNorm`/`RMSNorm`/`ScaledDotProductAttention`/`CausalScaledDotProductAttention`、Pre-Norm Transformer Block・VAE・GAN・Diffusion（DDPM/DDIM）・多層 Causal LM、明示状態 PRNG（Park-Miller + Box-Muller）・MSE・Softmax/CE/BCE・SGD/Adam（**Cerune 4 実行経路で 12 例題すべてバイト完全一致**） | `src/`, `examples/`, `vendor/quantelia/` |
+| **Nerune IR（NEIR / `.neir`）& スキーマ** | `nerune-neir-v1`（`cpwl_1layer`）および `nerune-neir-v2`（`cpwl_multi_output`・`cpwl_deep_dag`・`smooth_hybrid`・多次元静的形状＋`memory_budget_bytes` 契約付き `tensor_graph`）、責務別 9 JSON Schema（Draft 2020-12）、Parser / Printer / Verifier / bias-first 独立 Interpreter、13 サブコマンド `nerune-neir` CLI、SHA-256 拘束観測バンドル & `replay`、Transformer / VAE / GAN / Diffusion / 多層 Causal LM の **Cerune ⇄ Rust ⇄ Python 3 言語パリティ（`<= 1e-12`）** | [NEIR 仕様書](docs/neir-specification.ja.md), [schemas/](schemas/neir.v2.schema.json) |
+| **Nerune Compiler**（Rust） | 実 `cerune-lang` HIR ⇄ `.neir` ⇄ 単層・2 層入れ子 `relu`・3 隠れ層 `DeepReLUMLP`・滑らか活性化誤差上界付き `SmoothMLP`・NEIR v2 `tensor_graph`、7 失敗分類、Python ゼロ学習→部分コンパイル→Cerune 4 経路再推論（**統合テスト 26 本**：`bidirectional_tests` 8 + `neir_tests` 7 + `neir_v2_tests` 11） | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
+| **Nerune Verification**（Lean 4.36.0） | ゼロ外部依存 Lean 4 パッケージで **38 普遍定理（T1〜T34）+ 11 機械検証反例（CE1〜CE11）= 49/49 宣言 clean**（`sorryAx` / 独自公理ゼロ）、TorchLean / FloatLib 変換境界監査、既存コード批判的監査、Rust⇄Python⇄Lean 相互運用検証 | [experiments/formal_verification](experiments/formal_verification/README.md), [TorchLean 設計メモ](docs/torchlean-formal-verification.ja.md) |
+| **Model Semantic IR 研究**（Python） | **Phase 1〜8b**（1〜4 層 MLP、滑らか活性化、Transformer 回路・MHA 因果マスク、VAE、GAN、Diffusion DDPM/DDIM、学習済み 1 層・2 層 Induction Causal LM、スケーリング実測・GPU 要否判断）、Python 独立 NEIR 検証器・自動回帰テスト（**49 本**）、技術ガイド 10 本 | [成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md), [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
 
 ### 明示的な未実装・未証明の範囲
 
-- **未実装**: `tensor_graph`（Attention / LayerNorm / Conv / 確率ノードを含む VAE・GAN・Diffusion・Transformer 向け `.neir` 拡張）、3 層以上の入れ子 HIR→NN lowering、Tensor 単位の高次元 Tape AD、実世界データセットへの適用（未対応の `ir_kind` やスキーマは暗黙近似せず拒否します）。
-- **未解決の証明義務**: Cerune 実 HIR/Source 意味論↔NEIR（`OPEN-1`）、Mathlib 超越関数・導関数証明（`OPEN-2`）、`FloatLib Binary 11 52` による `f64` 丸め誤差証明（`OPEN-3`）、Cerune 4 経路 `f64` 普遍等価性（`OPEN-4`）、多層 $L \ge 2$ 逆抽出標準形（`OPEN-5`）、Tape AD 勾配計算の形式証明（詳細は [NEIR 仕様書](docs/neir-specification.ja.md) および [既知の制約](docs/guide/09-limitations-and-open-questions.ja.md)）。
+- **未実装**: 3 層以上の入れ子 HIR→NN 自動 lowering、Conv / 高階（3 次元以上）テンソル AD、大規模実世界コーパスでの学習、Cerune 本体側の GPU Compute Target 実装（Phase 8a/8b の実測に基づき CPU 実行系最適化を優先・GPU は `T >= 512, d >= 512` 到達時の着手基準を定義済）。未対応の `ir_kind` やスキーマは暗黙近似せず拒否します。
+- **未解決の証明義務**: Cerune 実 HIR/Source 意味論↔NEIR（`OPEN-1`）、Mathlib 超越関数・導関数証明（`OPEN-2`）、`FloatLib Binary 11 52` による `f64` 丸め誤差証明（`OPEN-3`）、Cerune 4 経路 `f64` 普遍等価性（`OPEN-4`）、多層 $L \ge 2$ 逆抽出標準形（`OPEN-5`）、AD 勾配計算の形式証明（詳細は [成果総括](docs/research-summary-phase1-to-8b.ja.md)・[NEIR 仕様書](docs/neir-specification.ja.md)・[既知の制約](docs/guide/09-limitations-and-open-questions.ja.md)）。
 
 現在の API や内部表現は研究段階であり、Cerune・Quantelia の発展とあわせて変更される可能性があります。
 
@@ -72,7 +72,9 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 
 ## ドキュメント入口
 
-- **設計・仕様**
+- **設計・仕様・総括**
+  - **[研究・開発成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md)**
+  - [Phase 8a/8b スケーリング実測・GPU 導入判断レポート](docs/phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)
   - [全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)
   - [Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](docs/neir-specification.ja.md)
   - [Cerune 汎用 Compute Target（GPU）設計メモ](docs/cerune-gpu-compute-target-design.ja.md)
