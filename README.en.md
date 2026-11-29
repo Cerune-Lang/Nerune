@@ -52,6 +52,8 @@ For reproducibility, include the exact Git commit SHA or release version used. T
 
 ## License
 
-[Apache License 2.0](LICENSE) ([NOTICE](NOTICE)).
+Nerune is dual-licensed under either the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option (`MIT OR Apache-2.0`). You may choose either license; you do not need to comply with both.
 
-Previously granted MIT License permissions for earlier published versions remain in effect (see the [last MIT-licensed revision before this change](https://github.com/Cerune-Lang/Nerune/tree/65c936c562a257945aafd99f0c883dfeeb7550f0)). External dependencies remain subject to their own licenses.
+[License overview](LICENSE) / [NOTICE](NOTICE)
+
+Previously granted license permissions remain in effect. External dependencies remain subject to their own licenses.

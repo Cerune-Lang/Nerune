@@ -52,6 +52,8 @@ cerune run examples/model_semantic_ir_v2.ceru
 
 ## License
 
-[Apache License 2.0](LICENSE)（[NOTICE](NOTICE)）。
+Nerune は [MIT License](LICENSE-MIT) または [Apache License 2.0](LICENSE-APACHE) のデュアルライセンス（`MIT OR Apache-2.0`）で公開しています。利用者はどちらか一方を選択できます。
 
-ライセンス変更前の公開版（例: [変更直前の MIT 版](https://github.com/Cerune-Lang/Nerune/tree/65c936c562a257945aafd99f0c883dfeeb7550f0)）について、既に付与された MIT License の利用許諾は引き続き有効です。外部依存関係には各自のライセンスが適用されます。
+[ライセンス概要](LICENSE) / [NOTICE](NOTICE)
+
+既に付与された利用許諾は引き続き有効です。外部依存関係には各自のライセンスが適用されます。

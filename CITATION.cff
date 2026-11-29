@@ -7,7 +7,9 @@ authors:
     alias: "Hokutaka"
 repository-code: "https://github.com/Cerune-Lang/Nerune"
 url: "https://github.com/Cerune-Lang/Nerune"
-license: Apache-2.0
+license:
+  - MIT
+  - Apache-2.0
 abstract: "Experimental machine learning software for Cerune, including research on extracting, editing, and verifying model semantic intermediate representations in small neural networks. The research artifacts include executable Python experiments, observation logs, tests, documentation, and a partial Cerune implementation."
 keywords:
   - model-semantic-ir
