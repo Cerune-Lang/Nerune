@@ -296,6 +296,69 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         over_mem["body"]["memory_budget_bytes"] = 64
         self.assertFalse(verify_neir_v2_dict(over_mem)["valid"])
 
+        # 5. Full Pre-Norm Transformer Block 3-language parity with Cerune 4-route & Rust
+        m_lcg, a_lcg = 2147483647, 48271
+        st = (2026 % (m_lcg - 1)) + 1
+        def fill_pm(cnt: int, scale: float) -> list[float]:
+            nonlocal st
+            res = []
+            for _ in range(cnt):
+                st = (st * a_lcg) % m_lcg
+                u = st / m_lcg
+                res.append(-scale + 2.0 * scale * u)
+            return res
+
+        w_q = fill_pm(16, 0.35)
+        w_k = fill_pm(16, 0.35)
+        w_v = fill_pm(16, 0.35)
+        w_o = fill_pm(16, 0.35)
+        w_1 = fill_pm(32, 0.35)
+        w_2 = fill_pm(32, 0.35)
+        x_seq = [0.5, -0.3, 0.8, 0.1, -0.4, 0.7, -0.2, 0.6, 0.2, 0.4, -0.6, -0.5]
+        tf_doc, tf_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {
+                "name": "mini_transformer_block",
+                "input_dim": 12,
+                "output_dim": 12,
+                "param_names": [f"x{i}" for i in range(12)],
+                "output_names": [f"y{i}" for i in range(12)],
+            },
+            "domain": {"kind": "l_inf_box", "dim": 12, "radius": 2.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "x", "op": {"op": "input"}, "inputs": [], "shape": [3, 4]},
+                    {"id": "w_q", "op": {"op": "constant", "values": w_q}, "inputs": [], "shape": [4, 4]},
+                    {"id": "w_k", "op": {"op": "constant", "values": w_k}, "inputs": [], "shape": [4, 4]},
+                    {"id": "w_v", "op": {"op": "constant", "values": w_v}, "inputs": [], "shape": [4, 4]},
+                    {"id": "w_o", "op": {"op": "constant", "values": w_o}, "inputs": [], "shape": [4, 4]},
+                    {"id": "w_1", "op": {"op": "constant", "values": w_1}, "inputs": [], "shape": [4, 8]},
+                    {"id": "w_2", "op": {"op": "constant", "values": w_2}, "inputs": [], "shape": [8, 4]},
+                    {"id": "ln1", "op": {"op": "layer_norm", "eps": 1.0e-5}, "inputs": ["x"], "shape": [3, 4]},
+                    {"id": "q", "op": {"op": "mat_mul"}, "inputs": ["ln1", "w_q"], "shape": [3, 4]},
+                    {"id": "k", "op": {"op": "mat_mul"}, "inputs": ["ln1", "w_k"], "shape": [3, 4]},
+                    {"id": "v", "op": {"op": "mat_mul"}, "inputs": ["ln1", "w_v"], "shape": [3, 4]},
+                    {"id": "ctx", "op": {"op": "scaled_dot_product_attention"}, "inputs": ["q", "k", "v"], "shape": [3, 4]},
+                    {"id": "attn_out", "op": {"op": "mat_mul"}, "inputs": ["ctx", "w_o"], "shape": [3, 4]},
+                    {"id": "h1", "op": {"op": "add"}, "inputs": ["x", "attn_out"], "shape": [3, 4]},
+                    {"id": "ln2", "op": {"op": "layer_norm", "eps": 1.0e-5}, "inputs": ["h1"], "shape": [3, 4]},
+                    {"id": "ff1", "op": {"op": "mat_mul"}, "inputs": ["ln2", "w_1"], "shape": [3, 8]},
+                    {"id": "gelu", "op": {"op": "activation", "activation": {"kind": "gelu"}}, "inputs": ["ff1"], "shape": [3, 8]},
+                    {"id": "ff2", "op": {"op": "mat_mul"}, "inputs": ["gelu", "w_2"], "shape": [3, 4]},
+                    {"id": "h2", "op": {"op": "add"}, "inputs": ["h1", "ff2"], "shape": [3, 4]},
+                ],
+                "output_node": "h2",
+                "memory_budget_bytes": 4096,
+            },
+        })
+        rep_tf = verify_neir_v2_dict(tf_doc, raw_text=tf_raw)
+        self.assertTrue(rep_tf["valid"], rep_tf["errors"])
+        y_tf = evaluate_neir_v2_vec(tf_doc, x_seq)
+        self.assertAlmostEqual(y_tf[0], 0.31651900236525204, places=12)
+        self.assertAlmostEqual(y_tf[5], 0.60244738618691929, places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

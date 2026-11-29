@@ -2231,4 +2231,202 @@ impl NeirV2Document {
         };
         model.finalize()
     }
+
+    /// Build a Pre-Norm Transformer Block (`nerune-neir-v2`, `ir_kind = "tensor_graph"`)
+    /// matching Nerune Library's `src/nn/transformer.ceru` 1-to-1:
+    ///   h1 = x + Attn(LN(x) W_q, LN(x) W_k, LN(x) W_v) W_o
+    ///   h2 = h1 + GELU(LN(h1) W_1) W_2
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_transformer_block(
+        fn_name: impl Into<String>,
+        seq_len: usize,
+        d_model: usize,
+        d_ff: usize,
+        eps: f64,
+        w_q: Vec<f64>,
+        w_k: Vec<f64>,
+        w_v: Vec<f64>,
+        w_o: Vec<f64>,
+        w_1: Vec<f64>,
+        w_2: Vec<f64>,
+        domain_radius: f64,
+        memory_budget_bytes: Option<usize>,
+    ) -> Result<Self, CompilerDiagnostic> {
+        let io_dim = seq_len * d_model;
+        let nodes = vec![
+            TensorGraphNode {
+                id: "x".to_string(),
+                op: TensorOp::Input,
+                inputs: Vec::new(),
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "w_q".to_string(),
+                op: TensorOp::Constant { values: w_q },
+                inputs: Vec::new(),
+                shape: vec![d_model, d_model],
+            },
+            TensorGraphNode {
+                id: "w_k".to_string(),
+                op: TensorOp::Constant { values: w_k },
+                inputs: Vec::new(),
+                shape: vec![d_model, d_model],
+            },
+            TensorGraphNode {
+                id: "w_v".to_string(),
+                op: TensorOp::Constant { values: w_v },
+                inputs: Vec::new(),
+                shape: vec![d_model, d_model],
+            },
+            TensorGraphNode {
+                id: "w_o".to_string(),
+                op: TensorOp::Constant { values: w_o },
+                inputs: Vec::new(),
+                shape: vec![d_model, d_model],
+            },
+            TensorGraphNode {
+                id: "w_1".to_string(),
+                op: TensorOp::Constant { values: w_1 },
+                inputs: Vec::new(),
+                shape: vec![d_model, d_ff],
+            },
+            TensorGraphNode {
+                id: "w_2".to_string(),
+                op: TensorOp::Constant { values: w_2 },
+                inputs: Vec::new(),
+                shape: vec![d_ff, d_model],
+            },
+            TensorGraphNode {
+                id: "ln1".to_string(),
+                op: TensorOp::LayerNorm { eps },
+                inputs: vec!["x".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "q".to_string(),
+                op: TensorOp::MatMul,
+                inputs: vec!["ln1".to_string(), "w_q".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "k".to_string(),
+                op: TensorOp::MatMul,
+                inputs: vec!["ln1".to_string(), "w_k".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "v".to_string(),
+                op: TensorOp::MatMul,
+                inputs: vec!["ln1".to_string(), "w_v".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "ctx".to_string(),
+                op: TensorOp::ScaledDotProductAttention,
+                inputs: vec!["q".to_string(), "k".to_string(), "v".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "attn_out".to_string(),
+                op: TensorOp::MatMul,
+                inputs: vec!["ctx".to_string(), "w_o".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "h1".to_string(),
+                op: TensorOp::Add,
+                inputs: vec!["x".to_string(), "attn_out".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "ln2".to_string(),
+                op: TensorOp::LayerNorm { eps },
+                inputs: vec!["h1".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "ff1".to_string(),
+                op: TensorOp::MatMul,
+                inputs: vec!["ln2".to_string(), "w_1".to_string()],
+                shape: vec![seq_len, d_ff],
+            },
+            TensorGraphNode {
+                id: "gelu".to_string(),
+                op: TensorOp::Activation {
+                    activation: DagActivation::GELU,
+                },
+                inputs: vec!["ff1".to_string()],
+                shape: vec![seq_len, d_ff],
+            },
+            TensorGraphNode {
+                id: "ff2".to_string(),
+                op: TensorOp::MatMul,
+                inputs: vec!["gelu".to_string(), "w_2".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+            TensorGraphNode {
+                id: "h2".to_string(),
+                op: TensorOp::Add,
+                inputs: vec!["h1".to_string(), "ff2".to_string()],
+                shape: vec![seq_len, d_model],
+            },
+        ];
+
+        NeirV2Document {
+            schema: NEIR_SCHEMA_V2.to_string(),
+            ir_kind: "tensor_graph".to_string(),
+            function: NeirV2FunctionSig {
+                name: fn_name.into(),
+                input_dim: io_dim,
+                output_dim: io_dim,
+                param_names: (0..io_dim).map(|i| format!("x{i}")).collect(),
+                output_names: (0..io_dim).map(|i| format!("y{i}")).collect(),
+            },
+            domain: DomainSpec {
+                kind: "l_inf_box".to_string(),
+                dim: io_dim,
+                radius: domain_radius,
+                outside_status: "unknown".to_string(),
+            },
+            semantics: NeirV2Semantics {
+                precision: "ieee754_binary64".to_string(),
+                real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+                accumulation_order: "bias_first_left_fold".to_string(),
+                approx_error_bound: Some(0.0),
+            },
+            body: NeirV2Body::TensorGraph {
+                nodes,
+                output_node: "h2".to_string(),
+                memory_budget_bytes,
+            },
+            guarantees: NeirGuarantees {
+                claimed_level: "machine_precision".to_string(),
+                domain_scope: "id_box_only".to_string(),
+                outside_domain_guarantee: "none_unknown".to_string(),
+                formal_proof_status: "unproven".to_string(),
+                open_obligations: vec![
+                    "OPEN-3: FloatLib Binary 11 52 f64 rounding proof".to_string(),
+                ],
+            },
+            provenance: NeirProvenance {
+                origin_kind: "edited_neir".to_string(),
+                source_digest_sha256: None,
+                parent_neir_digest_sha256: None,
+                model_digest_sha256: None,
+                tool_version: NERUNE_COMPILER_VERSION.to_string(),
+                cerune_rev: Some(CERUNE_PINNED_REV.to_string()),
+                history: vec![TransformStep {
+                    step: 0,
+                    pass: "from_transformer_block".to_string(),
+                    input_digests: Vec::new(),
+                    notes: format!(
+                        "Pre-Norm Transformer Block (seq_len={seq_len}, d_model={d_model}, d_ff={d_ff})"
+                    ),
+                }],
+            },
+            diagnostics: Vec::new(),
+            content_digest_sha256: String::new(),
+        }
+        .finalize()
+    }
 }

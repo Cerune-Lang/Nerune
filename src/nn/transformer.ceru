@@ -1,0 +1,225 @@
+// Nerune Library: Pre-Norm Transformer Block (f64, deterministic 4-route identical).
+// Architecture:
+//   h1 = x + (softmax((LN(x) W_q) (LN(x) W_k)^T / sqrt(d_model)) (LN(x) W_v)) W_o
+//   h2 = h1 + GELU(LN(h1) W_1) W_2
+//
+// Fully differentiable end-to-end via Tensor-level Reverse-Mode AD (`src/autograd/tensor_ad.ceru`)
+// with explicit memory-budget contract and zero O(N^2) scalar tape copies.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "../autograd/tensor_ad.ceru" as tad;
+import "../train/rng.ceru" as rng;
+
+pub type TransformerBlock {
+    d_model: i64,
+    d_ff: i64,
+    eps: f64,
+    w_q: [f64],
+    w_k: [f64],
+    w_v: [f64],
+    w_o: [f64],
+    w_1: [f64],
+    w_2: [f64],
+}
+
+pub type TransformerInitResult {
+    block: TransformerBlock,
+    next: rng::RngState,
+}
+
+pub type TransformerTapeBuild {
+    tape: tad::TensorTape,
+    id_x: i64,
+    id_wq: i64,
+    id_wk: i64,
+    id_wv: i64,
+    id_wo: i64,
+    id_w1: i64,
+    id_w2: i64,
+    id_out: i64,
+}
+
+pub type TransformerStepResult {
+    block: TransformerBlock,
+    loss: f64,
+    nodes_used: i64,
+    floats_allocated: i64,
+    budget_exceeded: bool,
+}
+
+fn fill_uniform_mat(state: rng::RngState, count: i64, scale: f64) -> rng::RngVecResult {
+    mut cur: rng::RngState = state;
+    mut out: [f64] = array_repeat::<f64>(0.0, count);
+    mut i: i64 = 0;
+    while i < count {
+        s: rng::RngSample = rng::rng_next_range(cur, -scale, scale);
+        out[i] = s.value;
+        cur = s.next;
+        i = i + 1;
+    }
+    return rng::RngVecResult {
+        values: out,
+        next: cur,
+    };
+}
+
+pub fn init_transformer_block(
+    state: rng::RngState,
+    d_model: i64,
+    d_ff: i64,
+    eps: f64,
+    scale: f64,
+) -> TransformerInitResult {
+    dd: i64 = d_model * d_model;
+    df: i64 = d_model * d_ff;
+    rq: rng::RngVecResult = fill_uniform_mat(state, dd, scale);
+    rk: rng::RngVecResult = fill_uniform_mat(rq.next, dd, scale);
+    rv: rng::RngVecResult = fill_uniform_mat(rk.next, dd, scale);
+    ro: rng::RngVecResult = fill_uniform_mat(rv.next, dd, scale);
+    r1: rng::RngVecResult = fill_uniform_mat(ro.next, df, scale);
+    r2: rng::RngVecResult = fill_uniform_mat(r1.next, df, scale);
+    return TransformerInitResult {
+        block: TransformerBlock {
+            d_model: d_model,
+            d_ff: d_ff,
+            eps: eps,
+            w_q: rq.values,
+            w_k: rk.values,
+            w_v: rv.values,
+            w_o: ro.values,
+            w_1: r1.values,
+            w_2: r2.values,
+        },
+        next: r2.next,
+    };
+}
+
+pub fn transformer_build_tape(
+    block: TransformerBlock,
+    x: [f64],
+    seq_len: i64,
+    max_nodes: i64,
+    max_floats: i64,
+) -> TransformerTapeBuild {
+    d: i64 = block.d_model;
+    ff: i64 = block.d_ff;
+    inv_sqrt_d: f64 = 1.0 / la::sqrt_f64(f64(d));
+
+    mut tp: tad::TensorTape = tad::tensor_tape_new(max_nodes, max_floats);
+    px: tad::TensorPush = tad::tt_var(tp, seq_len, d, x);
+    tp = px.tape;
+    pwq: tad::TensorPush = tad::tt_var(tp, d, d, block.w_q);
+    tp = pwq.tape;
+    pwk: tad::TensorPush = tad::tt_var(tp, d, d, block.w_k);
+    tp = pwk.tape;
+    pwv: tad::TensorPush = tad::tt_var(tp, d, d, block.w_v);
+    tp = pwv.tape;
+    pwo: tad::TensorPush = tad::tt_var(tp, d, d, block.w_o);
+    tp = pwo.tape;
+    pw1: tad::TensorPush = tad::tt_var(tp, d, ff, block.w_1);
+    tp = pw1.tape;
+    pw2: tad::TensorPush = tad::tt_var(tp, ff, d, block.w_2);
+    tp = pw2.tape;
+
+    // Sub-block 1: Pre-Norm Multi-Token Self-Attention + Residual
+    pln1: tad::TensorPush = tad::tt_row_layer_norm(tp, px.id, block.eps);
+    tp = pln1.tape;
+    pq: tad::TensorPush = tad::tt_matmul(tp, pln1.id, pwq.id);
+    tp = pq.tape;
+    pk: tad::TensorPush = tad::tt_matmul(tp, pln1.id, pwk.id);
+    tp = pk.tape;
+    pv: tad::TensorPush = tad::tt_matmul(tp, pln1.id, pwv.id);
+    tp = pv.tape;
+    pscores: tad::TensorPush = tad::tt_matmul_transpose_b(tp, pq.id, pk.id);
+    tp = pscores.tape;
+    pscaled: tad::TensorPush = tad::tt_scale(tp, pscores.id, inv_sqrt_d);
+    tp = pscaled.tape;
+    pweights: tad::TensorPush = tad::tt_row_softmax(tp, pscaled.id);
+    tp = pweights.tape;
+    pctx: tad::TensorPush = tad::tt_matmul(tp, pweights.id, pv.id);
+    tp = pctx.tape;
+    pattn: tad::TensorPush = tad::tt_matmul(tp, pctx.id, pwo.id);
+    tp = pattn.tape;
+    ph1: tad::TensorPush = tad::tt_add(tp, px.id, pattn.id);
+    tp = ph1.tape;
+
+    // Sub-block 2: Pre-Norm GELU FFN + Residual
+    pln2: tad::TensorPush = tad::tt_row_layer_norm(tp, ph1.id, block.eps);
+    tp = pln2.tape;
+    pff1: tad::TensorPush = tad::tt_matmul(tp, pln2.id, pw1.id);
+    tp = pff1.tape;
+    pgelu: tad::TensorPush = tad::tt_gelu(tp, pff1.id);
+    tp = pgelu.tape;
+    pff2: tad::TensorPush = tad::tt_matmul(tp, pgelu.id, pw2.id);
+    tp = pff2.tape;
+    ph2: tad::TensorPush = tad::tt_add(tp, ph1.id, pff2.id);
+    tp = ph2.tape;
+
+    return TransformerTapeBuild {
+        tape: tp,
+        id_x: px.id,
+        id_wq: pwq.id,
+        id_wk: pwk.id,
+        id_wv: pwv.id,
+        id_wo: pwo.id,
+        id_w1: pw1.id,
+        id_w2: pw2.id,
+        id_out: ph2.id,
+    };
+}
+
+pub fn transformer_forward(block: TransformerBlock, x: [f64], seq_len: i64) -> [f64] {
+    built: TransformerTapeBuild = transformer_build_tape(block, x, seq_len, 32, 0);
+    return built.tape.nodes[built.id_out].data;
+}
+
+pub fn transformer_mse_sgd_step(
+    block: TransformerBlock,
+    x: [f64],
+    target: [f64],
+    seq_len: i64,
+    lr: f64,
+    max_floats: i64,
+) -> TransformerStepResult {
+    built: TransformerTapeBuild = transformer_build_tape(block, x, seq_len, 32, max_floats);
+    mut tp: tad::TensorTape = built.tape;
+    pt: tad::TensorPush = tad::tt_var(tp, seq_len, block.d_model, la::vec_scale_f64(target, -1.0));
+    tp = pt.tape;
+    pdiff: tad::TensorPush = tad::tt_add(tp, built.id_out, pt.id);
+    tp = pdiff.tape;
+    ploss: tad::TensorPush = tad::tt_sum_sq(tp, pdiff.id);
+    tp = ploss.tape;
+
+    if tp.budget_exceeded {
+        return TransformerStepResult {
+            block: block,
+            loss: 0.0,
+            nodes_used: tp.len,
+            floats_allocated: tp.floats_allocated,
+            budget_exceeded: true,
+        };
+    }
+
+    loss_val: f64 = tp.nodes[ploss.id].data[0];
+    gt: tad::TensorGradTable = tad::tensor_backward(tp, ploss.id);
+
+    next_block: TransformerBlock = TransformerBlock {
+        d_model: block.d_model,
+        d_ff: block.d_ff,
+        eps: block.eps,
+        w_q: la::vec_axpy_f64(block.w_q, -lr, gt.grads[built.id_wq]),
+        w_k: la::vec_axpy_f64(block.w_k, -lr, gt.grads[built.id_wk]),
+        w_v: la::vec_axpy_f64(block.w_v, -lr, gt.grads[built.id_wv]),
+        w_o: la::vec_axpy_f64(block.w_o, -lr, gt.grads[built.id_wo]),
+        w_1: la::vec_axpy_f64(block.w_1, -lr, gt.grads[built.id_w1]),
+        w_2: la::vec_axpy_f64(block.w_2, -lr, gt.grads[built.id_w2]),
+    };
+
+    return TransformerStepResult {
+        block: next_block,
+        loss: loss_val,
+        nodes_used: tp.len,
+        floats_allocated: tp.floats_allocated,
+        budget_exceeded: false,
+    };
+}

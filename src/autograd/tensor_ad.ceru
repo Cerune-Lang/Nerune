@@ -11,6 +11,7 @@ import "../nn/activation.ceru" as act;
 pub enum TensorOp {
     Leaf,
     MatMul,
+    MatMulTransposeB,
     Add,
     Scale { factor: f64 },
     ReLU,
@@ -133,6 +134,24 @@ pub fn tt_matmul(tape: TensorTape, a_id: i64, b_id: i64) -> TensorPush {
             rhs: b_id,
             rows: na.rows,
             cols: nb.cols,
+            data: out,
+        },
+    );
+}
+
+pub fn tt_matmul_transpose_b(tape: TensorTape, a_id: i64, b_id: i64) -> TensorPush {
+    // Computes Y = A @ B^T where A is [m, k], B is [n, k] -> Y is [m, n].
+    na: TensorNode = tape.nodes[a_id];
+    nb: TensorNode = tape.nodes[b_id];
+    out: [f64] = la::matmul_transpose_b_f64(na.data, nb.data, na.rows, na.cols, nb.rows);
+    return push_tensor_node(
+        tape,
+        TensorNode {
+            op: TensorOp::MatMulTransposeB {},
+            lhs: a_id,
+            rhs: b_id,
+            rows: na.rows,
+            cols: nb.rows,
             data: out,
         },
     );
@@ -343,6 +362,7 @@ fn unary_tensor_backward(op: TensorOp, x: [f64], y: [f64], dy: [f64], rows: i64,
     return match op {
         TensorOp::Leaf {} => array_repeat::<f64>(0.0, array_len(x)),
         TensorOp::MatMul {} => array_repeat::<f64>(0.0, array_len(x)),
+        TensorOp::MatMulTransposeB {} => array_repeat::<f64>(0.0, array_len(x)),
         TensorOp::Add {} => dy,
         TensorOp::Scale { factor: f } => la::vec_scale_f64(dy, f),
         TensorOp::ReLU {} => act::deriv_mul_vec(act::Activation::ReLU {}, x, dy),
@@ -358,6 +378,24 @@ fn unary_tensor_backward(op: TensorOp, x: [f64], y: [f64], dy: [f64], rows: i64,
 fn is_op_matmul(op: TensorOp) -> bool {
     return match op {
         TensorOp::MatMul {} => true,
+        TensorOp::MatMulTransposeB {} => false,
+        TensorOp::Leaf {} => false,
+        TensorOp::Add {} => false,
+        TensorOp::Scale { factor: _ } => false,
+        TensorOp::ReLU {} => false,
+        TensorOp::Softplus { beta: _ } => false,
+        TensorOp::SiLU {} => false,
+        TensorOp::GELU {} => false,
+        TensorOp::RowLayerNorm { eps: _ } => false,
+        TensorOp::RowSoftmax {} => false,
+        TensorOp::SumSq {} => false,
+    };
+}
+
+fn is_op_matmul_tb(op: TensorOp) -> bool {
+    return match op {
+        TensorOp::MatMulTransposeB {} => true,
+        TensorOp::MatMul {} => false,
         TensorOp::Leaf {} => false,
         TensorOp::Add {} => false,
         TensorOp::Scale { factor: _ } => false,
@@ -376,6 +414,7 @@ fn is_op_add(op: TensorOp) -> bool {
         TensorOp::Add {} => true,
         TensorOp::Leaf {} => false,
         TensorOp::MatMul {} => false,
+        TensorOp::MatMulTransposeB {} => false,
         TensorOp::Scale { factor: _ } => false,
         TensorOp::ReLU {} => false,
         TensorOp::Softplus { beta: _ } => false,
@@ -412,13 +451,25 @@ pub fn tensor_backward(tape: TensorTape, root_id: i64) -> TensorGradTable {
                 grads[node.lhs] = la::vec_add_f64(grads[node.lhs], da);
                 grads[node.rhs] = la::vec_add_f64(grads[node.rhs], db);
             } else {
-                if is_op_add(node.op) {
-                    grads[node.lhs] = la::vec_add_f64(grads[node.lhs], dy);
-                    grads[node.rhs] = la::vec_add_f64(grads[node.rhs], dy);
+                if is_op_matmul_tb(node.op) {
+                    na: TensorNode = tape.nodes[node.lhs];
+                    nb: TensorNode = tape.nodes[node.rhs];
+                    // Y = A[m, k] @ B[n, k]^T -> Y[m, n]
+                    // dA = dY[m, n] @ B[n, k] -> [m, k]
+                    da: [f64] = la::matmul_f64(dy, nb.data, na.rows, nb.rows, na.cols);
+                    // dB = dY^T[n, m] @ A[m, k] -> [n, k]
+                    db: [f64] = la::matmul_transpose_a_f64(dy, na.data, na.rows, nb.rows, na.cols);
+                    grads[node.lhs] = la::vec_add_f64(grads[node.lhs], da);
+                    grads[node.rhs] = la::vec_add_f64(grads[node.rhs], db);
                 } else {
-                    nl: TensorNode = tape.nodes[node.lhs];
-                    dx: [f64] = unary_tensor_backward(node.op, nl.data, node.data, dy, nl.rows, nl.cols);
-                    grads[node.lhs] = la::vec_add_f64(grads[node.lhs], dx);
+                    if is_op_add(node.op) {
+                        grads[node.lhs] = la::vec_add_f64(grads[node.lhs], dy);
+                        grads[node.rhs] = la::vec_add_f64(grads[node.rhs], dy);
+                    } else {
+                        nl: TensorNode = tape.nodes[node.lhs];
+                        dx: [f64] = unary_tensor_backward(node.op, nl.data, node.data, dy, nl.rows, nl.cols);
+                        grads[node.lhs] = la::vec_add_f64(grads[node.lhs], dx);
+                    }
                 }
             }
         }

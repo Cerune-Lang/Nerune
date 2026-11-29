@@ -538,3 +538,69 @@ fn test_neir_v2_tensor_graph_attention_norm_gaussian_and_memory_budget() {
         "Verifier must reject analytic_exact on TensorGraph with smooth/stochastic ops"
     );
 }
+
+#[test]
+fn test_neir_v2_transformer_block_three_language_parity_with_cerune() {
+    // Exact Park-Miller LCG matching Cerune `src/train/rng.ceru` (seed=2026, scale=0.35)
+    const M: i64 = 2_147_483_647;
+    const A: i64 = 48_271;
+    let mut state: i64 = (2026 % (M - 1)) + 1;
+    let mut fill = |count: usize, scale: f64| -> Vec<f64> {
+        let mut out = Vec::with_capacity(count);
+        for _ in 0..count {
+            state = (state * A) % M;
+            let u = (state as f64) / (M as f64);
+            out.push(-scale + 2.0 * scale * u);
+        }
+        out
+    };
+
+    let (seq_len, d_model, d_ff) = (3usize, 4usize, 8usize);
+    let w_q = fill(d_model * d_model, 0.35);
+    let w_k = fill(d_model * d_model, 0.35);
+    let w_v = fill(d_model * d_model, 0.35);
+    let w_o = fill(d_model * d_model, 0.35);
+    let w_1 = fill(d_model * d_ff, 0.35);
+    let w_2 = fill(d_ff * d_model, 0.35);
+
+    let x = vec![
+        0.5, -0.3, 0.8, 0.1,
+        -0.4, 0.7, -0.2, 0.6,
+        0.2, 0.4, -0.6, -0.5,
+    ];
+
+    let tf_doc = NeirV2Document::from_transformer_block(
+        "mini_transformer_block",
+        seq_len,
+        d_model,
+        d_ff,
+        1.0e-5,
+        w_q,
+        w_k,
+        w_v,
+        w_o,
+        w_1,
+        w_2,
+        2.0,
+        Some(4096),
+    )
+    .expect("build transformer tensor_graph");
+
+    let text = tf_doc.to_neir_text().expect("print transformer neir v2");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse transformer neir v2");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let y = parsed.evaluate_vec(&x).expect("eval transformer neir v2");
+    assert_eq!(y.len(), seq_len * d_model);
+    // Reference values from Cerune 4-route `examples/transformer_block.ceru`
+    assert!(
+        (y[0] - 0.31651900236525204).abs() <= 1.0e-12,
+        "Transformer y[0] mismatch vs Cerune 4-route: {}",
+        y[0]
+    );
+    assert!(
+        (y[5] - 0.60244738618691929).abs() <= 1.0e-12,
+        "Transformer y[5] mismatch vs Cerune 4-route: {}",
+        y[5]
+    );
+}
