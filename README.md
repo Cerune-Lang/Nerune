@@ -25,6 +25,7 @@ Ceruneを用意した上で、リポジトリのルートから実行します�
 
 ```sh
 cerune run examples/basic_tensor.ceru
+cerune run examples/model_semantic_ir_v2.ceru
 ```
 
 開発中のCeruneを使う場合は、環境に合わせて `cerune` を `cargo run --quiet --` などへ置き換えてください。

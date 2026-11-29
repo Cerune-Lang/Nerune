@@ -25,6 +25,7 @@ With Cerune available, run from the repository root:
 
 ```sh
 cerune run examples/basic_tensor.ceru
+cerune run examples/model_semantic_ir_v2.ceru
 ```
 
 When using a development build of Cerune, replace `cerune` with the command appropriate for your environment, such as `cargo run --quiet --`.

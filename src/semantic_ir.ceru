@@ -1,0 +1,706 @@
+// Model Semantic IR v2 core contracts in Cerune.
+// Independent cross-language reproduction of Phase 4a/4b Python experiments:
+//   - L1 hypercube domain certification on D = [-R, R]^d
+//   - Strict 7-state unit classification (fixing constant-active w=0, b>0)
+//   - Positive-scaling & permutation canonicalization
+//   - Task-agnostic Generic IR Edit DSL + pre-edit (E, I, B) falsification
+//   - Direct analytical plane patch & certified MathematicallyDead allocation
+//
+// Generic scalar/vector helpers at the top are structured as future Quantelia candidates.
+
+// ---------------------------------------------------------------------------
+// Generic numerical primitives (future Quantelia candidates)
+// ---------------------------------------------------------------------------
+
+pub fn abs_f64(x: f64) -> f64 {
+    if x < 0.0 {
+        return -x;
+    }
+    return x;
+}
+
+pub fn max_f64(a: f64, b: f64) -> f64 {
+    if a > b {
+        return a;
+    }
+    return b;
+}
+
+pub fn min_f64(a: f64, b: f64) -> f64 {
+    if a < b {
+        return a;
+    }
+    return b;
+}
+
+pub fn relu_f64(x: f64) -> f64 {
+    if x > 0.0 {
+        return x;
+    }
+    return 0.0;
+}
+
+pub fn sqrt_f64(x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    mut guess: f64 = x;
+    if guess < 1.0 {
+        guess = 1.0;
+    }
+    mut i: i64 = 0;
+    while i < 32 {
+        guess = 0.5 * (guess + x / guess);
+        i = i + 1;
+    }
+    return guess;
+}
+
+pub fn row_l1_norm(w1: [f64], row: i64, d_in: i64) -> f64 {
+    mut acc: f64 = 0.0;
+    mut j: i64 = 0;
+    base: i64 = row * d_in;
+    while j < d_in {
+        acc = acc + abs_f64(w1[base + j]);
+        j = j + 1;
+    }
+    return acc;
+}
+
+pub fn row_l2_norm(w1: [f64], row: i64, d_in: i64) -> f64 {
+    mut acc: f64 = 0.0;
+    mut j: i64 = 0;
+    base: i64 = row * d_in;
+    while j < d_in {
+        v: f64 = w1[base + j];
+        acc = acc + v * v;
+        j = j + 1;
+    }
+    return sqrt_f64(acc);
+}
+
+pub fn row_dot(w1: [f64], row: i64, xs: [f64], x_offset: i64, d_in: i64) -> f64 {
+    mut acc: f64 = 0.0;
+    mut j: i64 = 0;
+    base: i64 = row * d_in;
+    while j < d_in {
+        acc = acc + w1[base + j] * xs[x_offset + j];
+        j = j + 1;
+    }
+    return acc;
+}
+
+// ---------------------------------------------------------------------------
+// Core types & contracts (IR v2)
+// ---------------------------------------------------------------------------
+
+pub enum UnitState {
+    MathematicallyDead,
+    ConstantActive,
+    MathematicallyAlwaysOn,
+    ExactZeroOutput,
+    NegligibleContrib,
+    RareCornerUnobserved,
+    ObservedBoundary,
+}
+
+pub enum ErrorTier {
+    ExactZero,
+    MachinePrecision,
+    WithinTolerance,
+    ExceedsTolerance,
+}
+
+pub fn classify_error_tier(err: f64, tol: f64) -> ErrorTier {
+    if err == 0.0 {
+        return ErrorTier::ExactZero {};
+    }
+    if err <= 1.0e-12 {
+        return ErrorTier::MachinePrecision {};
+    }
+    if err <= tol {
+        return ErrorTier::WithinTolerance {};
+    }
+    return ErrorTier::ExceedsTolerance {};
+}
+
+pub type ReLUMLP {
+    d_in: i64,
+    h: i64,
+    w1: [f64],
+    b1: [f64],
+    w2: [f64],
+    b2: f64,
+}
+
+pub fn forward_one(m: ReLUMLP, x: [f64]) -> f64 {
+    mut out: f64 = m.b2;
+    mut i: i64 = 0;
+    while i < m.h {
+        mut pre: f64 = m.b1[i];
+        base: i64 = i * m.d_in;
+        mut j: i64 = 0;
+        while j < m.d_in {
+            pre = pre + m.w1[base + j] * x[j];
+            j = j + 1;
+        }
+        out = out + m.w2[i] * relu_f64(pre);
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn apply_symmetry_transform(m: ReLUMLP, perm: [i64], scales: [f64]) -> ReLUMLP {
+    mut w1_new: [f64] = array_repeat::<f64>(0.0, m.h * m.d_in);
+    mut b1_new: [f64] = array_repeat::<f64>(0.0, m.h);
+    mut w2_new: [f64] = array_repeat::<f64>(0.0, m.h);
+
+    mut i: i64 = 0;
+    while i < m.h {
+        src: i64 = perm[i];
+        s: f64 = scales[i];
+        mut j: i64 = 0;
+        while j < m.d_in {
+            w1_new[i * m.d_in + j] = m.w1[src * m.d_in + j] * s;
+            j = j + 1;
+        }
+        b1_new[i] = m.b1[src] * s;
+        w2_new[i] = m.w2[src] / s;
+        i = i + 1;
+    }
+
+    return ReLUMLP {
+        d_in: m.d_in,
+        h: m.h,
+        w1: w1_new,
+        b1: b1_new,
+        w2: w2_new,
+        b2: m.b2,
+    };
+}
+
+pub type SemanticIRv2 {
+    d_in: i64,
+    domain_radius: f64,
+    global_a: [f64],
+    global_b: f64,
+    num_planes: i64,
+    planes_n: [f64],
+    planes_c: [f64],
+    planes_v: [f64],
+    plane_raw_idx: [i64],
+    plane_raw_norm: [f64],
+    num_math_dead: i64,
+    math_dead_indices: [i64],
+    count_constant_active: i64,
+    count_always_on: i64,
+    count_exact_zero_out: i64,
+    count_negligible: i64,
+    count_rare_corner: i64,
+    count_observed_boundary: i64,
+    negligible_upper_bound: f64,
+}
+
+fn plane_less_than(
+    planes_n: [f64],
+    planes_c: [f64],
+    planes_v: [f64],
+    a: i64,
+    b: i64,
+    d_in: i64,
+) -> bool {
+    eps: f64 = 1.0e-7;
+    mut j: i64 = 0;
+    while j < d_in {
+        va: f64 = planes_n[a * d_in + j];
+        vb: f64 = planes_n[b * d_in + j];
+        if abs_f64(va - vb) > eps {
+            return va < vb;
+        }
+        j = j + 1;
+    }
+    if abs_f64(planes_c[a] - planes_c[b]) > eps {
+        return planes_c[a] < planes_c[b];
+    }
+    return abs_f64(planes_v[a]) < abs_f64(planes_v[b]);
+}
+
+pub fn classify_unit_on_domain(
+    m: ReLUMLP,
+    unit_idx: i64,
+    domain_radius: f64,
+    probe_xs: [f64],
+    n_probe: i64,
+    contrib_tol: f64,
+) -> UnitState {
+    l1: f64 = row_l1_norm(m.w1, unit_idx, m.d_in);
+    l2: f64 = row_l2_norm(m.w1, unit_idx, m.d_in);
+    b_i: f64 = m.b1[unit_idx];
+    v_abs: f64 = abs_f64(m.w2[unit_idx]);
+
+    max_pre: f64 = domain_radius * l1 + b_i;
+    min_pre: f64 = -domain_radius * l1 + b_i;
+
+    if max_pre <= 0.0 {
+        return UnitState::MathematicallyDead {};
+    }
+    if l2 == 0.0 {
+        if v_abs == 0.0 {
+            return UnitState::ExactZeroOutput {};
+        }
+        return UnitState::ConstantActive {};
+    }
+    if v_abs == 0.0 {
+        return UnitState::ExactZeroOutput {};
+    }
+    if min_pre >= 0.0 {
+        return UnitState::MathematicallyAlwaysOn {};
+    }
+    if v_abs * max_pre < contrib_tol {
+        return UnitState::NegligibleContrib {};
+    }
+
+    mut active_hits: i64 = 0;
+    base: i64 = unit_idx * m.d_in;
+    mut p: i64 = 0;
+    while p < n_probe {
+        mut pre: f64 = b_i;
+        x_off: i64 = p * m.d_in;
+        mut j: i64 = 0;
+        while j < m.d_in {
+            pre = pre + m.w1[base + j] * probe_xs[x_off + j];
+            j = j + 1;
+        }
+        if pre > 0.0 {
+            active_hits = active_hits + 1;
+        }
+        p = p + 1;
+    }
+    if active_hits == 0 {
+        return UnitState::RareCornerUnobserved {};
+    }
+    return UnitState::ObservedBoundary {};
+}
+
+pub fn extract_semantic_ir_v2(
+    m: ReLUMLP,
+    domain_radius: f64,
+    probe_xs: [f64],
+    n_probe: i64,
+    contrib_tol: f64,
+) -> SemanticIRv2 {
+    mut global_a: [f64] = array_repeat::<f64>(0.0, m.d_in);
+    mut global_b: f64 = m.b2;
+
+    mut planes_n: [f64] = array_repeat::<f64>(0.0, m.h * m.d_in);
+    mut planes_c: [f64] = array_repeat::<f64>(0.0, m.h);
+    mut planes_v: [f64] = array_repeat::<f64>(0.0, m.h);
+    mut plane_raw_idx: [i64] = array_repeat::<i64>(0, m.h);
+    mut plane_raw_norm: [f64] = array_repeat::<f64>(0.0, m.h);
+    mut num_planes: i64 = 0;
+
+    mut math_dead_indices: [i64] = array_repeat::<i64>(0, m.h);
+    mut num_math_dead: i64 = 0;
+
+    mut count_constant_active: i64 = 0;
+    mut count_always_on: i64 = 0;
+    mut count_exact_zero_out: i64 = 0;
+    mut count_negligible: i64 = 0;
+    mut count_rare_corner: i64 = 0;
+    mut count_observed_boundary: i64 = 0;
+    mut negligible_upper_bound: f64 = 0.0;
+
+    mut i: i64 = 0;
+    while i < m.h {
+        state: UnitState = classify_unit_on_domain(m, i, domain_radius, probe_xs, n_probe, contrib_tol);
+        match state {
+            UnitState::MathematicallyDead {} => {
+                math_dead_indices[num_math_dead] = i;
+                num_math_dead = num_math_dead + 1;
+            },
+            UnitState::ConstantActive {} => {
+                global_b = global_b + m.w2[i] * m.b1[i];
+                count_constant_active = count_constant_active + 1;
+            },
+            UnitState::MathematicallyAlwaysOn {} => {
+                mut j: i64 = 0;
+                while j < m.d_in {
+                    global_a[j] = global_a[j] + m.w2[i] * m.w1[i * m.d_in + j];
+                    j = j + 1;
+                }
+                global_b = global_b + m.w2[i] * m.b1[i];
+                count_always_on = count_always_on + 1;
+            },
+            UnitState::ExactZeroOutput {} => {
+                count_exact_zero_out = count_exact_zero_out + 1;
+            },
+            UnitState::NegligibleContrib {} => {
+                l1: f64 = row_l1_norm(m.w1, i, m.d_in);
+                max_pre: f64 = max_f64(0.0, domain_radius * l1 + m.b1[i]);
+                negligible_upper_bound = negligible_upper_bound + abs_f64(m.w2[i]) * max_pre;
+                count_negligible = count_negligible + 1;
+            },
+            UnitState::RareCornerUnobserved {} => {
+                n2: f64 = row_l2_norm(m.w1, i, m.d_in);
+                mut j: i64 = 0;
+                while j < m.d_in {
+                    planes_n[num_planes * m.d_in + j] = m.w1[i * m.d_in + j] / n2;
+                    j = j + 1;
+                }
+                planes_c[num_planes] = m.b1[i] / n2;
+                planes_v[num_planes] = m.w2[i] * n2;
+                plane_raw_idx[num_planes] = i;
+                plane_raw_norm[num_planes] = n2;
+                num_planes = num_planes + 1;
+                count_rare_corner = count_rare_corner + 1;
+            },
+            UnitState::ObservedBoundary {} => {
+                n2: f64 = row_l2_norm(m.w1, i, m.d_in);
+                mut j: i64 = 0;
+                while j < m.d_in {
+                    planes_n[num_planes * m.d_in + j] = m.w1[i * m.d_in + j] / n2;
+                    j = j + 1;
+                }
+                planes_c[num_planes] = m.b1[i] / n2;
+                planes_v[num_planes] = m.w2[i] * n2;
+                plane_raw_idx[num_planes] = i;
+                plane_raw_norm[num_planes] = n2;
+                num_planes = num_planes + 1;
+                count_observed_boundary = count_observed_boundary + 1;
+            },
+        }
+        i = i + 1;
+    }
+
+    // Canonical selection sort over extracted boundary planes (removes S_H permutation symmetry)
+    mut a: i64 = 0;
+    while a < num_planes {
+        mut best: i64 = a;
+        mut b: i64 = a + 1;
+        while b < num_planes {
+            if plane_less_than(planes_n, planes_c, planes_v, b, best, m.d_in) {
+                best = b;
+            }
+            b = b + 1;
+        }
+        if best != a {
+            mut j: i64 = 0;
+            while j < m.d_in {
+                tmp_n: f64 = planes_n[a * m.d_in + j];
+                planes_n[a * m.d_in + j] = planes_n[best * m.d_in + j];
+                planes_n[best * m.d_in + j] = tmp_n;
+                j = j + 1;
+            }
+            tmp_c: f64 = planes_c[a];
+            planes_c[a] = planes_c[best];
+            planes_c[best] = tmp_c;
+
+            tmp_v: f64 = planes_v[a];
+            planes_v[a] = planes_v[best];
+            planes_v[best] = tmp_v;
+
+            tmp_idx: i64 = plane_raw_idx[a];
+            plane_raw_idx[a] = plane_raw_idx[best];
+            plane_raw_idx[best] = tmp_idx;
+
+            tmp_norm: f64 = plane_raw_norm[a];
+            plane_raw_norm[a] = plane_raw_norm[best];
+            plane_raw_norm[best] = tmp_norm;
+        }
+        a = a + 1;
+    }
+
+    return SemanticIRv2 {
+        d_in: m.d_in,
+        domain_radius: domain_radius,
+        global_a: global_a,
+        global_b: global_b,
+        num_planes: num_planes,
+        planes_n: array_copy_range(planes_n, 0, num_planes * m.d_in),
+        planes_c: array_copy_range(planes_c, 0, num_planes),
+        planes_v: array_copy_range(planes_v, 0, num_planes),
+        plane_raw_idx: array_copy_range(plane_raw_idx, 0, num_planes),
+        plane_raw_norm: array_copy_range(plane_raw_norm, 0, num_planes),
+        num_math_dead: num_math_dead,
+        math_dead_indices: array_copy_range(math_dead_indices, 0, num_math_dead),
+        count_constant_active: count_constant_active,
+        count_always_on: count_always_on,
+        count_exact_zero_out: count_exact_zero_out,
+        count_negligible: count_negligible,
+        count_rare_corner: count_rare_corner,
+        count_observed_boundary: count_observed_boundary,
+        negligible_upper_bound: negligible_upper_bound,
+    };
+}
+
+pub fn evaluate_ir_one(ir: SemanticIRv2, x: [f64]) -> f64 {
+    mut out: f64 = ir.global_b;
+    mut j: i64 = 0;
+    while j < ir.d_in {
+        out = out + ir.global_a[j] * x[j];
+        j = j + 1;
+    }
+    mut p: i64 = 0;
+    while p < ir.num_planes {
+        mut pre: f64 = ir.planes_c[p];
+        base: i64 = p * ir.d_in;
+        mut k: i64 = 0;
+        while k < ir.d_in {
+            pre = pre + ir.planes_n[base + k] * x[k];
+            k = k + 1;
+        }
+        out = out + ir.planes_v[p] * relu_f64(pre);
+        p = p + 1;
+    }
+    return out;
+}
+
+pub fn canonical_ir_max_diff(a: SemanticIRv2, b: SemanticIRv2) -> f64 {
+    if a.num_planes != b.num_planes || a.d_in != b.d_in {
+        return 1.0e9;
+    }
+    mut max_d: f64 = abs_f64(a.global_b - b.global_b);
+    mut j: i64 = 0;
+    while j < a.d_in {
+        max_d = max_f64(max_d, abs_f64(a.global_a[j] - b.global_a[j]));
+        j = j + 1;
+    }
+    mut p: i64 = 0;
+    while p < a.num_planes {
+        max_d = max_f64(max_d, abs_f64(a.planes_c[p] - b.planes_c[p]));
+        max_d = max_f64(max_d, abs_f64(a.planes_v[p] - b.planes_v[p]));
+        mut k: i64 = 0;
+        while k < a.d_in {
+            dn: f64 = abs_f64(a.planes_n[p * a.d_in + k] - b.planes_n[p * b.d_in + k]);
+            max_d = max_f64(max_d, dn);
+            k = k + 1;
+        }
+        p = p + 1;
+    }
+    return max_d;
+}
+
+// ---------------------------------------------------------------------------
+// Generic IR Edit DSL + Pre-Edit (E, I, B) Verification + Write-Back
+// ---------------------------------------------------------------------------
+
+pub enum GenericEditOp {
+    ShiftPlane { plane_idx: i64, delta_offset: f64 },
+    ScalePlaneOutput { plane_idx: i64, delta_slope: f64 },
+}
+
+pub fn evaluate_edited_ir_one(ir: SemanticIRv2, op: GenericEditOp, x: [f64]) -> f64 {
+    base_val: f64 = evaluate_ir_one(ir, x);
+    mut res: f64 = base_val;
+    match op {
+        GenericEditOp::ShiftPlane { plane_idx: p, delta_offset: d_off } => {
+            mut z: f64 = ir.planes_c[p];
+            row_base: i64 = p * ir.d_in;
+            mut k: i64 = 0;
+            while k < ir.d_in {
+                z = z + ir.planes_n[row_base + k] * x[k];
+                k = k + 1;
+            }
+            res = base_val + ir.planes_v[p] * (relu_f64(z + d_off) - relu_f64(z));
+        },
+        GenericEditOp::ScalePlaneOutput { plane_idx: p, delta_slope: d_s } => {
+            mut z: f64 = ir.planes_c[p];
+            row_base: i64 = p * ir.d_in;
+            mut k: i64 = 0;
+            while k < ir.d_in {
+                z = z + ir.planes_n[row_base + k] * x[k];
+                k = k + 1;
+            }
+            res = base_val + d_s * relu_f64(z);
+        },
+    }
+    return res;
+}
+
+pub fn edit_boundary_distance(ir: SemanticIRv2, op: GenericEditOp, x: [f64]) -> f64 {
+    mut dist: f64 = 0.0;
+    match op {
+        GenericEditOp::ShiftPlane { plane_idx: p, delta_offset: d_off } => {
+            mut z: f64 = ir.planes_c[p];
+            row_base: i64 = p * ir.d_in;
+            mut k: i64 = 0;
+            while k < ir.d_in {
+                z = z + ir.planes_n[row_base + k] * x[k];
+                k = k + 1;
+            }
+            dist = min_f64(abs_f64(z), abs_f64(z + d_off));
+        },
+        GenericEditOp::ScalePlaneOutput { plane_idx: p, delta_slope: d_s } => {
+            _unused: f64 = d_s;
+            mut z: f64 = ir.planes_c[p];
+            row_base: i64 = p * ir.d_in;
+            mut k: i64 = 0;
+            while k < ir.d_in {
+                z = z + ir.planes_n[row_base + k] * x[k];
+                k = k + 1;
+            }
+            dist = abs_f64(z);
+        },
+    }
+    return dist;
+}
+
+pub fn apply_direct_plane_patch(m: ReLUMLP, ir: SemanticIRv2, op: GenericEditOp) -> ReLUMLP {
+    mut b1_new: [f64] = array_copy(m.b1);
+    mut w2_new: [f64] = array_copy(m.w2);
+
+    match op {
+        GenericEditOp::ShiftPlane { plane_idx: p, delta_offset: d_off } => {
+            raw_i: i64 = ir.plane_raw_idx[p];
+            b1_new[raw_i] = b1_new[raw_i] + ir.plane_raw_norm[p] * d_off;
+        },
+        GenericEditOp::ScalePlaneOutput { plane_idx: p, delta_slope: d_s } => {
+            raw_i: i64 = ir.plane_raw_idx[p];
+            w2_new[raw_i] = w2_new[raw_i] + d_s / ir.plane_raw_norm[p];
+        },
+    }
+
+    return ReLUMLP {
+        ..m,
+        b1: b1_new,
+        w2: w2_new,
+    };
+}
+
+pub enum DeadAllocResult {
+    Allocated { model: ReLUMLP, units_used: i64 },
+    InsufficientDead { available: i64, needed: i64 },
+}
+
+pub fn apply_math_dead_alloc(m: ReLUMLP, ir: SemanticIRv2, op: GenericEditOp) -> DeadAllocResult {
+    match op {
+        GenericEditOp::ScalePlaneOutput { plane_idx: p, delta_slope: d_s } => {
+            if ir.num_math_dead < 1 {
+                return DeadAllocResult::InsufficientDead { available: ir.num_math_dead, needed: 1 };
+            }
+            mut w1_new: [f64] = array_copy(m.w1);
+            mut b1_new: [f64] = array_copy(m.b1);
+            mut w2_new: [f64] = array_copy(m.w2);
+            d0: i64 = ir.math_dead_indices[0];
+            mut j: i64 = 0;
+            while j < m.d_in {
+                w1_new[d0 * m.d_in + j] = ir.planes_n[p * m.d_in + j];
+                j = j + 1;
+            }
+            b1_new[d0] = ir.planes_c[p];
+            w2_new[d0] = d_s;
+            return DeadAllocResult::Allocated {
+                model: ReLUMLP { ..m, w1: w1_new, b1: b1_new, w2: w2_new },
+                units_used: 1,
+            };
+        },
+        GenericEditOp::ShiftPlane { plane_idx: p, delta_offset: d_off } => {
+            if ir.num_math_dead < 2 {
+                return DeadAllocResult::InsufficientDead { available: ir.num_math_dead, needed: 2 };
+            }
+            mut w1_new: [f64] = array_copy(m.w1);
+            mut b1_new: [f64] = array_copy(m.b1);
+            mut w2_new: [f64] = array_copy(m.w2);
+            d0: i64 = ir.math_dead_indices[0];
+            d1: i64 = ir.math_dead_indices[1];
+            mut j: i64 = 0;
+            while j < m.d_in {
+                nv: f64 = ir.planes_n[p * m.d_in + j];
+                w1_new[d0 * m.d_in + j] = nv;
+                w1_new[d1 * m.d_in + j] = nv;
+                j = j + 1;
+            }
+            b1_new[d0] = ir.planes_c[p] + d_off;
+            w2_new[d0] = ir.planes_v[p];
+            b1_new[d1] = ir.planes_c[p];
+            w2_new[d1] = -ir.planes_v[p];
+            return DeadAllocResult::Allocated {
+                model: ReLUMLP { ..m, w1: w1_new, b1: b1_new, w2: w2_new },
+                units_used: 2,
+            };
+        },
+    }
+}
+
+pub type EIBReport {
+    n_e: i64,
+    n_i: i64,
+    n_b: i64,
+    mae_e: f64,
+    max_e: f64,
+    mae_i: f64,
+    max_i: f64,
+    tier_e: ErrorTier,
+    tier_i: ErrorTier,
+    passed: bool,
+}
+
+pub fn evaluate_frozen_eib(
+    m0: ReLUMLP,
+    m1: ReLUMLP,
+    ir: SemanticIRv2,
+    op: GenericEditOp,
+    xs: [f64],
+    n_pts: i64,
+    margin_eps: f64,
+    pass_tol: f64,
+) -> EIBReport {
+    mut n_e: i64 = 0;
+    mut n_i: i64 = 0;
+    mut n_b: i64 = 0;
+    mut sum_err_e: f64 = 0.0;
+    mut max_err_e: f64 = 0.0;
+    mut sum_err_i: f64 = 0.0;
+    mut max_err_i: f64 = 0.0;
+
+    mut idx: i64 = 0;
+    while idx < n_pts {
+        off: i64 = idx * ir.d_in;
+        x: [f64] = array_copy_range(xs, off, off + ir.d_in);
+        dist: f64 = edit_boundary_distance(ir, op, x);
+        if dist < margin_eps {
+            n_b = n_b + 1;
+        } else {
+            orig_ir: f64 = evaluate_ir_one(ir, x);
+            edit_ir: f64 = evaluate_edited_ir_one(ir, op, x);
+            y1: f64 = forward_one(m1, x);
+
+            if abs_f64(edit_ir - orig_ir) > 1.0e-3 {
+                n_e = n_e + 1;
+                err: f64 = abs_f64(y1 - edit_ir);
+                sum_err_e = sum_err_e + err;
+                max_err_e = max_f64(max_err_e, err);
+            } else {
+                n_i = n_i + 1;
+                y0: f64 = forward_one(m0, x);
+                err: f64 = abs_f64(y1 - y0);
+                sum_err_i = sum_err_i + err;
+                max_err_i = max_f64(max_err_i, err);
+            }
+        }
+        idx = idx + 1;
+    }
+
+    mut mae_e: f64 = 0.0;
+    if n_e > 0 {
+        mae_e = sum_err_e / f64(n_e);
+    }
+    mut mae_i: f64 = 0.0;
+    if n_i > 0 {
+        mae_i = sum_err_i / f64(n_i);
+    }
+    passed: bool = (n_e > 0) && (n_i > 0) && (mae_e <= pass_tol) && (mae_i <= pass_tol);
+
+    return EIBReport {
+        n_e: n_e,
+        n_i: n_i,
+        n_b: n_b,
+        mae_e: mae_e,
+        max_e: max_err_e,
+        mae_i: mae_i,
+        max_i: max_err_i,
+        tier_e: classify_error_tier(mae_e, pass_tol),
+        tier_i: classify_error_tier(mae_i, pass_tol),
+        passed: passed,
+    };
+}

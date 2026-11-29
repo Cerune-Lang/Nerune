@@ -1,0 +1,275 @@
+// Independent Cerune reproduction of Model Semantic IR v2 contracts (Issue #1).
+// Run across Cerune execution routes to verify identical behavior:
+//   cerune check examples/model_semantic_ir_v2.ceru
+//   cerune run examples/model_semantic_ir_v2.ceru
+//   cerune run-mir examples/model_semantic_ir_v2.ceru
+//   cerune run-mir examples/model_semantic_ir_v2.ceru --ssa
+//   cerune run-vm examples/model_semantic_ir_v2.ceru
+
+import "../src/semantic_ir.ceru" as sir;
+
+fn make_grid_2d(steps: i64, radius: f64) -> [f64] {
+    total: i64 = steps * steps;
+    mut pts: [f64] = array_repeat::<f64>(0.0, total * 2);
+    mut idx: i64 = 0;
+    mut iy: i64 = 0;
+    denom: f64 = f64(steps - 1);
+    while iy < steps {
+        y: f64 = -radius + (2.0 * radius * f64(iy)) / denom;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x: f64 = -radius + (2.0 * radius * f64(ix)) / denom;
+            pts[idx * 2] = x;
+            pts[idx * 2 + 1] = y;
+            idx = idx + 1;
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+    return pts;
+}
+
+fn make_ood_shell_2d(steps: i64) -> [f64] {
+    // Points on [-2, 2]^2 strictly outside [-1, 1]^2 (fixed deterministic grid)
+    mut count: i64 = 0;
+    denom: f64 = f64(steps - 1);
+    mut iy: i64 = 0;
+    while iy < steps {
+        y: f64 = -2.0 + (4.0 * f64(iy)) / denom;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x: f64 = -2.0 + (4.0 * f64(ix)) / denom;
+            if sir::max_f64(sir::abs_f64(x), sir::abs_f64(y)) > 1.0 {
+                count = count + 1;
+            }
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+    mut pts: [f64] = array_repeat::<f64>(0.0, count * 2);
+    mut out_i: i64 = 0;
+    iy = 0;
+    while iy < steps {
+        y: f64 = -2.0 + (4.0 * f64(iy)) / denom;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x: f64 = -2.0 + (4.0 * f64(ix)) / denom;
+            if sir::max_f64(sir::abs_f64(x), sir::abs_f64(y)) > 1.0 {
+                pts[out_i * 2] = x;
+                pts[out_i * 2 + 1] = y;
+                out_i = out_i + 1;
+            }
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+    return pts;
+}
+
+fn max_ir_vs_model_diff(m: sir::ReLUMLP, ir: sir::SemanticIRv2, xs: [f64], n_pts: i64) -> f64 {
+    mut max_d: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < n_pts {
+        off: i64 = i * m.d_in;
+        x: [f64] = array_copy_range(xs, off, off + m.d_in);
+        d: f64 = sir::abs_f64(sir::forward_one(m, x) - sir::evaluate_ir_one(ir, x));
+        max_d = sir::max_f64(max_d, d);
+        i = i + 1;
+    }
+    return max_d;
+}
+
+fn tier_is_exact_or_mp(t: sir::ErrorTier) -> bool {
+    return match t {
+        sir::ErrorTier::ExactZero {} => true,
+        sir::ErrorTier::MachinePrecision {} => true,
+        sir::ErrorTier::WithinTolerance {} => false,
+        sir::ErrorTier::ExceedsTolerance {} => false,
+    };
+}
+
+fn main() -> void {
+    probe_id: [f64] = make_grid_2d(15, 1.0);
+    n_probe: i64 = 15 * 15;
+    eval_id: [f64] = make_grid_2d(17, 1.0);
+    n_eval: i64 = 17 * 17;
+    eval_ood: [f64] = make_ood_shell_2d(17);
+    n_ood: i64 = array_len(eval_ood) / 2;
+
+    // -----------------------------------------------------------------------
+    // Test 1: Strict 6-state unit classification & ConstantActive (w=0, b>0)
+    // -----------------------------------------------------------------------
+    m_states: sir::ReLUMLP = sir::ReLUMLP {
+        d_in: 2,
+        h: 6,
+        w1: array_copy([
+            1.0, 0.0,   // u0: MathematicallyDead (max = 1 - 1.5 = -0.5 <= 0)
+            0.0, 0.0,   // u1: ConstantActive (w=0, b=2.0, v=3.0 -> +6.0 everywhere)
+            0.5, 0.0,   // u2: MathematicallyAlwaysOn (min = -0.5 + 1.0 = +0.5 >= 0)
+            1.0, 0.0,   // u3: ExactZeroOutput (v=0.0)
+            1.0, 0.0,   // u4: NegligibleContrib (v=1e-9 < 1e-7)
+            1.0, 0.0,   // u5: ObservedBoundary (x1 > 0.2)
+        ]),
+        b1: array_copy([-1.5, 2.0, 1.0, 0.0, 0.0, -0.2]),
+        w2: array_copy([5.0, 3.0, 2.0, 0.0, 1.0e-9, 1.5]),
+        b2: 0.25,
+    };
+    ir_states: sir::SemanticIRv2 = sir::extract_semantic_ir_v2(m_states, 1.0, probe_id, n_probe, 1.0e-7);
+    diff_states: f64 = max_ir_vs_model_diff(m_states, ir_states, eval_id, n_eval);
+    t1_ok: bool = (ir_states.num_math_dead == 1)
+        && (ir_states.count_constant_active == 1)
+        && (ir_states.count_always_on == 1)
+        && (ir_states.count_exact_zero_out == 1)
+        && (ir_states.count_negligible == 1)
+        && (ir_states.count_observed_boundary == 1)
+        && (diff_states <= ir_states.negligible_upper_bound + 1.0e-12);
+    print("T1_strict_unit_states_ok:");
+    print(t1_ok);
+
+    // -----------------------------------------------------------------------
+    // Test 2: Task B + 2 dead units: exact extraction & symmetry invariance
+    // y(x) = 0.25 + 1.5 ReLU(x1 - 0.2) - 1.2 ReLU(-x1 - 0.3) + 1.0 ReLU(x2 - 0.15)
+    // -----------------------------------------------------------------------
+    m_base: sir::ReLUMLP = sir::ReLUMLP {
+        d_in: 2,
+        h: 5,
+        w1: array_copy([
+            1.0, 0.0,
+            -1.0, 0.0,
+            0.0, 1.0,
+            1.0, 0.0,
+            0.0, 1.0,
+        ]),
+        b1: array_copy([-0.20, -0.30, -0.15, -5.0, -5.0]),
+        w2: array_copy([1.5, -1.2, 1.0, 2.0, -3.0]),
+        b2: 0.25,
+    };
+    m_sym: sir::ReLUMLP = sir::apply_symmetry_transform(
+        m_base,
+        array_copy([3, 2, 0, 4, 1]),
+        array_copy([1.7, 3.0, 2.5, 0.6, 0.4]),
+    );
+    ir_base: sir::SemanticIRv2 = sir::extract_semantic_ir_v2(m_base, 1.0, probe_id, n_probe, 1.0e-7);
+    ir_sym: sir::SemanticIRv2 = sir::extract_semantic_ir_v2(m_sym, 1.0, probe_id, n_probe, 1.0e-7);
+
+    ext_diff: f64 = max_ir_vs_model_diff(m_base, ir_base, eval_id, n_eval);
+    sym_ir_diff: f64 = sir::canonical_ir_max_diff(ir_base, ir_sym);
+    t2_ok: bool = (ir_base.num_planes == 3)
+        && (ir_base.num_math_dead == 2)
+        && (ext_diff <= 1.0e-12)
+        && (sym_ir_diff <= 1.0e-12);
+    print("T2_extraction_and_symmetry_ok:");
+    print(t2_ok);
+    print("T2_ext_diff:");
+    print(ext_diff);
+    print("T2_sym_ir_diff:");
+    print(sym_ir_diff);
+
+    // -----------------------------------------------------------------------
+    // Test 3: Generic IR DSL Direct Plane Patch (Shift & Scale) on Base & Sym
+    // -----------------------------------------------------------------------
+    op_scale: sir::GenericEditOp = sir::GenericEditOp::ScalePlaneOutput {
+        plane_idx: 2,
+        delta_slope: 1.5,
+    };
+    op_shift: sir::GenericEditOp = sir::GenericEditOp::ShiftPlane {
+        plane_idx: 1,
+        delta_offset: 0.30,
+    };
+
+    m_bp_scale: sir::ReLUMLP = sir::apply_direct_plane_patch(m_base, ir_base, op_scale);
+    m_sym_scale: sir::ReLUMLP = sir::apply_direct_plane_patch(m_sym, ir_sym, op_scale);
+    rep_bp_scale: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_bp_scale, ir_base, op_scale, eval_id, n_eval, 0.04, 0.05);
+    rep_sym_scale: sir::EIBReport = sir::evaluate_frozen_eib(m_sym, m_sym_scale, ir_sym, op_scale, eval_id, n_eval, 0.04, 0.05);
+
+    m_bp_shift: sir::ReLUMLP = sir::apply_direct_plane_patch(m_base, ir_base, op_shift);
+    rep_bp_shift_id: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_bp_shift, ir_base, op_shift, eval_id, n_eval, 0.04, 0.05);
+    rep_bp_shift_ood: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_bp_shift, ir_base, op_shift, eval_ood, n_ood, 0.04, 0.05);
+
+    t3_ok: bool = rep_bp_scale.passed
+        && rep_sym_scale.passed
+        && rep_bp_shift_id.passed
+        && rep_bp_shift_ood.passed
+        && tier_is_exact_or_mp(rep_bp_scale.tier_e)
+        && (rep_bp_scale.mae_i == 0.0)
+        && (rep_bp_shift_id.mae_i == 0.0)
+        && (rep_bp_shift_ood.mae_i == 0.0);
+    print("T3_generic_direct_patch_id_ood_sym_ok:");
+    print(t3_ok);
+    print("T3_scale_n_e_n_i_n_b:");
+    print(rep_bp_scale.n_e);
+    print(rep_bp_scale.n_i);
+    print(rep_bp_scale.n_b);
+    print("T3_scale_mae_e_mae_i:");
+    print(rep_bp_scale.mae_e);
+    print(rep_bp_scale.mae_i);
+    print("T3_shift_ood_mae_e_mae_i:");
+    print(rep_bp_shift_ood.mae_e);
+    print(rep_bp_shift_ood.mae_i);
+
+    // -----------------------------------------------------------------------
+    // Test 4: Certified MathematicallyDead Allocation (ID & OOD exact zero I)
+    // -----------------------------------------------------------------------
+    dead_res_scale: sir::DeadAllocResult = sir::apply_math_dead_alloc(m_base, ir_base, op_scale);
+    dead_res_shift: sir::DeadAllocResult = sir::apply_math_dead_alloc(m_base, ir_base, op_shift);
+    mut t4_scale_ok: bool = false;
+    match dead_res_scale {
+        sir::DeadAllocResult::Allocated { model: m_d, units_used: u } => {
+            r_id: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_d, ir_base, op_scale, eval_id, n_eval, 0.04, 0.05);
+            r_ood: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_d, ir_base, op_scale, eval_ood, n_ood, 0.04, 0.05);
+            t4_scale_ok = (u == 1) && r_id.passed && r_ood.passed && (r_id.mae_i == 0.0) && (r_ood.mae_i == 0.0);
+        },
+        sir::DeadAllocResult::InsufficientDead { available: a, needed: n } => {
+            _a: i64 = a;
+            _n: i64 = n;
+            t4_scale_ok = false;
+        },
+    }
+    mut t4_shift_ok: bool = false;
+    match dead_res_shift {
+        sir::DeadAllocResult::Allocated { model: m_d, units_used: u } => {
+            r_id: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_d, ir_base, op_shift, eval_id, n_eval, 0.04, 0.05);
+            r_ood: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_d, ir_base, op_shift, eval_ood, n_ood, 0.04, 0.05);
+            t4_shift_ok = (u == 2) && r_id.passed && r_ood.passed && (r_id.mae_i == 0.0) && (r_ood.mae_i == 0.0);
+        },
+        sir::DeadAllocResult::InsufficientDead { available: a, needed: n } => {
+            _a: i64 = a;
+            _n: i64 = n;
+            t4_shift_ok = false;
+        },
+    }
+    print("T4_math_dead_alloc_id_ood_ok:");
+    print(t4_scale_ok && t4_shift_ok);
+
+    // -----------------------------------------------------------------------
+    // Test 5: OOD Wake-Up Epistemic Audit (dead on R=1.0, active on R=2.0)
+    // -----------------------------------------------------------------------
+    m_wake: sir::ReLUMLP = sir::ReLUMLP {
+        d_in: 2,
+        h: 2,
+        w1: array_copy([1.0, 0.0, 1.0, 0.0]),
+        b1: array_copy([-1.2, -2.5]),
+        w2: array_copy([1.0, 1.0]),
+        b2: 0.0,
+    };
+    probe_ood: [f64] = make_grid_2d(15, 2.0);
+    ir_r1: sir::SemanticIRv2 = sir::extract_semantic_ir_v2(m_wake, 1.0, probe_id, n_probe, 1.0e-7);
+    ir_r2: sir::SemanticIRv2 = sir::extract_semantic_ir_v2(m_wake, 2.0, probe_ood, n_probe, 1.0e-7);
+    t5_ok: bool = (ir_r1.num_math_dead == 2) && (ir_r2.num_math_dead == 1) && (ir_r2.count_observed_boundary == 1);
+    print("T5_domain_scoped_ood_wakeup_ok:");
+    print(t5_ok);
+
+    // -----------------------------------------------------------------------
+    // Test 6: Negative Verification (No-Op & Global Bias Leakage MUST fail)
+    // -----------------------------------------------------------------------
+    rep_noop: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_base, ir_base, op_scale, eval_id, n_eval, 0.04, 0.05);
+    m_leaked: sir::ReLUMLP = sir::ReLUMLP { ..m_bp_scale, b2: m_bp_scale.b2 + 1.0 };
+    rep_leak: sir::EIBReport = sir::evaluate_frozen_eib(m_base, m_leaked, ir_base, op_scale, eval_id, n_eval, 0.04, 0.05);
+    t6_ok: bool = (!rep_noop.passed) && (!rep_leak.passed);
+    print("T6_negative_rejections_ok:");
+    print(t6_ok);
+
+    all_ok: bool = t1_ok && t2_ok && t3_ok && t4_scale_ok && t4_shift_ok && t5_ok && t6_ok;
+    print("ALL_CERUNE_IR_V2_CHECKS_OK:");
+    print(all_ok);
+}
