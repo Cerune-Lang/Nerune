@@ -377,6 +377,8 @@ def _eval_dag_activation(act: dict[str, Any], z: float) -> float:
         return 1.0 / (1.0 + math.exp(-z)) if z >= 0.0 else math.exp(z) / (1.0 + math.exp(z))
     if kind == "tanh":
         return math.tanh(z)
+    if kind == "exp":
+        return math.exp(max(-20.0, min(20.0, z)))
     raise ValueError(f"Unsupported DAG activation kind `{kind}`")
 
 

@@ -41,6 +41,13 @@ import NeruneVerify
 #print axioms NeruneVerify.layernorm_cross_coordinate_coupling_counterexample
 #print axioms NeruneVerify.unmasked_future_token_leakage_counterexample
 
+-- Phase 7a: VAE Latent Symmetries, Collapsed Channels, Reparameterization & CE7
+#print axioms NeruneVerify.vae_orthogonal_latent_gauge_invariant
+#print axioms NeruneVerify.vae_collapsed_latent_channel_zero_contrib
+#print axioms NeruneVerify.vae_reparam_deterministic_zero_noise
+#print axioms NeruneVerify.vae_kl_quadratic_nonneg_core
+#print axioms NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

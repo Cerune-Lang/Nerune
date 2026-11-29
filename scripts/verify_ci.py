@@ -86,6 +86,7 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ("examples/tape_and_classification.ceru", "ALL_NERUNE_STAGE4_OK:\ntrue"),
         ("examples/tensor_foundation.ceru", "ALL_NERUNE_TENSOR_FOUNDATION_OK:\ntrue"),
         ("examples/transformer_block.ceru", "ALL_NERUNE_TRANSFORMER_OK:\ntrue"),
+        ("examples/vae_latent.ceru", "ALL_NERUNE_VAE_OK:\ntrue"),
     ]
     for rel_path, required_substr in checks:
         file_path = str(repo_root / rel_path)

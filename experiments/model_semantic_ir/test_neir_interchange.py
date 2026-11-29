@@ -386,6 +386,45 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         yb = evaluate_neir_v2_vec(ca_doc, [0.5, -0.3, 0.2, 0.8, 3.6, -2.9])
         self.assertEqual(ya[:4], yb[:4])
 
+        # 7. Phase 7a: Stochastic VAE tensor_graph 3-language parity with Cerune & Rust (-1.0928304800799933)
+        vae_doc, vae_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {"name": "vae_stoch", "input_dim": 4, "output_dim": 4, "param_names": ["x0", "x1", "x2", "x3"], "output_names": ["y0", "y1", "y2", "y3"]},
+            "domain": {"kind": "l_inf_box", "dim": 4, "radius": 2.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "x", "op": {"op": "input"}, "inputs": [], "shape": [2, 2]},
+                    {"id": "w_enc", "op": {"op": "constant", "values": [0.6, -0.3, 0.2, -0.4, 0.7, 0.5]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "b_enc", "op": {"op": "constant", "values": [0.1, -0.1, 0.05, 0.1, -0.1, 0.05]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "w_mu", "op": {"op": "constant", "values": [0.5, -0.2, 0.3, 0.4, -0.6, 0.2]}, "inputs": [], "shape": [3, 2]},
+                    {"id": "w_lv", "op": {"op": "constant", "values": [-0.2, 0.1, 0.3, -0.4, 0.1, 0.2]}, "inputs": [], "shape": [3, 2]},
+                    {"id": "b_lv", "op": {"op": "constant", "values": [-0.5, -0.3, -0.5, -0.3]}, "inputs": [], "shape": [2, 2]},
+                    {"id": "w_dec", "op": {"op": "constant", "values": [0.8, -0.3, 0.4, 0.6]}, "inputs": [], "shape": [2, 2]},
+                    {"id": "b_dec", "op": {"op": "constant", "values": [0.05, -0.05, 0.05, -0.05]}, "inputs": [], "shape": [2, 2]},
+                    {"id": "h_mm", "op": {"op": "mat_mul"}, "inputs": ["x", "w_enc"], "shape": [2, 3]},
+                    {"id": "h_pre", "op": {"op": "add"}, "inputs": ["h_mm", "b_enc"], "shape": [2, 3]},
+                    {"id": "h", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": ["h_pre"], "shape": [2, 3]},
+                    {"id": "mu", "op": {"op": "mat_mul"}, "inputs": ["h", "w_mu"], "shape": [2, 2]},
+                    {"id": "lv_mm", "op": {"op": "mat_mul"}, "inputs": ["h", "w_lv"], "shape": [2, 2]},
+                    {"id": "lv", "op": {"op": "add"}, "inputs": ["lv_mm", "b_lv"], "shape": [2, 2]},
+                    {"id": "half_lv", "op": {"op": "scale", "factor": 0.5}, "inputs": ["lv"], "shape": [2, 2]},
+                    {"id": "std", "op": {"op": "activation", "activation": {"kind": "exp"}}, "inputs": ["half_lv"], "shape": [2, 2]},
+                    {"id": "eps", "op": {"op": "gaussian_noise", "seed": 42, "mean": 0.0, "std": 1.0}, "inputs": [], "shape": [2, 2]},
+                    {"id": "noise", "op": {"op": "mul"}, "inputs": ["std", "eps"], "shape": [2, 2]},
+                    {"id": "z", "op": {"op": "add"}, "inputs": ["mu", "noise"], "shape": [2, 2]},
+                    {"id": "dec_mm", "op": {"op": "mat_mul"}, "inputs": ["z", "w_dec"], "shape": [2, 2]},
+                    {"id": "x_hat", "op": {"op": "add"}, "inputs": ["dec_mm", "b_dec"], "shape": [2, 2]},
+                ],
+                "output_node": "x_hat",
+                "memory_budget_bytes": 2048,
+            },
+        })
+        self.assertTrue(verify_neir_v2_dict(vae_doc, raw_text=vae_raw)["valid"])
+        y_vae = evaluate_neir_v2_vec(vae_doc, [0.5, -0.4, -0.2, 0.7])
+        self.assertAlmostEqual(y_vae[0], -1.0928304800799933, places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,148 @@
+// Nerune Library: Deterministic Variational Autoencoder (VAE, f64, 4-route identical).
+// Implements Kingma & Welling (2014) reparameterization z = mu + std * eps using
+// explicit-state Park-Miller + Box-Muller Gaussian PRNG (`src/train/rng.ceru`)
+// and Quantelia deterministic f64 primitives.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "activation.ceru" as act;
+import "../train/rng.ceru" as rng;
+
+pub type VAEModel {
+    d_in: i64,
+    d_hid: i64,
+    d_z: i64,
+    w_enc: [f64],   // [d_in, d_hid]
+    b_enc: [f64],   // [d_hid]
+    w_mu: [f64],    // [d_hid, d_z]
+    b_mu: [f64],    // [d_z]
+    w_lv: [f64],    // [d_hid, d_z]
+    b_lv: [f64],    // [d_z]
+    w_dec: [f64],   // [d_z, d_in]
+    b_dec: [f64],   // [d_in]
+}
+
+pub type VAEForwardResult {
+    mu: [f64],
+    log_var: [f64],
+    std: [f64],
+    z: [f64],
+    x_hat: [f64],
+    recon_mse: f64,
+    kl: f64,
+    elbo_loss: f64,
+    next_rng: rng::RngState,
+}
+
+fn add_row_bias(mat: [f64], bias: [f64], rows: i64, cols: i64) -> [f64] {
+    mut out: [f64] = array_repeat::<f64>(0.0, rows * cols);
+    mut r: i64 = 0;
+    while r < rows {
+        base: i64 = r * cols;
+        mut c: i64 = 0;
+        while c < cols {
+            out[base + c] = mat[base + c] + bias[c];
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+pub fn vae_forward(
+    model: VAEModel,
+    x: [f64],
+    batch: i64,
+    state: rng::RngState,
+    stochastic: bool,
+) -> VAEForwardResult {
+    // Encoder: h = ReLU(x @ w_enc + b_enc)
+    h_pre: [f64] = add_row_bias(
+        la::matmul_f64(x, model.w_enc, batch, model.d_in, model.d_hid),
+        model.b_enc,
+        batch,
+        model.d_hid,
+    );
+    h: [f64] = act::eval_vec(act::Activation::ReLU {}, h_pre);
+
+    // Latent heads: mu, log_var (clamped to [-20, 20] for overflow safety)
+    mu: [f64] = add_row_bias(
+        la::matmul_f64(h, model.w_mu, batch, model.d_hid, model.d_z),
+        model.b_mu,
+        batch,
+        model.d_z,
+    );
+    lv_raw: [f64] = add_row_bias(
+        la::matmul_f64(h, model.w_lv, batch, model.d_hid, model.d_z),
+        model.b_lv,
+        batch,
+        model.d_z,
+    );
+    nz: i64 = batch * model.d_z;
+    mut log_var: [f64] = array_repeat::<f64>(0.0, nz);
+    mut std: [f64] = array_repeat::<f64>(0.0, nz);
+    mut i: i64 = 0;
+    while i < nz {
+        mut lv: f64 = lv_raw[i];
+        if lv > 20.0 {
+            lv = 20.0;
+        }
+        if lv < -20.0 {
+            lv = -20.0;
+        }
+        log_var[i] = lv;
+        std[i] = la::exp_f64(0.5 * lv);
+        i = i + 1;
+    }
+
+    // Reparameterization: z = mu + std * eps (or z = mu if deterministic mean-mode)
+    mut z: [f64] = array_copy(mu);
+    mut next_r: rng::RngState = state;
+    if stochastic {
+        g_res: rng::RngVecResult = rng::rng_fill_normal(state, nz, 0.0, 1.0);
+        next_r = g_res.next;
+        mut k: i64 = 0;
+        while k < nz {
+            z[k] = mu[k] + std[k] * g_res.values[k];
+            k = k + 1;
+        }
+    }
+
+    // Decoder: x_hat = z @ w_dec + b_dec
+    x_hat: [f64] = add_row_bias(
+        la::matmul_f64(z, model.w_dec, batch, model.d_z, model.d_in),
+        model.b_dec,
+        batch,
+        model.d_in,
+    );
+
+    // Reconstruction MSE & exact Gaussian KL divergence
+    nx: i64 = batch * model.d_in;
+    mut mse_sum: f64 = 0.0;
+    mut j: i64 = 0;
+    while j < nx {
+        d: f64 = x_hat[j] - x[j];
+        mse_sum = mse_sum + d * d;
+        j = j + 1;
+    }
+    recon_mse: f64 = mse_sum / f64(nx);
+
+    mut kl_sum: f64 = 0.0;
+    mut m: i64 = 0;
+    while m < nz {
+        kl_sum = kl_sum + (mu[m] * mu[m] + la::exp_f64(log_var[m]) - 1.0 - log_var[m]);
+        m = m + 1;
+    }
+    kl: f64 = 0.5 * kl_sum / f64(batch);
+
+    return VAEForwardResult {
+        mu: mu,
+        log_var: log_var,
+        std: std,
+        z: z,
+        x_hat: x_hat,
+        recon_mse: recon_mse,
+        kl: kl,
+        elbo_loss: recon_mse + kl,
+        next_rng: next_r,
+    };
+}

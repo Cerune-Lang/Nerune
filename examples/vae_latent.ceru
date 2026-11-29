@@ -1,0 +1,43 @@
+// Nerune Phase 7a VAE Example (4-route deterministic):
+// Verifies deterministic Box-Muller reparameterization, ELBO (MSE + KL >= 0),
+// and exact 3-language parity (Cerune 4-route == Rust NEIR tensor_graph == Python).
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/train/rng.ceru" as rng;
+import "../src/nn/vae.ceru" as vae;
+
+fn main() -> void {
+    // 2D input -> 3 hidden (ReLU) -> 2D latent (mu, log_var) -> 2D decoder
+    model: vae::VAEModel = vae::VAEModel {
+        d_in: 2,
+        d_hid: 3,
+        d_z: 2,
+        w_enc: array_copy([0.6, -0.3, 0.2, -0.4, 0.7, 0.5]),
+        b_enc: array_copy([0.1, -0.1, 0.05]),
+        w_mu: array_copy([0.5, -0.2, 0.3, 0.4, -0.6, 0.2]),
+        b_mu: array_copy([0.0, 0.0]),
+        w_lv: array_copy([-0.2, 0.1, 0.3, -0.4, 0.1, 0.2]),
+        b_lv: array_copy([-0.5, -0.3]),
+        w_dec: array_copy([0.8, -0.3, 0.4, 0.6]),
+        b_dec: array_copy([0.05, -0.05]),
+    };
+
+    x: [f64] = array_copy([0.5, -0.4, -0.2, 0.7]);
+    r0: rng::RngState = rng::rng_seed(42);
+    res_det: vae::VAEForwardResult = vae::vae_forward(model, x, 2, r0, false);
+    res_st: vae::VAEForwardResult = vae::vae_forward(model, x, 2, r0, true);
+
+    print("vae_mean_xhat[0]:");
+    print(res_det.x_hat[0]);
+    print("vae_stoch_xhat[0]:");
+    print(res_st.x_hat[0]);
+    print("vae_kl:");
+    print(res_st.kl);
+    print("vae_elbo:");
+    print(res_st.elbo_loss);
+
+    all_ok: bool = res_st.kl >= 0.0 && res_st.recon_mse >= 0.0 && la::abs_f64(res_st.x_hat[0] - res_det.x_hat[0]) > 1.0e-3;
+    print("ALL_NERUNE_VAE_OK:");
+    print(all_ok);
+    return;
+}

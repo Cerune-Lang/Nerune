@@ -1,0 +1,26 @@
+{
+  "schema": "nerune-phase7a-observations-v1",
+  "phase": "7a_vae_orthogonal_symmetry_collapsed_channel_and_elbo",
+  "rq7a_1_orthogonal_rotation_invariance": {
+    "mean_mode_max_diff": 5.551115123125783e-17,
+    "kl_nonneg_verified": true,
+    "kl_value": 0.008576940573716668,
+    "elbo_loss": 0.3534414399395764
+  },
+  "ce7_anisotropic_sigma_breaks_orthogonal_symmetry": {
+    "anisotropic_stochastic_rot_max_diff": 0.15575992484910073,
+    "counterexample_triggered": true
+  },
+  "rq7a_2_collapsed_latent_channel_eib": {
+    "certified_collapsed_channels": [
+      2
+    ],
+    "mean_mode_n_e": 69,
+    "mean_mode_n_i": 127,
+    "mean_mode_n_b": 4,
+    "mean_mode_max_e_err": 5.551115123125783e-17,
+    "mean_mode_max_i_leakage": 0.0,
+    "mean_mode_exact_zero_i_leakage": true,
+    "stochastic_i_leakage_when_std_nonzero_audit": 1.6314467782417492
+  }
+}

@@ -5,6 +5,7 @@ import NeruneVerify.DeadAndIBP
 import NeruneVerify.EditContract
 import NeruneVerify.SmoothBounds
 import NeruneVerify.TransformerCircuits
+import NeruneVerify.VAELatent
 import NeruneVerify.Counterexamples
 
 /-!

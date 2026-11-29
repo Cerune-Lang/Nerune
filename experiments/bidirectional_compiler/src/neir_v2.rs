@@ -64,6 +64,7 @@ pub enum DagActivation {
     GELU,
     Sigmoid,
     Tanh,
+    Exp,
 }
 
 impl DagActivation {
@@ -93,6 +94,7 @@ impl DagActivation {
                 }
             }
             Self::Tanh => z.tanh(),
+            Self::Exp => z.clamp(-20.0, 20.0).exp(),
         }
     }
 }

@@ -749,3 +749,98 @@ fn test_neir_v2_transformer_block_three_language_parity_with_cerune() {
         "CE6: Unmasked attention must exhibit future-to-past leakage"
     );
 }
+
+#[test]
+fn test_neir_v2_vae_three_language_parity_with_cerune() {
+    // Matches `examples/vae_latent.ceru` (batch=2, d_in=2, d_hid=3, d_z=2, seed=42)
+    let tile = |b: &[f64], rows: usize| -> Vec<f64> {
+        let mut out = Vec::with_capacity(rows * b.len());
+        for _ in 0..rows {
+            out.extend_from_slice(b);
+        }
+        out
+    };
+    let vae_doc = NeirV2Document {
+        schema: NEIR_SCHEMA_V2.to_string(),
+        ir_kind: "tensor_graph".to_string(),
+        function: NeirV2FunctionSig {
+            name: "vae_stochastic".to_string(),
+            input_dim: 4,
+            output_dim: 4,
+            param_names: (0..4).map(|i| format!("x{i}")).collect(),
+            output_names: (0..4).map(|i| format!("y{i}")).collect(),
+        },
+        domain: DomainSpec {
+            kind: "l_inf_box".to_string(),
+            dim: 4,
+            radius: 2.0,
+            outside_status: "unknown".to_string(),
+        },
+        semantics: NeirV2Semantics {
+            precision: "ieee754_binary64".to_string(),
+            real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            approx_error_bound: Some(0.0),
+        },
+        body: NeirV2Body::TensorGraph {
+            nodes: vec![
+                TensorGraphNode { id: "x".into(), op: TensorOp::Input, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "w_enc".into(), op: TensorOp::Constant { values: vec![0.6, -0.3, 0.2, -0.4, 0.7, 0.5] }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "b_enc".into(), op: TensorOp::Constant { values: tile(&[0.1, -0.1, 0.05], 2) }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "w_mu".into(), op: TensorOp::Constant { values: vec![0.5, -0.2, 0.3, 0.4, -0.6, 0.2] }, inputs: vec![], shape: vec![3, 2] },
+                TensorGraphNode { id: "w_lv".into(), op: TensorOp::Constant { values: vec![-0.2, 0.1, 0.3, -0.4, 0.1, 0.2] }, inputs: vec![], shape: vec![3, 2] },
+                TensorGraphNode { id: "b_lv".into(), op: TensorOp::Constant { values: tile(&[-0.5, -0.3], 2) }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "w_dec".into(), op: TensorOp::Constant { values: vec![0.8, -0.3, 0.4, 0.6] }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "b_dec".into(), op: TensorOp::Constant { values: tile(&[0.05, -0.05], 2) }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "h_mm".into(), op: TensorOp::MatMul, inputs: vec!["x".into(), "w_enc".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "h_pre".into(), op: TensorOp::Add, inputs: vec!["h_mm".into(), "b_enc".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "h".into(), op: TensorOp::Activation { activation: DagActivation::ReLU }, inputs: vec!["h_pre".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "mu".into(), op: TensorOp::MatMul, inputs: vec!["h".into(), "w_mu".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "lv_mm".into(), op: TensorOp::MatMul, inputs: vec!["h".into(), "w_lv".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "lv".into(), op: TensorOp::Add, inputs: vec!["lv_mm".into(), "b_lv".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "half_lv".into(), op: TensorOp::Scale { factor: 0.5 }, inputs: vec!["lv".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "std".into(), op: TensorOp::Activation { activation: DagActivation::Exp }, inputs: vec!["half_lv".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "eps".into(), op: TensorOp::GaussianNoise { seed: 42, mean: 0.0, std: 1.0 }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "noise".into(), op: TensorOp::Mul, inputs: vec!["std".into(), "eps".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "z".into(), op: TensorOp::Add, inputs: vec!["mu".into(), "noise".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "dec_mm".into(), op: TensorOp::MatMul, inputs: vec!["z".into(), "w_dec".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "x_hat".into(), op: TensorOp::Add, inputs: vec!["dec_mm".into(), "b_dec".into()], shape: vec![2, 2] },
+            ],
+            output_node: "x_hat".to_string(),
+            memory_budget_bytes: Some(2048),
+        },
+        guarantees: NeirGuarantees {
+            claimed_level: "machine_precision".to_string(),
+            domain_scope: "id_box_only".to_string(),
+            outside_domain_guarantee: "none_unknown".to_string(),
+            formal_proof_status: "unproven".to_string(),
+            open_obligations: Vec::new(),
+        },
+        provenance: NeirProvenance {
+            origin_kind: "edited_neir".to_string(),
+            source_digest_sha256: None,
+            parent_neir_digest_sha256: None,
+            model_digest_sha256: None,
+            tool_version: NERUNE_COMPILER_VERSION.to_string(),
+            cerune_rev: None,
+            history: Vec::new(),
+        },
+        diagnostics: Vec::new(),
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize vae tensor_graph");
+
+    let text = vae_doc.to_neir_text().expect("print vae");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse vae");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let x = vec![0.5, -0.4, -0.2, 0.7];
+    let y = parsed.evaluate_vec(&x).expect("eval vae");
+    // Exact parity against Cerune 4-route `examples/vae_latent.ceru`: -1.0928304800799933
+    assert!(
+        (y[0] - (-1.0928304800799933)).abs() <= 1.0e-12,
+        "Rust VAE tensor_graph mismatch vs Cerune 4-route: {}",
+        y[0]
+    );
+}

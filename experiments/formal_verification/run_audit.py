@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 30 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 35 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -492,6 +492,50 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.reserved_dead_head_additive_isolation"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase6b_mha_causal.py::MultiHeadAttention",
         },
+        {
+            "id": "T21",
+            "priority_area": 8,
+            "module": "NeruneVerify.VAELatent",
+            "declaration": "NeruneVerify.vae_orthogonal_latent_gauge_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ M, D, orthogonal Q (Q*Qᵀ = I) over [LinearOrderedField F]",
+            "statement_summary": "Orthogonal latent-space rotation invariance of mean-mode / isotropic VAE: (M*Q)*(Qᵀ*D) = M*D",
+            "axioms": axioms.get("NeruneVerify.vae_orthogonal_latent_gauge_invariant"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase7a_vae_latent.py::apply_orthogonal_latent_rotation",
+        },
+        {
+            "id": "T22",
+            "priority_area": 8,
+            "module": "NeruneVerify.VAELatent",
+            "declaration": "NeruneVerify.vae_collapsed_latent_channel_zero_contrib",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Z, Z', D with zero decoder row k over [LinearOrderedField F]",
+            "statement_summary": "Collapsed latent channel with zero decoder row contributes identically 0 to decoded output",
+            "axioms": axioms.get("NeruneVerify.vae_collapsed_latent_channel_zero_contrib"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase7a_vae_latent.py::certify_collapsed_latent_channels",
+        },
+        {
+            "id": "T23",
+            "priority_area": 8,
+            "module": "NeruneVerify.VAELatent",
+            "declaration": "NeruneVerify.vae_reparam_deterministic_zero_noise",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ mu, std, eps with std = 0 ∨ eps = 0 over [LinearOrderedField F]",
+            "statement_summary": "Zero-noise / zero-std reparameterization reduces identically to deterministic mean-mode",
+            "axioms": axioms.get("NeruneVerify.vae_reparam_deterministic_zero_noise"),
+            "mapped_nerune_code": "src/nn/vae.ceru::vae_forward",
+        },
+        {
+            "id": "T24",
+            "priority_area": 8,
+            "module": "NeruneVerify.VAELatent",
+            "declaration": "NeruneVerify.vae_kl_quadratic_nonneg_core",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x over [LinearOrderedField F]",
+            "statement_summary": "Universal non-negativity of Gaussian mean-shift KL term x*x >= 0",
+            "axioms": axioms.get("NeruneVerify.vae_kl_quadratic_nonneg_core"),
+            "mapped_nerune_code": "src/nn/vae.ceru::vae_forward",
+        },
     ]
 
     lean_counterexamples = [
@@ -529,6 +573,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.unmasked_future_token_leakage_counterexample",
             "axioms": axioms.get("NeruneVerify.unmasked_future_token_leakage_counterexample"),
             "summary": "Unmasked upper-triangular weight W[0,1]=1 leaks future token V[1] edit into past output y[0]",
+        },
+        {
+            "id": "CE7",
+            "module": "NeruneVerify.VAELatent",
+            "declaration": "NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry",
+            "axioms": axioms.get("NeruneVerify.anisotropic_diagonal_sigma_breaks_orthogonal_symmetry"),
+            "summary": "Anisotropic diagonal sigma=[1,2] breaks 45-deg orthogonal rotation symmetry (-1 != -2)",
         },
         {
             "id": "CE3",
@@ -740,7 +791,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/30 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/35 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
