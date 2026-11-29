@@ -58,6 +58,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 
 # Phase 4a 厳密 IR v2 監査・交絡分離対照実験・Locked Holdout の実行（observations_phase4a.json を出力）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase4a.py
+
+# Phase 4b 汎用 IR 編集 DSL・ブラインド発見・意味複雑度 k=2,4,6 実験の実行（observations_phase4b.json を出力）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase4b.py
 ```
 
 ファイル構成は次のとおりです。
@@ -88,6 +91,10 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 | `run_phase4a.py` | Phase 4a 実行ドライバ（Part A 厳密監査、Part B 交絡分離対照実験、Part C 封印済み Locked Holdout） |
 | `test_phase4a.py` | Phase 4a 自動検証テスト（5 状態分離・定数活性修正・誤差階層・2 層領域ミス明示） |
 | `observations_phase4a.json` | Phase 4a 実行分の未丸め観測記録 |
+| `phase4b_generic_blind.py` | Phase 4b：オラクル非依存の汎用 IR 編集 DSL（`GenericIREditOp`）、ブラインド発見・事後開封スコアラー、一般 $d$ 次元 2 隠れ層 MLP |
+| `run_phase4b.py` | Phase 4b 実行ドライバ（ブラインド発見実験＋$d=8$ 固定での $k=2,4,6$ 加法 vs AND/XOR 相互作用スケーリング） |
+| `test_phase4b.py` | Phase 4b 自動検証テスト（ゼロ・オラクル汎用編集往復、偽発見・取りこぼし検出） |
+| `observations_phase4b.json` | Phase 4b 実行分の未丸め観測記録 |
 
 ---
 
@@ -346,6 +353,35 @@ Phase 1〜3 で未使用の $37^\circ$ 回転 4 ヒンジ回帰（$d = 2$ およ
 | --- | --- | --- | --- | --- | --- |
 | **`locked_4hinge_d2`**（$37^\circ$ 斜め 4 ヒンジ） | **10 / 10** | **0** | **10 / 10** | **10 / 10** | **10 / 10** |
 | **`locked_4hinge_d12`**（12D 密回転 4 ヒンジ） | **10 / 10** | **0** | **9 / 9** | **10 / 10** | **10 / 10** |
+
+---
+
+## 2026-11-29 の Phase 4b 実測結果（汎用 IR 編集 DSL・ブラインド発見・相互作用スケーリング）
+
+オラクル法線やタスク固有関数を完全に排した **汎用 IR 編集 DSL（`GenericIREditOp`）** を実装し、正解規則を伏せたブラックボックスモデルからのブラインド発見実験および、入力次元 $d = 8$ 固定のまま有効意味次元 $k = 2, 4, 6$ と規則間相互作用（AND / XOR）を増やすスケーリング実験を実施しました。全 18 自動テストが通過し、未丸め生値を [observations_phase4b.json](observations_phase4b.json) に保存しています。
+
+### 1. ブラインド発見実験（$d = 6$、重みと定義域のみ入力・正解は事後開封）
+
+| 秘密のモデル系統（各 3 seed） | 再現率 (Recall) | 適合率 (Precision) | 平均偽発見数 (FP) | 汎用 IR 編集（オラクル非依存） |
+| --- | --- | --- | --- | --- |
+| **`secret_4hinge_mse`**（1 層・連続 MSE） | **1.000** | **1.000** | **0.0** | Bundle パッチ `6/6`・厳密 Dead `3/3`・Stage 2 `3/3` |
+| **`secret_3hinge_bce`**（1 層・順位 BCE） | **1.000** | **0.274** | **8.0** | 偽束が多数混在し、出力ノルムのみでは真の 3 規則と区別不能 |
+| **`secret_xor_2layer`**（2 層・連続 XOR $|a-b|$） | **1.000** (L1) | 0.800 (L1) | 1.0 | 2 層 XOR でも Layer 1 で基底方向 2 本を全件回収 |
+
+### 2. 有効意味複雑度 $k = 2, 4, 6$ のスケーリング（入力次元 $d = 8$ 固定、4,096 点プローブ）
+
+| 意味複雑度 $k$ | 加法 1 層：領域数 | 加法 1 層：未観測率 | 加法 1 層：ブラインド Recall / 汎用編集 | 相互作用 AND/XOR 2 層：領域数 | 相互作用 2 層：未観測率 | 相互作用 2 層：L1 ブラインド Recall |
+| --- | --- | --- | --- | --- | --- | --- |
+| **$k = 2$**（AND 1 対） | 19.0 | 0.07% | **1.000** (`2/2`) | 17.5 | 0.00% | **0.000**（オラクル MAE `0.00022`） |
+| **$k = 4$**（AND 1 対＋XOR 1 対） | 28.5 | 0.05% | **1.000** (`2/2`) | **221.0** | **2.19%** | 0.375（XOR 対のみ回収） |
+| **$k = 6$**（AND 2 対＋XOR 1 対） | 140.0 | 0.60% | **1.000** (`2/2`) | **633.5**（最大 873） | **6.52%**（最大 9.38%） | 0.583 |
+
+### Phase 4b で明確になった成立条件と崩壊境界
+
+1. **成立領域**：連続値拘束（MSE）＋加法独立構造であれば、正解規則をまったく知らなくても、重みのみから秘密の規則数・回転方向・しきい値を **適合率 1.0・再現率 1.0・偽発見 0** で発見でき、タスク非依存の汎用 IR 編集 DSL で書き戻し往復も 100% 成立した。
+2. **崩壊境界 1（順位損失での偽発見爆発）**：BCE のような順位損失では再現率 1.0 の裏で偽束が平均 8 個混入（適合率 0.274）し、重み側のノルムだけでは「真の意味単位」と「余剰の斜め基底」をブラインドに分離できない。
+3. **崩壊境界 2（多層相互作用での非一意分解と領域数爆発）**：$k = 2$ の連続 AND（$\min(\operatorname{ReLU}(z_0), \operatorname{ReLU}(z_1))$）では、2 層モデルが誤差 `0.00022` をわずか 2 本の L1 束で実現していながら人間の書いた $(u_0, u_1)$ とは異なる等価な多層分解（Layer 1 での符号反転・線形再結合を Layer 2 で補償）を学習したため、Layer 1 束のブラインド再現率が `0.000` になった。また $k = 2 \to 4 \to 6$ の相互作用増加に伴い観測領域数が `17.5 → 221 → 633.5`（最大 873）・未観測領域率が最大 `9.38%` へ急増し、明示的領域テーブル列挙の組合せ的限界が実測された。
+
 
 
 

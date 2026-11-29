@@ -1,0 +1,1246 @@
+{
+  "experiment": "model_semantic_ir_phase4b_generic_blind_compositional",
+  "issue": "https://github.com/Cerune-Lang/Nerune/issues/1",
+  "timestamp_utc": "2026-11-29T02:33:13.206636+00:00",
+  "environment": {
+    "python": "3.14.7",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26100-SP0"
+  },
+  "summary": {
+    "blind_discovery": {
+      "secret_4hinge_mse": {
+        "mean_precision": 1.0,
+        "mean_recall": 1.0,
+        "mean_false_discoveries": 0.0,
+        "generic_bundle_edit_pass": "6/6",
+        "generic_math_dead_pass": "3/3",
+        "generic_stage2_pass": "3/3"
+      },
+      "secret_3hinge_bce": {
+        "mean_precision": 0.27424242424242423,
+        "mean_recall": 1.0,
+        "mean_false_discoveries": 8.0
+      },
+      "secret_xor_2layer": {
+        "mean_l1_precision": 0.7999999999999999,
+        "mean_l1_recall": 1.0
+      }
+    },
+    "compositional_scaling_d8": {
+      "k2": {
+        "additive_1layer": {
+          "mean_probe_regions": 19.0,
+          "mean_unknown_region_rate": 0.0007,
+          "mean_blind_recall": 1.0,
+          "generic_bundle_edit_pass": "2/2"
+        },
+        "interacting_and_xor_2layer": {
+          "mean_oracle_mae": 0.00022026605681135255,
+          "mean_probe_regions": 17.5,
+          "mean_unknown_region_rate": 0.0,
+          "mean_l1_blind_recall": 0.0
+        }
+      },
+      "k4": {
+        "additive_1layer": {
+          "mean_probe_regions": 28.5,
+          "mean_unknown_region_rate": 0.0005,
+          "mean_blind_recall": 1.0,
+          "generic_bundle_edit_pass": "2/2"
+        },
+        "interacting_and_xor_2layer": {
+          "mean_oracle_mae": 0.00151922045434926,
+          "mean_probe_regions": 221.0,
+          "mean_unknown_region_rate": 0.0219,
+          "mean_l1_blind_recall": 0.375
+        }
+      },
+      "k6": {
+        "additive_1layer": {
+          "mean_probe_regions": 140.0,
+          "mean_unknown_region_rate": 0.006,
+          "mean_blind_recall": 1.0,
+          "generic_bundle_edit_pass": "2/2"
+        },
+        "interacting_and_xor_2layer": {
+          "mean_oracle_mae": 0.0012424580557765937,
+          "mean_probe_regions": 633.5,
+          "mean_unknown_region_rate": 0.0652,
+          "mean_l1_blind_recall": 0.5833333333333333
+        }
+      }
+    }
+  },
+  "blind_discovery": {
+    "summary": {
+      "secret_4hinge_mse": {
+        "mean_precision": 1.0,
+        "mean_recall": 1.0,
+        "mean_false_discoveries": 0.0,
+        "generic_bundle_edit_pass": "6/6",
+        "generic_math_dead_pass": "3/3",
+        "generic_stage2_pass": "3/3"
+      },
+      "secret_3hinge_bce": {
+        "mean_precision": 0.27424242424242423,
+        "mean_recall": 1.0,
+        "mean_false_discoveries": 8.0
+      },
+      "secret_xor_2layer": {
+        "mean_l1_precision": 0.7999999999999999,
+        "mean_l1_recall": 1.0
+      }
+    },
+    "cases": [
+      {
+        "case_id": "blind_secret_4hinge_mse_s601",
+        "family": "secret_4hinge_mse",
+        "oracle_mae": 0.0003794493620372167,
+        "discovered_count": 4,
+        "unsealed_recovery": {
+          "n_true_rules": 4,
+          "n_discovered_rules": 4,
+          "true_positives": 4,
+          "false_discoveries": 0,
+          "missed_truths": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B2",
+              "true_rule_index": 3,
+              "cos": 0.9999999714506715,
+              "offset_err": 0.00016658644147168888
+            },
+            {
+              "discovered_bundle": "B0",
+              "true_rule_index": 0,
+              "cos": 0.9999997963829956,
+              "offset_err": 0.00024084123859136053
+            },
+            {
+              "discovered_bundle": "B7",
+              "true_rule_index": 1,
+              "cos": 0.9999997864471295,
+              "offset_err": 1.588234432645108e-05
+            },
+            {
+              "discovered_bundle": "B3",
+              "true_rule_index": 2,
+              "cos": 0.9999999749021236,
+              "offset_err": 0.00023898290029311653
+            }
+          ]
+        },
+        "blind_edits": {
+          "generic_bundle_shift": {
+            "passed": true,
+            "mae_E": {
+              "value": 1.452105676007342e-16,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          },
+          "generic_bundle_scale": {
+            "passed": true,
+            "mae_E": {
+              "value": 8.890361136622734e-06,
+              "tier": "within_tolerance"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          },
+          "generic_math_dead_scale": {
+            "status": {
+              "applicable": true,
+              "allocated": 1
+            },
+            "eval": {
+              "passed": true,
+              "mae_E": {
+                "value": 1.4046789218618384e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          },
+          "generic_stage2_shift": {
+            "passed": true,
+            "mae_E": {
+              "value": 6.012329375649407e-05,
+              "tier": "within_tolerance"
+            },
+            "mae_I": {
+              "value": 6.296324804134175e-05,
+              "tier": "within_tolerance"
+            }
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_4hinge_mse_s602",
+        "family": "secret_4hinge_mse",
+        "oracle_mae": 0.00023767104899081738,
+        "discovered_count": 4,
+        "unsealed_recovery": {
+          "n_true_rules": 4,
+          "n_discovered_rules": 4,
+          "true_positives": 4,
+          "false_discoveries": 0,
+          "missed_truths": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B1",
+              "true_rule_index": 3,
+              "cos": 0.9999999931702203,
+              "offset_err": 0.00013737712469230612
+            },
+            {
+              "discovered_bundle": "B0",
+              "true_rule_index": 0,
+              "cos": 0.9999999368783042,
+              "offset_err": 0.00020892490969393052
+            },
+            {
+              "discovered_bundle": "B5",
+              "true_rule_index": 1,
+              "cos": 0.9999998840997444,
+              "offset_err": 0.0001799849578286994
+            },
+            {
+              "discovered_bundle": "B2",
+              "true_rule_index": 2,
+              "cos": 0.9999999931793895,
+              "offset_err": 0.0002793091600777897
+            }
+          ]
+        },
+        "blind_edits": {
+          "generic_bundle_shift": {
+            "passed": true,
+            "mae_E": {
+              "value": 1.7681906846430414e-16,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          },
+          "generic_bundle_scale": {
+            "passed": true,
+            "mae_E": {
+              "value": 1.2694777932186975e-16,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          },
+          "generic_math_dead_scale": {
+            "status": {
+              "applicable": true,
+              "allocated": 1
+            },
+            "eval": {
+              "passed": true,
+              "mae_E": {
+                "value": 1.6460200899887148e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          },
+          "generic_stage2_shift": {
+            "passed": true,
+            "mae_E": {
+              "value": 4.601619811729326e-05,
+              "tier": "within_tolerance"
+            },
+            "mae_I": {
+              "value": 5.275260476995533e-05,
+              "tier": "within_tolerance"
+            }
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_4hinge_mse_s603",
+        "family": "secret_4hinge_mse",
+        "oracle_mae": 0.0002327274681843635,
+        "discovered_count": 4,
+        "unsealed_recovery": {
+          "n_true_rules": 4,
+          "n_discovered_rules": 4,
+          "true_positives": 4,
+          "false_discoveries": 0,
+          "missed_truths": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B2",
+              "true_rule_index": 3,
+              "cos": 0.9999999872649938,
+              "offset_err": 0.00011618147297065562
+            },
+            {
+              "discovered_bundle": "B0",
+              "true_rule_index": 0,
+              "cos": 0.9999999910444762,
+              "offset_err": 0.00015855096137840086
+            },
+            {
+              "discovered_bundle": "B7",
+              "true_rule_index": 1,
+              "cos": 0.9999999904608459,
+              "offset_err": 0.00021587240097364901
+            },
+            {
+              "discovered_bundle": "B3",
+              "true_rule_index": 2,
+              "cos": 0.999999985830983,
+              "offset_err": 0.00020763268214019082
+            }
+          ]
+        },
+        "blind_edits": {
+          "generic_bundle_shift": {
+            "passed": true,
+            "mae_E": {
+              "value": 1.4518301091252047e-16,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          },
+          "generic_bundle_scale": {
+            "passed": true,
+            "mae_E": {
+              "value": 3.4926425677345984e-06,
+              "tier": "within_tolerance"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          },
+          "generic_math_dead_scale": {
+            "status": {
+              "applicable": true,
+              "allocated": 1
+            },
+            "eval": {
+              "passed": true,
+              "mae_E": {
+                "value": 1.5567801915853717e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          },
+          "generic_stage2_shift": {
+            "passed": true,
+            "mae_E": {
+              "value": 9.999717560342436e-05,
+              "tier": "within_tolerance"
+            },
+            "mae_I": {
+              "value": 0.00010142793172374581,
+              "tier": "within_tolerance"
+            }
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_3hinge_bce_s611",
+        "family": "secret_3hinge_bce",
+        "oracle_acc": 0.9926,
+        "discovered_count": 11,
+        "unsealed_recovery": {
+          "n_true_rules": 3,
+          "n_discovered_rules": 11,
+          "true_positives": 3,
+          "false_discoveries": 8,
+          "missed_truths": 0,
+          "precision": 0.2727272727272727,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B5",
+              "true_rule_index": 1,
+              "cos": 0.9975612788983683,
+              "offset_err": 0.023207915541565816
+            },
+            {
+              "discovered_bundle": "B2",
+              "true_rule_index": 2,
+              "cos": 0.9981718698077752,
+              "offset_err": 0.0050169521139040996
+            },
+            {
+              "discovered_bundle": "B6",
+              "true_rule_index": 0,
+              "cos": 0.9984002685111961,
+              "offset_err": 0.01885104447420244
+            }
+          ]
+        },
+        "blind_edits": {
+          "generic_bundle_shift_on_raw_logit": {
+            "passed": true,
+            "mae_E": {
+              "value": 6.003520145457666e-15,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_3hinge_bce_s612",
+        "family": "secret_3hinge_bce",
+        "oracle_acc": 0.9942,
+        "discovered_count": 12,
+        "unsealed_recovery": {
+          "n_true_rules": 3,
+          "n_discovered_rules": 12,
+          "true_positives": 3,
+          "false_discoveries": 9,
+          "missed_truths": 0,
+          "precision": 0.25,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B4",
+              "true_rule_index": 1,
+              "cos": 0.998606905663805,
+              "offset_err": 0.014677989680480452
+            },
+            {
+              "discovered_bundle": "B6",
+              "true_rule_index": 0,
+              "cos": 0.9972249499199995,
+              "offset_err": 0.027138002762913255
+            },
+            {
+              "discovered_bundle": "B2",
+              "true_rule_index": 2,
+              "cos": 0.997382728464574,
+              "offset_err": 0.03305494259086475
+            }
+          ]
+        },
+        "blind_edits": {
+          "generic_bundle_shift_on_raw_logit": {
+            "passed": true,
+            "mae_E": {
+              "value": 6.614677506828665e-15,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_3hinge_bce_s613",
+        "family": "secret_3hinge_bce",
+        "oracle_acc": 0.9962,
+        "discovered_count": 10,
+        "unsealed_recovery": {
+          "n_true_rules": 3,
+          "n_discovered_rules": 10,
+          "true_positives": 3,
+          "false_discoveries": 7,
+          "missed_truths": 0,
+          "precision": 0.3,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B3",
+              "true_rule_index": 0,
+              "cos": 0.9967297531395529,
+              "offset_err": 0.016720531448628062
+            },
+            {
+              "discovered_bundle": "B0",
+              "true_rule_index": 2,
+              "cos": 0.9977433412643983,
+              "offset_err": 0.026747650064090356
+            },
+            {
+              "discovered_bundle": "B2",
+              "true_rule_index": 1,
+              "cos": 0.9978618857881936,
+              "offset_err": 0.008445190374817696
+            }
+          ]
+        },
+        "blind_edits": {
+          "generic_bundle_shift_on_raw_logit": {
+            "passed": true,
+            "mae_E": {
+              "value": 6.4457973245708246e-15,
+              "tier": "machine_precision"
+            },
+            "mae_I": {
+              "value": 0.0,
+              "tier": "exact_zero"
+            }
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_xor_2layer_s621",
+        "family": "secret_xor_2layer",
+        "oracle_mae": 0.0007296325190731302,
+        "train_meta": {
+          "seed": 621,
+          "d": 6,
+          "h1": 10,
+          "h2": 10,
+          "train_mae": 0.0006966247311418717
+        },
+        "l1_discovered_count": 2,
+        "unsealed_l1_recovery": {
+          "n_true_rules": 2,
+          "n_discovered_rules": 2,
+          "true_positives": 2,
+          "false_discoveries": 0,
+          "missed_truths": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B0",
+              "true_rule_index": 0,
+              "cos": 0.9999980452815016,
+              "offset_err": 0.002685805187600074
+            },
+            {
+              "discovered_bundle": "B3",
+              "true_rule_index": 1,
+              "cos": 0.9999962502382325,
+              "offset_err": 0.00024567074698067515
+            }
+          ]
+        },
+        "region_coverage": {
+          "num_probe_observed_regions": 28,
+          "hit_count": 4997,
+          "unknown_region_count": 3,
+          "unknown_region_rate": 0.0006,
+          "max_hit_err": {
+            "value": 9.992007221626409e-16,
+            "tier": "machine_precision"
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_xor_2layer_s622",
+        "family": "secret_xor_2layer",
+        "oracle_mae": 0.0012632476462646905,
+        "train_meta": {
+          "seed": 622,
+          "d": 6,
+          "h1": 10,
+          "h2": 10,
+          "train_mae": 0.001225304800518548
+        },
+        "l1_discovered_count": 5,
+        "unsealed_l1_recovery": {
+          "n_true_rules": 2,
+          "n_discovered_rules": 5,
+          "true_positives": 2,
+          "false_discoveries": 3,
+          "missed_truths": 0,
+          "precision": 0.4,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B3",
+              "true_rule_index": 1,
+              "cos": 0.9999942176448398,
+              "offset_err": 0.0030764347129854097
+            },
+            {
+              "discovered_bundle": "B1",
+              "true_rule_index": 0,
+              "cos": 0.9991189632691362,
+              "offset_err": 0.03643037110249778
+            }
+          ]
+        },
+        "region_coverage": {
+          "num_probe_observed_regions": 123,
+          "hit_count": 4936,
+          "unknown_region_count": 64,
+          "unknown_region_rate": 0.0128,
+          "max_hit_err": {
+            "value": 1.3322676295501878e-15,
+            "tier": "machine_precision"
+          }
+        }
+      },
+      {
+        "case_id": "blind_secret_xor_2layer_s623",
+        "family": "secret_xor_2layer",
+        "oracle_mae": 0.000562680556704999,
+        "train_meta": {
+          "seed": 623,
+          "d": 6,
+          "h1": 10,
+          "h2": 10,
+          "train_mae": 0.0005371910434776455
+        },
+        "l1_discovered_count": 2,
+        "unsealed_l1_recovery": {
+          "n_true_rules": 2,
+          "n_discovered_rules": 2,
+          "true_positives": 2,
+          "false_discoveries": 0,
+          "missed_truths": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "matches": [
+            {
+              "discovered_bundle": "B0",
+              "true_rule_index": 0,
+              "cos": 0.9999997186962495,
+              "offset_err": 0.00030563127278607216
+            },
+            {
+              "discovered_bundle": "B1",
+              "true_rule_index": 1,
+              "cos": 0.9999992566520353,
+              "offset_err": 0.001850540742188378
+            }
+          ]
+        },
+        "region_coverage": {
+          "num_probe_observed_regions": 27,
+          "hit_count": 4995,
+          "unknown_region_count": 5,
+          "unknown_region_rate": 0.001,
+          "max_hit_err": {
+            "value": 1.1102230246251565e-15,
+            "tier": "machine_precision"
+          }
+        }
+      }
+    ]
+  },
+  "compositional_scaling_d8": {
+    "summary": {
+      "k2": {
+        "additive_1layer": {
+          "mean_probe_regions": 19.0,
+          "mean_unknown_region_rate": 0.0007,
+          "mean_blind_recall": 1.0,
+          "generic_bundle_edit_pass": "2/2"
+        },
+        "interacting_and_xor_2layer": {
+          "mean_oracle_mae": 0.00022026605681135255,
+          "mean_probe_regions": 17.5,
+          "mean_unknown_region_rate": 0.0,
+          "mean_l1_blind_recall": 0.0
+        }
+      },
+      "k4": {
+        "additive_1layer": {
+          "mean_probe_regions": 28.5,
+          "mean_unknown_region_rate": 0.0005,
+          "mean_blind_recall": 1.0,
+          "generic_bundle_edit_pass": "2/2"
+        },
+        "interacting_and_xor_2layer": {
+          "mean_oracle_mae": 0.00151922045434926,
+          "mean_probe_regions": 221.0,
+          "mean_unknown_region_rate": 0.0219,
+          "mean_l1_blind_recall": 0.375
+        }
+      },
+      "k6": {
+        "additive_1layer": {
+          "mean_probe_regions": 140.0,
+          "mean_unknown_region_rate": 0.006,
+          "mean_blind_recall": 1.0,
+          "generic_bundle_edit_pass": "2/2"
+        },
+        "interacting_and_xor_2layer": {
+          "mean_oracle_mae": 0.0012424580557765937,
+          "mean_probe_regions": 633.5,
+          "mean_unknown_region_rate": 0.0652,
+          "mean_l1_blind_recall": 0.5833333333333333
+        }
+      }
+    },
+    "by_k": {
+      "k2": {
+        "additive_1layer": [
+          {
+            "seed": 701,
+            "oracle_mae": 0.00016286497178871095,
+            "num_probe_regions": 8,
+            "region_table_unknown_rate": 0.0,
+            "blind_recovery": {
+              "n_true_rules": 2,
+              "n_discovered_rules": 2,
+              "true_positives": 2,
+              "false_discoveries": 0,
+              "missed_truths": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "matches": [
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 0,
+                  "cos": 0.9999999287618667,
+                  "offset_err": 0.00017145923124900486
+                },
+                {
+                  "discovered_bundle": "B3",
+                  "true_rule_index": 1,
+                  "cos": 0.9999999841278162,
+                  "offset_err": 0.0001619682365799069
+                }
+              ]
+            },
+            "generic_bundle_edit": {
+              "passed": true,
+              "mae_E": {
+                "value": 1.8230264967862072e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          },
+          {
+            "seed": 702,
+            "oracle_mae": 0.0002384306990498017,
+            "num_probe_regions": 30,
+            "region_table_unknown_rate": 0.0014,
+            "blind_recovery": {
+              "n_true_rules": 2,
+              "n_discovered_rules": 2,
+              "true_positives": 2,
+              "false_discoveries": 0,
+              "missed_truths": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "matches": [
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 0,
+                  "cos": 0.999999973507298,
+                  "offset_err": 0.00011790113973017546
+                },
+                {
+                  "discovered_bundle": "B2",
+                  "true_rule_index": 1,
+                  "cos": 0.9999999355770021,
+                  "offset_err": 0.0001901283927990549
+                }
+              ]
+            },
+            "generic_bundle_edit": {
+              "passed": true,
+              "mae_E": {
+                "value": 4.888215046029936e-05,
+                "tier": "within_tolerance"
+              },
+              "mae_I": {
+                "value": 2.0485103024539e-07,
+                "tier": "within_tolerance"
+              }
+            }
+          }
+        ],
+        "interacting_and_xor_2layer": [
+          {
+            "seed": 711,
+            "oracle_mae": 0.00024753780935523137,
+            "region_coverage": {
+              "num_probe_observed_regions": 12,
+              "hit_count": 5000,
+              "unknown_region_count": 0,
+              "unknown_region_rate": 0.0,
+              "max_hit_err": {
+                "value": 7.216449660063518e-16,
+                "tier": "machine_precision"
+              }
+            },
+            "l1_blind_recovery": {
+              "n_true_rules": 2,
+              "n_discovered_rules": 2,
+              "true_positives": 0,
+              "false_discoveries": 2,
+              "missed_truths": 2,
+              "precision": 0.0,
+              "recall": 0.0,
+              "matches": []
+            }
+          },
+          {
+            "seed": 712,
+            "oracle_mae": 0.00019299430426747373,
+            "region_coverage": {
+              "num_probe_observed_regions": 23,
+              "hit_count": 5000,
+              "unknown_region_count": 0,
+              "unknown_region_rate": 0.0,
+              "max_hit_err": {
+                "value": 6.661338147750939e-16,
+                "tier": "machine_precision"
+              }
+            },
+            "l1_blind_recovery": {
+              "n_true_rules": 2,
+              "n_discovered_rules": 3,
+              "true_positives": 0,
+              "false_discoveries": 3,
+              "missed_truths": 2,
+              "precision": 0.0,
+              "recall": 0.0,
+              "matches": []
+            }
+          }
+        ]
+      },
+      "k4": {
+        "additive_1layer": [
+          {
+            "seed": 701,
+            "oracle_mae": 0.0003209610612389476,
+            "num_probe_regions": 32,
+            "region_table_unknown_rate": 0.0,
+            "blind_recovery": {
+              "n_true_rules": 4,
+              "n_discovered_rules": 4,
+              "true_positives": 4,
+              "false_discoveries": 0,
+              "missed_truths": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "matches": [
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 0,
+                  "cos": 0.9999998919716316,
+                  "offset_err": 0.0001557143639106251
+                },
+                {
+                  "discovered_bundle": "B3",
+                  "true_rule_index": 3,
+                  "cos": 0.9999999349076016,
+                  "offset_err": 0.00024654197166876224
+                },
+                {
+                  "discovered_bundle": "B4",
+                  "true_rule_index": 1,
+                  "cos": 0.9999998662254753,
+                  "offset_err": 0.0002633696081184578
+                },
+                {
+                  "discovered_bundle": "B2",
+                  "true_rule_index": 2,
+                  "cos": 0.9999998330112685,
+                  "offset_err": 9.107687341788906e-06
+                }
+              ]
+            },
+            "generic_bundle_edit": {
+              "passed": true,
+              "mae_E": {
+                "value": 2.07461735962465e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          },
+          {
+            "seed": 702,
+            "oracle_mae": 0.00017023325927176142,
+            "num_probe_regions": 25,
+            "region_table_unknown_rate": 0.001,
+            "blind_recovery": {
+              "n_true_rules": 4,
+              "n_discovered_rules": 4,
+              "true_positives": 4,
+              "false_discoveries": 0,
+              "missed_truths": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "matches": [
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 0,
+                  "cos": 0.9999999780355666,
+                  "offset_err": 0.00012287332791163785
+                },
+                {
+                  "discovered_bundle": "B2",
+                  "true_rule_index": 3,
+                  "cos": 0.9999999870430941,
+                  "offset_err": 0.0001418409120028663
+                },
+                {
+                  "discovered_bundle": "B3",
+                  "true_rule_index": 1,
+                  "cos": 0.9999999933003306,
+                  "offset_err": 0.00014781025010005
+                },
+                {
+                  "discovered_bundle": "B1",
+                  "true_rule_index": 2,
+                  "cos": 0.9999999946768514,
+                  "offset_err": 0.00010895461142254592
+                }
+              ]
+            },
+            "generic_bundle_edit": {
+              "passed": true,
+              "mae_E": {
+                "value": 9.948114407370986e-06,
+                "tier": "within_tolerance"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          }
+        ],
+        "interacting_and_xor_2layer": [
+          {
+            "seed": 711,
+            "oracle_mae": 0.0005955801367795365,
+            "region_coverage": {
+              "num_probe_observed_regions": 81,
+              "hit_count": 4975,
+              "unknown_region_count": 25,
+              "unknown_region_rate": 0.005,
+              "max_hit_err": {
+                "value": 1.1102230246251565e-15,
+                "tier": "machine_precision"
+              }
+            },
+            "l1_blind_recovery": {
+              "n_true_rules": 4,
+              "n_discovered_rules": 4,
+              "true_positives": 2,
+              "false_discoveries": 2,
+              "missed_truths": 2,
+              "precision": 0.5,
+              "recall": 0.5,
+              "matches": [
+                {
+                  "discovered_bundle": "B2",
+                  "true_rule_index": 3,
+                  "cos": 0.9999983012533931,
+                  "offset_err": 0.002249871979093654
+                },
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 2,
+                  "cos": 0.9999989273945608,
+                  "offset_err": 0.0011767949246823534
+                }
+              ]
+            }
+          },
+          {
+            "seed": 712,
+            "oracle_mae": 0.0024428607719189834,
+            "region_coverage": {
+              "num_probe_observed_regions": 361,
+              "hit_count": 4806,
+              "unknown_region_count": 194,
+              "unknown_region_rate": 0.0388,
+              "max_hit_err": {
+                "value": 1.4432899320127035e-15,
+                "tier": "machine_precision"
+              }
+            },
+            "l1_blind_recovery": {
+              "n_true_rules": 4,
+              "n_discovered_rules": 8,
+              "true_positives": 1,
+              "false_discoveries": 7,
+              "missed_truths": 3,
+              "precision": 0.125,
+              "recall": 0.25,
+              "matches": [
+                {
+                  "discovered_bundle": "B11",
+                  "true_rule_index": 3,
+                  "cos": 0.9997865433150719,
+                  "offset_err": 0.027928076165402355
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "k6": {
+        "additive_1layer": [
+          {
+            "seed": 701,
+            "oracle_mae": 0.00033602189264520963,
+            "num_probe_regions": 106,
+            "region_table_unknown_rate": 0.0022,
+            "blind_recovery": {
+              "n_true_rules": 6,
+              "n_discovered_rules": 6,
+              "true_positives": 6,
+              "false_discoveries": 0,
+              "missed_truths": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "matches": [
+                {
+                  "discovered_bundle": "B2",
+                  "true_rule_index": 0,
+                  "cos": 0.9999999456212609,
+                  "offset_err": 7.994671416855503e-05
+                },
+                {
+                  "discovered_bundle": "B7",
+                  "true_rule_index": 3,
+                  "cos": 0.9999999754162064,
+                  "offset_err": 0.0002260262612547026
+                },
+                {
+                  "discovered_bundle": "B8",
+                  "true_rule_index": 1,
+                  "cos": 0.999999940967494,
+                  "offset_err": 9.67807807557286e-05
+                },
+                {
+                  "discovered_bundle": "B4",
+                  "true_rule_index": 5,
+                  "cos": 0.9999999057011131,
+                  "offset_err": 0.0002146630508489955
+                },
+                {
+                  "discovered_bundle": "B6",
+                  "true_rule_index": 2,
+                  "cos": 0.9999999117788129,
+                  "offset_err": 3.266297300293097e-05
+                },
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 4,
+                  "cos": 0.9999998996574356,
+                  "offset_err": 1.682122599611091e-05
+                }
+              ]
+            },
+            "generic_bundle_edit": {
+              "passed": true,
+              "mae_E": {
+                "value": 2.2168273787735443e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          },
+          {
+            "seed": 702,
+            "oracle_mae": 0.0004923382294817317,
+            "num_probe_regions": 174,
+            "region_table_unknown_rate": 0.0098,
+            "blind_recovery": {
+              "n_true_rules": 6,
+              "n_discovered_rules": 6,
+              "true_positives": 6,
+              "false_discoveries": 0,
+              "missed_truths": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "matches": [
+                {
+                  "discovered_bundle": "B1",
+                  "true_rule_index": 0,
+                  "cos": 0.9999998465328107,
+                  "offset_err": 4.646173612141147e-05
+                },
+                {
+                  "discovered_bundle": "B7",
+                  "true_rule_index": 3,
+                  "cos": 0.9999999616605633,
+                  "offset_err": 0.00010275896266984108
+                },
+                {
+                  "discovered_bundle": "B8",
+                  "true_rule_index": 1,
+                  "cos": 0.9999998607266903,
+                  "offset_err": 0.00011648246955345276
+                },
+                {
+                  "discovered_bundle": "B3",
+                  "true_rule_index": 5,
+                  "cos": 0.9999998750139276,
+                  "offset_err": 0.00017124985812194682
+                },
+                {
+                  "discovered_bundle": "B4",
+                  "true_rule_index": 2,
+                  "cos": 0.9999939683732498,
+                  "offset_err": 0.00011682355371092634
+                },
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 4,
+                  "cos": 0.9999998635235313,
+                  "offset_err": 0.00022903191747852825
+                }
+              ]
+            },
+            "generic_bundle_edit": {
+              "passed": true,
+              "mae_E": {
+                "value": 2.116288028929297e-16,
+                "tier": "machine_precision"
+              },
+              "mae_I": {
+                "value": 0.0,
+                "tier": "exact_zero"
+              }
+            }
+          }
+        ],
+        "interacting_and_xor_2layer": [
+          {
+            "seed": 711,
+            "oracle_mae": 0.0011245096677856934,
+            "region_coverage": {
+              "num_probe_observed_regions": 394,
+              "hit_count": 4817,
+              "unknown_region_count": 183,
+              "unknown_region_rate": 0.0366,
+              "max_hit_err": {
+                "value": 1.1102230246251565e-15,
+                "tier": "machine_precision"
+              }
+            },
+            "l1_blind_recovery": {
+              "n_true_rules": 6,
+              "n_discovered_rules": 6,
+              "true_positives": 4,
+              "false_discoveries": 2,
+              "missed_truths": 2,
+              "precision": 0.6666666666666666,
+              "recall": 0.6666666666666666,
+              "matches": [
+                {
+                  "discovered_bundle": "B4",
+                  "true_rule_index": 5,
+                  "cos": 0.9999852223971718,
+                  "offset_err": 0.002488469100228735
+                },
+                {
+                  "discovered_bundle": "B6",
+                  "true_rule_index": 3,
+                  "cos": 0.9999993165334241,
+                  "offset_err": 0.002459479946629123
+                },
+                {
+                  "discovered_bundle": "B5",
+                  "true_rule_index": 2,
+                  "cos": 0.999999610359714,
+                  "offset_err": 0.0012933510776528129
+                },
+                {
+                  "discovered_bundle": "B0",
+                  "true_rule_index": 4,
+                  "cos": 0.9999970862668817,
+                  "offset_err": 0.0006259693268871325
+                }
+              ]
+            }
+          },
+          {
+            "seed": 712,
+            "oracle_mae": 0.001360406443767494,
+            "region_coverage": {
+              "num_probe_observed_regions": 873,
+              "hit_count": 4531,
+              "unknown_region_count": 469,
+              "unknown_region_rate": 0.0938,
+              "max_hit_err": {
+                "value": 1.7763568394002505e-15,
+                "tier": "machine_precision"
+              }
+            },
+            "l1_blind_recovery": {
+              "n_true_rules": 6,
+              "n_discovered_rules": 8,
+              "true_positives": 3,
+              "false_discoveries": 5,
+              "missed_truths": 3,
+              "precision": 0.375,
+              "recall": 0.5,
+              "matches": [
+                {
+                  "discovered_bundle": "B6",
+                  "true_rule_index": 2,
+                  "cos": 0.9999993059957174,
+                  "offset_err": 0.0025271682156927794
+                },
+                {
+                  "discovered_bundle": "B7",
+                  "true_rule_index": 3,
+                  "cos": 0.9999992737303627,
+                  "offset_err": 0.001132383510788565
+                },
+                {
+                  "discovered_bundle": "B8",
+                  "true_rule_index": 1,
+                  "cos": 0.9999905032189991,
+                  "offset_err": 0.004819281293522076
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
