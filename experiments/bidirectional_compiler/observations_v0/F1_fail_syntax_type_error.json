@@ -1,0 +1,36 @@
+{
+  "case_id": "F1_fail_syntax_type_error",
+  "description": "Type mismatch in Cerune Source rejected by Cerune frontend",
+  "expected_outcome": "expected_failure",
+  "actual_outcome": "failed",
+  "pipeline_route": "source->hir(failed)",
+  "source_before": "fn bad(x0: f64) -> f64 { return true; }\n",
+  "hir_text_before": null,
+  "ir_before": null,
+  "lowering_report": null,
+  "model_before": null,
+  "three_way_id": null,
+  "three_way_ood": null,
+  "extracted_ir": null,
+  "reconstructed_source": null,
+  "reconstructed_source_id_check": null,
+  "edited_source": null,
+  "edited_ir": null,
+  "ir_diff": null,
+  "edit_runs": [],
+  "diagnostic": {
+    "category": "source_syntax_or_type_error",
+    "stage": "source_to_hir",
+    "message": "Diagnostic { message: \"return expects f64, found bool\", primary_span: Some(Span { source_id: SourceId(0), start: 32, end: 36 }) }",
+    "hir_node_id": null,
+    "span": null
+  },
+  "timings_ms": {
+    "source_to_hir_ms": 0.09040000000000001,
+    "hir_to_ir_ms": null,
+    "ir_to_nn_ms": null,
+    "nn_to_ir_ms": null,
+    "ir_to_source_ms": null,
+    "partial_patch_ms": null
+  }
+}

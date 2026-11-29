@@ -1,0 +1,202 @@
+//! Integration & regression tests for Nerune's minimal bidirectional compiler harness.
+
+use std::fs;
+use std::path::PathBuf;
+
+use nerune_bidir_exp::diagnostics::FailureCategory;
+use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
+use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
+use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
+use nerune_bidir_exp::model::ExportedPythonModelFixture;
+use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
+use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch, diff_semantic_ir};
+use nerune_bidir_exp::verify::{
+    compare_three_way, evaluate_prefrozen_eib, make_eval_grid_2d, make_ood_shell_grid_2d,
+};
+
+#[test]
+fn test_full_bidirectional_roundtrip_and_partial_patches() {
+    let src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn f(x0: f64, x1: f64) -> f64 {
+    mut acc: f64 = 0.25 + 0.30 * x0;
+    acc = acc + 1.50 * relu(x0 - 0.20);
+    acc = acc - 1.20 * relu((-x0) - 0.30);
+    acc = acc + 1.00 * relu(x1 - 0.15);
+    return acc;
+}
+"#;
+    let edited_src = src.replace("1.50 * relu(x0 - 0.20)", "3.00 * relu(x0 - 0.20)");
+
+    let hir = cerune_lang::compile_to_ir(src).expect("compile src");
+    let ir = compile_hir_to_semantic_ir(&hir, "f", 1.0).expect("hir->ir");
+    let cfg = SingleLayerReLUBackendConfig {
+        max_hidden_units: 16,
+        reserved_dead_lanes: 2,
+        dead_lane_bias: -50.0,
+    };
+    let (mlp, rep) = lower_ir_to_relu_mlp(&ir, &cfg).expect("ir->nn");
+    assert_eq!(rep.required_hidden_units, 7); // 2 affine + 3 hinges + 2 dead
+
+    let pts_id = make_eval_grid_2d(9, 1.0);
+    let pts_ood = make_ood_shell_grid_2d(9, 1.0, 2.0);
+    let tw_id = compare_three_way(src, "f", &ir, &mlp, &pts_id, 1.0e-12).expect("3way ID");
+    let tw_ood = compare_three_way(src, "f", &ir, &mlp, &pts_ood, 1.0e-12).expect("3way OOD");
+    assert!(tw_id.passed);
+    assert!(tw_ood.passed);
+
+    // Reverse extraction & Cerune source reconstruction
+    let ext_ir = extract_ir_from_relu_mlp(&mlp, "f", Some(vec!["x0".into(), "x1".into()]), 1.0, 1.0e-7);
+    assert_eq!(ext_ir.planes.len(), 3);
+    assert_eq!(ext_ir.math_dead_indices.len(), 2);
+    let recon = reconstruct_cerune_source(&ext_ir, SourceEmissionGranularity::Bundles);
+    let tw_recon = compare_three_way(&recon, "f", &ext_ir, &mlp, &pts_id, 1.0e-11).expect("recon");
+    assert!(tw_recon.passed);
+
+    // Source edit -> diff -> DirectBundlePatch & CertifiedDeadAlloc -> Pre-frozen (E,I,B)
+    let ed_hir = cerune_lang::compile_to_ir(&edited_src).expect("compile edited");
+    let ed_ir = compile_hir_to_semantic_ir(&ed_hir, "f", 1.0).expect("ed hir->ir");
+    let diff = diff_semantic_ir(&ext_ir, &ed_ir);
+
+    for strat in [PartialStrategy::DirectBundlePatch, PartialStrategy::CertifiedDeadAlloc] {
+        let m_ed = apply_partial_patch(&mlp, &ext_ir, &diff, strat).expect("partial patch");
+        let id_rep = evaluate_prefrozen_eib("ID", &mlp, &m_ed, &ext_ir, &ed_ir, &diff, &pts_id, 0.04, 1.0e-10);
+        let ood_rep = evaluate_prefrozen_eib("OOD", &mlp, &m_ed, &ext_ir, &ed_ir, &diff, &pts_ood, 0.04, 1.0e-10);
+        assert!(id_rep.passed);
+        assert!(ood_rep.passed);
+        assert_eq!(id_rep.mae_i.value, 0.0);
+        assert_eq!(ood_rep.mae_i.value, 0.0);
+    }
+}
+
+#[test]
+fn test_python_trained_hinge_reverse_and_curved_refusal() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let pts_id = make_eval_grid_2d(9, 1.0);
+
+    // 1. Python-trained hinge model reconstructs & partial-patches cleanly
+    let raw_h = fs::read_to_string(root.join("python_trained_hinge_2d.json")).unwrap();
+    let m_h = serde_json::from_str::<ExportedPythonModelFixture>(&raw_h)
+        .unwrap()
+        .into_model();
+    let ir_h = extract_ir_from_relu_mlp(&m_h, "th", Some(vec!["x0".into(), "x1".into()]), 1.0, 1.0e-7);
+    let src_h = reconstruct_cerune_source(&ir_h, SourceEmissionGranularity::ExactPlanes);
+    let chk_h = compare_three_way(&src_h, "th", &ir_h, &m_h, &pts_id, 1.0e-6).unwrap();
+    assert!(chk_h.passed);
+
+    // 2. Python-trained curved model: algebraic recon passes, unaligned direct patch REFUSES!
+    let raw_c = fs::read_to_string(root.join("python_trained_curved_2d.json")).unwrap();
+    let m_c = serde_json::from_str::<ExportedPythonModelFixture>(&raw_c)
+        .unwrap()
+        .into_model();
+    let ir_c = extract_ir_from_relu_mlp(&m_c, "tc", Some(vec!["x0".into(), "x1".into()]), 1.0, 1.0e-7);
+    let src_c = reconstruct_cerune_source(&ir_c, SourceEmissionGranularity::ExactPlanes);
+    let chk_c = compare_three_way(&src_c, "tc", &ir_c, &m_c, &pts_id, 1.0e-6).unwrap();
+    assert!(chk_c.passed);
+
+    let ed_src_c = src_c.replace(
+        "    return acc;\n",
+        "    acc = acc + (1.0) * relu(x0 + (-0.15));\n    return acc;\n",
+    );
+    let ed_hir_c = cerune_lang::compile_to_ir(&ed_src_c).unwrap();
+    let ed_ir_c = compile_hir_to_semantic_ir(&ed_hir_c, "tc", 1.0).unwrap();
+    let diff_c = diff_semantic_ir(&ir_c, &ed_ir_c);
+    let err = apply_partial_patch(&m_c, &ir_c, &diff_c, PartialStrategy::DirectBundlePatch)
+        .expect_err("DirectBundlePatch must explicitly refuse unaligned new hinge");
+    assert_eq!(err.category, FailureCategory::LoweringFailure);
+}
+
+#[test]
+fn test_explicit_failure_taxonomy_rejections() {
+    // Nonlinear product -> IrRepresentationLimit
+    let hir_prod = cerune_lang::compile_to_ir("fn p(x0: f64, x1: f64) -> f64 { return x0 * x1; }\n").unwrap();
+    let err_prod = compile_hir_to_semantic_ir(&hir_prod, "p", 1.0).unwrap_err();
+    assert_eq!(err_prod.category, FailureCategory::IrRepresentationLimit);
+
+    // Discontinuous step -> MathematicalInexpressibility
+    let hir_step = cerune_lang::compile_to_ir("fn s(x0: f64) -> f64 { if x0 > 0.0 { return 1.0; } return 0.0; }\n").unwrap();
+    let err_step = compile_hir_to_semantic_ir(&hir_step, "s", 1.0).unwrap_err();
+    assert_eq!(err_step.category, FailureCategory::MathematicalInexpressibility);
+
+    // Loop -> SourceExpressivenessOrUnsupportedConstruct
+    let hir_loop = cerune_lang::compile_to_ir("fn lp(x0: f64) -> f64 { mut i: i64 = 0; while i < 2 { i = i + 1; } return x0; }\n").unwrap();
+    let err_loop = compile_hir_to_semantic_ir(&hir_loop, "lp", 1.0).unwrap_err();
+    assert_eq!(err_loop.category, FailureCategory::SourceExpressivenessOrUnsupportedConstruct);
+
+    // Nested ReLU -> IrRepresentationLimit
+    let hir_nest = cerune_lang::compile_to_ir(
+        "fn relu(z: f64) -> f64 { if z > 0.0 { return z; } return 0.0; }\nfn n(x0: f64) -> f64 { return relu(relu(x0)); }\n",
+    ).unwrap();
+    let err_nest = compile_hir_to_semantic_ir(&hir_nest, "n", 1.0).unwrap_err();
+    assert_eq!(err_nest.category, FailureCategory::IrRepresentationLimit);
+
+    // Backend capacity limit
+    let hir_cap = cerune_lang::compile_to_ir(
+        "fn relu(z: f64) -> f64 { if z > 0.0 { return z; } return 0.0; }\nfn t(x0: f64, x1: f64) -> f64 { return relu(x0 - 0.1) + relu(-x0 - 0.1) + relu(x1 - 0.1); }\n",
+    ).unwrap();
+    let ir_cap = compile_hir_to_semantic_ir(&hir_cap, "t", 1.0).unwrap();
+    let err_cap = lower_ir_to_relu_mlp(
+        &ir_cap,
+        &SingleLayerReLUBackendConfig {
+            max_hidden_units: 2,
+            reserved_dead_lanes: 0,
+            dead_lane_bias: -50.0,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err_cap.category, FailureCategory::BackendCapacityLimit);
+
+    // Sequential inline `if` continuous hinges succeed, whereas nested hinge inside `if` fails
+    let src_if = r#"
+fn two_if(x0: f64, x1: f64) -> f64 {
+    mut acc: f64 = 0.1;
+    if x0 - 0.2 > 0.0 { acc = acc + 1.5 * (x0 - 0.2); }
+    if x1 - 0.1 > 0.0 { acc = acc - 0.8 * (x1 - 0.1); }
+    return acc;
+}
+"#;
+    let hir_if = cerune_lang::compile_to_ir(src_if).unwrap();
+    let ir_if = compile_hir_to_semantic_ir(&hir_if, "two_if", 1.0).unwrap();
+    let (mlp_if, _) =
+        lower_ir_to_relu_mlp(&ir_if, &SingleLayerReLUBackendConfig::default()).unwrap();
+    let cmp_if =
+        compare_three_way(src_if, "two_if", &ir_if, &mlp_if, &make_eval_grid_2d(5, 1.0), 1.0e-9)
+            .unwrap();
+    assert!(cmp_if.passed);
+
+    // Empty edit region (n_e == 0) must NEVER vacuous-pass
+    let src_e0 = "fn relu(z: f64) -> f64 { if z > 0.0 { return z; } return 0.0; }\nfn f(x0: f64, x1: f64) -> f64 { return relu(x0 - 0.1); }\n";
+    let src_e1 = "fn relu(z: f64) -> f64 { if z > 0.0 { return z; } return 0.0; }\nfn f(x0: f64, x1: f64) -> f64 { return relu(x0 - 0.1) + relu(x0 - 5.0); }\n";
+    let h0 = cerune_lang::compile_to_ir(src_e0).unwrap();
+    let ir0 = compile_hir_to_semantic_ir(&h0, "f", 1.0).unwrap();
+    let (m0, _) = lower_ir_to_relu_mlp(
+        &ir0,
+        &SingleLayerReLUBackendConfig {
+            max_hidden_units: 16,
+            reserved_dead_lanes: 1,
+            dead_lane_bias: -50.0,
+        },
+    )
+    .unwrap();
+    let ext0 = extract_ir_from_relu_mlp(&m0, "f", None, 1.0, 0.0);
+    let h1 = cerune_lang::compile_to_ir(src_e1).unwrap();
+    let ir1 = compile_hir_to_semantic_ir(&h1, "f", 1.0).unwrap();
+    let diff = diff_semantic_ir(&ext0, &ir1);
+    let m1 = apply_partial_patch(&m0, &ext0, &diff, PartialStrategy::CertifiedDeadAlloc).unwrap();
+    let eib = evaluate_prefrozen_eib(
+        "ID",
+        &m0,
+        &m1,
+        &ext0,
+        &ir1,
+        &diff,
+        &make_eval_grid_2d(5, 1.0),
+        0.04,
+        1.0e-6,
+    );
+    assert_eq!(eib.n_e, 0);
+    assert!(!eib.passed);
+}

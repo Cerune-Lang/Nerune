@@ -60,3 +60,22 @@ jobs:
 
       - name: Verify Nerune Cerune examples across all 4 execution routes
         run: python3 scripts/verify_ci.py --cerune _cerune/target/release/cerune
+
+  bidirectional-compiler:
+    name: Minimal bidirectional compiler (Cerune HIR <-> IR <-> ReLU MLP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.98.0
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: experiments/bidirectional_compiler
+
+      - name: Run bidirectional compiler integration tests
+        run: cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
+
+      - name: Run bidirectional compiler observation harness
+        run: cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml

@@ -1,0 +1,124 @@
+# Nerune 最小双方向コンパイラ実験ハーネス（`bidirectional_compiler`）
+
+[Nerune ドキュメント一覧](../../docs/README.md) | [全体アーキテクチャ・二系統ロードマップ](../../docs/architecture-and-roadmap.ja.md) | [Model Semantic IR 技術ガイド](../../docs/guide/README.ja.md)
+
+このクレート（`nerune-bidir-exp`）は、Cerune の実コンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクし、以下の**双方向コンパイル・独立比較・部分コンパイル・観測アーカイブの最小 8 工程**を実際に実行・検証するための実験ハーネスです。
+
+```text
+Cerune Source  ⇄  Cerune HIR (cerune_lang::ir::Program)  ⇄  Model Semantic IR (v2)  ⇄  1 隠れ層 ReLU MLP
+```
+
+> **重要（責務の区別）**:
+> 本ハーネスは「Cerune 言語で書かれた解析スクリプトを Cerune 実行系で動かすこと（`examples/model_semantic_ir_v2.ceru`）」ではなく、**Cerune フロントエンドが生成した実 HIR（`cerune_lang::ir::Program`）を Model Semantic IR 経由でニューラルネットワーク重みへ解析的にコンパイルし、逆に学習済み NN 重みから人間可読な Cerune Source を復元して、編集差分を既存モデルへ部分コンパイルする双方向パイプライン**を検証します。
+
+---
+
+## 1. ディレクトリ構成
+
+本ハーネスは、最小双方向パイプラインの各責務を明確に分離した以下のモジュール群で構成されています。
+
+| パス | 役割 |
+| --- | --- |
+| `Cargo.toml` | `cerune-lang`（固定コミット）＋ `serde` / `serde_json` を参照する実験クレート定義 |
+| `src/diagnostics.rs` | 7 種の `FailureCategory` と `CompilerDiagnostic`（`hir_node_id`, `SpanInfo` 付き） |
+| `src/model.rs` | 1 隠れ層 `ReLUMLP` 推論、重み差分 `WeightDiffSummary`、Python 学習済みモデル読込 |
+| `src/semantic_ir.rs` | `ModelSemanticIR`（v2）、正規化 `BoundaryPlane`、`PlaneBundle`、7 状態分類、独立 IR インタプリタ、`ErrorTier` |
+| `src/hir_to_ir.rs` | 実 `cerune_lang::ir::Program` → `ModelSemanticIR` 変換（`.ceir` テキスト解析は一切行わない） |
+| `src/ir_to_nn.rs` | `ModelSemanticIR` → 解析的 1 隠れ層 ReLU MLP 生成（最適化・暗黙フォールバックなし、容量上限検査付き） |
+| `src/nn_to_ir.rs` | `ReLUMLP` → `ModelSemanticIR` 抽出（$\ell_1$ 厳密上下界、7 状態判定、正負アフィン対の復元、束化） |
+| `src/ir_to_source.rs` | `ModelSemanticIR` → 人間可読 Cerune Source 復元（`ExactPlanes` / `Bundles` 粒度、定義域・保証・出自コメント付き、未検証ラベル捏造なし） |
+| `src/partial_patch.rs` | IR 差分抽出（`diff_semantic_ir`）および既存モデルへの部分コンパイル（`DirectBundlePatch` / `CertifiedDeadAlloc`、無断フォールバック禁止） |
+| `src/verify.rs` | 3 経路独立比較（実 `cerune_lang::ir_executor::run` vs 独立 IR インタプリタ vs NN forward）および事前固定 $(E, I, B)$ 評価（ID / OOD、空 $E$・空 $I$ 拒否） |
+| `src/bundle.rs` | 成功・失敗両ケースの観測バンドル（`manifest.json`＋ケース別 JSON）出力 |
+| `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `observations_v0/` へ保存 |
+| `tests/bidirectional_tests.rs` | 自動回帰テスト 3 本（往復・部分コンパイル・Python 学習済みモデル・全失敗分類・空 $E$ 拒否） |
+| `fixtures/export_python_fixtures.py` | 既存の Python 実験系で学習した 2 本の 1 隠れ層 ReLU MLP（区分線形モデル・曲線モデル）を JSON 書き出し |
+| `observations_v0/` | 実行済み観測バンドル（`manifest.json` および全 10 ケースの詳細 JSON） |
+
+---
+
+## 2. 再現実行手順
+
+Rust 1.98.0 環境がインストールされていれば、以下のコマンドで自動テストと観測バンドル生成をそのまま再現できます。
+
+```powershell
+# 1. 自動回帰テスト（往復・Python学習済みモデル・7失敗分類・空E拒否）
+cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
+
+# 2. 全 10 ケース実行と観測バンドル生成（observations_v0/ へ出力）
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
+
+# 3. （任意）Python 学習済みモデルフィクスチャの再生成
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/bidirectional_compiler/fixtures/export_python_fixtures.py
+```
+
+---
+
+## 3. 受理する Cerune HIR サブセットと 7 種の明示的失敗分類
+
+### 受理する純粋 1 層 CPWL サブセット
+
+`src/hir_to_ir.rs` は `cerune_lang::compile_to_ir` が生成した型付き完了 HIR（`ir::Program`）を直接走査し、以下の純粋サブセットのみを受理します。
+
+1. `f64` 引数のみを取り `f64` を返す純粋関数（`fn name(x0: f64, ..., x_{d-1}: f64) -> f64`）。
+2. `f64` 型の局所変数束縛および再代入（`mut acc: f64 = ...; acc = acc + ...;`）。
+3. 入力変数のアフィン結合（`+`, `-`, 単項 `-`, 定数倍 `*`, 非ゼロ定数除算 `/`）。
+4. 同一 HIR 内で構造検証された純粋 `relu(z: f64) -> f64` ヘルパ呼び出し（`if z > 0.0 { return z; } return 0.0;`）。
+5. 条件式 $z(x) > 0$ に厳密比例する連続インライン分岐（`if z > 0.0 { acc = acc + k * z; }`）。
+
+### 7 種の明示的失敗分類（`FailureCategory`）
+
+サブセット外の構文・表現不能関数・容量不足・適用不能パッチ・検証不能条件は、黙って近似や別戦略へフォールバックせず、以下の 7 分類と HIR `NodeId` / `Span` を添えて明示的に拒否します。
+
+| 失敗分類（`FailureCategory`） | 意味 | 対応観測ケース |
+| --- | --- | --- |
+| `SourceSyntaxOrTypeError` | Cerune フロントエンドの構文・型エラー | `F1_fail_syntax_type_error` |
+| `SourceExpressivenessOrUnsupportedConstruct` | Cerune として妥当だが純粋数値サブセット外（`while`/`for`、I/O、一般分岐など） | `F2_fail_unsupported_loop` |
+| `IrRepresentationLimit` | 純粋数値関数だが 1 層 CPWL IR で厳密表現できない（双線形積 `x0 * x1`、入れ子 `relu(relu(...))`） | `F3_fail_nonlinear_product` |
+| `MathematicalInexpressibility` | 連続な ReLU MLP では厳密表現不能な不連続関数（階段関数 `if x0 > 0.0 { return 1.0; }` など） | `F4_fail_discontinuous_step` |
+| `BackendCapacityLimit` | 対象バックエンドの隠れユニット上限超過（必要ユニット数 > `max_hidden_units`） | `F5_fail_backend_capacity_limit` |
+| `LoweringFailure` | 指定部分コンパイル戦略の前提不成立（未整列新規ヒンジへの `DirectBundlePatch` や Dead 枠不足など） | `S4_python_trained_curved_shattering_refusal` |
+| `UnverifiableOrGuaranteeFailure` | 事前固定 $(E, I, B)$ の空 $E$/空 $I$（偽合格防止）や独立実行検証不能 | `F6_fail_empty_edit_region` |
+
+---
+
+## 4. 全 10 ケースの実測観測結果（`observations_v0/`）
+
+`observations_v0/manifest.json` に記録された全 10 ケース（成功 3 件・意図した失敗 7 件）の未丸め実測要約を以下に示します。
+
+| Case ID | 経路 | 期待 / 結果 | 主な観測値（未丸め） |
+| --- | --- | --- | --- |
+| `S1_source_to_nn_roundtrip_and_edit` | Source → HIR → IR → NN → IR → Source → Edit → 3 戦略 | success / **success** | 3 経路 ID: `hir_vs_ir=2.22e-16`, `ir_vs_nn=0.00e0`, `hir_vs_nn=2.22e-16`。復元 Source ID: `4.44e-16`。編集 3 戦略すべて ID/OOD 合格（`full_recompile`・`DirectBundlePatch`: `E=0.00e0, I=0.00e0`, 変更 1 パラメータ；`CertifiedDeadAlloc`: `ID E=4.04e-17, I=0.00e0`, `OOD E=1.58e-16, I=0.00e0`, 変更 3 パラメータ） |
+| `S2_inline_if_hinge_source` | インライン `if` 連続ヒンジ 2 段 → HIR → IR → NN | success / **success** | 3 経路 ID: `hir_vs_ir=1.11e-16`, `ir_vs_nn=0.00e0`, `hir_vs_nn=1.11e-16`（OOD も `MachinePrecision` / `ExactZero` で一致） |
+| `S3_python_trained_hinge_reverse_and_edit` | Python 学習済み 3 ヒンジ ReLU MLP（$h=12$, `val_mae=1.57e-3`）→ 逆抽出 → Source 復元 → 編集 → 部分コンパイル | success / **success** | 復元 Source（`ExactPlanes`）ID: `hir_vs_nn=4.44e-16`。束単位編集（`Bundles` 粒度で `B4` の勾配を `+1.5`）→ `DirectBundlePatch`: `ID E=1.18e-5, I=0.00e0`, `OOD E=2.25e-5, I=0.00e0`（変更 3 パラメータ）；`CertifiedDeadAlloc`（自然 Dead ユニット 9 へ割当て）: `ID E=9.39e-6, I=0.00e0`, `OOD E=1.19e-5, I=0.00e0`（変更 4 パラメータ） |
+| `S4_python_trained_curved_shattering_refusal` | Python 学習済み曲線 2D MLP（$h=16$, `val_mae=8.20e-3`）→ 逆抽出 → Source 復元 → 新規ヒンジ追加 → `DirectBundlePatch` | expected_failure / **failed** | 復元 Source（`ExactPlanes`）ID: `hir_vs_nn=4.44e-16`（代数自己整合性は維持）。一方で人間が追加した新規ヒンジへの `DirectBundlePatch` は `LoweringFailure` で明示拒否 |
+| `F1_fail_syntax_type_error` | `return true;` 型不一致 | expected_failure / **failed** | `SourceSyntaxOrTypeError`（Cerune フロントエンドが拒否） |
+| `F2_fail_unsupported_loop` | `while s < 3.0 { ... }` | expected_failure / **failed** | `SourceExpressivenessOrUnsupportedConstruct`（`hir_node_id=2`, `span=54..83`） |
+| `F3_fail_nonlinear_product` | `return x0 * x1;` | expected_failure / **failed** | `IrRepresentationLimit`（`hir_node_id=1`, `span=42..49`） |
+| `F4_fail_discontinuous_step` | `if x0 > 0.0 { return 1.0; } return 0.0;` | expected_failure / **failed** | `MathematicalInexpressibility`（`hir_node_id=0`, `span=30..57`） |
+| `F5_fail_backend_capacity_limit` | 3 ヒンジ IR に対し `max_hidden_units=2` | expected_failure / **failed** | `BackendCapacityLimit`（必要 3 > 上限 2） |
+| `F6_fail_empty_edit_region` | 認証定義域 `[-1, 1]^2` 外の境界 `x0 = 5.0` を編集 | expected_failure / **failed** | `UnverifiableOrGuaranteeFailure`（`n_e=0` を検出し偽合格を明示拒否） |
+
+### Python 学習済みモデル（`S3`, `S4`）から確認された重要知見
+
+1. **束近似の微小ズレと $I$ 領域の厳密不変性（`S3`）**:
+   `S3` では、`ExactPlanes` 復元 Source が元モデルと `4.44e-16` で一致する一方、人間向けに束へまとめた `Bundles` 粒度 Source を編集すると、学習済みネットワーク内の微小な法線・オフセットばらつき（`B4` の 3 ユニット間オフセット幅 `1.66e-3` 等）に起因して $E$ 領域に `1.18e-5`（`DirectBundlePatch`）/ `9.39e-6`（`CertifiedDeadAlloc`）の差分が現れます。一方で、編集対象外の $I$ 領域は両手法とも **`0.00e0`（厳密ゼロ）** に保たれます。
+2. **自然 Dead ユニットの ID 認証と OOD 境界（`S3`）**:
+   `S3` の自然 Dead ユニット 9 は、ID 定義域 $[-1, 1]^2$ では $\|w_9\|_1 \cdot 1.0 + b_9 = 0.00774 - 0.00950 = -0.00176 < 0$ で数学的 Dead ですが、OOD 定義域 $[-2, 2]^2$ では $\|w_9\|_1 \cdot 2.0 + b_9 = +0.00599 > 0$ となりわずかに覚醒します（本ケースでは $x_0 > 1.4$ が $E$ 領域側に含まれたため $I$ 側漏洩は `0.00e0` でしたが、一般には自然 Dead 認証は認証定義域 ID のみに限定され、OOD では保証されません）。
+3. **代数復元成功と人間意味編集拒否の分離（`S4`）**:
+   曲線データで学習したモデル（Bundle Shattering 状態）でも、モデル自身の区分線形関数としての Source 復元自体は `4.44e-16` で厳密に成立します。しかし、人間が望む未整列な新規ヒンジ追加を `DirectBundlePatch` で適用しようとすると、暗黙に別戦略へ逃げず `LoweringFailure` として安全に拒否します。
+
+---
+
+## 5. 状態の厳密な区分（実装済み・検証済み・失敗・保証・経験・未知）
+
+過大主張を避けるため、本ハーネスで確認された事項と未確認事項を以下の 6 区分で明示します。
+
+| 区分 | 内容 |
+| --- | --- |
+| **実装済み** | 実 `cerune_lang::compile_to_ir` / `ir::Program` / `ir::text::emit` / `ir_executor::run` に直結した双方向最小 8 工程パイプライン、7 分類診断、2 種の解析的部分コンパイル（`DirectBundlePatch`, `CertifiedDeadAlloc`）、事前固定 $(E, I, B)$ 検証、観測バンドル出力 |
+| **検証済み** | 統合テスト 3 本（`cargo test` 全件合格）および全 10 ケース観測バンドル `observations_v0/` の生成・独立 3 経路比較（ID / OOD） |
+| **意図した失敗（再現済み）** | 全 7 種の `FailureCategory` に対応する 7 ケース（`S4` および `F1`〜`F6`）が HIR `NodeId` / `Span` / 理由メッセージ付きで明示拒否されること |
+| **数学的に保証されていること** | 実数演算の下で、1 層 CPWL IR から解析的 1 隠れ層 ReLU MLP への lowering は恒等写像（$a^\top x = \|a\|_2\operatorname{ReLU}(\hat{a}^\top x) - \|a\|_2\operatorname{ReLU}(-\hat{a}^\top x)$）として厳密一致する。また、認証領域 $[-R, R]^d$ 上で $\|w_i\|_1 R + b_i \le 0$ を満たす Dead ユニットの置換は、同領域上の $I$ 領域へ出力変化を与えない（ただし浮動小数点丸め誤差を除く） |
+| **経験的に確認されたこと** | 2D 格子評価点（ID 121 点・OOD 96 点）における `ir_executor` / IR / NN の機械精度一致（$\le 4.44 \times 10^{-16}$）、Python 学習済み 2D 区分線形 MLP での束単位部分コンパイル（$I$ 側 `0.00e0`、$E$ 側 $\sim 10^{-5}$）、および Python 学習済み曲線 MLP での `DirectBundlePatch` 拒否 |
+| **未知・未対応（今後の課題）** | 多層（$L \ge 2$）HIR→NN コンパイル（入れ子 ReLU・多出力）、滑らかな活性化関数（GELU / SiLU / Softplus）の HIR lowering、最適化ベースの近似書き戻し（別戦略として明示分離予定）、Cerune 本体側への統合、`mir_executor` / `vm` を含めた全 4 経路の Rust ライブラリ直結比較、および有限格子点評価を超えた形式的翻訳検証（Cerune `experiments/lean`・`experiments/k` のような有界証明との接続） |

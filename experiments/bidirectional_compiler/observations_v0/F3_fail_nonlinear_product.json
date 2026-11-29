@@ -1,0 +1,40 @@
+{
+  "case_id": "F3_fail_nonlinear_product",
+  "description": "Pure bilinear product `x0 * x1` rejected as IrRepresentationLimit for 1-layer CPWL IR",
+  "expected_outcome": "expected_failure",
+  "actual_outcome": "failed",
+  "pipeline_route": "source->hir->ir(failed)",
+  "source_before": "fn prod(x0: f64, x1: f64) -> f64 { return x0 * x1; }\n",
+  "hir_text_before": "; Cerune IR v0.2\n; #N identifies one statement or expression in this compilation\n\nfn %prod@0(%x0@0: f64, %x1@1: f64) -> f64 {\n  #0 return #1 mul.f64(#2 %x0@0:f64, #3 %x1@1:f64)\n}\n",
+  "ir_before": null,
+  "lowering_report": null,
+  "model_before": null,
+  "three_way_id": null,
+  "three_way_ood": null,
+  "extracted_ir": null,
+  "reconstructed_source": null,
+  "reconstructed_source_id_check": null,
+  "edited_source": null,
+  "edited_ir": null,
+  "ir_diff": null,
+  "edit_runs": [],
+  "diagnostic": {
+    "category": "ir_representation_limit",
+    "stage": "hir_to_ir",
+    "message": "Nonlinear product of two input-dependent expressions (e.g., x0 * x1 or x0 * x0) cannot be represented in 1-layer CPWL Model Semantic IR",
+    "hir_node_id": 1,
+    "span": {
+      "source_id": 0,
+      "start": 42,
+      "end": 49
+    }
+  },
+  "timings_ms": {
+    "source_to_hir_ms": 0.0817,
+    "hir_to_ir_ms": 0.0078,
+    "ir_to_nn_ms": null,
+    "nn_to_ir_ms": null,
+    "ir_to_source_ms": null,
+    "partial_patch_ms": null
+  }
+}

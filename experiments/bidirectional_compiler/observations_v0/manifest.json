@@ -1,0 +1,80 @@
+{
+  "format_version": "nerune-bidir-observation-v0.1",
+  "cerune_pinned_rev": "d9ff142b1f1882f743fcca953ad175165273318e",
+  "backend": "single_layer_relu_mlp_analytic_v0.1",
+  "total_cases": 10,
+  "success_cases": 3,
+  "failure_cases": 7,
+  "cases": [
+    {
+      "case_id": "S1_source_to_nn_roundtrip_and_edit",
+      "expected_outcome": "success",
+      "actual_outcome": "success",
+      "failure_category": null,
+      "artifact_file": "S1_source_to_nn_roundtrip_and_edit.json"
+    },
+    {
+      "case_id": "S2_inline_if_hinge_source",
+      "expected_outcome": "success",
+      "actual_outcome": "success",
+      "failure_category": null,
+      "artifact_file": "S2_inline_if_hinge_source.json"
+    },
+    {
+      "case_id": "S3_python_trained_hinge_reverse_and_edit",
+      "expected_outcome": "success",
+      "actual_outcome": "success",
+      "failure_category": null,
+      "artifact_file": "S3_python_trained_hinge_reverse_and_edit.json"
+    },
+    {
+      "case_id": "S4_python_trained_curved_shattering_refusal",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "LoweringFailure",
+      "artifact_file": "S4_python_trained_curved_shattering_refusal.json"
+    },
+    {
+      "case_id": "F1_fail_syntax_type_error",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "SourceSyntaxOrTypeError",
+      "artifact_file": "F1_fail_syntax_type_error.json"
+    },
+    {
+      "case_id": "F2_fail_unsupported_loop",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "SourceExpressivenessOrUnsupportedConstruct",
+      "artifact_file": "F2_fail_unsupported_loop.json"
+    },
+    {
+      "case_id": "F3_fail_nonlinear_product",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "IrRepresentationLimit",
+      "artifact_file": "F3_fail_nonlinear_product.json"
+    },
+    {
+      "case_id": "F4_fail_discontinuous_step",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "MathematicalInexpressibility",
+      "artifact_file": "F4_fail_discontinuous_step.json"
+    },
+    {
+      "case_id": "F5_fail_backend_capacity_limit",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "BackendCapacityLimit",
+      "artifact_file": "F5_fail_backend_capacity_limit.json"
+    },
+    {
+      "case_id": "F6_fail_empty_edit_region",
+      "expected_outcome": "expected_failure",
+      "actual_outcome": "failed",
+      "failure_category": "UnverifiableOrGuaranteeFailure",
+      "artifact_file": "F6_fail_empty_edit_region.json"
+    }
+  ]
+}

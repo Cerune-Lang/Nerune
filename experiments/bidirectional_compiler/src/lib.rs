@@ -1,0 +1,13 @@
+//! Minimal bidirectional compiler & observation harness for Nerune Issue #1:
+//!   Cerune Source <-> Cerune HIR (`cerune_lang::ir::Program`) <-> Model Semantic IR <-> ReLU MLP.
+
+pub mod bundle;
+pub mod diagnostics;
+pub mod hir_to_ir;
+pub mod ir_to_nn;
+pub mod ir_to_source;
+pub mod model;
+pub mod nn_to_ir;
+pub mod partial_patch;
+pub mod semantic_ir;
+pub mod verify;

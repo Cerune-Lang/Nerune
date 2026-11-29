@@ -40,4 +40,8 @@ cerune run-vm examples/model_semantic_ir_v2.ceru
 
 # 4. Quantelia（汎用数値・区間演算・誤差階層）の検証（Quantelia リポジトリルートにて）
 cerune run examples/observable_numerics.ceru
+
+# 5. 最小双方向コンパイラ実験ハーネス（実 Cerune HIR ⇄ IR ⇄ ReLU MLP）のテストと観測バンドル生成
+cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
 ```

@@ -1,0 +1,320 @@
+{
+  "case_id": "F6_fail_empty_edit_region",
+  "description": "Edit boundary x0=5.0 lies outside certified ID domain [-1, 1]^2 -> n_e=0 rejected explicitly as UnverifiableOrGuaranteeFailure (no vacuous pass)",
+  "expected_outcome": "expected_failure",
+  "actual_outcome": "failed",
+  "pipeline_route": "source->hir->ir->nn->edit(outside_ID)->eib_verify(failed)",
+  "source_before": "\nfn relu(z: f64) -> f64 {\n    if z > 0.0 { return z; }\n    return 0.0;\n}\nfn base_fn(x0: f64, x1: f64) -> f64 {\n    return 0.2 + 1.0 * relu(x0 - 0.1);\n}\n",
+  "hir_text_before": "; Cerune IR v0.2\n; #N identifies one statement or expression in this compilation\n\nfn %relu@0(%z@0: f64) -> f64 {\n  #0 if.bool #1 gt.f64(#2 %z@0:f64, #3 0.0f64) {\n    #4 return #5 %z@0:f64\n  }\n  #6 return #7 0.0f64\n}\n\nfn %base_fn@1(%x0@1: f64, %x1@2: f64) -> f64 {\n  #8 return #9 add.f64(#10 0.2f64, #11 mul.f64(#12 1.0f64, #13 call %relu@0(#14 sub.f64(#15 %x0@1:f64, #16 0.1f64)):f64))\n}\n",
+  "ir_before": {
+    "ir_version": "model-semantic-ir-v2",
+    "function_name": "base_fn",
+    "input_dim": 2,
+    "param_names": [
+      "x0",
+      "x1"
+    ],
+    "domain": {
+      "kind": "hypercube",
+      "dim": 2,
+      "radius": 1.0,
+      "outside_status": "unknown"
+    },
+    "global_a": [
+      0.0,
+      0.0
+    ],
+    "global_b": 0.2,
+    "planes": [
+      {
+        "plane_id": "P0",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.1,
+        "output_slope": 1.0,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 13,
+        "source_span": {
+          "source_id": 0,
+          "start": 134,
+          "end": 148
+        }
+      }
+    ],
+    "bundles": [
+      {
+        "bundle_id": "B0",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.1,
+        "total_output_slope": 1.0,
+        "member_plane_ids": [
+          "P0"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      }
+    ],
+    "math_dead_indices": [],
+    "unit_state_counts": null,
+    "negligible_error_upper_bound": 0.0,
+    "origin_kind": "cerune_hir",
+    "guarantee_level": "analytic_exact"
+  },
+  "lowering_report": {
+    "strategy": "analytic_exact_single_layer_relu",
+    "required_hidden_units": 2,
+    "affine_pair_units": 0,
+    "hinge_units": 1,
+    "reserved_dead_units": 1,
+    "reserved_dead_indices": [
+      1
+    ]
+  },
+  "model_before": {
+    "d_in": 2,
+    "hidden_dim": 2,
+    "w1": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "b1": [
+      -0.1,
+      -50.0
+    ],
+    "w2": [
+      1.0,
+      0.0
+    ],
+    "b2": 0.2
+  },
+  "three_way_id": null,
+  "three_way_ood": null,
+  "extracted_ir": {
+    "ir_version": "model-semantic-ir-v2",
+    "function_name": "base_fn",
+    "input_dim": 2,
+    "param_names": [
+      "x0",
+      "x1"
+    ],
+    "domain": {
+      "kind": "hypercube",
+      "dim": 2,
+      "radius": 1.0,
+      "outside_status": "unknown"
+    },
+    "global_a": [
+      0.0,
+      0.0
+    ],
+    "global_b": 0.2,
+    "planes": [
+      {
+        "plane_id": "P0",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.1,
+        "output_slope": 1.0,
+        "raw_unit_index": 0,
+        "raw_weight_norm": 1.0,
+        "source_hir_node_id": null,
+        "source_span": null
+      }
+    ],
+    "bundles": [
+      {
+        "bundle_id": "B0",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.1,
+        "total_output_slope": 1.0,
+        "member_plane_ids": [
+          "P0"
+        ],
+        "member_raw_units": [
+          0
+        ],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      }
+    ],
+    "math_dead_indices": [
+      1
+    ],
+    "unit_state_counts": {
+      "mathematically_dead": 1,
+      "constant_active": 0,
+      "mathematically_always_on": 0,
+      "exact_zero_output": 0,
+      "negligible_contrib": 0,
+      "empirically_unobserved_rare_corner": 0,
+      "observed_boundary": 1
+    },
+    "negligible_error_upper_bound": 0.0,
+    "origin_kind": "relu_mlp_weights",
+    "guarantee_level": "machine_precision"
+  },
+  "reconstructed_source": null,
+  "reconstructed_source_id_check": null,
+  "edited_source": "\nfn relu(z: f64) -> f64 {\n    if z > 0.0 { return z; }\n    return 0.0;\n}\nfn base_fn(x0: f64, x1: f64) -> f64 {\n    return 0.2 + 1.0 * relu(x0 - 0.1) + 1.5 * relu(x0 - 5.0);\n}\n",
+  "edited_ir": {
+    "ir_version": "model-semantic-ir-v2",
+    "function_name": "base_fn",
+    "input_dim": 2,
+    "param_names": [
+      "x0",
+      "x1"
+    ],
+    "domain": {
+      "kind": "hypercube",
+      "dim": 2,
+      "radius": 1.0,
+      "outside_status": "unknown"
+    },
+    "global_a": [
+      0.0,
+      0.0
+    ],
+    "global_b": 0.2,
+    "planes": [
+      {
+        "plane_id": "P0",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.1,
+        "output_slope": 1.0,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 14,
+        "source_span": {
+          "source_id": 0,
+          "start": 134,
+          "end": 148
+        }
+      }
+    ],
+    "bundles": [
+      {
+        "bundle_id": "B0",
+        "normal": [
+          1.0,
+          0.0
+        ],
+        "offset": -0.1,
+        "total_output_slope": 1.0,
+        "member_plane_ids": [
+          "P0"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      }
+    ],
+    "math_dead_indices": [],
+    "unit_state_counts": null,
+    "negligible_error_upper_bound": 0.0,
+    "origin_kind": "cerune_hir",
+    "guarantee_level": "analytic_exact"
+  },
+  "ir_diff": {
+    "delta_global_b": 0.0,
+    "delta_global_a": [
+      0.0,
+      0.0
+    ],
+    "ops": []
+  },
+  "edit_runs": [
+    {
+      "strategy": "partial_certified_dead_alloc",
+      "succeeded": false,
+      "diagnostic": {
+        "category": "unverifiable_or_guarantee_failure",
+        "stage": "verify_eib",
+        "message": "Pre-frozen (E, I, B) check rejected vacuous pass: n_e=0 n_i=121 on certified ID domain [-1, 1]^2 (edited boundary x0=5.0 lies completely outside ID)",
+        "hir_node_id": null,
+        "span": null
+      },
+      "edited_model": {
+        "d_in": 2,
+        "hidden_dim": 2,
+        "w1": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "b1": [
+          -0.1,
+          -50.0
+        ],
+        "w2": [
+          1.0,
+          0.0
+        ],
+        "b2": 0.2
+      },
+      "weight_diff": null,
+      "id_eib": {
+        "domain_label": "ID",
+        "margin_eps": 0.04,
+        "n_e": 0,
+        "n_i": 121,
+        "n_b": 0,
+        "mae_e": {
+          "value": null,
+          "tier": "exceeds_tolerance",
+          "tolerance": 1e-6
+        },
+        "max_e": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 1e-6
+        },
+        "mae_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 1e-6
+        },
+        "max_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 1e-6
+        },
+        "passed": false
+      },
+      "ood_eib": null,
+      "elapsed_ms": 0.0
+    }
+  ],
+  "diagnostic": {
+    "category": "unverifiable_or_guarantee_failure",
+    "stage": "verify_eib",
+    "message": "Pre-frozen (E, I, B) check rejected vacuous pass: n_e=0 n_i=121 on certified ID domain [-1, 1]^2 (edited boundary x0=5.0 lies completely outside ID)",
+    "hir_node_id": null,
+    "span": null
+  },
+  "timings_ms": {
+    "source_to_hir_ms": null,
+    "hir_to_ir_ms": null,
+    "ir_to_nn_ms": null,
+    "nn_to_ir_ms": null,
+    "ir_to_source_ms": null,
+    "partial_patch_ms": null
+  }
+}

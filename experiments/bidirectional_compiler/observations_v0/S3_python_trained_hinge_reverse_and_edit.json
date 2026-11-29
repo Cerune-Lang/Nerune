@@ -1,0 +1,947 @@
+{
+  "case_id": "S3_python_trained_hinge_reverse_and_edit",
+  "description": "Real Python-trained 2D 3-hinge ReLU MLP (h=12, MSE) -> Extract IR -> Reconstruct Cerune Source -> HIR Executor Check -> Source Edit -> Partial Patch into Trained Weights -> (E,I,B) ID/OOD",
+  "expected_outcome": "success",
+  "actual_outcome": "success",
+  "pipeline_route": "python_trained_nn->ir->source->edit->hir->ir->partial_patch",
+  "source_before": null,
+  "hir_text_before": null,
+  "ir_before": null,
+  "lowering_report": null,
+  "model_before": {
+    "d_in": 2,
+    "hidden_dim": 12,
+    "w1": [
+      0.774434118994601,
+      -0.0015934711177384923,
+      0.025325198861099272,
+      0.011517816076045054,
+      0.001914977157383013,
+      0.9922432841370766,
+      0.6316939559826863,
+      -0.0008818195179053648,
+      0.06654704050266941,
+      -0.0015933872774563692,
+      -1.048441622371173,
+      -0.0006937821439899325,
+      0.08138991168612776,
+      0.004118182392110731,
+      0.027716331747991717,
+      0.0013291328223499943,
+      0.0029558069781187224,
+      0.00964249474754579,
+      0.006780784199826644,
+      0.0009646896783002824,
+      0.6769775197446173,
+      0.0019065503795144157,
+      -0.15807001660956269,
+      -0.00243482634164164
+    ],
+    "b1": [
+      -0.15483325737700107,
+      0.031714679931282845,
+      -0.14742957556253314,
+      -0.12732596228666798,
+      0.06811226252353726,
+      -0.31573921520739756,
+      0.08079244218457815,
+      0.026631844170638592,
+      -0.017820190875769946,
+      -0.009501051458001128,
+      -0.13743293871729512,
+      -0.04843288303815519
+    ],
+    "w2": [
+      0.7856659420880044,
+      0.03873500870228912,
+      1.002371908109615,
+      0.641586037910798,
+      0.0942137097484177,
+      -1.095037335679124,
+      0.09487281487571791,
+      0.03001830418664706,
+      -0.02367485382405821,
+      -0.004393259631045738,
+      0.6863957338469883,
+      -0.17491518976987214
+    ],
+    "b2": 0.23495859362579616
+  },
+  "three_way_id": null,
+  "three_way_ood": null,
+  "extracted_ir": {
+    "ir_version": "model-semantic-ir-v2",
+    "function_name": "trained_hinge_2d",
+    "input_dim": 2,
+    "param_names": [
+      "x0",
+      "x1"
+    ],
+    "domain": {
+      "kind": "hypercube",
+      "dim": 2,
+      "radius": 1.0,
+      "outside_status": "unknown"
+    },
+    "global_a": [
+      0.0,
+      0.0
+    ],
+    "global_b": 0.23495859362579616,
+    "planes": [
+      {
+        "plane_id": "P0",
+        "normal": [
+          -0.9999997810587514,
+          -0.0006617268689918421
+        ],
+        "offset": -0.3011509075393045,
+        "output_slope": -1.148082972139147,
+        "raw_unit_index": 5,
+        "raw_weight_norm": 1.0484418519183412,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P1",
+        "normal": [
+          -0.9998813877032785,
+          -0.015401640320634085
+        ],
+        "offset": -0.3063651117484068,
+        "output_slope": -0.02765212683446157,
+        "raw_unit_index": 11,
+        "raw_weight_norm": 0.15808876788140697,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P2",
+        "normal": [
+          0.001929943615294175,
+          0.9999981376570867
+        ],
+        "offset": -0.14858180786410924,
+        "output_slope": 0.9945986463131729,
+        "raw_unit_index": 2,
+        "raw_weight_norm": 0.9922451320377665,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P3",
+        "normal": [
+          0.9102803129332812,
+          0.4139924538999327
+        ],
+        "offset": 1.1399416419498114,
+        "output_slope": 0.0010776590291300553,
+        "raw_unit_index": 1,
+        "raw_weight_norm": 0.027821318885269,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P4",
+        "normal": [
+          0.9987223641823173,
+          0.05053354610635157
+        ],
+        "offset": 0.9913909131369396,
+        "output_slope": 0.007731568152547579,
+        "raw_unit_index": 6,
+        "raw_weight_norm": 0.08149403137954563,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P5",
+        "normal": [
+          0.9988521450630939,
+          0.04789981526953878
+        ],
+        "offset": 0.9597689520640083,
+        "output_slope": 0.0008329533870067269,
+        "raw_unit_index": 7,
+        "raw_weight_norm": 0.027748182636421103,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P6",
+        "normal": [
+          0.9997134710460956,
+          -0.02393691310438813
+        ],
+        "offset": 1.0232272671160625,
+        "output_slope": 0.006271440507822872,
+        "raw_unit_index": 4,
+        "raw_weight_norm": 0.06656611362157087,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P7",
+        "normal": [
+          0.9999960343398094,
+          0.0028162572067425484
+        ],
+        "offset": -0.20300879969663707,
+        "output_slope": 0.46467632421142097,
+        "raw_unit_index": 10,
+        "raw_weight_norm": 0.6769802044180637,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P8",
+        "normal": [
+          0.9999978831598653,
+          -0.002057589800774242
+        ],
+        "offset": -0.19993040830995087,
+        "output_slope": 0.6084477996717091,
+        "raw_unit_index": 0,
+        "raw_weight_norm": 0.7744357583512961,
+        "source_hir_node_id": null,
+        "source_span": null
+      },
+      {
+        "plane_id": "P9",
+        "normal": [
+          0.9999990256492122,
+          -0.0013959586764322185
+        ],
+        "offset": -0.20156253993034265,
+        "output_slope": 0.4052864172822697,
+        "raw_unit_index": 3,
+        "raw_weight_norm": 0.6316945714747897,
+        "source_hir_node_id": null,
+        "source_span": null
+      }
+    ],
+    "bundles": [
+      {
+        "bundle_id": "B0",
+        "normal": [
+          -0.9999994915670382,
+          -0.0010083975729179226
+        ],
+        "offset": -0.30127354046593635,
+        "total_output_slope": -1.1757350989736086,
+        "member_plane_ids": [
+          "P0",
+          "P1"
+        ],
+        "member_raw_units": [
+          5,
+          11
+        ],
+        "max_cos_spread": 0.00010358969265866769,
+        "max_offset_spread": 0.005091571282470453
+      },
+      {
+        "bundle_id": "B1",
+        "normal": [
+          0.0019299436152941751,
+          0.9999981376570868
+        ],
+        "offset": -0.14858180786410924,
+        "total_output_slope": 0.9945986463131729,
+        "member_plane_ids": [
+          "P2"
+        ],
+        "member_raw_units": [
+          2
+        ],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B2",
+        "normal": [
+          0.910280312933281,
+          0.4139924538999327
+        ],
+        "offset": 1.1399416419498114,
+        "total_output_slope": 0.0010776590291300553,
+        "member_plane_ids": [
+          "P3"
+        ],
+        "member_raw_units": [
+          1
+        ],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B3",
+        "normal": [
+          0.9998210322778006,
+          0.01891833541708107
+        ],
+        "offset": 1.0030733493573267,
+        "total_output_slope": 0.014835962047377178,
+        "member_plane_ids": [
+          "P4",
+          "P5",
+          "P6"
+        ],
+        "member_raw_units": [
+          6,
+          7,
+          4
+        ],
+        "max_cos_spread": 0.0009182919476278251,
+        "max_offset_spread": 0.043304397293318475
+      },
+      {
+        "bundle_id": "B4",
+        "normal": [
+          0.9999999407204936,
+          -0.0003443239887010196
+        ],
+        "offset": -0.20134539847185956,
+        "total_output_slope": 1.4784105411653998,
+        "member_plane_ids": [
+          "P7",
+          "P8",
+          "P9"
+        ],
+        "member_raw_units": [
+          10,
+          0,
+          3
+        ],
+        "max_cos_spread": 4.99464437653252e-6,
+        "max_offset_spread": 0.001663401224777511
+      }
+    ],
+    "math_dead_indices": [
+      8,
+      9
+    ],
+    "unit_state_counts": {
+      "mathematically_dead": 2,
+      "constant_active": 0,
+      "mathematically_always_on": 0,
+      "exact_zero_output": 0,
+      "negligible_contrib": 0,
+      "empirically_unobserved_rare_corner": 0,
+      "observed_boundary": 10
+    },
+    "negligible_error_upper_bound": 0.0,
+    "origin_kind": "relu_mlp_weights",
+    "guarantee_level": "machine_precision"
+  },
+  "reconstructed_source": "// Reconstructed from model-semantic-ir-v2 (origin=relu_mlp_weights, guarantee=machine_precision)\n// Certified domain: [-1, 1]^2 (outside=unknown)\n\nfn relu(z: f64) -> f64 {\n    if z > 0.0 {\n        return z;\n    }\n    return 0.0;\n}\n\nfn trained_hinge_2d(x0: f64, x1: f64) -> f64 {\n    mut acc: f64 = (0.23495859362579616);\n    // P0: raw_unit=Some(5)\n    acc = acc + (-1.14808297213914701) * relu((-0.99999978105875142) * x0 + (-0.00066172686899184) * x1 + (-0.30115090753930451));\n    // P1: raw_unit=Some(11)\n    acc = acc + (-0.02765212683446157) * relu((-0.9998813877032785) * x0 + (-0.01540164032063408) * x1 + (-0.3063651117484068));\n    // P2: raw_unit=Some(2)\n    acc = acc + (0.99459864631317285) * relu((0.00192994361529417) * x0 + (0.99999813765708667) * x1 + (-0.14858180786410924));\n    // P3: raw_unit=Some(1)\n    acc = acc + (0.00107765902913006) * relu((0.91028031293328115) * x0 + (0.41399245389993272) * x1 + (1.1399416419498114));\n    // P4: raw_unit=Some(6)\n    acc = acc + (0.00773156815254758) * relu((0.9987223641823173) * x0 + (0.05053354610635157) * x1 + (0.99139091313693961));\n    // P5: raw_unit=Some(7)\n    acc = acc + (0.00083295338700673) * relu((0.99885214506309394) * x0 + (0.04789981526953878) * x1 + (0.95976895206400825));\n    // P6: raw_unit=Some(4)\n    acc = acc + (0.00627144050782287) * relu((0.99971347104609565) * x0 + (-0.02393691310438813) * x1 + (1.02322726711606249));\n    // P7: raw_unit=Some(10)\n    acc = acc + (0.46467632421142097) * relu((0.99999603433980944) * x0 + (0.00281625720674255) * x1 + (-0.20300879969663707));\n    // P8: raw_unit=Some(0)\n    acc = acc + (0.60844779967170914) * relu((0.99999788315986526) * x0 + (-0.00205758980077424) * x1 + (-0.19993040830995087));\n    // P9: raw_unit=Some(3)\n    acc = acc + (0.40528641728226972) * relu((0.99999902564921217) * x0 + (-0.00139595867643222) * x1 + (-0.20156253993034265));\n    return acc;\n}\n",
+  "reconstructed_source_id_check": {
+    "num_points": 121,
+    "hir_vs_ir_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-6
+    },
+    "ir_vs_nn_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-6
+    },
+    "hir_vs_nn_max_diff": {
+      "value": 4.440892098500626e-16,
+      "tier": "machine_precision",
+      "tolerance": 1e-6
+    },
+    "hir_exec_ms": 27.710700000000003,
+    "ir_exec_ms": 0.0536,
+    "nn_exec_ms": 0.0598,
+    "passed": true
+  },
+  "edited_source": "// Reconstructed from model-semantic-ir-v2 (origin=relu_mlp_weights, guarantee=machine_precision)\n// Certified domain: [-1, 1]^2 (outside=unknown)\n\nfn relu(z: f64) -> f64 {\n    if z > 0.0 {\n        return z;\n    }\n    return 0.0;\n}\n\nfn trained_hinge_2d(x0: f64, x1: f64) -> f64 {\n    mut acc: f64 = (0.23495859362579616);\n    // B0: raw_units=[5, 11], spread(cos=1.04e-4, off=5.09e-3)\n    acc = acc + (-1.17573509897360862) * relu((-0.99999949156703816) * x0 + (-0.00100839757291792) * x1 + (-0.30127354046593635));\n    // B1: raw_units=[2], spread(cos=0.00e0, off=0.00e0)\n    acc = acc + (0.99459864631317285) * relu((0.00192994361529418) * x0 + (0.99999813765708678) * x1 + (-0.14858180786410924));\n    // B2: raw_units=[1], spread(cos=0.00e0, off=0.00e0)\n    acc = acc + (0.00107765902913006) * relu((0.91028031293328104) * x0 + (0.41399245389993272) * x1 + (1.1399416419498114));\n    // B3: raw_units=[6, 7, 4], spread(cos=9.18e-4, off=4.33e-2)\n    acc = acc + (0.01483596204737718) * relu((0.99982103227780061) * x0 + (0.01891833541708107) * x1 + (1.00307334935732673));\n    // B4: raw_units=[10, 0, 3], spread(cos=4.99e-6, off=1.66e-3)\n    acc = acc + (2.97841054116539983) * relu((0.99999994072049359) * x0 + (-0.00034432398870102) * x1 + (-0.20134539847185956));\n    return acc;\n}\n",
+  "edited_ir": {
+    "ir_version": "model-semantic-ir-v2",
+    "function_name": "trained_hinge_2d",
+    "input_dim": 2,
+    "param_names": [
+      "x0",
+      "x1"
+    ],
+    "domain": {
+      "kind": "hypercube",
+      "dim": 2,
+      "radius": 1.0,
+      "outside_status": "unknown"
+    },
+    "global_a": [
+      0.0,
+      0.0
+    ],
+    "global_b": 0.23495859362579616,
+    "planes": [
+      {
+        "plane_id": "P0",
+        "normal": [
+          -0.9999994915670383,
+          -0.0010083975729179202
+        ],
+        "offset": -0.3012735404659364,
+        "output_slope": -1.1757350989736084,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 16,
+        "source_span": {
+          "source_id": 0,
+          "start": 426,
+          "end": 514
+        }
+      },
+      {
+        "plane_id": "P1",
+        "normal": [
+          0.00192994361529418,
+          0.9999981376570868
+        ],
+        "offset": -0.14858180786410924,
+        "output_slope": 0.9945986463131729,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 34,
+        "source_span": {
+          "source_id": 0,
+          "start": 613,
+          "end": 699
+        }
+      },
+      {
+        "plane_id": "P2",
+        "normal": [
+          0.910280312933281,
+          0.4139924538999327
+        ],
+        "offset": 1.1399416419498114,
+        "output_slope": 0.00107765902913006,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 50,
+        "source_span": {
+          "source_id": 0,
+          "start": 798,
+          "end": 882
+        }
+      },
+      {
+        "plane_id": "P3",
+        "normal": [
+          0.9998210322778006,
+          0.01891833541708107
+        ],
+        "offset": 1.0030733493573267,
+        "output_slope": 0.01483596204737718,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 65,
+        "source_span": {
+          "source_id": 0,
+          "start": 989,
+          "end": 1074
+        }
+      },
+      {
+        "plane_id": "P4",
+        "normal": [
+          0.9999999407204937,
+          -0.00034432398870102004
+        ],
+        "offset": -0.2013453984718596,
+        "output_slope": 2.9784105411653994,
+        "raw_unit_index": null,
+        "raw_weight_norm": null,
+        "source_hir_node_id": 80,
+        "source_span": {
+          "source_id": 0,
+          "start": 1182,
+          "end": 1269
+        }
+      }
+    ],
+    "bundles": [
+      {
+        "bundle_id": "B0",
+        "normal": [
+          -0.9999994915670383,
+          -0.0010083975729179202
+        ],
+        "offset": -0.3012735404659364,
+        "total_output_slope": -1.1757350989736084,
+        "member_plane_ids": [
+          "P0"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B1",
+        "normal": [
+          0.00192994361529418,
+          0.9999981376570868
+        ],
+        "offset": -0.14858180786410924,
+        "total_output_slope": 0.9945986463131729,
+        "member_plane_ids": [
+          "P1"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B2",
+        "normal": [
+          0.910280312933281,
+          0.4139924538999327
+        ],
+        "offset": 1.1399416419498114,
+        "total_output_slope": 0.00107765902913006,
+        "member_plane_ids": [
+          "P2"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B3",
+        "normal": [
+          0.9998210322778006,
+          0.01891833541708107
+        ],
+        "offset": 1.0030733493573267,
+        "total_output_slope": 0.01483596204737718,
+        "member_plane_ids": [
+          "P3"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 0.0
+      },
+      {
+        "bundle_id": "B4",
+        "normal": [
+          0.9999999407204937,
+          -0.00034432398870102004
+        ],
+        "offset": -0.20134539847185962,
+        "total_output_slope": 2.9784105411653994,
+        "member_plane_ids": [
+          "P4"
+        ],
+        "member_raw_units": [],
+        "max_cos_spread": 0.0,
+        "max_offset_spread": 2.7755575615628914e-17
+      }
+    ],
+    "math_dead_indices": [],
+    "unit_state_counts": null,
+    "negligible_error_upper_bound": 0.0,
+    "origin_kind": "cerune_hir",
+    "guarantee_level": "analytic_exact"
+  },
+  "ir_diff": {
+    "delta_global_b": 0.0,
+    "delta_global_a": [
+      0.0,
+      0.0
+    ],
+    "ops": [
+      {
+        "ScaleSlope": {
+          "orig_bundle_id": "B4",
+          "normal": [
+            0.9999999407204936,
+            -0.0003443239887010196
+          ],
+          "offset": -0.20134539847185956,
+          "delta_slope": 1.4999999999999996
+        }
+      }
+    ]
+  },
+  "edit_runs": [
+    {
+      "strategy": "partial_direct_bundle_patch",
+      "succeeded": true,
+      "diagnostic": null,
+      "edited_model": {
+        "d_in": 2,
+        "hidden_dim": 12,
+        "w1": [
+          0.774434118994601,
+          -0.0015934711177384923,
+          0.025325198861099272,
+          0.011517816076045054,
+          0.001914977157383013,
+          0.9922432841370766,
+          0.6316939559826863,
+          -0.0008818195179053648,
+          0.06654704050266941,
+          -0.0015933872774563692,
+          -1.048441622371173,
+          -0.0006937821439899325,
+          0.08138991168612776,
+          0.004118182392110731,
+          0.027716331747991717,
+          0.0013291328223499943,
+          0.0029558069781187224,
+          0.00964249474754579,
+          0.006780784199826644,
+          0.0009646896783002824,
+          0.6769775197446173,
+          0.0019065503795144157,
+          -0.15807001660956269,
+          -0.00243482634164164
+        ],
+        "b1": [
+          -0.15483325737700107,
+          0.031714679931282845,
+          -0.14742957556253314,
+          -0.12732596228666798,
+          0.06811226252353726,
+          -0.31573921520739756,
+          0.08079244218457815,
+          0.026631844170638592,
+          -0.017820190875769946,
+          -0.009501051458001128,
+          -0.13743293871729512,
+          -0.04843288303815519
+        ],
+        "w2": [
+          1.5828050859979363,
+          0.03873500870228912,
+          1.002371908109615,
+          1.2925412564170011,
+          0.0942137097484177,
+          -1.095037335679124,
+          0.09487281487571791,
+          0.03001830418664706,
+          -0.02367485382405821,
+          -0.004393259631045738,
+          1.38281501124126,
+          -0.17491518976987214
+        ],
+        "b2": 0.23495859362579616
+      },
+      "weight_diff": {
+        "same_shape": true,
+        "l2_norm_diff": 1.2426477059811754,
+        "max_abs_diff": 0.7971391439099319,
+        "changed_param_count": 3,
+        "total_param_count": 49,
+        "delta_w1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "delta_b1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "delta_w2": [
+          0.7971391439099319,
+          0.0,
+          0.0,
+          0.6509552185062031,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.6964192773942718,
+          0.0
+        ],
+        "delta_b2": 0.0
+      },
+      "id_eib": {
+        "domain_label": "ID",
+        "margin_eps": 0.04,
+        "n_e": 44,
+        "n_i": 66,
+        "n_b": 11,
+        "mae_e": {
+          "value": 0.000011831545667819036,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "max_e": {
+          "value": 0.00001708858689264403,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "mae_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "max_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "passed": true
+      },
+      "ood_eib": {
+        "domain_label": "OOD",
+        "margin_eps": 0.04,
+        "n_e": 45,
+        "n_i": 51,
+        "n_b": 0,
+        "mae_e": {
+          "value": 0.00002253627746264808,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "max_e": {
+          "value": 0.000034177173784399884,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "mae_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "max_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "passed": true
+      },
+      "elapsed_ms": 0.0208
+    },
+    {
+      "strategy": "partial_certified_dead_alloc",
+      "succeeded": true,
+      "diagnostic": null,
+      "edited_model": {
+        "d_in": 2,
+        "hidden_dim": 12,
+        "w1": [
+          0.774434118994601,
+          -0.0015934711177384923,
+          0.025325198861099272,
+          0.011517816076045054,
+          0.001914977157383013,
+          0.9922432841370766,
+          0.6316939559826863,
+          -0.0008818195179053648,
+          0.06654704050266941,
+          -0.0015933872774563692,
+          -1.048441622371173,
+          -0.0006937821439899325,
+          0.08138991168612776,
+          0.004118182392110731,
+          0.027716331747991717,
+          0.0013291328223499943,
+          0.0029558069781187224,
+          0.00964249474754579,
+          0.9999999407204936,
+          -0.0003443239887010196,
+          0.6769775197446173,
+          0.0019065503795144157,
+          -0.15807001660956269,
+          -0.00243482634164164
+        ],
+        "b1": [
+          -0.15483325737700107,
+          0.031714679931282845,
+          -0.14742957556253314,
+          -0.12732596228666798,
+          0.06811226252353726,
+          -0.31573921520739756,
+          0.08079244218457815,
+          0.026631844170638592,
+          -0.017820190875769946,
+          -0.20134539847185956,
+          -0.13743293871729512,
+          -0.04843288303815519
+        ],
+        "w2": [
+          0.7856659420880044,
+          0.03873500870228912,
+          1.002371908109615,
+          0.641586037910798,
+          0.0942137097484177,
+          -1.095037335679124,
+          0.09487281487571791,
+          0.03001830418664706,
+          -0.02367485382405821,
+          1.4999999999999996,
+          0.6863957338469883,
+          -0.17491518976987214
+        ],
+        "b2": 0.23495859362579616
+      },
+      "weight_diff": {
+        "same_shape": true,
+        "l2_norm_diff": 1.8128677115280367,
+        "max_abs_diff": 1.5043932596310452,
+        "changed_param_count": 4,
+        "total_param_count": 49,
+        "delta_w1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.993219156520667,
+          -0.001309013667001302,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "delta_b1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          -0.19184434701385844,
+          0.0,
+          0.0
+        ],
+        "delta_w2": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.5043932596310452,
+          0.0,
+          0.0
+        ],
+        "delta_b2": 0.0
+      },
+      "id_eib": {
+        "domain_label": "ID",
+        "margin_eps": 0.04,
+        "n_e": 44,
+        "n_i": 66,
+        "n_b": 11,
+        "mae_e": {
+          "value": 9.38981107798866e-6,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "max_e": {
+          "value": 0.000013601595689749502,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "mae_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "max_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "passed": true
+      },
+      "ood_eib": {
+        "domain_label": "OOD",
+        "margin_eps": 0.04,
+        "n_e": 45,
+        "n_i": 51,
+        "n_b": 0,
+        "mae_e": {
+          "value": 0.000011928381346335313,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "max_e": {
+          "value": 0.00002116229753834631,
+          "tier": "within_tolerance",
+          "tolerance": 0.05
+        },
+        "mae_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "max_i": {
+          "value": 0.0,
+          "tier": "exact_zero",
+          "tolerance": 0.05
+        },
+        "passed": true
+      },
+      "elapsed_ms": 0.0015
+    }
+  ],
+  "diagnostic": null,
+  "timings_ms": {
+    "source_to_hir_ms": null,
+    "hir_to_ir_ms": null,
+    "ir_to_nn_ms": null,
+    "nn_to_ir_ms": 0.38680000000000003,
+    "ir_to_source_ms": 0.0668,
+    "partial_patch_ms": null
+  }
+}
