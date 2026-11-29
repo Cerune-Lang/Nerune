@@ -50,7 +50,8 @@ impl SmoothActivation {
             Self::Softplus { .. } => None,
             Self::SiLU => Some(-1.2784645427610738),
             // Exact stationary point of tanh-GELU: d/dz [0.5*z*(1 + tanh(c*(z + 0.044715*z^3)))] = 0
-            Self::GELU => Some(-0.7517915241485562),
+            // (Fixed from erf-GELU -0.7517915241485562 during TorchLean formal audit)
+            Self::GELU => Some(-0.75246142121225545),
         }
     }
 

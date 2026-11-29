@@ -1,0 +1,661 @@
+#!/usr/bin/env python3
+"""
+Nerune Formal Verification & Critical Audit Runner
+==================================================
+
+Runs the standalone Lean 4.36.0 verification suite (`NeruneVerify`), verifies
+zero `sorryAx` / zero custom axioms via `#print axioms`, executes concrete
+IEEE-754 `f64` numerical counterexamples from our critical audit of existing
+Nerune code, and writes the machine-readable observation bundle:
+  `experiments/formal_verification/observations_formal_v0.json`
+
+This script strictly distinguishes:
+  - `universal_mathematical_proof`: Lean 4 kernel-checked theorems quantified
+    over all x in F^d or all x in [-R, R]^d.
+  - `finite_grid_differential_testing`: Rust/Cerune integration tests checked
+    at finite sample points.
+  - `unproven_open_obligation`: Explicitly recorded gaps that remain unproven
+    (NEVER claimed as proven).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+REPO_ROOT = ROOT.parent.parent
+BUNDLE_PATH = ROOT / "observations_formal_v0.json"
+
+ALLOWED_STANDARD_AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
+
+
+def find_lake() -> str | None:
+    found = shutil.which("lake")
+    if found:
+        return found
+    candidate = Path.home() / ".elan" / "bin" / ("lake.exe" if os.name == "nt" else "lake")
+    if candidate.exists():
+        return str(candidate)
+    return None
+
+
+def run_lean_checks() -> dict:
+    lake = find_lake()
+    if not lake:
+        return {
+            "executed": False,
+            "error": "lake executable not found on PATH or ~/.elan/bin",
+            "build_ok": False,
+            "axiom_audit_clean": False,
+            "axioms_by_declaration": {},
+        }
+
+    toolchain = (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip()
+
+    build_proc = subprocess.run(
+        [lake, "--dir", str(ROOT), "build"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    build_ok = build_proc.returncode == 0
+
+    audit_proc = subprocess.run(
+        [lake, "--dir", str(ROOT), "env", "lean", str(ROOT / "AuditAxioms.lean")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    audit_ok = audit_proc.returncode == 0
+
+    axioms_map: dict[str, list[str]] = {}
+    disallowed: dict[str, list[str]] = {}
+    for line in audit_proc.stdout.splitlines():
+        line = line.strip()
+        m_none = re.match(r"^'([^']+)' does not depend on any axioms$", line)
+        if m_none:
+            axioms_map[m_none.group(1)] = []
+            continue
+        m_list = re.match(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", line)
+        if m_list:
+            decl = m_list.group(1)
+            axs = [a.strip() for a in m_list.group(2).split(",") if a.strip()]
+            axioms_map[decl] = axs
+            bad = [a for a in axs if a not in ALLOWED_STANDARD_AXIOMS]
+            if bad:
+                disallowed[decl] = bad
+
+    return {
+        "executed": True,
+        "lake_executable": Path(lake).name,
+        "lean_toolchain": toolchain,
+        "build_ok": build_ok,
+        "build_stderr": build_proc.stderr.strip(),
+        "audit_exit_zero": audit_ok,
+        "declarations_audited": len(axioms_map),
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 21 and not disallowed,
+        "disallowed_axioms": disallowed,
+        "axioms_by_declaration": axioms_map,
+    }
+
+
+def tanh_gelu(z: float) -> float:
+    c = math.sqrt(2.0 / math.pi)
+    return 0.5 * z * (1.0 + math.tanh(c * (z + 0.044715 * z * z * z)))
+
+
+def erf_gelu(z: float) -> float:
+    return 0.5 * z * (1.0 + math.erf(z / math.sqrt(2.0)))
+
+
+def run_numerical_counterexamples() -> dict:
+    # Counterexample A (Audit Finding #1):
+    # Naive IEEE-754 f64 round-to-nearest dead-unit check vs Quantelia bias-first forward.
+    w = [1.0, 1e-16, 1e-16]
+    b = -1.0
+    r = 1.0
+    x = [1.0, 1.0, 1.0]
+
+    l1_naive = 0.0
+    for wi in w:
+        l1_naive += abs(wi)
+    naive_cert_upper = r * l1_naive + b  # 0.0 in IEEE-754 f64!
+    naive_claims_dead = naive_cert_upper <= 0.0
+
+    # Quantelia matvec_affine_f64 starts from bias[r] and folds left:
+    acc_bias_first = b
+    for wi, xi in zip(w, x):
+        acc_bias_first += wi * xi
+    relu_bias_first = max(0.0, acc_bias_first)
+
+    # Conservative rounding margin delta (per Theorem 8):
+    eps_f64 = math.ldexp(1.0, -52)  # ~2.22e-16
+    safety_margin = (len(w) + 2) * eps_f64 * (r * l1_naive + abs(b))
+    safe_cert_accepts = naive_cert_upper <= -safety_margin
+
+    # Counterexample B (Audit Finding #2):
+    # erf-GELU z* vs tanh-GELU z* stationary point discrepancy.
+    z_star_erf = -0.7517915241485562
+    z_star_tanh = -0.75246142121225545
+    val_at_erf_z = tanh_gelu(z_star_erf)
+    val_at_tanh_z = tanh_gelu(z_star_tanh)
+    # Note: val_at_tanh_z < val_at_erf_z < 0, so |val_at_tanh_z| > |val_at_erf_z|!
+    old_bound_underestimates = abs(val_at_erf_z) < abs(val_at_tanh_z)
+
+    # Counterexample C (Audit Finding #4):
+    # ID-certified dead unit wakes up on OOD.
+    w_ood = [1.0, 0.0]
+    b_ood = -1.5
+    r_id = 1.0
+    r_ood = 2.0
+    id_upper = r_id * sum(abs(wi) for wi in w_ood) + b_ood
+    ood_eval = max(0.0, w_ood[0] * r_ood + w_ood[1] * 0.0 + b_ood)
+
+    # Counterexample D (Audit Finding #5):
+    # Quantelia exp_f64 clamps input to [-708, 709]; finite IEEE-754 vs exact R identity.
+    clamped_exp_neg750 = math.exp(-708.0)  # Quantelia clamp behavior (~3.31e-308)
+    exact_underflow_neg750 = math.exp(-750.0)  # 0.0 in IEEE-754 f64
+
+    return {
+        "fp64_naive_dead_cert_counterexample": {
+            "audit_finding": "Audit Finding #1",
+            "weights": w,
+            "bias": b,
+            "box_radius_R": r,
+            "witness_x": x,
+            "naive_f64_l1_norm": l1_naive,
+            "naive_f64_upper_bound": naive_cert_upper,
+            "naive_check_claims_dead": naive_claims_dead,
+            "bias_first_forward_pre": acc_bias_first,
+            "bias_first_forward_relu": relu_bias_first,
+            "counterexample_triggered": naive_claims_dead and relu_bias_first > 0.0,
+            "theorem8_safety_margin_delta": safety_margin,
+            "safe_margin_cert_rejects_unsafe_unit": not safe_cert_accepts,
+        },
+        "tanh_gelu_stationary_point_discrepancy": {
+            "audit_finding": "Audit Finding #2 (FIXED in smooth_model.rs)",
+            "z_star_erf_old_bug": z_star_erf,
+            "z_star_tanh_exact_fix": z_star_tanh,
+            "tanh_gelu_at_old_z_star": val_at_erf_z,
+            "tanh_gelu_at_exact_z_star": val_at_tanh_z,
+            "old_bound_underestimated_true_peak": old_bound_underestimates,
+            "abs_underestimation_gap": abs(val_at_tanh_z) - abs(val_at_erf_z),
+        },
+        "ood_dead_unit_wakeup": {
+            "audit_finding": "Audit Finding #4",
+            "weights": w_ood,
+            "bias": b_ood,
+            "R_ID": r_id,
+            "R_OOD": r_ood,
+            "id_l1_upper_bound": id_upper,
+            "id_certified_dead": id_upper <= 0.0,
+            "ood_witness_x": [r_ood, 0.0],
+            "ood_relu_output": ood_eval,
+            "counterexample_triggered": (id_upper <= 0.0) and (ood_eval > 0.0),
+        },
+        "quantelia_exp_clamp_domain_boundary": {
+            "audit_finding": "Audit Finding #5",
+            "input_z": -750.0,
+            "quantelia_clamped_exp_at_minus_708": clamped_exp_neg750,
+            "ieee754_exact_exp_at_minus_750": exact_underflow_neg750,
+            "note": "Pure-Cerune exp_f64 clamps input to [-708, 709]; algebraic exp identities hold only on bounded inputs without clamp saturation.",
+        },
+    }
+
+
+def build_bundle(lean_res: dict, num_ce: dict) -> dict:
+    axioms = lean_res.get("axioms_by_declaration", {})
+
+    proved_theorems = [
+        {
+            "id": "T1",
+            "priority_area": 1,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.lower_ir_to_mlp_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ F^d (entire continuous vector space over any LinearOrderedField F)",
+            "statement_summary": "evalMLP (lowerIR ir deadBiases) x = evalIR ir x (affine ReLU pair + boundary planes + arbitrary reserved dead lanes)",
+            "axioms": axioms.get("NeruneVerify.lower_ir_to_mlp_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_to_nn.rs::compile_ir_to_mlp",
+        },
+        {
+            "id": "T2",
+            "priority_area": 2,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.unit_positive_scale_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ F^d, ∀ s > 0",
+            "statement_summary": "Positive scaling canonicalization (w, b, v) ↦ (w/s, b/s, v*s) preserves exact unit semantics",
+            "axioms": axioms.get("NeruneVerify.unit_positive_scale_invariant"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/nn_to_ir.rs::extract_semantic_ir",
+        },
+        {
+            "id": "T3a",
+            "priority_area": 2,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.dead_unit_eval_zero",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [-R, R]^d (R ≥ 0)",
+            "statement_summary": "R * ‖w‖_1 + b ≤ 0 implies evalUnit u x = 0 everywhere on [-R, R]^d",
+            "axioms": axioms.get("NeruneVerify.dead_unit_eval_zero"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/nn_to_ir.rs (MathematicallyDead)",
+        },
+        {
+            "id": "T3b",
+            "priority_area": 2,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.constant_active_unit_eval",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ F^d",
+            "statement_summary": "w = 0 ∧ b ≥ 0 implies evalUnit u x = w2 * b (ConstantActive exactness)",
+            "axioms": axioms.get("NeruneVerify.constant_active_unit_eval"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/nn_to_ir.rs (ConstantActive)",
+        },
+        {
+            "id": "T3c",
+            "priority_area": 2,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.always_on_unit_eval",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [-R, R]^d (R ≥ 0)",
+            "statement_summary": "-(R * ‖w‖_1) + b ≥ 0 implies evalUnit u x = (w2*w)·x + w2*b everywhere on [-R, R]^d",
+            "axioms": axioms.get("NeruneVerify.always_on_unit_eval"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/nn_to_ir.rs (MathematicallyAlwaysOn)",
+        },
+        {
+            "id": "T3d",
+            "priority_area": 2,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.zero_output_unit_eval",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ F^d",
+            "statement_summary": "w2 = 0 implies evalUnit u x = 0 everywhere",
+            "axioms": axioms.get("NeruneVerify.zero_output_unit_eval"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/nn_to_ir.rs (ExactZeroOutput)",
+        },
+        {
+            "id": "T4",
+            "priority_area": 1,
+            "module": "NeruneVerify.SemanticPreservation",
+            "declaration": "NeruneVerify.nested_2layer_skip_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ a, x ∈ F^d, ∀ z ∈ F",
+            "statement_summary": "Stage-3 2-layer nested-ReLU skip-pair affine reconstruction and ReLU idempotence",
+            "axioms": axioms.get("NeruneVerify.nested_2layer_skip_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs::compile_nested_2layer_hir_to_deep_mlp",
+        },
+        {
+            "id": "T5",
+            "priority_area": 5,
+            "module": "NeruneVerify.DeadAndIBP",
+            "declaration": "NeruneVerify.ibp_dense_relu_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [lo, hi] ⊆ F^inD",
+            "statement_summary": "Affine + ReLU IBP box propagation encloses both pre-activation and post-ReLU outputs",
+            "axioms": axioms.get("NeruneVerify.ibp_dense_relu_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs::ibp_forward_bounds",
+        },
+        {
+            "id": "T6",
+            "priority_area": 3,
+            "module": "NeruneVerify.DeadAndIBP",
+            "declaration": "NeruneVerify.ibp_dead_unit_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [lo, hi] ⊆ F^inD",
+            "statement_summary": "IBP pre-activation upper bound ≤ 0 certifies ReLU unit identically 0 on [lo, hi]",
+            "axioms": axioms.get("NeruneVerify.ibp_dead_unit_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs::certify_deep_reserved_chains",
+        },
+        {
+            "id": "T7a",
+            "priority_area": 3,
+            "module": "NeruneVerify.DeadAndIBP",
+            "declaration": "NeruneVerify.deep_chain_step_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x, x' ∈ F^inD (arbitrary depth L inductive step)",
+            "statement_summary": "Column-isolated identity pass-through carries ReLU(z) with zero cross-talk on all rows r ≠ dNext",
+            "axioms": axioms.get("NeruneVerify.deep_chain_step_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs::patch_deep_mlp_via_reserved_chain",
+        },
+        {
+            "id": "T7b",
+            "priority_area": 3,
+            "module": "NeruneVerify.DeadAndIBP",
+            "declaration": "NeruneVerify.deep_chain_readout_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ a, a' ∈ F^h (readout exactness)",
+            "statement_summary": "Deep chain readout patch adds exactly slope * ReLU(z) with zero leakage on other channels",
+            "axioms": axioms.get("NeruneVerify.deep_chain_readout_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs::patch_deep_mlp_via_reserved_chain",
+        },
+        {
+            "id": "T8",
+            "priority_area": 5,
+            "module": "NeruneVerify.DeadAndIBP",
+            "declaration": "NeruneVerify.rounded_dead_cert_margin_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [-R, R]^d, ∀ preHat with |preHat - (w·x + b)| ≤ δ",
+            "statement_summary": "Safety margin R * ‖w‖_1 + b ≤ -δ guarantees finite-precision ReLU(preHat) = 0",
+            "axioms": axioms.get("NeruneVerify.rounded_dead_cert_margin_sound"),
+            "mapped_nerune_code": "Mitigation specification for Audit Finding #1 (f64 dead-cert margin)",
+        },
+        {
+            "id": "T9",
+            "priority_area": 4,
+            "module": "NeruneVerify.EditContract",
+            "declaration": "NeruneVerify.direct_bundle_patch_eib_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ F^d (partitioned into E: n·x+c ≥ 0 and I: n·x+c ≤ 0)",
+            "statement_summary": "DirectBundlePatch satisfies exact E delta and strictly zero I leakage universally",
+            "axioms": axioms.get("NeruneVerify.direct_bundle_patch_eib_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/partial_patch.rs (DirectBundlePatch)",
+        },
+        {
+            "id": "T10",
+            "priority_area": 4,
+            "module": "NeruneVerify.EditContract",
+            "declaration": "NeruneVerify.certified_dead_alloc_eib_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [-R, R]^d (partitioned into D∩E and D∩I)",
+            "statement_summary": "CertifiedDeadAlloc satisfies exact E delta and strictly zero I leakage across all of D = [-R, R]^d",
+            "axioms": axioms.get("NeruneVerify.certified_dead_alloc_eib_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/partial_patch.rs (CertifiedDeadAlloc)",
+        },
+        {
+            "id": "T11",
+            "priority_area": 4,
+            "module": "NeruneVerify.EditContract",
+            "declaration": "NeruneVerify.deleted_hinge_cancel_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ F^d",
+            "statement_summary": "Cancelling a deleted hinge via w2' = w2 + (-w2) yields identically 0 (proves Audit Fix #2)",
+            "axioms": axioms.get("NeruneVerify.deleted_hinge_cancel_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/partial_patch.rs::diff_semantic_ir (deleted hinge fix)",
+        },
+        {
+            "id": "T12",
+            "priority_area": 6,
+            "module": "NeruneVerify.SmoothBounds",
+            "declaration": "NeruneVerify.odd_gate_linear_gap_symmetry",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ z ∈ F for any gated activation φ(z) = z * g(z) with g(z) + g(-z) = 1",
+            "statement_summary": "Proves φ(z) - z = φ(-z) identically for SiLU and tanh-GELU, proving positive linear-gap interior extremum lies at +|z*|",
+            "axioms": axioms.get("NeruneVerify.odd_gate_linear_gap_symmetry"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/smooth_model.rs::max_linear_gap_on_pos_interval",
+        },
+        {
+            "id": "T13",
+            "priority_area": 6,
+            "module": "NeruneVerify.SmoothBounds",
+            "declaration": "NeruneVerify.smooth_quasi_dead_patch_i_bound_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [-R, R]^d ∩ I_ε (n·x + c ≤ -ε), conditional on SmoothActCert F",
+            "statement_summary": "Universal ID invariant-region error upper bound for sharpness-dial γ smooth quasi-dead patching",
+            "axioms": axioms.get("NeruneVerify.smooth_quasi_dead_patch_i_bound_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/smooth_model.rs::patch_smooth_mlp_quasi_dead_with_bound",
+        },
+        {
+            "id": "T14",
+            "priority_area": 6,
+            "module": "NeruneVerify.SmoothBounds",
+            "declaration": "NeruneVerify.smooth_quasi_dead_patch_e_bound_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ x ∈ [-R, R]^d ∩ E_ε (ε ≤ n·x + c ≤ zMax), conditional on SmoothActCert F",
+            "statement_summary": "Universal ID edit-region error upper bound for sharpness-dial γ smooth quasi-dead patching",
+            "axioms": axioms.get("NeruneVerify.smooth_quasi_dead_patch_e_bound_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/smooth_model.rs::patch_smooth_mlp_quasi_dead_with_bound",
+        },
+    ]
+
+    lean_counterexamples = [
+        {
+            "id": "CE1",
+            "module": "NeruneVerify.Counterexamples",
+            "declaration": "NeruneVerify.ood_dead_wakeup_counterexample",
+            "axioms": axioms.get("NeruneVerify.ood_dead_wakeup_counterexample"),
+            "summary": "Unit certified MathematicallyDead on ID [-1,1]^2 wakes up with positive output on OOD [-2,2]^2",
+        },
+        {
+            "id": "CE2",
+            "module": "NeruneVerify.Counterexamples",
+            "declaration": "NeruneVerify.non_isolated_chain_leakage_counterexample",
+            "axioms": axioms.get("NeruneVerify.non_isolated_chain_leakage_counterexample"),
+            "summary": "Non-zero outgoing weight column from patched dead unit leaks into downstream active neuron",
+        },
+        {
+            "id": "CE3",
+            "module": "NeruneVerify.Counterexamples",
+            "declaration": "NeruneVerify.naive_zero_margin_roundoff_counterexample",
+            "axioms": axioms.get("NeruneVerify.naive_zero_margin_roundoff_counterexample"),
+            "summary": "Zero-margin dead cert (l1 + b = 0) fails under positive finite-precision roundoff error",
+        },
+    ]
+
+    torchlean_audit = {
+        "sources_inspected": [
+            "https://github.com/lean-dojo/TorchLean",
+            "https://github.com/lean-dojo/FloatLib",
+            "https://arxiv.org/abs/2602.22631",
+            "https://lean-dojo.github.io/TorchLean/",
+        ],
+        "license": {
+            "TorchLean": "MIT",
+            "FloatLib": "MIT",
+            "Nerune": "MIT OR Apache-2.0",
+            "compatible": True,
+        },
+        "toolchain_and_dependencies": {
+            "TorchLean_lean_toolchain": "leanprover/lean4:v4.36.0",
+            "Nerune_formal_lean_toolchain": "leanprover/lean4:v4.36.0",
+            "Cerune_existing_lean_toolchain": "leanprover/lean4:v4.34.1",
+            "TorchLean_heavy_deps": [
+                "mathlib4 @ v4.36.0",
+                "FloatLib @ v4.1.0",
+                "doc-gen4 @ v4.36.0",
+                "C CPU kernels (torchlean_tensor_cpu)",
+                "optional LibTorch/CUDA FFI",
+            ],
+            "separation_decision": (
+                "Keep Nerune's fast, zero-dependency Lean 4.36.0 algebraic core in "
+                "experiments/formal_verification/ completely decoupled from Cerune's "
+                "experiments/lean/ (v4.34.1) and Quantelia. Bridge TorchLean/FloatLib "
+                "selectively in a dedicated opt-in adapter for Mathlib transcendental "
+                "and IEEE-754 binary64 (FloatLib Binary 11 52) certificates."
+            ),
+        },
+        "conversion_boundary_risks": [
+            {
+                "boundary": "Floating-point precision (f64 vs f32)",
+                "nerune_semantics": "IEEE-754 binary64 (f64) throughout Quantelia, Nerune Library, and bidirectional_compiler",
+                "torchlean_semantics": (
+                    "TorchLean.Tensor supports Float (binary64), Float32, Real, and ExecFloat.Binary; "
+                    "HOWEVER, TorchLean's built-in executable certificate checkers "
+                    "(CROWN.BoundOps.Binary32, NumericalCertificate, FP32) are instantiated at "
+                    "ExecFloat.Binary 8 23 (f32). FloatLib itself is format-parametric and supports "
+                    "ExecFloat.Binary 11 52 (binary64) via BoundOps.configured."
+                ),
+                "risk": "Casting Nerune f64 weights to TorchLean Binary32 introduces ~1e-7 quantization drift unless outward-rounded intervals or Binary 11 52 instantiation is used.",
+            },
+            {
+                "boundary": "Dot-product & bias accumulation order",
+                "nerune_semantics": "Quantelia matvec_affine_f64 initializes acc = bias[r] and folds left: ((b + w0*x0) + w1*x1) + ...",
+                "torchlean_semantics": "TorchLean Tensor.Linear.forward adds bias LAST (sum + bias), while Arithmetic.linear uses bias-first; NumericalCertificate requires fixed .leftFold.",
+                "risk": "Exact bit-level / ULP equivalence proofs MUST match bias-first left-fold schedule (not bias-last).",
+            },
+            {
+                "boundary": "Tensor memory layout",
+                "nerune_semantics": "Flat row-major 1D f64 arrays (out_dim * in_dim) in Quantelia & Nerune",
+                "torchlean_semantics": "Shape-indexed Tensor α s (with row-major Array/FloatArray backing)",
+                "risk": "Shape-index erasure/flattening bijection must be proven when importing/exporting weights across the boundary.",
+            },
+            {
+                "boundary": "Activation coverage & non-monotonicity",
+                "nerune_semantics": "ReLU, Softplus(beta), SiLU, tanh-GELU",
+                "torchlean_semantics": (
+                    "Activation.Kind.geluTanh matches Nerune's tanh-GELU formula. "
+                    "CROWN.Activation.IBP (mapMinmax_sound_real) covers MONOTONE activations only "
+                    "(excludes non-monotone SiLU/GELU negative lobes). "
+                    "CROWN.FlatBox.Softplus proves max(x,0) <= softplus(x) <= max(x,0) + 1 for beta=1 only "
+                    "(looser than exact ln(2)/beta). "
+                    "TorchLean RuntimeApprox/README.md reports Op.gelu [tanh backward] fails automated roundoff check (heartbeat limit)."
+                ),
+                "risk": "Cannot naively reuse TorchLean monotone IBP for SiLU/GELU or Softplus(beta!=1); custom SmoothActCert bounds or CROWN non-monotone relaxations are required.",
+            },
+        ],
+    }
+
+    critical_code_audit = [
+        {
+            "id": "AUDIT-1",
+            "severity": "high",
+            "target": "experiments/bidirectional_compiler/src/nn_to_ir.rs & deep_model.rs",
+            "issue": "Dead-unit L1/IBP certification compares naive IEEE-754 f64 round-to-nearest upper bound against <= 0.0 without directed outward rounding or safety margin delta.",
+            "counterexample": "w = [1.0, 1e-16, 1e-16], b = -1.0, R = 1.0 -> naive l1 + b = 0.0 <= 0.0 (claims Dead), yet bias-first forward at x = [1,1,1] returns +2e-16 > 0.",
+            "status": "mitigation_proved_in_lean_T8_and_recorded",
+            "recommended_fix": "Adopt outward-rounded binary64 interval arithmetic or enforce safety margin R*l1 + b <= -delta (Theorem T8).",
+        },
+        {
+            "id": "AUDIT-2",
+            "severity": "medium",
+            "target": "experiments/bidirectional_compiler/src/smooth_model.rs:52",
+            "issue": "Used erf-GELU stationary point z* = -0.7517915241485562 instead of tanh-GELU stationary point z* = -0.75246142121225545, underestimating the negative lobe peak by ~9.37e-8.",
+            "status": "fixed_and_tested",
+            "fix_commit_location": "experiments/bidirectional_compiler/src/smooth_model.rs",
+        },
+        {
+            "id": "AUDIT-3",
+            "severity": "high",
+            "target": "experiments/bidirectional_compiler/src/partial_patch.rs::diff_semantic_ir",
+            "issue": "Deleted boundary planes (present in orig IR, absent in edited IR) were silently dropped instead of emitting ScaleSlope { delta_slope: -orig_slope }, breaking exact edit-contract preservation on hinge deletion.",
+            "status": "fixed_and_regression_tested",
+            "fix_commit_location": "experiments/bidirectional_compiler/src/partial_patch.rs + tests/bidirectional_tests.rs",
+        },
+        {
+            "id": "AUDIT-4",
+            "severity": "medium",
+            "target": "experiments/bidirectional_compiler/src/partial_patch.rs & deep_model.rs",
+            "issue": "ID-certified dead units (R = R_ID) are NOT guaranteed dead on OOD (R > R_ID); proved as Lean counterexample CE1 and numerical witness.",
+            "status": "formally_characterized_by_domain_contract",
+        },
+        {
+            "id": "AUDIT-5",
+            "severity": "low_to_medium",
+            "target": "src/autograd/tape.ceru, src/train/loss.ceru, vendor/quantelia/src/linalg.ceru",
+            "issue": "Unchecked runtime domain preconditions: tape_ln on x <= 0, softmax_f64 on empty array, and Quantelia exp_f64 clamping to [-708, 709] restricts exact transcendental identities to unclamped intervals.",
+            "status": "documented_domain_preconditions",
+        },
+    ]
+
+    open_proof_obligations = [
+        {
+            "id": "OPEN-1",
+            "status": "unproven_open_obligation",
+            "priority_areas": [1, 2],
+            "title": "Full Cerune AST/HIR operational semantics <-> SemanticIR compiler soundness",
+            "what_is_proved_now": "Algebraic SemanticIR <-> 1-layer ReLU MLP (T1) and 2-layer nested-ReLU skip-pair (T4) over exact ordered fields.",
+            "what_remains_unproven": "Mechanized proof linking Cerune parser/typechecker/HIR evaluator (hir_bridge.rs, cerune-lang) to SemanticIR and generated Cerune source text.",
+            "required_foundation": "Formal semantics of Cerune HIR/Source expressions (extending Cerune experiments/lean/).",
+        },
+        {
+            "id": "OPEN-2",
+            "status": "unproven_open_obligation",
+            "priority_areas": [6],
+            "title": "Concrete Mathlib transcendental instantiation of SmoothActCert R & derivatives for Softplus, SiLU, tanh-GELU",
+            "what_is_proved_now": "Algebraic gate symmetry phi(z)-z = phi(-z) (T12) and conditional universal I_eps / E_eps patch bounds (T13, T14) parameterized by SmoothActCert F.",
+            "what_remains_unproven": "Instantiating SmoothActCert ℝ in Mathlib using Real.exp/Real.log/Real.tanh, proving exact stationary points z* (SiLU ~ -1.27846, tanh-GELU ~ -0.75246), exact derivatives phi'(z), and Softplus error <= ln(2)/beta.",
+            "required_foundation": "Mathlib4 real analysis (Real.exp, HasDerivAt, interval arithmetic) / TorchLean CROWN Smooth extensions.",
+        },
+        {
+            "id": "OPEN-3",
+            "status": "unproven_open_obligation",
+            "priority_areas": [3, 5],
+            "title": "IEEE-754 binary64 (FloatLib Binary 11 52) directed-rounding IBP & Quantelia transcendental approximation error",
+            "what_is_proved_now": "Exact-field IBP soundness (T5, T6) and abstract rounding safety margin theorem (T8).",
+            "what_remains_unproven": "Machine-checked proof that Quantelia's bias-first left-fold matvec_affine_f64 and pure-Cerune polynomial exp_f64/ln_f64/tanh_f64 satisfy an explicit binary64 error bound delta.",
+            "required_foundation": "FloatLib BoundOps.configured instantiated at ExecFloat.Binary 11 52 + TorchLean Verify.RuntimeApprox.NF.",
+        },
+        {
+            "id": "OPEN-4",
+            "status": "unproven_open_obligation",
+            "priority_areas": [1, 2, 5],
+            "title": "Cerune 4-route (ir/mir/ssa/vm) floating-point equivalence",
+            "what_is_proved_now": "Empirically tested across 8 integration tests (finite differential testing); Cerune experiments/lean/ proves u8 semantic properties only.",
+            "what_remains_unproven": "Universal proof that Cerune's 4 execution backends agree bit-for-bit on f64 tensor programs.",
+            "required_foundation": "Cerune-side Lean 4 formalization of f64 IR/MIR/SSA/VM semantics.",
+        },
+        {
+            "id": "OPEN-5",
+            "status": "unproven_open_obligation",
+            "priority_areas": [2],
+            "title": "Multi-layer (L >= 2) NN -> SemanticIR extraction uniqueness & identifiability",
+            "what_is_proved_now": "1-layer positive-scaling canonicalization (T2) and 4 algebraic unit classifications (T3a-d).",
+            "what_remains_unproven": "General L >= 2 CPWL polytope extraction is non-unique (empirically observed in Phase 4b); exact equivalence classes and decidable canonical forms remain open.",
+            "required_foundation": "Tropical/CPWL polytope geometry formalization.",
+        },
+    ]
+
+    return {
+        "schema_version": "nerune-formal-obs-v0",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "verification_regime_distinction": {
+            "universal_mathematical_proof": {
+                "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
+                "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
+                "theorem_count": len(proved_theorems),
+                "counterexample_count": len(lean_counterexamples),
+            },
+            "finite_grid_differential_testing": {
+                "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
+                "guarantee": "Checks concrete trained/compiled weights on finite evaluation grids (e.g., 1681 or 441 points) and detects implementation bugs, NOT universal domain soundness.",
+                "test_count": 8,
+            },
+            "unproven_open_obligation": {
+                "guarantee": "Explicitly NOT proven; tracked to prevent overclaiming and guide TorchLean/FloatLib integration.",
+                "obligation_count": len(open_proof_obligations),
+            },
+        },
+        "lean_verification_run": lean_res,
+        "proved_theorems": proved_theorems,
+        "lean_counterexamples": lean_counterexamples,
+        "numerical_counterexamples": num_ce,
+        "torchlean_compatibility_audit": torchlean_audit,
+        "critical_code_audit": critical_code_audit,
+        "open_proof_obligations": open_proof_obligations,
+    }
+
+
+def main() -> int:
+    lean_res = run_lean_checks()
+    num_ce = run_numerical_counterexamples()
+    bundle = build_bundle(lean_res, num_ce)
+
+    BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote observation bundle: {BUNDLE_PATH}")
+    print(f"  Lean build_ok          : {lean_res['build_ok']}")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/21 declarations)")
+    print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
+          f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
+    print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
+    print(f"  OOD wakeup CE          : triggered={num_ce['ood_dead_unit_wakeup']['counterexample_triggered']}")
+    print(f"  Proved theorems        : {len(bundle['proved_theorems'])}")
+    print(f"  Open proof obligations : {len(bundle['open_proof_obligations'])}")
+
+    if not lean_res["axiom_audit_clean"]:
+        print("ERROR: Lean verification or axiom audit failed!", file=sys.stderr)
+        return 1
+    if not num_ce["fp64_naive_dead_cert_counterexample"]["counterexample_triggered"]:
+        print("ERROR: Expected FP64 counterexample did not trigger!", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

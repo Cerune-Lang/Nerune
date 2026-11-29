@@ -172,6 +172,19 @@ pub fn diff_semantic_ir(orig_ir: &ModelSemanticIR, edited_ir: &ModelSemanticIR) 
         });
     }
 
+    // 4. Deleted hinges: any original bundle not matched by `edited_ir` must be canceled
+    //    (Fixed during formal audit: previously deleted hinges were silently dropped!)
+    for (i, ob) in orig_ir.bundles.iter().enumerate() {
+        if !matched_orig[i] && ob.total_output_slope.abs() > 1.0e-6 {
+            ops.push(BundleDiffOp::ScaleSlope {
+                orig_bundle_id: ob.bundle_id.clone(),
+                normal: ob.normal.clone(),
+                offset: ob.offset,
+                delta_slope: -ob.total_output_slope,
+            });
+        }
+    }
+
     SemanticIrDiff {
         delta_global_b,
         delta_global_a,

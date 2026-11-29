@@ -30,7 +30,8 @@ Nerune assumes the following separation of responsibilities across the Cerune ec
 | **Cerune implementation (Library / IR v2)** | Tensors, `src/autograd/tape.ceru` (general computation-graph Tape AD), `src/nn/` (`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`, `DenseLayer`, `freeze_mask`, multi-layer `MLPModel`, explicit backward), `src/train/` (explicit-state PRNG, MSE, Softmax/CE/BCE, SGD/Adam), and Model Semantic IR v2 verified across all 4 Cerune execution routes | `src/`, `examples/`, `vendor/quantelia/` |
 | **Model Semantic IR research (Phases 1–5c)** | Experiments on 1–4 layer MLPs (ReLU / Softplus / GELU / SiLU) and synthetic benchmarks, critical audit & control experiments, 29 regression tests, and a 10-document technical guide (Japanese) | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
 | **Minimal bidirectional compiler harness** | Links real `cerune-lang` HIR (`ir::Program`) ⇄ Model Semantic IR ⇄ 1-layer, 2-layer nested-ReLU, 3-layer `DeepReLUMLP`, and error-bounded `SmoothMLP`, 7 explicit failure categories, zero-Python roundtrip & partial patching on Nerune-trained models across all 4 Cerune routes (8 integration tests), and 10 archived observation cases | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
-| **Not yet implemented / unverified** | >=3-layer nested HIR→NN lowering, multi-output HIR lowering, higher-rank tensor Tape AD, and applicability to general deep architectures (Attention/Normalization) or real-world datasets | [Limitations & open questions (Japanese)](docs/guide/09-limitations-and-open-questions.ja.md) |
+| **Lean 4 formal verification & TorchLean audit** | Standalone zero-dependency Lean 4.36.0 suite proving 18 universal theorems and 3 machine-checked counterexamples (zero `sorryAx`, zero custom axioms), source-verified TorchLean / FloatLib conversion-boundary audit, critical audit of existing code (2 bugs fixed + executable FP64 counterexample), and 5 explicitly tracked open proof obligations | [experiments/formal_verification](experiments/formal_verification/README.md), [Design Doc (Japanese)](docs/torchlean-formal-verification.ja.md) |
+| **Not yet implemented / unverified** | >=3-layer nested HIR→NN lowering, multi-output HIR lowering, higher-rank tensor Tape AD, Mathlib transcendental / `FloatLib Binary 11 52` certificates, and applicability to general deep architectures (Attention/Normalization) or real-world datasets | [Limitations & open questions (Japanese)](docs/guide/09-limitations-and-open-questions.ja.md) |
 
 The current APIs and internal representations are provisional and may evolve together with Cerune and Quantelia.
 
@@ -56,6 +57,10 @@ cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
 # 3. Python experiment regression tests and walkthrough tutorial (requires numpy / scipy)
 python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 python experiments/model_semantic_ir/tutorial_walkthrough.py
+
+# 4. Standalone Lean 4 formal verification, axiom audit & observation bundle (requires Lean 4.36.0)
+lake --dir experiments/formal_verification build
+python experiments/formal_verification/run_audit.py
 ```
 
 When using a development build of Cerune, replace `cerune` with the command appropriate for your environment, such as `cargo run --quiet --`.
@@ -65,6 +70,7 @@ When using a development build of Cerune, replace `cerune` with the command appr
 ## Documentation Entry Points
 
 - **[Architecture, Responsibilities & Dual Roadmap (Japanese)](docs/architecture-and-roadmap.ja.md)**
+- **[TorchLean Audit, Conversion Boundaries & Formal Verification Design (Japanese)](docs/torchlean-formal-verification.ja.md)** / **[Lean 4 Verification README (Japanese)](experiments/formal_verification/README.md)**
 - **[Model Semantic IR Technical Guide, Phases 1–5c (Japanese)](docs/guide/README.ja.md)**
 - **[Minimal Bidirectional Compiler Harness README (Japanese)](experiments/bidirectional_compiler/README.md)**
 - **[Phase 1–5c Experiment Code & Observations](experiments/model_semantic_ir/README.md)**

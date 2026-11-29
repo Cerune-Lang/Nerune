@@ -1,0 +1,6 @@
+name = "nerune_formal"
+version = "0.1.0"
+defaultTargets = ["NeruneVerify"]
+
+[[lean_lib]]
+name = "NeruneVerify"

@@ -1,0 +1,15 @@
+import NeruneVerify.OrderedField
+import NeruneVerify.Vectors
+import NeruneVerify.SemanticPreservation
+import NeruneVerify.DeadAndIBP
+import NeruneVerify.EditContract
+import NeruneVerify.SmoothBounds
+import NeruneVerify.Counterexamples
+
+/-!
+# NeruneVerify
+
+Root entrypoint for Nerune's standalone Lean 4 (`v4.36.0`) formal verification experiment.
+Zero `sorry`, zero custom axioms. Every theorem holds universally over any `[LinearOrderedField F]`
+(including `ℝ` and `ℚ`), strictly distinct from finite-grid differential testing.
+-/

@@ -720,4 +720,25 @@ fn delta_rule(x0: f64, x1: f64) -> f64 {
         assert!(eib.max_i.value <= cert.analytic_total_i_bound_id + 1.0e-12);
         assert!(eib.max_e.value <= cert.analytic_total_e_bound_id + 1.0e-12);
     }
+
+    // 7. Audit regression test: deleting a hinge from Source must NOT be silently dropped by diff_semantic_ir
+    let del_src0 = r#"
+fn relu(z: f64) -> f64 { if z > 0.0 { return z; } return 0.0; }
+fn f(x0: f64, x1: f64) -> f64 { return 0.2 + 1.5 * relu(x0 - 0.2) + 1.0 * relu(x1 - 0.15); }
+"#;
+    let del_src1 = r#"
+fn relu(z: f64) -> f64 { if z > 0.0 { return z; } return 0.0; }
+fn f(x0: f64, x1: f64) -> f64 { return 0.2 + 1.5 * relu(x0 - 0.2); }
+"#;
+    let dh0 = cerune_lang::compile_to_ir(del_src0).unwrap();
+    let dir0 = compile_hir_to_semantic_ir(&dh0, "f", 1.0).unwrap();
+    let (dm0, _) = lower_ir_to_relu_mlp(&dir0, &SingleLayerReLUBackendConfig::default()).unwrap();
+    let dext0 = extract_ir_from_relu_mlp(&dm0, "f", None, 1.0, 0.0);
+    let dh1 = cerune_lang::compile_to_ir(del_src1).unwrap();
+    let dir1 = compile_hir_to_semantic_ir(&dh1, "f", 1.0).unwrap();
+    let ddiff = diff_semantic_ir(&dext0, &dir1);
+    assert_eq!(ddiff.ops.len(), 1, "deleted hinge must produce a cancel op");
+    let dm1 = apply_partial_patch(&dm0, &dext0, &ddiff, PartialStrategy::DirectBundlePatch).unwrap();
+    let deib = evaluate_prefrozen_eib("ID", &dm0, &dm1, &dext0, &dir1, &ddiff, &pts_id, 0.04, 1.0e-12);
+    assert!(deib.passed && deib.mae_e.value <= 1.0e-12 && deib.mae_i.value == 0.0);
 }

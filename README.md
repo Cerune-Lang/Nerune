@@ -30,7 +30,8 @@ Nerune は Cerune エコシステム内で以下の役割分担を前提とし�
 | **Cerune 実装（Library / IR v2）** | Tensor、`src/autograd/tape.ceru`（汎用計算グラフ Tape AD）、`src/nn/`（`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`・`DenseLayer`・`freeze_mask`・多層 `MLPModel`・明示的逆伝播）、`src/train/`（明示状態 PRNG・MSE・Softmax/CE/BCE・SGD/Adam）、Model Semantic IR v2 を実装済み（Cerune 4 実行経路で一致を確認） | `src/`, `examples/`, `vendor/quantelia/` |
 | **Model Semantic IR 研究（Phase 1〜5c）** | 1〜4 層 MLP（ReLU / Softplus / GELU / SiLU）と人工ベンチマークでの検証、批判的監査・対照実験、29 件の自動回帰テスト、人間向け技術ガイド 10 本を整備済み | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
 | **最小双方向コンパイラ実験ハーネス** | 実 `cerune-lang` HIR（`ir::Program`）⇄ Model Semantic IR ⇄ 単層・2 層入れ子 `relu`・3 隠れ層 `DeepReLUMLP`・滑らか活性化誤差上界付き `SmoothMLP`、7 種の明示的失敗分類、Python ゼロでの Nerune ネイティブ学習→部分コンパイル→Cerune 4 経路再推論（統合テスト 8 本）、全 10 ケースの観測バンドルを実装・検証済み | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
-| **未実装・未検証の範囲** | 3 層以上の入れ子 HIR→NN lowering、多出力 HIR lowering、Tensor 単位の高次元 Tape AD、一般の深層アーキテクチャ（Attention/Normalization）や実世界データへの適用は今後の課題 | [既知の制約・未解決課題](docs/guide/09-limitations-and-open-questions.ja.md) |
+| **Lean 4 形式検証実験（TorchLean 調査・監査）** | Lean 4.36.0 ゼロ依存パッケージで 18 定理・3 機械検証済み反例（`sorryAx` / 独自公理ゼロ）を検証済み。TorchLean / FloatLib の変換境界調査、既存コードの批判的監査（バグ 2 件修正・IEEE-754 `f64` 反例実証）、未解決証明義務 5 件を観測バンドルに記録 | [experiments/formal_verification](experiments/formal_verification/README.md), [設計メモ](docs/torchlean-formal-verification.ja.md) |
+| **未実装・未検証の範囲** | 3 層以上の入れ子 HIR→NN lowering、多出力 HIR lowering、Tensor 単位の高次元 Tape AD、Mathlib 超越関数/`FloatLib Binary 11 52` 証明書、一般の深層アーキテクチャ（Attention/Normalization）や実世界データへの適用は今後の課題 | [既知の制約・未解決課題](docs/guide/09-limitations-and-open-questions.ja.md) |
 
 現在の API や内部表現は仮のものであり、Cerune や Quantelia の発展とあわせて変更される可能性があります。
 
@@ -56,6 +57,10 @@ cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
 # 3. Python 実験回帰テスト・入門チュートリアル（numpy / scipy が必要）
 python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 python experiments/model_semantic_ir/tutorial_walkthrough.py
+
+# 4. 独立 Lean 4 形式検証実験・公理監査・反例観測バンドル（Lean 4.36.0 が必要）
+lake --dir experiments/formal_verification build
+python experiments/formal_verification/run_audit.py
 ```
 
 開発中の Cerune を使う場合は、環境に合わせて `cerune` を `cargo run --quiet --` などへ置き換えてください。
@@ -65,6 +70,7 @@ python experiments/model_semantic_ir/tutorial_walkthrough.py
 ## ドキュメント入口
 
 - **[全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)**（プロジェクト全体の設計と Library / Compiler ロードマップ）
+- **[TorchLean 連携調査・変換境界監査・形式検証設計](docs/torchlean-formal-verification.ja.md)** / **[Lean 4 検証実験 README](experiments/formal_verification/README.md)**（18 定理・3 反例・既存コード監査・5 未解決証明義務）
 - **[Model Semantic IR 人間向け技術ガイド（Phase 1〜5c）](docs/guide/README.ja.md)**（再点検記録・数学的背景・IR 仕様・編集チュートリアル・API リファレンス・制約一覧）
 - **[最小双方向コンパイラ実験ハーネス README](experiments/bidirectional_compiler/README.md)**（実 Cerune HIR ⇄ IR ⇄ ReLU MLP の仕様・再現手順・全 10 ケース実測・状態区分）
 - **[Phase 1〜5c 実験コード・観測結果](experiments/model_semantic_ir/README.md)**
