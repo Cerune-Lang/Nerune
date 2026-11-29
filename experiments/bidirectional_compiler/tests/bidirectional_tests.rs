@@ -3,19 +3,25 @@
 use std::fs;
 use std::path::PathBuf;
 
+use nerune_bidir_exp::deep_model::{
+    apply_deep_dead_chain_patch, certify_deep_dead_chain, compile_nested_relu_hir_to_deep_mlp,
+    evaluate_deep_hinge_eib,
+};
 use nerune_bidir_exp::diagnostics::FailureCategory;
 use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
 use nerune_bidir_exp::nerune_lib_bridge::{
-    run_cerune_file_four_routes, train_nerune_library_model_in_cerune,
+    run_cerune_file_four_routes, train_nerune_deep_3layer_model_in_cerune,
+    train_nerune_library_model_in_cerune, verify_deep_model_on_nerune_library_four_routes,
     verify_model_on_nerune_library_four_routes,
 };
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch, diff_semantic_ir};
 use nerune_bidir_exp::verify::{
-    compare_three_way, evaluate_prefrozen_eib, make_eval_grid_2d, make_ood_shell_grid_2d,
+    compare_three_way, eval_cerune_source_via_hir_executor, evaluate_prefrozen_eib,
+    make_eval_grid_2d, make_ood_shell_grid_2d,
 };
 
 #[test]
@@ -377,4 +383,156 @@ fn test_zero_python_nerune_trained_roundtrip_and_partial_patch() {
             .expect("re-run patched Nerune-trained model across 4 routes");
     assert!(rep_4.passed, "4-route re-execution failed: {rep_4:?}");
     assert!(rep_4.routes_byte_identical);
+}
+
+#[test]
+fn test_stage3_nested_2layer_relu_hir_to_deep_mlp_four_routes() {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn nested_cpwl(x0: f64, x1: f64) -> f64 {
+    h0: f64 = relu(x0 - 0.10);
+    h1: f64 = relu(x1 + 0.20);
+    return 0.25 + 0.30 * x0 + 0.50 * h0 + 1.20 * relu(0.60 - 1.50 * h0 + 0.80 * h1) - 0.70 * relu(h0 - 0.30);
+}
+"#;
+    let hir = cerune_lang::compile_to_ir(src).expect("compile nested_cpwl");
+    let deep_mlp =
+        compile_nested_relu_hir_to_deep_mlp(&hir, "nested_cpwl").expect("2-layer analytic lowering");
+    assert_eq!(deep_mlp.hidden_depth(), 2);
+
+    // 1. Verify original Cerune HIR executor vs compiled 2-layer DeepReLUMLP on ID & OOD
+    for pts in [make_eval_grid_2d(7, 1.0), make_ood_shell_grid_2d(7, 1.0, 2.0)] {
+        let hir_vals = eval_cerune_source_via_hir_executor(src, "nested_cpwl", &pts)
+            .expect("ir_executor nested_cpwl");
+        let mut max_diff = 0.0_f64;
+        for (x, &yh) in pts.iter().zip(&hir_vals) {
+            max_diff = max_diff.max((yh - deep_mlp.forward_one(x)).abs());
+        }
+        assert!(max_diff <= 1.0e-12, "2-layer HIR vs DeepReLUMLP mismatch: {max_diff}");
+    }
+
+    // 2. Verify compiled 2-layer DeepReLUMLP on REAL Nerune Library across ALL 4 Cerune routes!
+    let rep = verify_deep_model_on_nerune_library_four_routes(
+        &crate_dir,
+        &deep_mlp,
+        &make_eval_grid_2d(5, 1.0),
+        1.0e-12,
+    )
+    .expect("2-layer Nerune Library 4-route");
+    assert!(rep.passed && rep.routes_byte_identical, "2-layer Nerune Library failed: {rep:?}");
+
+    // 3. Explicit rejection of 3-level nesting (>2 hidden layers)
+    let src_3 = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn deep3(x0: f64) -> f64 {
+    return relu(relu(relu(x0)));
+}
+"#;
+    let hir3 = cerune_lang::compile_to_ir(src_3).unwrap();
+    let err3 = compile_nested_relu_hir_to_deep_mlp(&hir3, "deep3").unwrap_err();
+    assert_eq!(err3.category, FailureCategory::IrRepresentationLimit);
+}
+
+#[test]
+fn test_stage3_deep_3layer_zero_python_reserved_chain_patch() {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = crate_dir.parent().unwrap().parent().unwrap();
+    let pts_id = make_eval_grid_2d(7, 1.0);
+    let pts_ood = make_ood_shell_grid_2d(7, 1.0, 2.0);
+
+    // 1. Verify examples/deep_and_smooth_mlp.ceru (Softplus/SiLU/GELU grad checks + 3-layer train)
+    //    passes byte-for-byte identically across ALL 4 Cerune routes!
+    let out_stage3 =
+        run_cerune_file_four_routes(&repo_root.join("examples").join("deep_and_smooth_mlp.ceru"))
+            .expect("examples/deep_and_smooth_mlp.ceru 4-route");
+    assert!(
+        out_stage3.contains("ALL_NERUNE_STAGE3_OK:\ntrue"),
+        "unexpected deep_and_smooth_mlp.ceru output:\n{out_stage3}"
+    );
+
+    // 2. Train 3-hidden-layer (L=3) ReLU MLP natively inside Nerune Library (ZERO Python!)
+    let trained =
+        train_nerune_deep_3layer_model_in_cerune(&crate_dir).expect("native 3-layer Adam training");
+    assert!(trained.loss_after < 0.05 * trained.loss_before);
+    assert!(trained.train_mae < 0.10);
+    let deep_orig = trained.model;
+    assert_eq!(deep_orig.hidden_depth(), 3);
+
+    // 3. Sound IBP certification of the 3-layer reserved dead chain [5, 5, 5] on ID (R=1) & OOD (R=2)
+    let cert_id = certify_deep_dead_chain(&deep_orig, &trained.reserved_chain, 1.0);
+    let cert_ood = certify_deep_dead_chain(&deep_orig, &trained.reserved_chain, 2.0);
+    assert!(cert_id.certified && cert_ood.certified, "IBP cert failed: {cert_id:?} {cert_ood:?}");
+
+    // 4. Compile localized edit rule from real Cerune HIR -> Model Semantic IR -> 3-layer deep chain patch
+    let rule_src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn delta_rule(x0: f64, x1: f64) -> f64 {
+    return 1.50 * relu((-x0) - 0.30);
+}
+"#;
+    let rule_hir = cerune_lang::compile_to_ir(rule_src).expect("compile delta_rule");
+    let rule_ir = compile_hir_to_semantic_ir(&rule_hir, "delta_rule", 1.0).expect("hir->ir rule");
+    assert_eq!(rule_ir.planes.len(), 1);
+    let p = &rule_ir.planes[0];
+
+    let deep_patched = apply_deep_dead_chain_patch(
+        &deep_orig,
+        &trained.reserved_chain,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        2.0,
+    )
+    .expect("apply 3-layer deep dead-chain patch");
+    let wdiff = deep_orig.diff_against(&deep_patched);
+    assert!(wdiff.same_shape);
+    // 0 new params; touches L0(w[5,0], b[5]) + L1(w[5,5], b[5]) + L2(w[5,5], b[5]) + L3(w[0,5]) = 7 params
+    assert_eq!(wdiff.changed_param_count, 7);
+
+    // 5. Pre-frozen (E, I, B) on BOTH ID & OOD: strictly zero I leakage, machine precision E!
+    let id_eib = evaluate_deep_hinge_eib(
+        "ID",
+        &deep_orig,
+        &deep_patched,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        &pts_id,
+        0.04,
+        1.0e-12,
+    );
+    let ood_eib = evaluate_deep_hinge_eib(
+        "OOD",
+        &deep_orig,
+        &deep_patched,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        &pts_ood,
+        0.04,
+        1.0e-12,
+    );
+    assert!(id_eib.passed && ood_eib.passed, "deep EIB failed: {id_eib:?} {ood_eib:?}");
+    assert_eq!(id_eib.mae_i.value, 0.0);
+    assert_eq!(ood_eib.mae_i.value, 0.0);
+
+    // 6. Re-execute patched 3-hidden-layer model back inside REAL Nerune Library across ALL 4 Cerune routes!
+    let rep_4 = verify_deep_model_on_nerune_library_four_routes(
+        &crate_dir,
+        &deep_patched,
+        &make_eval_grid_2d(5, 1.0),
+        1.0e-12,
+    )
+    .expect("re-run patched 3-layer model across 4 routes");
+    assert!(rep_4.passed && rep_4.routes_byte_identical, "3-layer 4-route failed: {rep_4:?}");
 }

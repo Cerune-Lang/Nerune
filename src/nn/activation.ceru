@@ -1,9 +1,16 @@
 // Nerune Library: activation functions and exact pointwise derivatives (f64).
 // Pure library module (no `main` or top-level statements; CPS-ready per Cerune #338).
+// Supports piecewise-linear (Identity, ReLU) and smooth (Softplus, SiLU, GELU) activations
+// using Quantelia's deterministic 4-route-identical transcendental primitives.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
 
 pub enum Activation {
     Identity,
     ReLU,
+    Softplus { beta: f64 },
+    SiLU,
+    GELU,
 }
 
 fn relu_scalar(z: f64) -> f64 {
@@ -20,10 +27,49 @@ fn relu_deriv_scalar(z: f64) -> f64 {
     return 0.0;
 }
 
+fn softplus_scalar(beta: f64, z: f64) -> f64 {
+    return la::log1p_exp_f64(beta * z) / beta;
+}
+
+fn softplus_deriv_scalar(beta: f64, z: f64) -> f64 {
+    return la::sigmoid_f64(beta * z);
+}
+
+fn silu_scalar(z: f64) -> f64 {
+    return z * la::sigmoid_f64(z);
+}
+
+fn silu_deriv_scalar(z: f64) -> f64 {
+    s: f64 = la::sigmoid_f64(z);
+    return s * (1.0 + z * (1.0 - s));
+}
+
+fn gelu_scalar(z: f64) -> f64 {
+    // Standard tanh GELU approximation: 0.5 * z * (1 + tanh(sqrt(2/pi) * (z + 0.044715 * z^3)))
+    c: f64 = 0.79788456080286535587989211986876;
+    a: f64 = 0.044715;
+    u: f64 = c * (z + a * z * z * z);
+    t: f64 = la::tanh_f64(u);
+    return 0.5 * z * (1.0 + t);
+}
+
+fn gelu_deriv_scalar(z: f64) -> f64 {
+    c: f64 = 0.79788456080286535587989211986876;
+    a: f64 = 0.044715;
+    z2: f64 = z * z;
+    u: f64 = c * (z + a * z * z2);
+    t: f64 = la::tanh_f64(u);
+    du_dz: f64 = c * (1.0 + 3.0 * a * z2);
+    return 0.5 * (1.0 + t) + 0.5 * z * (1.0 - t * t) * du_dz;
+}
+
 pub fn eval_scalar(act: Activation, z: f64) -> f64 {
     return match act {
         Activation::Identity {} => z,
         Activation::ReLU {} => relu_scalar(z),
+        Activation::Softplus { beta: b } => softplus_scalar(b, z),
+        Activation::SiLU {} => silu_scalar(z),
+        Activation::GELU {} => gelu_scalar(z),
     };
 }
 
@@ -31,6 +77,9 @@ pub fn deriv_scalar(act: Activation, z: f64) -> f64 {
     return match act {
         Activation::Identity {} => 1.0,
         Activation::ReLU {} => relu_deriv_scalar(z),
+        Activation::Softplus { beta: b } => softplus_deriv_scalar(b, z),
+        Activation::SiLU {} => silu_deriv_scalar(z),
+        Activation::GELU {} => gelu_deriv_scalar(z),
     };
 }
 

@@ -159,3 +159,97 @@ pub fn init_relu_mlp_with_reserved_dead_lanes(
         next: cur,
     };
 }
+
+pub fn init_deep_relu_mlp_with_reserved_dead_chain(
+    rng: RngState,
+    d_in: i64,
+    active_hidden_widths: [i64],
+    dead_bias: f64,
+    weight_scale: f64,
+) -> MLPInitResult {
+    // Constructs an arbitrary-depth L-hidden-layer scalar ReLU MLP with a training-time
+    // isolated Reserved Deep Editable IR Chain:
+    //   - Each hidden layer l has total width h_l = active_hidden_widths[l] + 1
+    //   - Unit d_l = h_l - 1 is frozen (freeze_mask[d_l] = true, w[d_l,:] = 0, b[d_l] = dead_bias)
+    //   - For l > 0, active rows r < d_l have zero weight on column d_{l-1}
+    //   - Readout layer has zero weight on column d_{L-1}
+    // Because a_l[d_l] = ReLU(dead_bias) = 0 identically for all x, the entire chain
+    // stays bit-for-bit isolated and zero-connected throughout training!
+    n_hidden: i64 = array_len(active_hidden_widths);
+    empty_layer: dense::DenseLayer = dense::make_dense(
+        1,
+        1,
+        array_copy([0.0]),
+        array_copy([0.0]),
+        act::Activation::Identity {},
+    );
+    mut layers: [dense::DenseLayer] = array_repeat::<dense::DenseLayer>(empty_layer, n_hidden + 1);
+    mut cur: RngState = rng;
+    mut prev_total: i64 = d_in;
+    mut prev_active: i64 = d_in;
+
+    mut l: i64 = 0;
+    while l < n_hidden {
+        act_h: i64 = active_hidden_widths[l];
+        tot_h: i64 = act_h + 1;
+        mut w: [f64] = array_repeat::<f64>(0.0, tot_h * prev_total);
+        mut b: [f64] = array_repeat::<f64>(0.0, tot_h);
+        mut mask: [bool] = array_repeat::<bool>(false, tot_h);
+
+        mut r: i64 = 0;
+        while r < tot_h {
+            if r < act_h {
+                mut c: i64 = 0;
+                while c < prev_active {
+                    sw: RngSample = rng_next_range(cur, -weight_scale, weight_scale);
+                    w[r * prev_total + c] = sw.value;
+                    cur = sw.next;
+                    c = c + 1;
+                }
+                sb: RngSample = rng_next_range(cur, -0.25, 0.25);
+                b[r] = sb.value;
+                cur = sb.next;
+                mask[r] = false;
+            } else {
+                b[r] = dead_bias;
+                mask[r] = true;
+            }
+            r = r + 1;
+        }
+
+        layers[l] = dense::make_dense_with_freeze(
+            prev_total,
+            tot_h,
+            w,
+            b,
+            act::Activation::ReLU {},
+            mask,
+        );
+        prev_total = tot_h;
+        prev_active = act_h;
+        l = l + 1;
+    }
+
+    mut w_out: [f64] = array_repeat::<f64>(0.0, prev_total);
+    mut k: i64 = 0;
+    while k < prev_active {
+        sw_out: RngSample = rng_next_range(cur, -weight_scale, weight_scale);
+        w_out[k] = sw_out.value;
+        cur = sw_out.next;
+        k = k + 1;
+    }
+    sb_out: RngSample = rng_next_range(cur, -0.2, 0.2);
+    cur = sb_out.next;
+    layers[n_hidden] = dense::make_dense(
+        prev_total,
+        1,
+        w_out,
+        array_copy([sb_out.value]),
+        act::Activation::Identity {},
+    );
+
+    return MLPInitResult {
+        model: mlp::make_mlp(d_in, 1, layers),
+        next: cur,
+    };
+}

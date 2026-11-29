@@ -1,13 +1,13 @@
 {
   "schema": "nerune-quantelia-vendor-v1",
   "upstream_repo": "https://github.com/Cerune-Lang/Quantelia",
-  "pinned_commit": "442f7b4ef013e1f234adeb02e1bba351b42e6298",
+  "pinned_commit": "24316ac1a0f6c8f1060f8e46341a90f52a8aaf88",
   "removal_trigger": "Replace with declared CPS dependency (Cerune Issue #338) and delete vendor/quantelia/ + scripts/sync_quantelia.py",
   "files_sha256_lf": {
     "shape.ceru": "1a05e8c5b41eb853aa5e639bccc70852a925ca51aad4aa400b974eccb4c1bbfe",
     "tensor_f32.ceru": "e36b3e63454ed22723fe5a5ace96d064844c0fe6316a77936ad82475c0ba5113",
     "tensor_f64.ceru": "83571bc56decb2bec6cfc420f7e9c20284c93fd6ebfc97ea8e84567216148438",
-    "linalg.ceru": "8b96eaf36c40d06ad24f7592f3cfd77d455567ec0e06321c01817e8238308c4d",
+    "linalg.ceru": "ffc8699679be8953920c1bbf53208a57117be7ad1380c504432cf6f88481abbe",
     "interval.ceru": "752e513ac144a7553dc5c31734aa77ac82e8665648f51768f5828e1281e4fef9",
     "error_tier.ceru": "e5c71527a2885197b060a296c34505fdd32f319c76792ef2657f799eadac32fc"
   }

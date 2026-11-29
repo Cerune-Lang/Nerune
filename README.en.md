@@ -27,10 +27,10 @@ Nerune assumes the following separation of responsibilities across the Cerune ec
 
 | Area | Current Status | Location |
 | --- | --- | --- |
-| **Cerune implementation (Library / IR v2)** | Tensors, `src/nn/` (`DenseLayer`, `freeze_mask`, multi-layer `MLPModel`, explicit backward), `src/train/` (explicit-state PRNG, MSE, SGD/Adam), and Model Semantic IR v2 verified across all 4 Cerune execution routes | `src/`, `examples/`, `vendor/quantelia/` |
+| **Cerune implementation (Library / IR v2)** | Tensors, `src/nn/` (`Identity`/`ReLU`/`Softplus`/`SiLU`/`GELU`, `DenseLayer`, `freeze_mask`, multi-layer `MLPModel`, explicit backward), `src/train/` (explicit-state PRNG, single/deep reserved dead-chain init, MSE, SGD/Adam), and Model Semantic IR v2 verified across all 4 Cerune execution routes | `src/`, `examples/`, `vendor/quantelia/` |
 | **Model Semantic IR research (Phases 1–5c)** | Experiments on 1–4 layer MLPs (ReLU / Softplus / GELU / SiLU) and synthetic benchmarks, critical audit & control experiments, 29 regression tests, and a 10-document technical guide (Japanese) | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
-| **Minimal bidirectional compiler harness** | Links real `cerune-lang` HIR (`ir::Program`) ⇄ Model Semantic IR ⇄ 1-hidden-layer ReLU MLP across 8 pipeline steps, 7 explicit failure categories, zero-Python roundtrip & partial patching on Nerune-trained models across all 4 Cerune routes, and 10 archived observation cases | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
-| **Not yet implemented / unverified** | General computation-graph Tape AD, classification losses, multi-layer ($L \ge 2$) HIR→NN lowering, smooth activations in Cerune, and applicability to general deep architectures or real-world datasets | [Limitations & open questions (Japanese)](docs/guide/09-limitations-and-open-questions.ja.md) |
+| **Minimal bidirectional compiler harness** | Links real `cerune-lang` HIR (`ir::Program`) ⇄ Model Semantic IR ⇄ 1-layer, 2-layer nested-ReLU, and 3-layer `DeepReLUMLP`, 7 explicit failure categories, zero-Python single/3-layer roundtrip & partial patching on Nerune-trained models across all 4 Cerune routes (7 integration tests), and 10 archived observation cases | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
+| **Not yet implemented / unverified** | General computation-graph Tape AD, classification losses, >=3-layer nested HIR→NN lowering, smooth-activation HIR error-bounded patching, and applicability to general deep architectures or real-world datasets | [Limitations & open questions (Japanese)](docs/guide/09-limitations-and-open-questions.ja.md) |
 
 The current APIs and internal representations are provisional and may evolve together with Cerune and Quantelia.
 
@@ -45,6 +45,7 @@ Run any component from the repository root depending on what you want to explore
 cerune run examples/basic_tensor.ceru
 cerune run examples/mlp_inference.ceru
 cerune run examples/mlp_train.ceru
+cerune run examples/deep_and_smooth_mlp.ceru
 cerune run examples/model_semantic_ir_v2.ceru
 
 # 2. Minimal bidirectional compiler harness (requires Rust 1.98.0)

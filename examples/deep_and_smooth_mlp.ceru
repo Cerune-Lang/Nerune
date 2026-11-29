@@ -1,0 +1,185 @@
+// Nerune Library Stage 3 example:
+//   - Smooth activations (`Softplus`, `SiLU`, `GELU`) forward + exact analytic `mlp_backward`
+//     verified against central finite differences (<= 1e-7)
+//   - 3-hidden-layer (L = 3) ReLU MLP native Adam training in pure Cerune with a
+//     training-time 3-layer Reserved Deep Dead-Channel Chain (`[4, 4, 4]`), verifying
+//     bit-for-bit isolation across all layers, columns, and all 4 Cerune execution routes
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/mlp.ceru" as mlp;
+import "../src/train/rng.ceru" as rng;
+import "../src/train/loss.ceru" as loss;
+import "../src/train/optim.ceru" as optim;
+
+fn target_fn(x0: f64, x1: f64) -> f64 {
+    mut y: f64 = 0.25;
+    if x0 - 0.20 > 0.0 {
+        y = y + 1.40 * (x0 - 0.20);
+    }
+    if x1 - 0.15 > 0.0 {
+        y = y + 1.00 * (x1 - 0.15);
+    }
+    return y;
+}
+
+fn check_smooth_activation_grad(a_kind: act::Activation) -> bool {
+    l1: dense::DenseLayer = dense::make_dense(
+        2,
+        3,
+        array_copy([0.8, -0.5, -0.4, 0.9, 0.3, 0.7]),
+        array_copy([0.1, -0.2, 0.05]),
+        a_kind,
+    );
+    l2: dense::DenseLayer = dense::make_dense(
+        3,
+        1,
+        array_copy([1.2, -0.8, 0.6]),
+        array_copy([-0.1]),
+        act::Activation::Identity {},
+    );
+    m: mlp::MLPModel = mlp::make_mlp(2, 1, array_copy([l1, l2]));
+    x: [f64] = array_copy([0.45, -0.60]);
+    y: [f64] = array_copy([0.75]);
+
+    cache: mlp::MLPCache = mlp::mlp_forward_cache(m, x);
+    lg: loss::LossAndGrad = loss::mse_loss_and_grad(cache.output, y);
+    g: mlp::MLPGrad = mlp::mlp_backward(m, cache, lg.grad_pred);
+    g1: dense::DenseGrad = g.layer_grads[0];
+
+    eps: f64 = 1.0e-6;
+    mut max_diff: f64 = 0.0;
+    mut idx: i64 = 0;
+    while idx < 6 {
+        mut wp: [f64] = array_copy(l1.weight);
+        mut wm: [f64] = array_copy(l1.weight);
+        wp[idx] = wp[idx] + eps;
+        wm[idx] = wm[idx] - eps;
+        mp: mlp::MLPModel = mlp::make_mlp(2, 1, array_copy([dense::make_dense(2, 3, wp, l1.bias, a_kind), l2]));
+        mm: mlp::MLPModel = mlp::make_mlp(2, 1, array_copy([dense::make_dense(2, 3, wm, l1.bias, a_kind), l2]));
+        lp: loss::LossAndGrad = loss::mse_loss_and_grad(mlp::mlp_forward(mp, x), y);
+        lm: loss::LossAndGrad = loss::mse_loss_and_grad(mlp::mlp_forward(mm, x), y);
+        num_g: f64 = (lp.loss - lm.loss) / (2.0 * eps);
+        d: f64 = la::abs_f64(g1.grad_weight[idx] - num_g);
+        if d > max_diff {
+            max_diff = d;
+        }
+        idx = idx + 1;
+    }
+    return max_diff <= 1.0e-7;
+}
+
+fn main() -> void {
+    // -----------------------------------------------------------------------
+    // Check 0: Exact analytic backward vs finite diff for Softplus, SiLU, GELU
+    // -----------------------------------------------------------------------
+    sp_ok: bool = check_smooth_activation_grad(act::Activation::Softplus { beta: 10.0 });
+    silu_ok: bool = check_smooth_activation_grad(act::Activation::SiLU {});
+    gelu_ok: bool = check_smooth_activation_grad(act::Activation::GELU {});
+    s0_ok: bool = sp_ok && silu_ok && gelu_ok;
+    print("S0_smooth_activations_gradcheck_ok:");
+    print(s0_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 1: 3-hidden-layer (L=3) ReLU MLP native Adam training + isolated
+    //          3-layer Reserved Deep Dead-Channel Chain ([5, 5, 5])
+    // -----------------------------------------------------------------------
+    r0: rng::RngState = rng::rng_seed(3033);
+    init_res: rng::MLPInitResult = rng::init_deep_relu_mlp_with_reserved_dead_chain(
+        r0,
+        2,
+        array_copy([5, 5, 5]),
+        -50.0,
+        0.65,
+    );
+    mut model: mlp::MLPModel = init_res.model;
+    valid_ok: bool = mlp::is_valid_mlp(mlp::validate_mlp(model));
+
+    steps: i64 = 4;
+    n_samples: i64 = steps * steps;
+    mut xs: [f64] = array_repeat::<f64>(0.0, n_samples * 2);
+    mut ys: [f64] = array_repeat::<f64>(0.0, n_samples);
+    mut idx: i64 = 0;
+    mut iy: i64 = 0;
+    while iy < steps {
+        x1: f64 = -1.0 + (2.0 * f64(iy)) / 3.0;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x0: f64 = -1.0 + (2.0 * f64(ix)) / 3.0;
+            xs[idx * 2] = x0;
+            xs[idx * 2 + 1] = x1;
+            ys[idx] = target_fn(x0, x1);
+            idx = idx + 1;
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+
+    init_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    loss_before: f64 = init_eval.mean_loss;
+
+    mut adam_st: optim::AdamState = optim::adam_init(model);
+    mut epoch: i64 = 0;
+    while epoch < 55 {
+        ev: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+        sr: optim::AdamStepResult = optim::adam_step(
+            model,
+            ev.mean_grad,
+            adam_st,
+            0.05,
+            0.9,
+            0.999,
+            1.0e-8,
+        );
+        model = sr.model;
+        adam_st = sr.state;
+        epoch = epoch + 1;
+    }
+
+    final_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    loss_after: f64 = final_eval.mean_loss;
+    train_mae: f64 = optim::eval_dataset_mae(model, xs, ys, n_samples);
+
+    // Check bit-for-bit integrity & column isolation of the 3-layer reserved chain [5, 5, 5]
+    mut chain_intact: bool = true;
+    mut l: i64 = 0;
+    while l < 3 {
+        lay: dense::DenseLayer = model.layers[l];
+        if lay.bias[5] != -50.0 || !lay.freeze_mask[5] {
+            chain_intact = false;
+        }
+        mut c: i64 = 0;
+        while c < lay.in_dim {
+            if lay.weight[5 * lay.in_dim + c] != 0.0 {
+                chain_intact = false;
+            }
+            c = c + 1;
+        }
+        if l > 0 {
+            mut r: i64 = 0;
+            while r < 5 {
+                if lay.weight[r * lay.in_dim + 5] != 0.0 {
+                    chain_intact = false;
+                }
+                r = r + 1;
+            }
+        }
+        l = l + 1;
+    }
+    readout: dense::DenseLayer = model.layers[3];
+    if readout.weight[5] != 0.0 {
+        chain_intact = false;
+    }
+
+    s1_ok: bool = valid_ok && (loss_after < 0.05 * loss_before) && (train_mae < 0.10) && chain_intact;
+    print("S1_deep_3layer_train_and_chain_ok:");
+    print(s1_ok);
+    print("S1_loss_before_after_mae:");
+    print(loss_before);
+    print(loss_after);
+    print(train_mae);
+
+    print("ALL_NERUNE_STAGE3_OK:");
+    print(s0_ok && s1_ok);
+}

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::deep_model::{DeepDenseLayer, DeepReLUMLP};
 use crate::diagnostics::{CompilerDiagnostic, FailureCategory};
 use crate::model::ReLUMLP;
 use crate::semantic_ir::{UnroundedMetric, unrounded_metric};
@@ -621,6 +622,385 @@ fn main() -> void {
             loss_after,
             train_mae,
             reserved_lane_index: 7,
+        })
+    })();
+
+    let _ = fs::remove_file(&driver_path);
+    result
+}
+
+/// Emit a pure Cerune module that constructs an arbitrary-depth Nerune Library `mlp::MLPModel`
+/// from a `DeepReLUMLP`.
+pub fn emit_nerune_deep_mlp_ceru_module(
+    mlp: &DeepReLUMLP,
+    fn_name: &str,
+    nn_rel_dir: &str,
+) -> String {
+    let mut s = String::new();
+    s.push_str("// Auto-generated multi-layer Nerune Library MLPModel fixture.\n");
+    s.push_str(&format!("import \"{nn_rel_dir}/activation.ceru\" as act;\n"));
+    s.push_str(&format!("import \"{nn_rel_dir}/dense.ceru\" as dense;\n"));
+    s.push_str(&format!("import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n\n"));
+
+    s.push_str(&format!("pub fn {fn_name}() -> mlp::MLPModel {{\n"));
+    let mut names = Vec::with_capacity(mlp.layers.len());
+    for (idx, lay) in mlp.layers.iter().enumerate() {
+        let lname = format!("l{idx}");
+        let act_expr = if lay.is_relu {
+            "act::Activation::ReLU {}"
+        } else {
+            "act::Activation::Identity {}"
+        };
+        s.push_str(&format!(
+            "    {lname}: dense::DenseLayer = dense::make_dense({}, {}, {}, {}, {act_expr});\n",
+            lay.in_dim,
+            lay.out_dim,
+            fmt_f64_array_ceru(&lay.weight),
+            fmt_f64_array_ceru(&lay.bias),
+        ));
+        names.push(lname);
+    }
+    s.push_str(&format!(
+        "    return mlp::make_mlp({}, 1, array_copy([{}]));\n",
+        mlp.d_in,
+        names.join(", ")
+    ));
+    s.push_str("}\n");
+    s
+}
+
+/// Execute an arbitrary-depth `DeepReLUMLP` inside REAL Nerune Library (`src/nn/mlp.ceru`)
+/// across ALL 4 Cerune execution routes (`IR`, `MIR`, `MIR SSA`, `VM`) and verify
+/// byte-for-byte route identity + numerical agreement vs Rust `DeepReLUMLP::forward_one`.
+pub fn verify_deep_model_on_nerune_library_four_routes(
+    crate_dir: &Path,
+    mlp: &DeepReLUMLP,
+    points: &[Vec<f64>],
+    tol: f64,
+) -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_bridge",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let weights_name = format!("deep_weights_{pid}_{seq}.ceru");
+    let harness_name = format!("deep_harness_{pid}_{seq}.ceru");
+    let weights_path = tmp_dir.join(&weights_name);
+    let harness_path = tmp_dir.join(&harness_name);
+
+    let nn_rel_dir = "../../../../src/nn";
+    let weights_src = emit_nerune_deep_mlp_ceru_module(mlp, "build_deep_model", nn_rel_dir);
+
+    let mut harness_src = String::new();
+    harness_src.push_str(&format!("import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n"));
+    harness_src.push_str(&format!("import \"./{weights_name}\" as wmod;\n\n"));
+    harness_src.push_str("fn main() -> void {\n");
+    harness_src.push_str("    model: mlp::MLPModel = wmod::build_deep_model();\n");
+    harness_src.push_str("    print(mlp::is_valid_mlp(mlp::validate_mlp(model)));\n");
+    for x in points {
+        harness_src.push_str(&format!(
+            "    print(mlp::mlp_forward_scalar(model, {}));\n",
+            fmt_f64_array_ceru(x)
+        ));
+    }
+    harness_src.push_str("}\n");
+
+    fs::write(&weights_path, weights_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_bridge",
+            format!("Failed to write deep weights module: {e}"),
+            None,
+            None,
+        )
+    })?;
+    fs::write(&harness_path, harness_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_bridge",
+            format!("Failed to write deep harness module: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+        let norm_ir = run_cerune_file_four_routes(&harness_path)?;
+        let mut lines = norm_ir.lines();
+        let valid_line = lines.next().unwrap_or("").trim();
+        let model_validated_in_cerune = valid_line == "true";
+
+        let mut cerune_vals = Vec::with_capacity(points.len());
+        for line in lines {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let v: f64 = trimmed.parse().map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_deep_bridge_parse",
+                    format!("Failed to parse Nerune Library stdout `{trimmed}`: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+            cerune_vals.push(v);
+        }
+        if cerune_vals.len() != points.len() {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_deep_bridge_count",
+                format!(
+                    "Expected {} outputs from Nerune Library, got {}",
+                    points.len(),
+                    cerune_vals.len()
+                ),
+                None,
+                None,
+            ));
+        }
+
+        let mut max_diff = 0.0_f64;
+        for (x, &y_ceru) in points.iter().zip(&cerune_vals) {
+            let y_rust = mlp.forward_one(x);
+            max_diff = max_diff.max((y_ceru - y_rust).abs());
+        }
+        let passed = model_validated_in_cerune && max_diff <= tol;
+        Ok(NeruneLibFourRouteReport {
+            num_points: points.len(),
+            model_validated_in_cerune,
+            routes_byte_identical: true,
+            max_diff_vs_rust_nn: unrounded_metric(max_diff, tol),
+            passed,
+        })
+    })();
+
+    let _ = fs::remove_file(&weights_path);
+    let _ = fs::remove_file(&harness_path);
+    result
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NeruneDeepTrainedReport {
+    pub model: DeepReLUMLP,
+    pub loss_before: f64,
+    pub loss_after: f64,
+    pub train_mae: f64,
+    pub reserved_chain: Vec<usize>,
+}
+
+/// Train a 3-hidden-layer (L=3, widths [6, 6, 6]) ReLU MLP with a training-time isolated
+/// Reserved Deep Dead-Channel Chain `[5, 5, 5]` natively inside Nerune Library (ZERO Python).
+pub fn train_nerune_deep_3layer_model_in_cerune(
+    crate_dir: &Path,
+) -> Result<NeruneDeepTrainedReport, CompilerDiagnostic> {
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_train",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let driver_path = tmp_dir.join(format!("deep3_train_{pid}_{seq}.ceru"));
+
+    let driver_src = r#"
+import "../../../../src/nn/dense.ceru" as dense;
+import "../../../../src/nn/mlp.ceru" as mlp;
+import "../../../../src/train/rng.ceru" as rng;
+import "../../../../src/train/optim.ceru" as optim;
+
+fn target_fn(x0: f64, x1: f64) -> f64 {
+    mut y: f64 = 0.25;
+    if x0 - 0.20 > 0.0 {
+        y = y + 1.40 * (x0 - 0.20);
+    }
+    if x1 - 0.15 > 0.0 {
+        y = y + 1.00 * (x1 - 0.15);
+    }
+    return y;
+}
+
+fn main() -> void {
+    r0: rng::RngState = rng::rng_seed(3033);
+    init_res: rng::MLPInitResult = rng::init_deep_relu_mlp_with_reserved_dead_chain(
+        r0,
+        2,
+        array_copy([5, 5, 5]),
+        -50.0,
+        0.65,
+    );
+    mut model: mlp::MLPModel = init_res.model;
+
+    steps: i64 = 4;
+    n_samples: i64 = steps * steps;
+    mut xs: [f64] = array_repeat::<f64>(0.0, n_samples * 2);
+    mut ys: [f64] = array_repeat::<f64>(0.0, n_samples);
+    mut idx: i64 = 0;
+    mut iy: i64 = 0;
+    while iy < steps {
+        x1: f64 = -1.0 + (2.0 * f64(iy)) / 3.0;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x0: f64 = -1.0 + (2.0 * f64(ix)) / 3.0;
+            xs[idx * 2] = x0;
+            xs[idx * 2 + 1] = x1;
+            ys[idx] = target_fn(x0, x1);
+            idx = idx + 1;
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+
+    init_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    mut adam_st: optim::AdamState = optim::adam_init(model);
+    mut epoch: i64 = 0;
+    while epoch < 55 {
+        ev: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+        sr: optim::AdamStepResult = optim::adam_step(model, ev.mean_grad, adam_st, 0.05, 0.9, 0.999, 1.0e-8);
+        model = sr.model;
+        adam_st = sr.state;
+        epoch = epoch + 1;
+    }
+    final_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    train_mae: f64 = optim::eval_dataset_mae(model, xs, ys, n_samples);
+
+    print(init_eval.mean_loss);
+    print(final_eval.mean_loss);
+    print(train_mae);
+
+    mut l: i64 = 0;
+    while l < 4 {
+        lay: dense::DenseLayer = model.layers[l];
+        mut wi: i64 = 0;
+        while wi < array_len(lay.weight) {
+            print(lay.weight[wi]);
+            wi = wi + 1;
+        }
+        mut bi: i64 = 0;
+        while bi < array_len(lay.bias) {
+            print(lay.bias[bi]);
+            bi = bi + 1;
+        }
+        l = l + 1;
+    }
+}
+"#;
+
+    fs::write(&driver_path, driver_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_train",
+            format!("Failed to write deep3 driver: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneDeepTrainedReport, CompilerDiagnostic> {
+        let comp = cerune_lang::modules::load(&driver_path).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_deep_train_load",
+                format!("Cerune modules::load failed: {}", e.render()),
+                None,
+                None,
+            )
+        })?;
+        let hir = comp.to_ir().map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_deep_train_ir",
+                format!("Cerune to_ir failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let bc = cerune_lang::bytecode::lower(&hir).map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_deep_train_bc",
+                format!("Bytecode lower failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let out = cerune_lang::run_bytecode(&bc).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_deep_train_vm",
+                format!("VM deep3 run failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let nums: Vec<f64> = out
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| l.trim().parse::<f64>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_deep_train_parse",
+                    format!("Failed to parse deep3 weights: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+        // 3 metrics + L0(12+6) + L1(36+6) + L2(36+6) + L3(6+1) = 3 + 18 + 42 + 42 + 7 = 112
+        if nums.len() != 112 {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_deep_train_count",
+                format!("Expected 112 values from deep3 trainer, got {}", nums.len()),
+                None,
+                None,
+            ));
+        }
+
+        let loss_before = nums[0];
+        let loss_after = nums[1];
+        let train_mae = nums[2];
+        let mut pos = 3usize;
+        let specs = [(2, 6, true), (6, 6, true), (6, 6, true), (6, 1, false)];
+        let mut layers = Vec::with_capacity(4);
+        for (in_d, out_d, is_relu) in specs {
+            let nw = in_d * out_d;
+            let weight = nums[pos..pos + nw].to_vec();
+            pos += nw;
+            let bias = nums[pos..pos + out_d].to_vec();
+            pos += out_d;
+            layers.push(DeepDenseLayer {
+                in_dim: in_d,
+                out_dim: out_d,
+                weight,
+                bias,
+                is_relu,
+            });
+        }
+
+        Ok(NeruneDeepTrainedReport {
+            model: DeepReLUMLP { d_in: 2, layers },
+            loss_before,
+            loss_after,
+            train_mae,
+            reserved_chain: vec![5, 5, 5],
         })
     })();
 

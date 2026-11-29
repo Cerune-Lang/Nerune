@@ -240,3 +240,140 @@ pub fn matmul_f64(
     }
     return out;
 }
+
+pub fn exp_f64(x: f64) -> f64 {
+    // Deterministic pure-Cerune exp(x) via range reduction x = k*ln(2) + r, |r| <= ln(2)/2
+    // and degree-15 Taylor polynomial (machine precision across [-700, 700]).
+    if x < -708.0 {
+        return 0.0;
+    }
+    if x > 709.0 {
+        return 1.0e308;
+    }
+    ln2: f64 = 0.693147180559945309417232121458176568;
+    // Exact binary range reduction without float->int truncation (Cerune conversion safety):
+    // finds integer k and residual r = x - k*ln2 with |r| <= ln2/2 in 11 steps.
+    mut r: f64 = x;
+    mut k: i64 = 0;
+    mut step_i: i64 = 1024;
+    mut step_f: f64 = 1024.0 * ln2;
+    while step_i >= 1 {
+        if r >= step_f {
+            r = r - step_f;
+            k = k + step_i;
+        }
+        if r <= -step_f {
+            r = r + step_f;
+            k = k - step_i;
+        }
+        step_i = step_i / 2;
+        step_f = step_f * 0.5;
+    }
+    if r > 0.5 * ln2 {
+        r = r - ln2;
+        k = k + 1;
+    }
+    if r < -0.5 * ln2 {
+        r = r + ln2;
+        k = k - 1;
+    }
+
+    // Horner evaluation of sum_{n=0}^{15} r^n / n!
+    mut term: f64 = 1.0;
+    mut sum: f64 = 1.0;
+    mut n: i64 = 1;
+    while n <= 15 {
+        term = term * r / f64(n);
+        sum = sum + term;
+        n = n + 1;
+    }
+
+    // Multiply by 2^k via deterministic squaring
+    mut pow2: f64 = 1.0;
+    mut base: f64 = 2.0;
+    mut exp_k: i64 = k;
+    if exp_k < 0 {
+        base = 0.5;
+        exp_k = -exp_k;
+    }
+    while exp_k > 0 {
+        if (exp_k % 2) == 1 {
+            pow2 = pow2 * base;
+        }
+        base = base * base;
+        exp_k = exp_k / 2;
+    }
+    return sum * pow2;
+}
+
+pub fn ln_f64(x: f64) -> f64 {
+    // Deterministic pure-Cerune ln(x) for x > 0 via reduction to [1/sqrt(2), sqrt(2)]
+    // and atanh series ln(m) = 2*t * sum_{n=0}^{12} t^(2n) / (2n + 1), t = (m - 1)/(m + 1).
+    if x <= 0.0 {
+        return 0.0;
+    }
+    ln2: f64 = 0.693147180559945309417232121458176568;
+    sqrt2: f64 = 1.414213562373095048801688724209698079;
+    inv_sqrt2: f64 = 0.707106781186547524400844362104849039;
+
+    mut m: f64 = x;
+    mut k: i64 = 0;
+    while m > sqrt2 {
+        m = m * 0.5;
+        k = k + 1;
+    }
+    while m < inv_sqrt2 {
+        m = m * 2.0;
+        k = k - 1;
+    }
+
+    t: f64 = (m - 1.0) / (m + 1.0);
+    t2: f64 = t * t;
+    mut p: f64 = t;
+    mut sum: f64 = 0.0;
+    mut n: i64 = 0;
+    while n <= 12 {
+        sum = sum + p / f64(2 * n + 1);
+        p = p * t2;
+        n = n + 1;
+    }
+    return f64(k) * ln2 + 2.0 * sum;
+}
+
+pub fn sigmoid_f64(x: f64) -> f64 {
+    if x >= 0.0 {
+        e: f64 = exp_f64(-x);
+        return 1.0 / (1.0 + e);
+    }
+    e: f64 = exp_f64(x);
+    return e / (1.0 + e);
+}
+
+pub fn tanh_f64(x: f64) -> f64 {
+    if x > 20.0 {
+        return 1.0;
+    }
+    if x < -20.0 {
+        return -1.0;
+    }
+    if x >= 0.0 {
+        e: f64 = exp_f64(-2.0 * x);
+        return (1.0 - e) / (1.0 + e);
+    }
+    e: f64 = exp_f64(2.0 * x);
+    return (e - 1.0) / (e + 1.0);
+}
+
+pub fn log1p_exp_f64(x: f64) -> f64 {
+    // Overflow-safe ln(1 + exp(x)) across all real x.
+    if x > 35.0 {
+        return x;
+    }
+    if x < -35.0 {
+        return exp_f64(x);
+    }
+    if x >= 0.0 {
+        return x + ln_f64(1.0 + exp_f64(-x));
+    }
+    return ln_f64(1.0 + exp_f64(x));
+}
