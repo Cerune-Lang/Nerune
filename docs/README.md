@@ -13,4 +13,5 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 - [Model Semantic IR 研究設計（Issue #1）](model-semantic-ir-research-design.ja.md)
 - [Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）](model-semantic-ir-synthesis-p34.ja.md)
+- [Issue #1 経過報告草稿（日本語）](issue1-progress-report-draft.ja.md) / [English](issue1-progress-report-draft.en.md)
 
