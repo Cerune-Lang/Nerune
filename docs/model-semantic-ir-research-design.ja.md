@@ -8,10 +8,10 @@
 
 | 区分 | 内容 |
 | --- | --- |
-| 現在の実装 | Phase 1（1隠れ層 MLP、IR v0）および Phase 2（IR v1：束正規化・Stage 1.5 出力層編集・死んだユニット再割当て・連続 3 編集・2 隠れ層 MLP 拡張）の Python 実験系と観測記録を `experiments/model_semantic_ir/` に実装・検証済み。 |
+| 現在の実装 | Phase 1（1隠れ層 MLP、IR v0）、Phase 2（IR v1：束正規化・Stage 1.5・死んだユニット再割当て・連続 3 編集・2 隠れ層 MLP）、および Phase 3（P3-1 高次元 $d=8,16,32$、P3-2 OOD 安全性、P3-3 多層編集部位比較、P3-4 横断統合と還元設計）を完了済み。 |
 | 決定済みの方針 | 最初の検証は Cerune / Nerune 実装と切り離し、Python と既存数値計算エコシステム上の小規模 MLP で行う。2次元区分領域分類（タスクA）と2次元区分線形回帰（タスクB）を並走させ、解析的パッチ（Stage 1）と IR 制約付き最小変更ソルバ（Stage 2）の2段階構成で比較し、実験コードと観測記録は Cerune 本家と同じく `experiments/` 配下で管理する。 |
-| 提案中の設計 | 本書に記載する関連研究の整理、Model Semantic IR v0〜v1 の構造案、および2集合固定による双方向検証プロトコル。 |
-| 未決事項 | Phase 3 以降の高次元入力・OOD 領域への拡張方針、および Nerune / Quantelia / Cerune への統合判断（Phase 2 の実測結果を踏まえて決定）。 |
+| 統合結果・還元設計 | 全実験を貫く 6 つの共通原理と、Quantelia / Nerune / Cerune への還元設計は [横断統合分析（P3-4）](model-semantic-ir-synthesis-p34.ja.md) にまとめた。 |
+| 未決事項 | 非 ReLU（GELU / LayerNorm）、Attention / Transformer、ノイズ付き実データへの拡張優先度、および Quantelia / Nerune（Cerune 言語側）での実装着手タイミング。 |
 
 本書の作成は、特定の中間表現仕様の採用や、Cerune 本体の言語仕様変更を決定するものではありません。原理的な成立範囲と限界を小規模実験で確かめることが先決です。
 

@@ -283,6 +283,12 @@ Phase 2 により、小規模 1〜2 隠れ層 ReLU MLP における IR 抽出・
 2. **多層回帰における「層間 Dead-Unit 配線」の圧倒的な OOD 優位性**
    - 適用可能な 6/9 件（L1・L2 ペア dead チャンネル 5 件＋既存整列 L1 ユニットから L2 dead ユニットへのクロスレイヤータップ 1 件）すべてで、**ID・OOD ともに $I$ 漏洩厳密 `0.0`**、OOD MAE $E$ も `0.00127`（`full_network` の `0.08969` と比べ約 70 倍高精度）を達成しました。
 
+---
+
+## P3-4 横断統合分析とエコシステム還元設計
+
+Phase 1・Phase 2・Phase 3（P3-1〜P3-3）の全結果から抽出された 6 つの共通原理と、Quantelia / Nerune / Cerune への還元設計（優先プリミティブと 4 つの実験モジュール要件）は、[Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）](../../docs/model-semantic-ir-synthesis-p34.ja.md) にまとめました。
+
 
 
 
