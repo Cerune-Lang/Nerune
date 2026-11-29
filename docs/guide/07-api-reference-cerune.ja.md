@@ -43,7 +43,7 @@
 
 ## 2. Quantelia（汎用数値基盤・ML 非依存）
 
-リポジトリ：`Quantelia`（[README.md](../../../Quantelia/README.md)）。Nerune やニューラルネットへの依存を一切持ちません。
+リポジトリ：[Cerune-Lang/Quantelia](https://github.com/Cerune-Lang/Quantelia)（Nerune やニューラルネットへの依存を一切持ちません）。
 
 | モジュール | 公開型・関数 | 役割（4 実行経路でバイト一致検証済み） |
 | --- | --- | --- |

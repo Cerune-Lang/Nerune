@@ -373,7 +373,7 @@ Phase 1〜5c（全 27 自動テスト、未丸め観測 JSON 11 本、Cerune 4 �
 
 ### 13.2 エコシステム責務分離（Quantelia / Nerune / Whitebase / Cerune）
 
-[Quantelia の設計原則](https://github.com/Cerune-Lang/Quantelia)（ML 非依存・観測可能な汎用数値計算）および Cerune 還元（[src/semantic_ir.ceru](../../src/semantic_ir.ceru)）で得た配列値コピー性能知見を踏まえ、各リポジトリの責務境界を次のように確定します。
+[Quantelia の設計原則](https://github.com/Cerune-Lang/Quantelia)（ML 非依存・観測可能な汎用数値計算）および Cerune 還元（[src/semantic_ir.ceru](../src/semantic_ir.ceru)）で得た配列値コピー性能知見を踏まえ、各リポジトリの責務境界を次のように確定します。
 
 1. **Quantelia（ML 非依存・汎用数値計算基盤）**：
    - 1 次元バッファ＋shape の汎用 Tensor、行ごとの $\ell_1 / \ell_2$ ノルム・内積（全バッファをループ内で値コピーしないスライス／行参照パターンを設計段階で考慮）。

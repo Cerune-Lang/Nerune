@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python-experiments:
+    name: Python tests, tutorial & docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install experiment dependencies
+        run: python -m pip install --upgrade pip && pip install "numpy>=2.0" "scipy>=1.14"
+
+      - name: Run Model Semantic IR unit tests (all phases + audit fixes)
+        run: python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
+
+      - name: Run executable editing tutorial walkthrough
+        run: python experiments/model_semantic_ir/tutorial_walkthrough.py
+
+      - name: Verify relative Markdown links
+        run: python scripts/verify_ci.py --links
+
+  cerune-routes:
+    name: Cerune 4-route cross-check (IR / MIR / SSA / VM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Checkout Cerune compiler
+        uses: actions/checkout@v7
+        with:
+          repository: Cerune-Lang/Cerune
+          ref: master
+          path: _cerune
+
+      - uses: dtolnay/rust-toolchain@1.98.0
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: _cerune
+
+      - name: Build cerune binary
+        working-directory: _cerune
+        run: cargo build --release --bin cerune
+
+      - name: Verify Nerune Cerune examples across all 4 execution routes
+        run: python3 scripts/verify_ci.py --cerune _cerune/target/release/cerune
