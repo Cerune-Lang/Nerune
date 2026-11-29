@@ -49,6 +49,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 
 # Phase 3 (P3-1) 高次元スケーリング実験の実行（observations_phase3_p31.json を出力）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase3_p31.py
+
+# Phase 3 (P3-2) 分布外 OOD 安全性実験の実行（observations_phase3_p32_ood.json を出力）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase3_p32_ood.py
 ```
 
 ファイル構成は次のとおりです。
@@ -69,6 +72,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 | `run_phase3_p31.py` | Phase 3（P3-1）高次元スケーリング実験ドライバ（$d = 8, 16, 32$） |
 | `test_phase3_p31.py` | P3-1 自動検証テスト（$\ell_1$ 厳密 dead vs 希隅ユニット識別、$d=8, 16, 32$ 対称性・無漏洩編集） |
 | `observations_phase3_p31.json` | Phase 3（P3-1）実行分の観測記録 |
+| `run_phase3_p32_ood.py` | Phase 3（P3-2）分布外 OOD シェル外挿安全性・dead ユニット OOD 監査ドライバ |
+| `test_phase3_p32.py` | P3-2 自動検証テスト（OOD シェル生成、ID dead / OOD 目覚めユニット判定） |
+| `observations_phase3_p32_ood.json` | Phase 3（P3-2）実行分の観測記録 |
 
 ---
 
@@ -212,5 +218,36 @@ Phase 2 により、小規模 1〜2 隠れ層 ReLU MLP における IR 抽出・
 2. **「経験的に未発火（希隅）」と「解析的に dead」の分離が次元増加に伴い必須になる**
    - 回帰モデルでプローブ 4,096 点中 1 度も発火しないのに $[-1, 1]^d$ の極端な角では発火し得る希隅ユニット（`empirically_dead_rare_corner`）が、$d = 8 \to 16 \to 32$ で **`1 → 2 → 5` 個**へ単調増加しました。
    - `B_d32_h12_s303` では厳密 `provably_dead` が 1 個、希隅が 3 個であり、$\ell_1$ 境界による厳密判定のおかげで希隅ユニットを誤って破壊せず `B2` の dead 割当てを安全に拒否できました。
+
+---
+
+## 2026-11-29 の Phase 3（P3-2）実測結果：分布外（OOD）外挿安全性と三値認識
+
+訓練・アンカー定義域 $D_{\text{ID}} = [-1, 1]^d$ の外側シェル $D_{\text{OOD}} = [-2, 2]^d \setminus [-1, 1]^d$ に対し、2D と 16D で各書き戻し方式の ID / OOD 挙動と dead ユニットの定義域依存性を実測しました。詳細は [observations_phase3_p32_ood.json](observations_phase3_p32_ood.json) に保存しています。
+
+### ID vs OOD 比較（幅 12 × 3 seed × 2 編集の平均値）
+
+| 次元・タスク | 方式 | ID Efficacy / MAE $E$ | OOD Efficacy / MAE $E$ | ID Locality / MAE $I$ | OOD Locality / MAE $I$ |
+| --- | --- | --- | --- | --- | --- |
+| **2D 分類** | Stage 1.5（第1層固定） | 0.9995 | **0.8814** | 0.9873 | **0.9658** |
+| **2D 分類** | Stage 2（全層ソルバ） | 1.0000 | 0.7844 | 0.9939 | 0.9164 |
+| **16D 分類** | Stage 1.5（第1層固定） | 0.9853 | **0.9590** | 0.9495 | 0.9374 |
+| **16D 分類** | Stage 2（全層ソルバ） | 0.9973 | 0.9396 | 0.9732 | 0.9413 |
+| **2D 回帰** | Bundle Stage 1 | 0.00066 | 0.00091 | **0.00000** | **0.00000** |
+| **2D 回帰** | Dead-Unit 割当て | **0.00000** | 0.00023 | **0.00000** | **0.00000** |
+| **2D 回帰** | Stage 2（全層ソルバ） | 0.00015 | 0.00106 | 0.00012 | 0.00039 |
+| **16D 回帰** | Bundle Stage 1 | 0.00029 | 0.00037 | **0.00000** | **0.00000** |
+| **16D 回帰** | Dead-Unit 割当て | **0.00000** | **0.00000** | **0.00000** | **0.00000** |
+| **16D 回帰** | Stage 2（全層ソルバ） | 0.00012 | 0.00036 | 0.00007 | 0.00016 |
+
+### P3-2 から得られた重要知見
+
+1. **第1層を動かす全層 Stage 2 は ID では完璧に見えても OOD で大きく外挿崩壊する**
+   - 2D 分類で Stage 2 は ID で Efficacy `1.000`・Locality `0.994` を出しながら、OOD では Efficacy `0.784`（−21.6%）・Locality `0.916`（−7.8%）へ劣化しました。第1層超平面を有限アンカーで傾けると、半径 $\|x\|$ に比例して OOD 側でズレが増幅するためです。
+   - 一方、第1層を固定した Stage 1.5 は OOD Efficacy `0.881`・Locality `0.966` と明確に高い外挿耐性を保ち、回帰の **Bundle Stage 1** に至っては 2D・16D ともに **OOD 上でも不変集合 $I$ の誤差が厳密に `0.0`** でした。
+2. **「ID で厳密 dead」でも「OOD で目覚める」ユニットが実在し、定義域付きの三値認識が不可欠である**
+   - 回帰 3 モデル合計で、$D_{\text{ID}}$ 上は厳密 dead だが $D_{\text{OOD}}$ で活性化するユニット（`id_dead_wakes_in_ood`）が 2D で **1 個**（2D での Dead-Unit 割当て OOD MAE $E = 0.00023$ の原因）、16D で **2 個**観測されました。
+   - つまり、IR の性質（dead / always-on / 局所規則）は必ず**保証する定義域 $D$ と組にして記述し、$D$ の外側は明示的に `unknown` として扱う**必要があります。
+
 
 
