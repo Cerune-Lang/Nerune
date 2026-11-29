@@ -15,6 +15,7 @@ use crate::deep_model::{DeepDenseLayer, DeepReLUMLP};
 use crate::diagnostics::{CompilerDiagnostic, FailureCategory};
 use crate::model::ReLUMLP;
 use crate::semantic_ir::{UnroundedMetric, unrounded_metric};
+use crate::smooth_model::{SmoothActivation, SmoothMLP};
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -622,6 +623,355 @@ fn main() -> void {
             loss_after,
             train_mae,
             reserved_lane_index: 7,
+        })
+    })();
+
+    let _ = fs::remove_file(&driver_path);
+    result
+}
+
+fn smooth_act_ceru_expr(act: SmoothActivation) -> String {
+    match act {
+        SmoothActivation::Softplus { beta } => {
+            format!("act::Activation::Softplus {{ beta: {} }}", fmt_f64_ceru(beta))
+        }
+        SmoothActivation::SiLU => "act::Activation::SiLU {}".to_string(),
+        SmoothActivation::GELU => "act::Activation::GELU {}".to_string(),
+    }
+}
+
+/// Execute a 1-hidden-layer `SmoothMLP` (`Softplus` / `SiLU` / `GELU`) inside REAL
+/// Nerune Library (`src/nn/mlp.ceru` + `src/nn/activation.ceru`) across ALL 4 Cerune routes.
+pub fn verify_smooth_model_on_nerune_library_four_routes(
+    crate_dir: &Path,
+    mlp: &SmoothMLP,
+    points: &[Vec<f64>],
+    tol: f64,
+) -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_smooth_bridge",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let weights_name = format!("smooth_weights_{pid}_{seq}.ceru");
+    let harness_name = format!("smooth_harness_{pid}_{seq}.ceru");
+    let weights_path = tmp_dir.join(&weights_name);
+    let harness_path = tmp_dir.join(&harness_name);
+
+    let nn_rel_dir = "../../../../src/nn";
+    let act_expr = smooth_act_ceru_expr(mlp.activation);
+    let weights_src = format!(
+        "import \"{nn_rel_dir}/activation.ceru\" as act;\n\
+         import \"{nn_rel_dir}/dense.ceru\" as dense;\n\
+         import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n\n\
+         pub fn build_smooth_model() -> mlp::MLPModel {{\n\
+             l1: dense::DenseLayer = dense::make_dense({}, {}, {}, {}, {act_expr});\n\
+             l2: dense::DenseLayer = dense::make_dense({}, 1, {}, {}, act::Activation::Identity {{}});\n\
+             return mlp::make_mlp({}, 1, array_copy([l1, l2]));\n\
+         }}\n",
+        mlp.d_in,
+        mlp.hidden_dim,
+        fmt_f64_array_ceru(&mlp.w1),
+        fmt_f64_array_ceru(&mlp.b1),
+        mlp.hidden_dim,
+        fmt_f64_array_ceru(&mlp.w2),
+        fmt_f64_array_ceru(&[mlp.b2]),
+        mlp.d_in
+    );
+
+    let mut harness_src = String::new();
+    harness_src.push_str(&format!("import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n"));
+    harness_src.push_str(&format!("import \"./{weights_name}\" as wmod;\n\n"));
+    harness_src.push_str("fn main() -> void {\n");
+    harness_src.push_str("    model: mlp::MLPModel = wmod::build_smooth_model();\n");
+    harness_src.push_str("    print(mlp::is_valid_mlp(mlp::validate_mlp(model)));\n");
+    for x in points {
+        harness_src.push_str(&format!(
+            "    print(mlp::mlp_forward_scalar(model, {}));\n",
+            fmt_f64_array_ceru(x)
+        ));
+    }
+    harness_src.push_str("}\n");
+
+    fs::write(&weights_path, weights_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_smooth_bridge",
+            format!("Failed to write smooth weights: {e}"),
+            None,
+            None,
+        )
+    })?;
+    fs::write(&harness_path, harness_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_smooth_bridge",
+            format!("Failed to write smooth harness: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+        let norm_ir = run_cerune_file_four_routes(&harness_path)?;
+        let mut lines = norm_ir.lines();
+        let valid_line = lines.next().unwrap_or("").trim();
+        let model_validated_in_cerune = valid_line == "true";
+
+        let mut cerune_vals = Vec::with_capacity(points.len());
+        for line in lines {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let v: f64 = trimmed.parse().map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_smooth_bridge_parse",
+                    format!("Failed to parse stdout `{trimmed}`: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+            cerune_vals.push(v);
+        }
+        let mut max_diff = 0.0_f64;
+        for (x, &y_ceru) in points.iter().zip(&cerune_vals) {
+            max_diff = max_diff.max((y_ceru - mlp.forward_one(x)).abs());
+        }
+        let passed = model_validated_in_cerune && cerune_vals.len() == points.len() && max_diff <= tol;
+        Ok(NeruneLibFourRouteReport {
+            num_points: points.len(),
+            model_validated_in_cerune,
+            routes_byte_identical: true,
+            max_diff_vs_rust_nn: unrounded_metric(max_diff, tol),
+            passed,
+        })
+    })();
+
+    let _ = fs::remove_file(&weights_path);
+    let _ = fs::remove_file(&harness_path);
+    result
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NeruneSmoothTrainedReport {
+    pub model: SmoothMLP,
+    pub loss_before: f64,
+    pub loss_after: f64,
+    pub reserved_unit_index: usize,
+}
+
+/// Train a 1-hidden-layer GELU MLP (`active=6, reserved_quasi_dead=1` at unit 6 with
+/// `b1[6] = -25.0, freeze_mask[6] = true`) natively inside Nerune Library (ZERO Python).
+pub fn train_nerune_smooth_gelu_mlp_in_cerune(
+    crate_dir: &Path,
+) -> Result<NeruneSmoothTrainedReport, CompilerDiagnostic> {
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_gelu_train",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let driver_path = tmp_dir.join(format!("gelu_train_{pid}_{seq}.ceru"));
+
+    let driver_src = r#"
+import "../../../../src/nn/activation.ceru" as act;
+import "../../../../src/nn/dense.ceru" as dense;
+import "../../../../src/nn/mlp.ceru" as mlp;
+import "../../../../src/train/rng.ceru" as rng;
+import "../../../../src/train/optim.ceru" as optim;
+
+fn target_fn(x0: f64, x1: f64) -> f64 {
+    mut y: f64 = 0.25;
+    if x0 - 0.20 > 0.0 {
+        y = y + 1.40 * (x0 - 0.20);
+    }
+    if x1 - 0.15 > 0.0 {
+        y = y + 1.00 * (x1 - 0.15);
+    }
+    return y;
+}
+
+fn main() -> void {
+    r0: rng::RngState = rng::rng_seed(5055);
+    init_res: rng::MLPInitResult = rng::init_relu_mlp_with_reserved_dead_lanes(
+        r0,
+        2,
+        6,
+        1,
+        -25.0,
+        0.50,
+    );
+    // Swap hidden layer activation to GELU while keeping unit 6 frozen (b1[6] = -25.0, w1=0, w2=0)
+    l1_relu: dense::DenseLayer = init_res.model.layers[0];
+    l2_init: dense::DenseLayer = init_res.model.layers[1];
+    l1_gelu: dense::DenseLayer = dense::make_dense_with_freeze(
+        l1_relu.in_dim,
+        l1_relu.out_dim,
+        l1_relu.weight,
+        l1_relu.bias,
+        act::Activation::GELU {},
+        l1_relu.freeze_mask,
+    );
+    mut model: mlp::MLPModel = mlp::make_mlp(2, 1, array_copy([l1_gelu, l2_init]));
+
+    steps: i64 = 4;
+    n_samples: i64 = steps * steps;
+    mut xs: [f64] = array_repeat::<f64>(0.0, n_samples * 2);
+    mut ys: [f64] = array_repeat::<f64>(0.0, n_samples);
+    mut idx: i64 = 0;
+    mut iy: i64 = 0;
+    while iy < steps {
+        x1: f64 = -1.0 + (2.0 * f64(iy)) / 3.0;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x0: f64 = -1.0 + (2.0 * f64(ix)) / 3.0;
+            xs[idx * 2] = x0;
+            xs[idx * 2 + 1] = x1;
+            ys[idx] = target_fn(x0, x1);
+            idx = idx + 1;
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+
+    init_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    mut adam_st: optim::AdamState = optim::adam_init(model);
+    mut ep: i64 = 0;
+    while ep < 60 {
+        ev: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+        sr: optim::AdamStepResult = optim::adam_step(model, ev.mean_grad, adam_st, 0.05, 0.9, 0.999, 1.0e-8);
+        model = sr.model;
+        adam_st = sr.state;
+        ep = ep + 1;
+    }
+    final_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+
+    print(init_eval.mean_loss);
+    print(final_eval.mean_loss);
+
+    l1: dense::DenseLayer = model.layers[0];
+    l2: dense::DenseLayer = model.layers[1];
+    mut i: i64 = 0;
+    while i < 14 {
+        print(l1.weight[i]);
+        i = i + 1;
+    }
+    mut j: i64 = 0;
+    while j < 7 {
+        print(l1.bias[j]);
+        j = j + 1;
+    }
+    mut k: i64 = 0;
+    while k < 7 {
+        print(l2.weight[k]);
+        k = k + 1;
+    }
+    print(l2.bias[0]);
+}
+"#;
+
+    fs::write(&driver_path, driver_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_gelu_train",
+            format!("Failed to write gelu driver: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneSmoothTrainedReport, CompilerDiagnostic> {
+        let comp = cerune_lang::modules::load(&driver_path).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_gelu_load",
+                format!("Cerune modules::load failed: {}", e.render()),
+                None,
+                None,
+            )
+        })?;
+        let hir = comp.to_ir().map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_gelu_ir",
+                format!("Cerune to_ir failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let bc = cerune_lang::bytecode::lower(&hir).map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_gelu_bc",
+                format!("Bytecode lower failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let out = cerune_lang::run_bytecode(&bc).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_gelu_vm",
+                format!("VM gelu run failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let nums: Vec<f64> = out
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| l.trim().parse::<f64>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_gelu_parse",
+                    format!("Failed to parse gelu weights: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+        // 2 metrics + 14 w1 + 7 b1 + 7 w2 + 1 b2 = 31
+        if nums.len() != 31 {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_gelu_count",
+                format!("Expected 31 values from gelu trainer, got {}", nums.len()),
+                None,
+                None,
+            ));
+        }
+        Ok(NeruneSmoothTrainedReport {
+            model: SmoothMLP {
+                d_in: 2,
+                hidden_dim: 7,
+                activation: SmoothActivation::GELU,
+                w1: nums[2..16].to_vec(),
+                b1: nums[16..23].to_vec(),
+                w2: nums[23..30].to_vec(),
+                b2: nums[30],
+            },
+            loss_before: nums[0],
+            loss_after: nums[1],
+            reserved_unit_index: 6,
         })
     })();
 

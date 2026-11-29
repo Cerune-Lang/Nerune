@@ -1,0 +1,207 @@
+// Nerune Library Stage 4 example:
+//   - General computation-graph Tape AD (`src/autograd/tape.ceru`) on a diamond DAG
+//     with shared leaves and ReLU/Exp/Ln/Sigmoid/Tanh/Softplus/SiLU/GELU/Mul/Div
+//   - Numerically stable Softmax shift-invariance + Cross-Entropy & BCE finite-diff grad check
+//   - Native pure-Cerune 3-class classification MLP training with Adam + Cross-Entropy
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../vendor/quantelia/error_tier.ceru" as et;
+import "../src/autograd/tape.ceru" as ad;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/mlp.ceru" as mlp;
+import "../src/train/rng.ceru" as rng;
+import "../src/train/loss.ceru" as loss;
+import "../src/train/optim.ceru" as optim;
+
+type DagRun {
+    value: f64,
+    grad_x: f64,
+    grad_w: f64,
+    grad_b: f64,
+}
+
+fn eval_diamond_dag(x_val: f64, w_val: f64, b_val: f64) -> DagRun {
+    // Starts with small cap=8 to also exercise deterministic 2x Tape growth.
+    mut t: ad::Tape = ad::tape_new(8);
+    p0: ad::TapePush = ad::tape_var(t, x_val);
+    t = p0.tape;
+    ix: i64 = p0.id;
+
+    p1: ad::TapePush = ad::tape_var(t, w_val);
+    t = p1.tape;
+    iw: i64 = p1.id;
+
+    p2: ad::TapePush = ad::tape_var(t, b_val);
+    t = p2.tape;
+    ib: i64 = p2.id;
+
+    // Shared branch z = w * x + b
+    pm: ad::TapePush = ad::tape_mul(t, iw, ix);
+    t = pm.tape;
+    pz: ad::TapePush = ad::tape_add(t, pm.id, ib);
+    t = pz.tape;
+    iz: i64 = pz.id;
+
+    // Branch A: gelu(z) + silu(z) + relu(z)
+    p_gelu: ad::TapePush = ad::tape_gelu(t, iz);
+    t = p_gelu.tape;
+    p_silu: ad::TapePush = ad::tape_silu(t, iz);
+    t = p_silu.tape;
+    p_relu: ad::TapePush = ad::tape_relu(t, iz);
+    t = p_relu.tape;
+    pa1: ad::TapePush = ad::tape_add(t, p_gelu.id, p_silu.id);
+    t = pa1.tape;
+    pa: ad::TapePush = ad::tape_add(t, pa1.id, p_relu.id);
+    t = pa.tape;
+
+    // Branch B: softplus(z, 4.0) / (1.5 + sigmoid(x) + tanh(w)^2)
+    p_sp: ad::TapePush = ad::tape_softplus(t, iz, 4.0);
+    t = p_sp.tape;
+    p_sig: ad::TapePush = ad::tape_sigmoid(t, ix);
+    t = p_sig.tape;
+    p_th: ad::TapePush = ad::tape_tanh(t, iw);
+    t = p_th.tape;
+    p_th2: ad::TapePush = ad::tape_sq(t, p_th.id);
+    t = p_th2.tape;
+    p_c: ad::TapePush = ad::tape_var(t, 1.5);
+    t = p_c.tape;
+    p_d1: ad::TapePush = ad::tape_add(t, p_c.id, p_sig.id);
+    t = p_d1.tape;
+    p_den: ad::TapePush = ad::tape_add(t, p_d1.id, p_th2.id);
+    t = p_den.tape;
+    pb: ad::TapePush = ad::tape_div(t, p_sp.id, p_den.id);
+    t = pb.tape;
+
+    // Branch C: 0.25 * ln(exp(b) + 1.0) - neg(x)
+    p_eb: ad::TapePush = ad::tape_exp(t, ib);
+    t = p_eb.tape;
+    p_one: ad::TapePush = ad::tape_var(t, 1.0);
+    t = p_one.tape;
+    p_e1: ad::TapePush = ad::tape_add(t, p_eb.id, p_one.id);
+    t = p_e1.tape;
+    p_ln: ad::TapePush = ad::tape_ln(t, p_e1.id);
+    t = p_ln.tape;
+    p_sc: ad::TapePush = ad::tape_scale(t, p_ln.id, 0.25);
+    t = p_sc.tape;
+    p_nx: ad::TapePush = ad::tape_neg(t, ix);
+    t = p_nx.tape;
+    pc: ad::TapePush = ad::tape_sub(t, p_sc.id, p_nx.id);
+    t = pc.tape;
+
+    // Combine diamond branches: root = (A * B) + C
+    p_ab: ad::TapePush = ad::tape_mul(t, pa.id, pb.id);
+    t = p_ab.tape;
+    p_root: ad::TapePush = ad::tape_add(t, p_ab.id, pc.id);
+    t = p_root.tape;
+
+    grads: [f64] = ad::tape_backward(t, p_root.id);
+    return DagRun {
+        value: ad::tape_value(t, p_root.id),
+        grad_x: grads[ix],
+        grad_w: grads[iw],
+        grad_b: grads[ib],
+    };
+}
+
+fn main() -> void {
+    // -----------------------------------------------------------------------
+    // Check 0: Tape AD diamond DAG gradients vs central finite differences
+    // -----------------------------------------------------------------------
+    x0: f64 = 0.70;
+    w0: f64 = 1.15;
+    b0: f64 = -0.25;
+    base: DagRun = eval_diamond_dag(x0, w0, b0);
+    eps: f64 = 1.0e-6;
+
+    gx_num: f64 = (eval_diamond_dag(x0 + eps, w0, b0).value - eval_diamond_dag(x0 - eps, w0, b0).value) / (2.0 * eps);
+    gw_num: f64 = (eval_diamond_dag(x0, w0 + eps, b0).value - eval_diamond_dag(x0, w0 - eps, b0).value) / (2.0 * eps);
+    gb_num: f64 = (eval_diamond_dag(x0, w0, b0 + eps).value - eval_diamond_dag(x0, w0, b0 - eps).value) / (2.0 * eps);
+
+    c0_ok: bool = (la::abs_f64(base.grad_x - gx_num) <= 1.0e-7)
+        && (la::abs_f64(base.grad_w - gw_num) <= 1.0e-7)
+        && (la::abs_f64(base.grad_b - gb_num) <= 1.0e-7);
+    print("C0_tape_ad_diamond_dag_ok:");
+    print(c0_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 1: Softmax shift-invariance + Cross-Entropy & BCE grad check
+    // -----------------------------------------------------------------------
+    sm_a: [f64] = loss::softmax_f64(array_copy([0.2, -0.5, 1.3]));
+    sm_b: [f64] = loss::softmax_f64(array_copy([1000.2, 999.5, 1001.3]));
+    sm_shift_err: f64 = et::max_abs_diff_f64(sm_a, sm_b);
+    sm_ok: bool = et::is_machine_precision_or_better(et::classify_error_tier(sm_shift_err, 1.0e-9));
+
+    logits: [f64] = array_copy([0.4, -0.7, 1.1]);
+    ce_lg: loss::LossAndGrad = loss::cross_entropy_loss_and_grad(logits, 2);
+    mut max_ce_err: f64 = 0.0;
+    mut k: i64 = 0;
+    while k < 3 {
+        mut lp: [f64] = array_copy(logits);
+        mut lm: [f64] = array_copy(logits);
+        lp[k] = lp[k] + eps;
+        lm[k] = lm[k] - eps;
+        num_g: f64 = (loss::cross_entropy_loss_and_grad(lp, 2).loss - loss::cross_entropy_loss_and_grad(lm, 2).loss) / (2.0 * eps);
+        d: f64 = la::abs_f64(ce_lg.grad_pred[k] - num_g);
+        if d > max_ce_err {
+            max_ce_err = d;
+        }
+        k = k + 1;
+    }
+
+    bce_lg: loss::LossAndGrad = loss::bce_with_logits_loss_and_grad(0.85, 1.0);
+    bce_num: f64 = (loss::bce_with_logits_loss_and_grad(0.85 + eps, 1.0).loss - loss::bce_with_logits_loss_and_grad(0.85 - eps, 1.0).loss) / (2.0 * eps);
+    bce_err: f64 = la::abs_f64(bce_lg.grad_pred[0] - bce_num);
+
+    c1_ok: bool = sm_ok && (max_ce_err <= 1.0e-8) && (bce_err <= 1.0e-8);
+    print("C1_ce_and_bce_gradcheck_ok:");
+    print(c1_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 2: Pure-Cerune 3-class classification MLP training with Adam + CE
+    // -----------------------------------------------------------------------
+    // 18 deterministic 2D points cleanly separated into 3 classes:
+    //   class 0: x0 < -0.25
+    //   class 1: x0 >= -0.25 && x1 < 0.0
+    //   class 2: x0 >= -0.25 && x1 >= 0.0
+    xs: [f64] = array_copy([
+        -0.9, -0.7,  -0.8,  0.0,  -0.7,  0.8,  -0.5, -0.4,  -0.6,  0.5,  -0.4,  0.1,
+         0.1, -0.9,   0.4, -0.6,   0.8, -0.8,   0.2, -0.3,   0.7, -0.2,   0.9, -0.5,
+         0.1,  0.4,   0.5,  0.7,   0.9,  0.8,   0.2,  0.2,   0.6,  0.3,   0.8,  0.6,
+    ]);
+    ys: [i64] = array_copy([
+        0, 0, 0, 0, 0, 0,
+        1, 1, 1, 1, 1, 1,
+        2, 2, 2, 2, 2, 2,
+    ]);
+    n_samples: i64 = 18;
+
+    r0: rng::RngState = rng::rng_seed(4044);
+    d1: rng::DenseInitResult = rng::init_dense_uniform(r0, 2, 6, 0.5, 0.2, act::Activation::ReLU {});
+    d2: rng::DenseInitResult = rng::init_dense_uniform(d1.next, 6, 3, 0.5, 0.1, act::Activation::Identity {});
+    mut model: mlp::MLPModel = mlp::make_mlp(2, 3, array_copy([d1.layer, d2.layer]));
+
+    loss_before: f64 = optim::eval_dataset_ce_and_grad(model, xs, ys, n_samples).mean_loss;
+    mut adam_st: optim::AdamState = optim::adam_init(model);
+    mut ep: i64 = 0;
+    while ep < 35 {
+        ev: optim::DatasetGradResult = optim::eval_dataset_ce_and_grad(model, xs, ys, n_samples);
+        sr: optim::AdamStepResult = optim::adam_step(model, ev.mean_grad, adam_st, 0.08, 0.9, 0.999, 1.0e-8);
+        model = sr.model;
+        adam_st = sr.state;
+        ep = ep + 1;
+    }
+    loss_after: f64 = optim::eval_dataset_ce_and_grad(model, xs, ys, n_samples).mean_loss;
+    acc: f64 = optim::eval_dataset_accuracy(model, xs, ys, n_samples);
+
+    c2_ok: bool = (loss_after < 0.25 * loss_before) && (acc >= 0.94);
+    print("C2_3class_ce_training_ok:");
+    print(c2_ok);
+    print("C2_loss_before_after_acc:");
+    print(loss_before);
+    print(loss_after);
+    print(acc);
+
+    print("ALL_NERUNE_STAGE4_OK:");
+    print(c0_ok && c1_ok && c2_ok);
+}

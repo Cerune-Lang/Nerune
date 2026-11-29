@@ -250,3 +250,51 @@ pub fn eval_dataset_mae(
     }
     return sum_err / f64(n_samples * d_out);
 }
+
+pub fn eval_dataset_ce_and_grad(
+    model: mlp::MLPModel,
+    xs_flat: [f64],
+    class_targets: [i64],
+    n_samples: i64,
+) -> DatasetGradResult {
+    d_in: i64 = model.input_dim;
+    mut total_loss: f64 = 0.0;
+    mut acc_grad: mlp::MLPGrad = mlp::mlp_grad_zero_like(model);
+
+    mut s: i64 = 0;
+    while s < n_samples {
+        x: [f64] = array_copy_range(xs_flat, s * d_in, (s + 1) * d_in);
+        cache: mlp::MLPCache = mlp::mlp_forward_cache(model, x);
+        lg: loss::LossAndGrad = loss::cross_entropy_loss_and_grad(cache.output, class_targets[s]);
+        g: mlp::MLPGrad = mlp::mlp_backward(model, cache, lg.grad_pred);
+        total_loss = total_loss + lg.loss;
+        acc_grad = mlp::mlp_grad_add(acc_grad, g);
+        s = s + 1;
+    }
+
+    inv_n: f64 = 1.0 / f64(n_samples);
+    return DatasetGradResult {
+        mean_loss: total_loss * inv_n,
+        mean_grad: mlp::mlp_grad_scale(acc_grad, inv_n),
+    };
+}
+
+pub fn eval_dataset_accuracy(
+    model: mlp::MLPModel,
+    xs_flat: [f64],
+    class_targets: [i64],
+    n_samples: i64,
+) -> f64 {
+    d_in: i64 = model.input_dim;
+    mut correct: i64 = 0;
+    mut s: i64 = 0;
+    while s < n_samples {
+        x: [f64] = array_copy_range(xs_flat, s * d_in, (s + 1) * d_in);
+        logits: [f64] = mlp::mlp_forward(model, x);
+        if loss::argmax_f64(logits) == class_targets[s] {
+            correct = correct + 1;
+        }
+        s = s + 1;
+    }
+    return f64(correct) / f64(n_samples);
+}

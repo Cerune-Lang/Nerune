@@ -1,4 +1,7 @@
 // Nerune Library: deterministic loss functions and exact output gradients (f64).
+// Includes MSE, numerically stable Softmax + Cross-Entropy, and overflow-safe BCE-with-logits.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
 
 pub type LossAndGrad {
     loss: f64,
@@ -22,5 +25,100 @@ pub fn mse_loss_and_grad(pred: [f64], target: [f64]) -> LossAndGrad {
     return LossAndGrad {
         loss: sum_sq * inv_m,
         grad_pred: grad,
+    };
+}
+
+pub fn softmax_f64(logits: [f64]) -> [f64] {
+    // Numerically stable softmax via max-shift: p_c = exp(z_c - m) / sum_j exp(z_j - m).
+    n: i64 = array_len(logits);
+    mut max_z: f64 = logits[0];
+    mut i: i64 = 1;
+    while i < n {
+        if logits[i] > max_z {
+            max_z = logits[i];
+        }
+        i = i + 1;
+    }
+    mut exps: [f64] = array_repeat::<f64>(0.0, n);
+    mut sum_exp: f64 = 0.0;
+    mut j: i64 = 0;
+    while j < n {
+        e: f64 = la::exp_f64(logits[j] - max_z);
+        exps[j] = e;
+        sum_exp = sum_exp + e;
+        j = j + 1;
+    }
+    mut probs: [f64] = array_repeat::<f64>(0.0, n);
+    mut k: i64 = 0;
+    while k < n {
+        probs[k] = exps[k] / sum_exp;
+        k = k + 1;
+    }
+    return probs;
+}
+
+pub fn argmax_f64(values: [f64]) -> i64 {
+    n: i64 = array_len(values);
+    mut best_i: i64 = 0;
+    mut best_v: f64 = values[0];
+    mut i: i64 = 1;
+    while i < n {
+        if values[i] > best_v {
+            best_v = values[i];
+            best_i = i;
+        }
+        i = i + 1;
+    }
+    return best_i;
+}
+
+pub fn cross_entropy_loss_and_grad(logits: [f64], target_class: i64) -> LossAndGrad {
+    // Log-sum-exp stabilized Cross-Entropy:
+    //   L = log(sum_c exp(z_c - m)) - (z_y - m)
+    //   dL/dz_c = softmax(z)_c - 1[c == y]
+    n: i64 = array_len(logits);
+    mut max_z: f64 = logits[0];
+    mut i: i64 = 1;
+    while i < n {
+        if logits[i] > max_z {
+            max_z = logits[i];
+        }
+        i = i + 1;
+    }
+    mut exps: [f64] = array_repeat::<f64>(0.0, n);
+    mut sum_exp: f64 = 0.0;
+    mut j: i64 = 0;
+    while j < n {
+        e: f64 = la::exp_f64(logits[j] - max_z);
+        exps[j] = e;
+        sum_exp = sum_exp + e;
+        j = j + 1;
+    }
+    ce_loss: f64 = la::ln_f64(sum_exp) - (logits[target_class] - max_z);
+    mut grad: [f64] = array_repeat::<f64>(0.0, n);
+    mut k: i64 = 0;
+    while k < n {
+        mut g: f64 = exps[k] / sum_exp;
+        if k == target_class {
+            g = g - 1.0;
+        }
+        grad[k] = g;
+        k = k + 1;
+    }
+    return LossAndGrad {
+        loss: ce_loss,
+        grad_pred: grad,
+    };
+}
+
+pub fn bce_with_logits_loss_and_grad(logit: f64, target: f64) -> LossAndGrad {
+    // Overflow-safe binary cross-entropy with logits:
+    //   L = log(1 + exp(z)) - y * z
+    //   dL/dz = sigmoid(z) - y
+    l: f64 = la::log1p_exp_f64(logit) - target * logit;
+    g: f64 = la::sigmoid_f64(logit) - target;
+    return LossAndGrad {
+        loss: l,
+        grad_pred: array_copy([g]),
     };
 }

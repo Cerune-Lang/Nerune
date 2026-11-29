@@ -1,0 +1,334 @@
+// Nerune Library: pure value-based reverse-mode Automatic Differentiation (Tape AD).
+// Records arbitrary scalar computation DAGs (including shared subexpressions / diamond paths)
+// without closures, pointers, or hidden globals. 100% deterministic across all 4 Cerune routes.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "../nn/activation.ceru" as act;
+
+pub enum OpKind {
+    Leaf,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Neg,
+    Scale { factor: f64 },
+    Sq,
+    ReLU,
+    Exp,
+    Ln,
+    Sigmoid,
+    Tanh,
+    Softplus { beta: f64 },
+    SiLU,
+    GELU,
+}
+
+pub type TapeNode {
+    op: OpKind,
+    lhs: i64,
+    rhs: i64,
+    value: f64,
+}
+
+pub type Tape {
+    nodes: [TapeNode],
+    len: i64,
+    cap: i64,
+}
+
+pub type TapePush {
+    tape: Tape,
+    id: i64,
+}
+
+fn empty_node() -> TapeNode {
+    return TapeNode {
+        op: OpKind::Leaf {},
+        lhs: -1,
+        rhs: -1,
+        value: 0.0,
+    };
+}
+
+pub fn tape_new(initial_cap: i64) -> Tape {
+    mut cap: i64 = initial_cap;
+    if cap < 8 {
+        cap = 8;
+    }
+    return Tape {
+        nodes: array_repeat::<TapeNode>(empty_node(), cap),
+        len: 0,
+        cap: cap,
+    };
+}
+
+fn tape_push_node(tape: Tape, node: TapeNode) -> TapePush {
+    mut cur_nodes: [TapeNode] = array_copy(tape.nodes);
+    mut cur_cap: i64 = tape.cap;
+    if tape.len >= cur_cap {
+        new_cap: i64 = cur_cap * 2;
+        mut grown: [TapeNode] = array_repeat::<TapeNode>(empty_node(), new_cap);
+        mut i: i64 = 0;
+        while i < tape.len {
+            grown[i] = cur_nodes[i];
+            i = i + 1;
+        }
+        cur_nodes = grown;
+        cur_cap = new_cap;
+    }
+    id: i64 = tape.len;
+    cur_nodes[id] = node;
+    return TapePush {
+        tape: Tape {
+            nodes: cur_nodes,
+            len: id + 1,
+            cap: cur_cap,
+        },
+        id: id,
+    };
+}
+
+pub fn tape_value(tape: Tape, id: i64) -> f64 {
+    return tape.nodes[id].value;
+}
+
+pub fn tape_var(tape: Tape, value: f64) -> TapePush {
+    return tape_push_node(
+        tape,
+        TapeNode {
+            op: OpKind::Leaf {},
+            lhs: -1,
+            rhs: -1,
+            value: value,
+        },
+    );
+}
+
+pub fn tape_add(tape: Tape, a: i64, b: i64) -> TapePush {
+    v: f64 = tape.nodes[a].value + tape.nodes[b].value;
+    return tape_push_node(tape, TapeNode { op: OpKind::Add {}, lhs: a, rhs: b, value: v });
+}
+
+pub fn tape_sub(tape: Tape, a: i64, b: i64) -> TapePush {
+    v: f64 = tape.nodes[a].value - tape.nodes[b].value;
+    return tape_push_node(tape, TapeNode { op: OpKind::Sub {}, lhs: a, rhs: b, value: v });
+}
+
+pub fn tape_mul(tape: Tape, a: i64, b: i64) -> TapePush {
+    v: f64 = tape.nodes[a].value * tape.nodes[b].value;
+    return tape_push_node(tape, TapeNode { op: OpKind::Mul {}, lhs: a, rhs: b, value: v });
+}
+
+pub fn tape_div(tape: Tape, a: i64, b: i64) -> TapePush {
+    v: f64 = tape.nodes[a].value / tape.nodes[b].value;
+    return tape_push_node(tape, TapeNode { op: OpKind::Div {}, lhs: a, rhs: b, value: v });
+}
+
+pub fn tape_neg(tape: Tape, a: i64) -> TapePush {
+    v: f64 = -tape.nodes[a].value;
+    return tape_push_node(tape, TapeNode { op: OpKind::Neg {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_scale(tape: Tape, a: i64, factor: f64) -> TapePush {
+    v: f64 = tape.nodes[a].value * factor;
+    return tape_push_node(
+        tape,
+        TapeNode { op: OpKind::Scale { factor: factor }, lhs: a, rhs: -1, value: v },
+    );
+}
+
+pub fn tape_sq(tape: Tape, a: i64) -> TapePush {
+    x: f64 = tape.nodes[a].value;
+    return tape_push_node(tape, TapeNode { op: OpKind::Sq {}, lhs: a, rhs: -1, value: x * x });
+}
+
+pub fn tape_relu(tape: Tape, a: i64) -> TapePush {
+    v: f64 = act::eval_scalar(act::Activation::ReLU {}, tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::ReLU {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_exp(tape: Tape, a: i64) -> TapePush {
+    v: f64 = la::exp_f64(tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::Exp {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_ln(tape: Tape, a: i64) -> TapePush {
+    v: f64 = la::ln_f64(tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::Ln {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_sigmoid(tape: Tape, a: i64) -> TapePush {
+    v: f64 = la::sigmoid_f64(tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::Sigmoid {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_tanh(tape: Tape, a: i64) -> TapePush {
+    v: f64 = la::tanh_f64(tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::Tanh {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_softplus(tape: Tape, a: i64, beta: f64) -> TapePush {
+    v: f64 = act::eval_scalar(act::Activation::Softplus { beta: beta }, tape.nodes[a].value);
+    return tape_push_node(
+        tape,
+        TapeNode { op: OpKind::Softplus { beta: beta }, lhs: a, rhs: -1, value: v },
+    );
+}
+
+pub fn tape_silu(tape: Tape, a: i64) -> TapePush {
+    v: f64 = act::eval_scalar(act::Activation::SiLU {}, tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::SiLU {}, lhs: a, rhs: -1, value: v });
+}
+
+pub fn tape_gelu(tape: Tape, a: i64) -> TapePush {
+    v: f64 = act::eval_scalar(act::Activation::GELU {}, tape.nodes[a].value);
+    return tape_push_node(tape, TapeNode { op: OpKind::GELU {}, lhs: a, rhs: -1, value: v });
+}
+
+fn unary_local_deriv(op: OpKind, x: f64, y: f64) -> f64 {
+    return match op {
+        OpKind::Leaf {} => 0.0,
+        OpKind::Add {} => 1.0,
+        OpKind::Sub {} => 1.0,
+        OpKind::Mul {} => 0.0,
+        OpKind::Div {} => 0.0,
+        OpKind::Neg {} => -1.0,
+        OpKind::Scale { factor: f } => f,
+        OpKind::Sq {} => 2.0 * x,
+        OpKind::ReLU {} => act::deriv_scalar(act::Activation::ReLU {}, x),
+        OpKind::Exp {} => y,
+        OpKind::Ln {} => 1.0 / x,
+        OpKind::Sigmoid {} => y * (1.0 - y),
+        OpKind::Tanh {} => 1.0 - y * y,
+        OpKind::Softplus { beta: b } => act::deriv_scalar(act::Activation::Softplus { beta: b }, x),
+        OpKind::SiLU {} => act::deriv_scalar(act::Activation::SiLU {}, x),
+        OpKind::GELU {} => act::deriv_scalar(act::Activation::GELU {}, x),
+    };
+}
+
+fn is_binary_mul(op: OpKind) -> bool {
+    return match op {
+        OpKind::Mul {} => true,
+        OpKind::Leaf {} => false,
+        OpKind::Add {} => false,
+        OpKind::Sub {} => false,
+        OpKind::Div {} => false,
+        OpKind::Neg {} => false,
+        OpKind::Scale { factor: f } => f != f,
+        OpKind::Sq {} => false,
+        OpKind::ReLU {} => false,
+        OpKind::Exp {} => false,
+        OpKind::Ln {} => false,
+        OpKind::Sigmoid {} => false,
+        OpKind::Tanh {} => false,
+        OpKind::Softplus { beta: b } => b != b,
+        OpKind::SiLU {} => false,
+        OpKind::GELU {} => false,
+    };
+}
+
+fn is_binary_div(op: OpKind) -> bool {
+    return match op {
+        OpKind::Div {} => true,
+        OpKind::Leaf {} => false,
+        OpKind::Add {} => false,
+        OpKind::Sub {} => false,
+        OpKind::Mul {} => false,
+        OpKind::Neg {} => false,
+        OpKind::Scale { factor: f } => f != f,
+        OpKind::Sq {} => false,
+        OpKind::ReLU {} => false,
+        OpKind::Exp {} => false,
+        OpKind::Ln {} => false,
+        OpKind::Sigmoid {} => false,
+        OpKind::Tanh {} => false,
+        OpKind::Softplus { beta: b } => b != b,
+        OpKind::SiLU {} => false,
+        OpKind::GELU {} => false,
+    };
+}
+
+fn is_binary_sub(op: OpKind) -> bool {
+    return match op {
+        OpKind::Sub {} => true,
+        OpKind::Leaf {} => false,
+        OpKind::Add {} => false,
+        OpKind::Mul {} => false,
+        OpKind::Div {} => false,
+        OpKind::Neg {} => false,
+        OpKind::Scale { factor: f } => f != f,
+        OpKind::Sq {} => false,
+        OpKind::ReLU {} => false,
+        OpKind::Exp {} => false,
+        OpKind::Ln {} => false,
+        OpKind::Sigmoid {} => false,
+        OpKind::Tanh {} => false,
+        OpKind::Softplus { beta: b } => b != b,
+        OpKind::SiLU {} => false,
+        OpKind::GELU {} => false,
+    };
+}
+
+fn is_binary_add(op: OpKind) -> bool {
+    return match op {
+        OpKind::Add {} => true,
+        OpKind::Leaf {} => false,
+        OpKind::Sub {} => false,
+        OpKind::Mul {} => false,
+        OpKind::Div {} => false,
+        OpKind::Neg {} => false,
+        OpKind::Scale { factor: f } => f != f,
+        OpKind::Sq {} => false,
+        OpKind::ReLU {} => false,
+        OpKind::Exp {} => false,
+        OpKind::Ln {} => false,
+        OpKind::Sigmoid {} => false,
+        OpKind::Tanh {} => false,
+        OpKind::Softplus { beta: b } => b != b,
+        OpKind::SiLU {} => false,
+        OpKind::GELU {} => false,
+    };
+}
+
+pub fn tape_backward(tape: Tape, root_id: i64) -> [f64] {
+    // Reverse-mode automatic differentiation from `root_id` down to node 0.
+    // Returns gradient array `grads` of length `tape.len` where `grads[i] = d(root)/d(node[i])`.
+    mut grads: [f64] = array_repeat::<f64>(0.0, tape.len);
+    grads[root_id] = 1.0;
+
+    mut i: i64 = root_id;
+    while i >= 0 {
+        g: f64 = grads[i];
+        if g != 0.0 {
+            node: TapeNode = tape.nodes[i];
+            if node.lhs >= 0 {
+                if node.rhs >= 0 {
+                    // Binary op: Add, Sub, Mul, Div
+                    va: f64 = tape.nodes[node.lhs].value;
+                    vb: f64 = tape.nodes[node.rhs].value;
+                    if is_binary_add(node.op) {
+                        grads[node.lhs] = grads[node.lhs] + g;
+                        grads[node.rhs] = grads[node.rhs] + g;
+                    } else if is_binary_sub(node.op) {
+                        grads[node.lhs] = grads[node.lhs] + g;
+                        grads[node.rhs] = grads[node.rhs] - g;
+                    } else if is_binary_mul(node.op) {
+                        grads[node.lhs] = grads[node.lhs] + g * vb;
+                        grads[node.rhs] = grads[node.rhs] + g * va;
+                    } else if is_binary_div(node.op) {
+                        grads[node.lhs] = grads[node.lhs] + g / vb;
+                        grads[node.rhs] = grads[node.rhs] - g * va / (vb * vb);
+                    }
+                } else {
+                    // Unary op
+                    va: f64 = tape.nodes[node.lhs].value;
+                    d: f64 = unary_local_deriv(node.op, va, node.value);
+                    grads[node.lhs] = grads[node.lhs] + g * d;
+                }
+            }
+        }
+        i = i - 1;
+    }
+    return grads;
+}

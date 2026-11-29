@@ -14,11 +14,15 @@ use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_ceru
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
 use nerune_bidir_exp::nerune_lib_bridge::{
     run_cerune_file_four_routes, train_nerune_deep_3layer_model_in_cerune,
-    train_nerune_library_model_in_cerune, verify_deep_model_on_nerune_library_four_routes,
-    verify_model_on_nerune_library_four_routes,
+    train_nerune_library_model_in_cerune, train_nerune_smooth_gelu_mlp_in_cerune,
+    verify_deep_model_on_nerune_library_four_routes, verify_model_on_nerune_library_four_routes,
+    verify_smooth_model_on_nerune_library_four_routes,
 };
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch, diff_semantic_ir};
+use nerune_bidir_exp::smooth_model::{
+    SmoothActivation, SmoothMLP, apply_smooth_quasi_dead_patch, evaluate_smooth_hinge_eib,
+};
 use nerune_bidir_exp::verify::{
     compare_three_way, eval_cerune_source_via_hir_executor, evaluate_prefrozen_eib,
     make_eval_grid_2d, make_ood_shell_grid_2d,
@@ -535,4 +539,185 @@ fn delta_rule(x0: f64, x1: f64) -> f64 {
     )
     .expect("re-run patched 3-layer model across 4 routes");
     assert!(rep_4.passed && rep_4.routes_byte_identical, "3-layer 4-route failed: {rep_4:?}");
+}
+
+#[test]
+fn test_stage4_tape_ce_and_smooth_error_bounded_patch() {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = crate_dir.parent().unwrap().parent().unwrap();
+    let pts_id = make_eval_grid_2d(9, 1.0);
+    let pts_ood = make_ood_shell_grid_2d(7, 1.0, 2.0);
+
+    // 1. Verify examples/tape_and_classification.ceru (Tape AD diamond DAG + Softmax/CE/BCE
+    //    grad checks + 3-class CE Adam training to 100% acc) across ALL 4 Cerune routes!
+    let out_s4 =
+        run_cerune_file_four_routes(&repo_root.join("examples").join("tape_and_classification.ceru"))
+            .expect("examples/tape_and_classification.ceru 4-route");
+    assert!(
+        out_s4.contains("ALL_NERUNE_STAGE4_OK:\ntrue"),
+        "unexpected tape_and_classification.ceru output:\n{out_s4}"
+    );
+
+    // 2. Train a smooth GELU MLP natively inside Nerune Library (ZERO Python!) with frozen quasi-dead unit 6
+    let trained =
+        train_nerune_smooth_gelu_mlp_in_cerune(&crate_dir).expect("native Cerune GELU training");
+    assert!(trained.loss_after < 0.05 * trained.loss_before);
+    let gelu_orig = trained.model;
+
+    // 3. Compile localized rule from real Cerune HIR -> Model Semantic IR
+    let rule_src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn delta_rule(x0: f64, x1: f64) -> f64 {
+    return 1.50 * relu((-x0) - 0.30);
+}
+"#;
+    let rule_hir = cerune_lang::compile_to_ir(rule_src).expect("compile delta_rule");
+    let rule_ir = compile_hir_to_semantic_ir(&rule_hir, "delta_rule", 1.0).expect("hir->ir rule");
+    let p = &rule_ir.planes[0];
+    let margin_eps = 0.04;
+
+    // 4. Compare low sharpness (gamma=5 < gamma_crit~18.8) vs high sharpness (gamma=30 > gamma_crit)
+    let (patched_lo, cert_lo) = apply_smooth_quasi_dead_patch(
+        &gelu_orig,
+        trained.reserved_unit_index,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        5.0,
+        margin_eps,
+        1.0,
+    )
+    .expect("smooth patch gamma=5");
+    let (patched_hi, cert_hi) = apply_smooth_quasi_dead_patch(
+        &gelu_orig,
+        trained.reserved_unit_index,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        80.0,
+        margin_eps,
+        1.0,
+    )
+    .expect("smooth patch gamma=80");
+
+    assert!(cert_lo.gamma_crit > 18.0 && cert_lo.gamma_crit < 19.5);
+    assert!(cert_hi.analytic_total_i_bound_id < 0.01 * cert_lo.analytic_total_i_bound_id);
+
+    let eib_lo_id = evaluate_smooth_hinge_eib(
+        "ID",
+        &gelu_orig,
+        &patched_lo,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        &pts_id,
+        margin_eps,
+        0.05,
+    );
+    let eib_hi_id = evaluate_smooth_hinge_eib(
+        "ID",
+        &gelu_orig,
+        &patched_hi,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        &pts_id,
+        margin_eps,
+        1.0e-2,
+    );
+    let eib_hi_ood = evaluate_smooth_hinge_eib(
+        "OOD",
+        &gelu_orig,
+        &patched_hi,
+        &p.normal,
+        p.offset,
+        p.output_slope,
+        &pts_ood,
+        margin_eps,
+        1.0e-2,
+    );
+
+    // Soundness assertions: actual ID worst-case errors MUST stay <= provable analytic bounds!
+    assert!(
+        eib_lo_id.max_i.value <= cert_lo.analytic_total_i_bound_id + 1.0e-12,
+        "gamma=5 I bound unsound: actual={} bound={}",
+        eib_lo_id.max_i.value,
+        cert_lo.analytic_total_i_bound_id
+    );
+    assert!(
+        eib_lo_id.max_e.value <= cert_lo.analytic_total_e_bound_id + 1.0e-12,
+        "gamma=5 E bound unsound: actual={} bound={}",
+        eib_lo_id.max_e.value,
+        cert_lo.analytic_total_e_bound_id
+    );
+    assert!(
+        eib_hi_id.max_i.value <= cert_hi.analytic_total_i_bound_id + 1.0e-12,
+        "gamma=30 I bound unsound: actual={} bound={}",
+        eib_hi_id.max_i.value,
+        cert_hi.analytic_total_i_bound_id
+    );
+    assert!(
+        eib_hi_id.max_e.value <= cert_hi.analytic_total_e_bound_id + 1.0e-12,
+        "gamma=30 E bound unsound: actual={} bound={}",
+        eib_hi_id.max_e.value,
+        cert_hi.analytic_total_e_bound_id
+    );
+    assert!(eib_hi_id.passed && eib_hi_ood.passed, "gamma=30 EIB failed: {eib_hi_id:?} {eib_hi_ood:?}");
+    assert!(
+        eib_hi_id.max_i.value < 0.01 * eib_lo_id.max_i.value.max(1.0e-9),
+        "gamma=30 should shrink ID I leakage >100x vs gamma=5: hi={} lo={}",
+        eib_hi_id.max_i.value,
+        eib_lo_id.max_i.value
+    );
+
+    // 5. Re-execute patched GELU model inside REAL Nerune Library across ALL 4 Cerune routes!
+    let rep_4 = verify_smooth_model_on_nerune_library_four_routes(
+        &crate_dir,
+        &patched_hi,
+        &make_eval_grid_2d(5, 1.0),
+        1.0e-12,
+    )
+    .expect("patched GELU Nerune Library 4-route");
+    assert!(rep_4.passed && rep_4.routes_byte_identical, "GELU 4-route failed: {rep_4:?}");
+
+    // 6. Also verify Softplus(beta=10) & SiLU analytic bound soundness
+    for act in [SmoothActivation::Softplus { beta: 10.0 }, SmoothActivation::SiLU] {
+        let m = SmoothMLP {
+            d_in: 2,
+            hidden_dim: 2,
+            activation: act,
+            w1: vec![1.0, 0.0, 0.0, 0.0],
+            b1: vec![-0.1, -25.0],
+            w2: vec![1.0, 0.0],
+            b2: 0.2,
+        };
+        let (mp, cert) = apply_smooth_quasi_dead_patch(
+            &m,
+            1,
+            &p.normal,
+            p.offset,
+            p.output_slope,
+            40.0,
+            margin_eps,
+            1.0,
+        )
+        .unwrap();
+        let eib = evaluate_smooth_hinge_eib(
+            "ID",
+            &m,
+            &mp,
+            &p.normal,
+            p.offset,
+            p.output_slope,
+            &pts_id,
+            margin_eps,
+            0.05,
+        );
+        assert!(eib.passed);
+        assert!(eib.max_i.value <= cert.analytic_total_i_bound_id + 1.0e-12);
+        assert!(eib.max_e.value <= cert.analytic_total_e_bound_id + 1.0e-12);
+    }
 }
