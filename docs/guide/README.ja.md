@@ -1,6 +1,6 @@
 # Model Semantic IR 人間向け技術ガイド（Phase 1〜5c）
 
-[Nerune 文書一覧へ戻る](../README.md) | [研究設計書](../model-semantic-ir-research-design.ja.md) | [実験ログ・全数値表](../../experiments/model_semantic_ir/README.md)
+[Nerune 文書一覧へ戻る](../README.md) | [全体アーキテクチャ・ロードマップ](../architecture-and-roadmap.ja.md) | [研究設計書](../model-semantic-ir-research-design.ja.md) | [実験ログ・全数値表](../../experiments/model_semantic_ir/README.md)
 
 このガイド集は、**人間自身が Model Semantic IR の数学的背景・実験結果・IR 構造・編集手順・限界を理解し、AI に頼らず自分の手でモデルを読み・編集し・検証できるようにすること**を目的として整備した技術文書群です。
 

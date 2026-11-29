@@ -11,6 +11,7 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 ## 文書一覧
 
+- **[Nerune 全体アーキテクチャ・責務分離・二系統ロードマップ](architecture-and-roadmap.ja.md)**（7 論理責務・既存コード対応・Cerune 再利用・Quantelia 重複整理・Library / Compiler 独立ロードマップ）
 - **[Model Semantic IR 人間向け技術ガイド（Phase 1〜5c 総合入口）](guide/README.ja.md)**（再点検・数学解説・Phase 1〜5c 解説・IR 仕様・入門チュートリアル・Python/Cerune API リファレンス・編集手法選択ガイド・制約一覧）
 - [Model Semantic IR 研究設計（Issue #1）](model-semantic-ir-research-design.ja.md)
 - [Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）](model-semantic-ir-synthesis-p34.ja.md)
