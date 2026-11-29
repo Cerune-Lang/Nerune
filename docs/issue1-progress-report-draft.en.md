@@ -10,7 +10,7 @@ This draft is formatted for posting as a progress update comment on [Nerune Issu
 
 Following up on the earlier suggestion in this thread to freeze two held-out input sets up front (cases predicted to change vs. cases predicted to remain unchanged), I ran a series of small-scale ReLU MLP experiments in Python (NumPy/SciPy) across Phases 1–4c (19 automated unit tests and 8 unrounded observation logs) to map both **where** a Model Semantic IR works and **where it breaks down**, and then ported the core IR v2 contracts back into Cerune as an independent reproduction.
 
-> **Transparency note**: Implementation, experimental design, and analysis were assisted by **Gemini 4 Neon High**, alongside an independent methodological audit by a second AI before Phase 4. Every reported figure below is generated directly by deterministic executable scripts, automated unit tests, raw unrounded JSON logs, and Cerune execution runs.
+> **Transparency note**: Implementation, experimental design, and analysis were assisted by **Gemini 4 Neon High**, alongside an independent methodological audit by **ChatGPT (High)** before Phase 4. Every reported figure below is generated directly by deterministic executable scripts, automated unit tests, raw unrounded JSON logs, and Cerune execution runs.
 
 All code, tests, raw JSON logs (English keys/identifiers), and narrative design docs (Japanese) are recorded in the repository:
 - [Experiment scripts, unit tests, and raw observation JSONs (English)](https://github.com/Cerune-Lang/Nerune/tree/main/experiments/model_semantic_ir)
