@@ -1,0 +1,3759 @@
+{
+  "experiment": "model_semantic_ir_phase2",
+  "issue": "https://github.com/Cerune-Lang/Nerune/issues/1",
+  "timestamp_utc": "2026-11-29T01:51:26.023702+00:00",
+  "environment": {
+    "python": "3.14.7",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26100-SP0"
+  },
+  "summary": {
+    "h1_h3b_task_a": {
+      "num_edit_cases": 18,
+      "stage1_5_readout_only_pass_rate": "17/18",
+      "stage1_5_pass_by_edit": {
+        "A1_shift_right_boundary": "6/6",
+        "A2_shift_left_boundary": "6/6",
+        "A3_relabel_top_to_left": "5/6"
+      },
+      "stage2_stabilized_pass_rate": "18/18",
+      "stage2_stabilized_sym_min_class_agreement": 0.9755,
+      "stage2_stabilized_sym_mean_class_agreement": 0.992736,
+      "stage2_stabilized_sym_max_logit_diff": 13.423661
+    },
+    "h2_h3a_task_b": {
+      "num_edit_cases": 18,
+      "h2_bundle_stage1_pass_rate": "15/18",
+      "h2_bundle_stage1_calibration": {
+        "TN_clean_and_passed": 14,
+        "TP_warned_and_failed": 3,
+        "FP_warned_but_passed": 1
+      },
+      "h3a_dead_unit_applicable": "14/18",
+      "h3a_dead_unit_pass_among_applicable": "14/14",
+      "h3a_dead_unit_sym_max_diff": 0.0,
+      "hybrid_pass_rate": "18/18"
+    },
+    "h4a_sequential": {
+      "task_a_pass": "4/4",
+      "task_b_stage2_pass": "3/4",
+      "task_b_hybrid_pass": "4/4"
+    },
+    "h4b_two_layer": {
+      "classification": {
+        "num_models": 3,
+        "two_layer_symmetry_matches": "3/3",
+        "stage2_pass_rate": "9/9"
+      },
+      "regression": {
+        "num_models": 3,
+        "two_layer_symmetry_matches": "3/3",
+        "stage2_pass_rate": "9/9"
+      }
+    }
+  },
+  "h1_h3b_task_a": {
+    "summary_trained": {
+      "num_edit_cases": 18,
+      "stage1_5_readout_only_pass_rate": "17/18",
+      "stage1_5_pass_by_edit": {
+        "A1_shift_right_boundary": "6/6",
+        "A2_shift_left_boundary": "6/6",
+        "A3_relabel_top_to_left": "5/6"
+      },
+      "stage2_stabilized_pass_rate": "18/18",
+      "stage2_stabilized_sym_min_class_agreement": 0.9755,
+      "stage2_stabilized_sym_mean_class_agreement": 0.992736,
+      "stage2_stabilized_sym_max_logit_diff": 13.423661
+    },
+    "models": [
+      {
+        "model_id": "A_handcrafted_h3",
+        "family": "handcrafted",
+        "num_pairwise_decision_boundaries": 15,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": false,
+              "failure_modes": [
+                "locality_leakage"
+              ],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "FN_unwarned_failure",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 25.971879,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.782455,
+                "locality_I_vs_ir": 0.782455,
+                "leakage_rate_I": 0.217545,
+                "boundary_match_B": 0.70354
+              },
+              "diagnostics": {
+                "final_objective": 16.99967352,
+                "nit": 73,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 8.10208,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.983933,
+                "locality_I_vs_ir": 0.983933,
+                "leakage_rate_I": 0.016067,
+                "boundary_match_B": 0.848083
+              },
+              "diagnostics": {
+                "final_objective": 6.40259373,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 1.0,
+              "max_logit_diff": 0.0
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 31.785951,
+              "metrics": {
+                "efficacy_E": 0.993464,
+                "locality_I_vs_orig": 0.957875,
+                "locality_I_vs_ir": 0.957875,
+                "leakage_rate_I": 0.042125,
+                "boundary_match_B": 0.854354
+              },
+              "diagnostics": {
+                "final_objective": 9.41957117,
+                "nit": 87,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 8.890616,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.984282,
+                "locality_I_vs_ir": 0.984282,
+                "leakage_rate_I": 0.015718,
+                "boundary_match_B": 0.911411
+              },
+              "diagnostics": {
+                "final_objective": 5.51320381,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 1.0,
+              "max_logit_diff": 0.0
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 26.923067,
+              "metrics": {
+                "efficacy_E": 0.997199,
+                "locality_I_vs_orig": 0.970138,
+                "locality_I_vs_ir": 0.970138,
+                "leakage_rate_I": 0.029862,
+                "boundary_match_B": 0.937397
+              },
+              "diagnostics": {
+                "final_objective": 8.36465852,
+                "nit": 61,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 8.680456,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.982829,
+                "locality_I_vs_ir": 0.982829,
+                "leakage_rate_I": 0.017171,
+                "boundary_match_B": 0.889621
+              },
+              "diagnostics": {
+                "final_objective": 6.30474635,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 1.0,
+              "max_logit_diff": 0.0
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "A_trained_h6_s101",
+        "family": "trained",
+        "num_pairwise_decision_boundaries": 18,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 59.518752,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.990363,
+                "locality_I_vs_ir": 0.990363,
+                "leakage_rate_I": 0.009637,
+                "boundary_match_B": 0.880531
+              },
+              "diagnostics": {
+                "final_objective": 16.09315006,
+                "nit": 103,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 3.555083,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.991648,
+                "locality_I_vs_ir": 0.991648,
+                "leakage_rate_I": 0.008352,
+                "boundary_match_B": 0.855457
+              },
+              "diagnostics": {
+                "final_objective": 5.83328636,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.99875,
+              "max_logit_diff": 0.225796
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 58.899448,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.983333,
+                "locality_I_vs_ir": 0.983333,
+                "leakage_rate_I": 0.016667,
+                "boundary_match_B": 0.917417
+              },
+              "diagnostics": {
+                "final_objective": 14.86496481,
+                "nit": 97,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 7.348027,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.980818,
+                "locality_I_vs_ir": 0.980818,
+                "leakage_rate_I": 0.019182,
+                "boundary_match_B": 0.915916
+              },
+              "diagnostics": {
+                "final_objective": 5.88958335,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.998,
+              "max_logit_diff": 2.514936
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 66.99926,
+              "metrics": {
+                "efficacy_E": 0.998599,
+                "locality_I_vs_orig": 0.97723,
+                "locality_I_vs_ir": 0.97723,
+                "leakage_rate_I": 0.02277,
+                "boundary_match_B": 0.866557
+              },
+              "diagnostics": {
+                "final_objective": 17.10721484,
+                "nit": 101,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 6.667935,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.982456,
+                "locality_I_vs_ir": 0.982456,
+                "leakage_rate_I": 0.017544,
+                "boundary_match_B": 0.863262
+              },
+              "diagnostics": {
+                "final_objective": 5.93476243,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9975,
+              "max_logit_diff": 2.074096
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "A_trained_h6_s202",
+        "family": "trained",
+        "num_pairwise_decision_boundaries": 14,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 82.080372,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.984606,
+                "locality_I_vs_ir": 0.984606,
+                "leakage_rate_I": 0.015394,
+                "boundary_match_B": 0.870206
+              },
+              "diagnostics": {
+                "final_objective": 26.87580568,
+                "nit": 223,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 21.04998,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.974984,
+                "locality_I_vs_ir": 0.974984,
+                "leakage_rate_I": 0.025016,
+                "boundary_match_B": 0.831858
+              },
+              "diagnostics": {
+                "final_objective": 9.22565688,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9755,
+              "max_logit_diff": 5.303112
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 85.000344,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.984282,
+                "locality_I_vs_ir": 0.984282,
+                "leakage_rate_I": 0.015718,
+                "boundary_match_B": 0.929429
+              },
+              "diagnostics": {
+                "final_objective": 28.36227348,
+                "nit": 284,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 9.680656,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.977366,
+                "locality_I_vs_ir": 0.977366,
+                "leakage_rate_I": 0.022634,
+                "boundary_match_B": 0.864865
+              },
+              "diagnostics": {
+                "final_objective": 7.91204198,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9935,
+              "max_logit_diff": 13.423661
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": false,
+              "failure_modes": [
+                "locality_leakage"
+              ],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "FN_unwarned_failure",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 92.560831,
+              "metrics": {
+                "efficacy_E": 0.983193,
+                "locality_I_vs_orig": 0.944382,
+                "locality_I_vs_ir": 0.944382,
+                "leakage_rate_I": 0.055618,
+                "boundary_match_B": 0.869852
+              },
+              "diagnostics": {
+                "final_objective": 32.0716226,
+                "nit": 269,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 7.748065,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.960433,
+                "locality_I_vs_ir": 0.960433,
+                "leakage_rate_I": 0.039567,
+                "boundary_match_B": 0.878089
+              },
+              "diagnostics": {
+                "final_objective": 7.90978985,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.995,
+              "max_logit_diff": 0.812027
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "A_trained_h6_s303",
+        "family": "trained",
+        "num_pairwise_decision_boundaries": 24,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 62.988295,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.991972,
+                "locality_I_vs_ir": 0.991972,
+                "leakage_rate_I": 0.008028,
+                "boundary_match_B": 0.876106
+              },
+              "diagnostics": {
+                "final_objective": 17.92339008,
+                "nit": 97,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 5.182503,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.990045,
+                "locality_I_vs_ir": 0.990045,
+                "leakage_rate_I": 0.009955,
+                "boundary_match_B": 0.858407
+              },
+              "diagnostics": {
+                "final_objective": 5.77735832,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.99375,
+              "max_logit_diff": 6.936363
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 63.002608,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.980818,
+                "locality_I_vs_ir": 0.980818,
+                "leakage_rate_I": 0.019182,
+                "boundary_match_B": 0.92042
+              },
+              "diagnostics": {
+                "final_objective": 16.8233555,
+                "nit": 86,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 9.43833,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.980818,
+                "locality_I_vs_ir": 0.980818,
+                "leakage_rate_I": 0.019182,
+                "boundary_match_B": 0.926426
+              },
+              "diagnostics": {
+                "final_objective": 5.8000707,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.998,
+              "max_logit_diff": 0.683429
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 72.008094,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.977604,
+                "locality_I_vs_ir": 0.977604,
+                "leakage_rate_I": 0.022396,
+                "boundary_match_B": 0.876442
+              },
+              "diagnostics": {
+                "final_objective": 19.01208473,
+                "nit": 92,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 4.867502,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.98171,
+                "locality_I_vs_ir": 0.98171,
+                "leakage_rate_I": 0.01829,
+                "boundary_match_B": 0.869852
+              },
+              "diagnostics": {
+                "final_objective": 5.84054817,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.98925,
+              "max_logit_diff": 2.622814
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "A_trained_h12_s101",
+        "family": "trained",
+        "num_pairwise_decision_boundaries": 47,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 47.055432,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.986504,
+                "locality_I_vs_ir": 0.986504,
+                "leakage_rate_I": 0.013496,
+                "boundary_match_B": 0.880531
+              },
+              "diagnostics": {
+                "final_objective": 11.16798684,
+                "nit": 164,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 13.670896,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.994216,
+                "locality_I_vs_ir": 0.994216,
+                "leakage_rate_I": 0.005784,
+                "boundary_match_B": 0.918879
+              },
+              "diagnostics": {
+                "final_objective": 4.84091711,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.98525,
+              "max_logit_diff": 5.58002
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 45.723292,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.985539,
+                "locality_I_vs_ir": 0.985539,
+                "leakage_rate_I": 0.014461,
+                "boundary_match_B": 0.915916
+              },
+              "diagnostics": {
+                "final_objective": 9.86648741,
+                "nit": 160,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 10.652619,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.988997,
+                "locality_I_vs_ir": 0.988997,
+                "leakage_rate_I": 0.011003,
+                "boundary_match_B": 0.932432
+              },
+              "diagnostics": {
+                "final_objective": 5.03660377,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9905,
+              "max_logit_diff": 4.341043
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 49.693385,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.986189,
+                "locality_I_vs_ir": 0.986189,
+                "leakage_rate_I": 0.013811,
+                "boundary_match_B": 0.920923
+              },
+              "diagnostics": {
+                "final_objective": 10.60888408,
+                "nit": 144,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 11.670217,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.985442,
+                "locality_I_vs_ir": 0.985442,
+                "leakage_rate_I": 0.014558,
+                "boundary_match_B": 0.914333
+              },
+              "diagnostics": {
+                "final_objective": 5.24696648,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.98725,
+              "max_logit_diff": 3.907024
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "A_trained_h12_s202",
+        "family": "trained",
+        "num_pairwise_decision_boundaries": 44,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 53.150071,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.982355,
+                "locality_I_vs_ir": 0.982355,
+                "leakage_rate_I": 0.017645,
+                "boundary_match_B": 0.870206
+              },
+              "diagnostics": {
+                "final_objective": 13.22911942,
+                "nit": 138,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 7.819746,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.984601,
+                "locality_I_vs_ir": 0.984601,
+                "leakage_rate_I": 0.015399,
+                "boundary_match_B": 0.889381
+              },
+              "diagnostics": {
+                "final_objective": 5.27773107,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9955,
+              "max_logit_diff": 0.651284
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 53.42401,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.977673,
+                "locality_I_vs_ir": 0.977673,
+                "leakage_rate_I": 0.022327,
+                "boundary_match_B": 0.893393
+              },
+              "diagnostics": {
+                "final_objective": 13.0733901,
+                "nit": 147,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 14.545406,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.984906,
+                "locality_I_vs_ir": 0.984906,
+                "leakage_rate_I": 0.015094,
+                "boundary_match_B": 0.945946
+              },
+              "diagnostics": {
+                "final_objective": 5.40699939,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9925,
+              "max_logit_diff": 4.281473
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 58.705872,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.96006,
+                "locality_I_vs_ir": 0.96006,
+                "leakage_rate_I": 0.03994,
+                "boundary_match_B": 0.889621
+              },
+              "diagnostics": {
+                "final_objective": 13.67384873,
+                "nit": 148,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 7.381027,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.979843,
+                "locality_I_vs_ir": 0.979843,
+                "leakage_rate_I": 0.020157,
+                "boundary_match_B": 0.884679
+              },
+              "diagnostics": {
+                "final_objective": 4.71047877,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.9965,
+              "max_logit_diff": 1.239976
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "A_trained_h12_s303",
+        "family": "trained",
+        "num_pairwise_decision_boundaries": 35,
+        "edits": [
+          {
+            "edit_id": "A1_shift_right_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 49.204364,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.986834,
+                "locality_I_vs_ir": 0.986834,
+                "leakage_rate_I": 0.013166,
+                "boundary_match_B": 0.880531
+              },
+              "diagnostics": {
+                "final_objective": 11.97104869,
+                "nit": 133,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 6.654544,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.989082,
+                "locality_I_vs_ir": 0.989082,
+                "leakage_rate_I": 0.010918,
+                "boundary_match_B": 0.883481
+              },
+              "diagnostics": {
+                "final_objective": 5.12848974,
+                "solver_branch": "full_from_orig"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.997,
+              "max_logit_diff": 0.678778
+            }
+          },
+          {
+            "edit_id": "A2_shift_left_boundary",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 47.282178,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.983339,
+                "locality_I_vs_ir": 0.983339,
+                "leakage_rate_I": 0.016661,
+                "boundary_match_B": 0.915916
+              },
+              "diagnostics": {
+                "final_objective": 10.82655087,
+                "nit": 124,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 9.212856,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.987425,
+                "locality_I_vs_ir": 0.987425,
+                "leakage_rate_I": 0.012575,
+                "boundary_match_B": 0.90991
+              },
+              "diagnostics": {
+                "final_objective": 4.9518679,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.99375,
+              "max_logit_diff": 2.488394
+            }
+          },
+          {
+            "edit_id": "A3_relabel_top_to_left",
+            "stage1_5_readout_only": {
+              "stage": "stage1_5_readout_only",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 54.463166,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.979843,
+                "locality_I_vs_ir": 0.979843,
+                "leakage_rate_I": 0.020157,
+                "boundary_match_B": 0.892916
+              },
+              "diagnostics": {
+                "final_objective": 12.16941477,
+                "nit": 112,
+                "frozen_first_layer": true
+              }
+            },
+            "stage2_stabilized": {
+              "stage": "stage2_stabilized",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 9.614024,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.981336,
+                "locality_I_vs_ir": 0.981336,
+                "leakage_rate_I": 0.018664,
+                "boundary_match_B": 0.896211
+              },
+              "diagnostics": {
+                "final_objective": 5.18108525,
+                "solver_branch": "full_from_head"
+              }
+            },
+            "stage2_stabilized_symmetry": {
+              "passed": true,
+              "class_agreement": 0.99175,
+              "max_logit_diff": 1.890756
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "h2_h3a_task_b": {
+    "summary_trained": {
+      "num_edit_cases": 18,
+      "h2_bundle_stage1_pass_rate": "15/18",
+      "h2_bundle_stage1_calibration": {
+        "TN_clean_and_passed": 14,
+        "TP_warned_and_failed": 3,
+        "FP_warned_but_passed": 1
+      },
+      "h3a_dead_unit_applicable": "14/18",
+      "h3a_dead_unit_pass_among_applicable": "14/14",
+      "h3a_dead_unit_sym_max_diff": 0.0,
+      "hybrid_pass_rate": "18/18"
+    },
+    "models": [
+      {
+        "model_id": "B_handcrafted_h3",
+        "family": "handcrafted",
+        "raw_boundary_planes": 3,
+        "plane_bundles": 3,
+        "dead_units": 0,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 0,
+              "dead_needed": 1
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B1"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P1"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 0,
+              "dead_needed": 2
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B1"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P1"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 2.0,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P0"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 0,
+              "dead_needed": 1
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 2.0,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P0"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "B_trained_h6_s101",
+        "family": "trained",
+        "raw_boundary_planes": 5,
+        "plane_bundles": 5,
+        "dead_units": 1,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B4"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000186,
+                "max_err_E": 0.000404,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 8e-05
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P4"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 1,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_0"
+              ],
+              "param_l2_change_canon": 1.97181,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 1,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  0
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B4"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000186,
+                "max_err_E": 0.000404,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 8e-05
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P4"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.000196,
+                "max_err_E": 0.000294,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000139
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 1,
+              "dead_needed": 2
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.000196,
+                "max_err_E": 0.000294,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000139
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 2.0,
+              "metrics": {
+                "mae_E": 0.00036,
+                "max_err_E": 0.000469,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000192
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P0"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 1,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_0"
+              ],
+              "param_l2_change_canon": 5.667215,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 1,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  0
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 2.0,
+              "metrics": {
+                "mae_E": 0.00036,
+                "max_err_E": 0.000469,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000192
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P0"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "B_trained_h6_s202",
+        "family": "trained",
+        "raw_boundary_planes": 3,
+        "plane_bundles": 3,
+        "dead_units": 3,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": false,
+              "failure_modes": [
+                "insufficient_efficacy"
+              ],
+              "conflict_predicted": true,
+              "conflict_reasons": [
+                "no_aligned_bundle"
+              ],
+              "calibration_outcome": "TP_warned_and_failed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 0.0,
+              "metrics": {
+                "mae_E": 0.635608,
+                "max_err_E": 1.199594,
+                "within_tol_E": 0.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.015111
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": []
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1"
+              ],
+              "param_l2_change_canon": 1.972308,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  1
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "dead_unit_alloc",
+            "hybrid_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1"
+              ],
+              "param_l2_change_canon": 1.972308,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  1
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": false,
+              "failure_modes": [
+                "insufficient_efficacy"
+              ],
+              "conflict_predicted": true,
+              "conflict_reasons": [
+                "no_aligned_bundle"
+              ],
+              "calibration_outcome": "TP_warned_and_failed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 0.0,
+              "metrics": {
+                "mae_E": 0.269279,
+                "max_err_E": 0.3,
+                "within_tol_E": 0.01087,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.138946
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": []
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 2
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1",
+                "DEAD_3"
+              ],
+              "param_l2_change_canon": 4.244501,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 2,
+                "allocated_raw_indices": [
+                  1,
+                  3
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "dead_unit_alloc",
+            "hybrid_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1",
+                "DEAD_3"
+              ],
+              "param_l2_change_canon": 4.244501,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 2,
+                "allocated_raw_indices": [
+                  1,
+                  3
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": false,
+              "failure_modes": [
+                "insufficient_efficacy"
+              ],
+              "conflict_predicted": true,
+              "conflict_reasons": [
+                "no_aligned_bundle"
+              ],
+              "calibration_outcome": "TP_warned_and_failed",
+              "matched_plane_ids": [],
+              "param_l2_change_canon": 0.0,
+              "metrics": {
+                "mae_E": 0.724159,
+                "max_err_E": 1.399531,
+                "within_tol_E": 0.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.017731
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": []
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1"
+              ],
+              "param_l2_change_canon": 5.178383,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  1
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "dead_unit_alloc",
+            "hybrid_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1"
+              ],
+              "param_l2_change_canon": 5.178383,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  1
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "B_trained_h6_s303",
+        "family": "trained",
+        "raw_boundary_planes": 5,
+        "plane_bundles": 5,
+        "dead_units": 0,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B4"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000688,
+                "max_err_E": 0.001653,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000327
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P4"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 0,
+              "dead_needed": 1
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B4"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000688,
+                "max_err_E": 0.001653,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000327
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P4"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.000454,
+                "max_err_E": 0.000873,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000315
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 0,
+              "dead_needed": 2
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.000454,
+                "max_err_E": 0.000873,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000315
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 2.0,
+              "metrics": {
+                "mae_E": 0.00191,
+                "max_err_E": 0.0039,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000901
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P0"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": false,
+              "reason": "insufficient_dead_units",
+              "dead_available": 0,
+              "dead_needed": 1
+            },
+            "h3a_dead_unit_eval": null,
+            "h3a_dead_unit_sym_max_diff": null,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 2.0,
+              "metrics": {
+                "mae_E": 0.00191,
+                "max_err_E": 0.0039,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000901
+              },
+              "diagnostics": {
+                "num_bundles": 5,
+                "matched_member_planes": [
+                  "P0"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "B_trained_h12_s101",
+        "family": "trained",
+        "raw_boundary_planes": 7,
+        "plane_bundles": 6,
+        "dead_units": 3,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B5"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000453,
+                "max_err_E": 0.001038,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000215
+              },
+              "diagnostics": {
+                "num_bundles": 6,
+                "matched_member_planes": [
+                  "P6"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1"
+              ],
+              "param_l2_change_canon": 12.113854,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  1
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B5"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000453,
+                "max_err_E": 0.001038,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000215
+              },
+              "diagnostics": {
+                "num_bundles": 6,
+                "matched_member_planes": [
+                  "P6"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.000305,
+                "max_err_E": 0.00099,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000279
+              },
+              "diagnostics": {
+                "num_bundles": 6,
+                "matched_member_planes": [
+                  "P3"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 2
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1",
+                "DEAD_3"
+              ],
+              "param_l2_change_canon": 14.386521,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 2,
+                "allocated_raw_indices": [
+                  1,
+                  3
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 0.000305,
+                "max_err_E": 0.00099,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000279
+              },
+              "diagnostics": {
+                "num_bundles": 6,
+                "matched_member_planes": [
+                  "P3"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 1.424376,
+              "metrics": {
+                "mae_E": 0.000279,
+                "max_err_E": 0.000668,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000168
+              },
+              "diagnostics": {
+                "num_bundles": 6,
+                "matched_member_planes": [
+                  "P0",
+                  "P1"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_1"
+              ],
+              "param_l2_change_canon": 12.970057,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  1
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 1.424376,
+              "metrics": {
+                "mae_E": 0.000279,
+                "max_err_E": 0.000668,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000168
+              },
+              "diagnostics": {
+                "num_bundles": 6,
+                "matched_member_planes": [
+                  "P0",
+                  "P1"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "B_trained_h12_s202",
+        "family": "trained",
+        "raw_boundary_planes": 4,
+        "plane_bundles": 3,
+        "dead_units": 5,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000633,
+                "max_err_E": 0.000651,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000286
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P3"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 5,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_0"
+              ],
+              "param_l2_change_canon": 43.901035,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 5,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  0
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000633,
+                "max_err_E": 0.000651,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000286
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P3"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B1"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 2.9e-05,
+                "max_err_E": 7e-05,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 2.7e-05
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 5,
+              "dead_allocated": 2
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_0",
+                "DEAD_3"
+              ],
+              "param_l2_change_canon": 42.960562,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 5,
+                "dead_allocated": 2,
+                "allocated_raw_indices": [
+                  0,
+                  3
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B1"
+              ],
+              "param_l2_change_canon": 0.3,
+              "metrics": {
+                "mae_E": 2.9e-05,
+                "max_err_E": 7e-05,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 2.7e-05
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P2"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 1.77308,
+              "metrics": {
+                "mae_E": 0.000256,
+                "max_err_E": 0.00079,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.001885
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P0",
+                  "P1"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 5,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_0"
+              ],
+              "param_l2_change_canon": 44.079047,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 5,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  0
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 1.77308,
+              "metrics": {
+                "mae_E": 0.000256,
+                "max_err_E": 0.00079,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.001885
+              },
+              "diagnostics": {
+                "num_bundles": 3,
+                "matched_member_planes": [
+                  "P0",
+                  "P1"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "model_id": "B_trained_h12_s303",
+        "family": "trained",
+        "raw_boundary_planes": 8,
+        "plane_bundles": 4,
+        "dead_units": 3,
+        "edits": [
+          {
+            "edit_id": "B1_scale_right_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B3"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000796,
+                "max_err_E": 0.00189,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.00038
+              },
+              "diagnostics": {
+                "num_bundles": 4,
+                "matched_member_planes": [
+                  "P7"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_4"
+              ],
+              "param_l2_change_canon": 36.052283,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  4
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B3"
+              ],
+              "param_l2_change_canon": 1.5,
+              "metrics": {
+                "mae_E": 0.000796,
+                "max_err_E": 0.00189,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.00038
+              },
+              "diagnostics": {
+                "num_bundles": 4,
+                "matched_member_planes": [
+                  "P7"
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B2_shift_top_hinge",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": true,
+              "conflict_reasons": [
+                "loose_bundle_spread"
+              ],
+              "calibration_outcome": "FP_warned_but_passed",
+              "matched_plane_ids": [
+                "B2"
+              ],
+              "param_l2_change_canon": 0.519615,
+              "metrics": {
+                "mae_E": 0.000479,
+                "max_err_E": 0.002647,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 6e-06,
+                "max_err_I_vs_orig": 0.001545,
+                "mae_I_vs_ir": 6e-06,
+                "within_tol_I": 1.0,
+                "mae_B": 0.000898
+              },
+              "diagnostics": {
+                "num_bundles": 4,
+                "matched_member_planes": [
+                  "P4",
+                  "P5",
+                  "P6"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 2
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_4",
+                "DEAD_6"
+              ],
+              "param_l2_change_canon": 36.06229,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 2,
+                "allocated_raw_indices": [
+                  4,
+                  6
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "dead_unit_alloc",
+            "hybrid_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_4",
+                "DEAD_6"
+              ],
+              "param_l2_change_canon": 36.06229,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 2,
+                "allocated_raw_indices": [
+                  4,
+                  6
+                ]
+              }
+            }
+          },
+          {
+            "edit_id": "B3_invert_left_slope",
+            "h2_bundle_stage1": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 1.201881,
+              "metrics": {
+                "mae_E": 0.001622,
+                "max_err_E": 0.002041,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.001647
+              },
+              "diagnostics": {
+                "num_bundles": 4,
+                "matched_member_planes": [
+                  "P0",
+                  "P1",
+                  "P2"
+                ]
+              }
+            },
+            "h3a_dead_unit_status": {
+              "applicable": true,
+              "dead_available": 3,
+              "dead_allocated": 1
+            },
+            "h3a_dead_unit_eval": {
+              "stage": "stage1_dead_unit_alloc",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "DEAD_4"
+              ],
+              "param_l2_change_canon": 36.233776,
+              "metrics": {
+                "mae_E": 0.0,
+                "max_err_E": 0.0,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.0
+              },
+              "diagnostics": {
+                "dead_available": 3,
+                "dead_allocated": 1,
+                "allocated_raw_indices": [
+                  4
+                ]
+              }
+            },
+            "h3a_dead_unit_sym_max_diff": 0.0,
+            "hybrid_choice": "bundle_stage1",
+            "hybrid_eval": {
+              "stage": "stage1_bundle_ir_v1",
+              "passed": true,
+              "failure_modes": [],
+              "conflict_predicted": false,
+              "conflict_reasons": [],
+              "calibration_outcome": "TN_clean_and_passed",
+              "matched_plane_ids": [
+                "B0"
+              ],
+              "param_l2_change_canon": 1.201881,
+              "metrics": {
+                "mae_E": 0.001622,
+                "max_err_E": 0.002041,
+                "within_tol_E": 1.0,
+                "mae_I_vs_orig": 0.0,
+                "max_err_I_vs_orig": 0.0,
+                "mae_I_vs_ir": 0.0,
+                "within_tol_I": 1.0,
+                "mae_B": 0.001647
+              },
+              "diagnostics": {
+                "num_bundles": 4,
+                "matched_member_planes": [
+                  "P0",
+                  "P1",
+                  "P2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "h4a_sequential": {
+    "task_a_sequential": [
+      {
+        "model_id": "A_handcrafted_h3",
+        "family": "handcrafted",
+        "method": "sequential_stage2_stabilized",
+        "edit_retentions_on_M3": {
+          "A1_shift_right_boundary": 1.0,
+          "A2_shift_left_boundary": 1.0,
+          "A3_relabel_top_to_left": 1.0
+        },
+        "joint_invariance_I_all": 0.994454,
+        "overall_non_margin_accuracy": 0.996036,
+        "passed_all": true
+      },
+      {
+        "model_id": "A_trained_h6_s101",
+        "family": "trained",
+        "method": "sequential_stage2_stabilized",
+        "edit_retentions_on_M3": {
+          "A1_shift_right_boundary": 1.0,
+          "A2_shift_left_boundary": 0.991304,
+          "A3_relabel_top_to_left": 0.993392
+        },
+        "joint_invariance_I_all": 0.998336,
+        "overall_non_margin_accuracy": 0.997226,
+        "passed_all": true
+      },
+      {
+        "model_id": "A_trained_h12_s101",
+        "family": "trained",
+        "method": "sequential_stage2_stabilized",
+        "edit_retentions_on_M3": {
+          "A1_shift_right_boundary": 1.0,
+          "A2_shift_left_boundary": 1.0,
+          "A3_relabel_top_to_left": 0.997797
+        },
+        "joint_invariance_I_all": 1.0,
+        "overall_non_margin_accuracy": 0.999604,
+        "passed_all": true
+      },
+      {
+        "model_id": "A_trained_h12_s303",
+        "family": "trained",
+        "method": "sequential_stage2_stabilized",
+        "edit_retentions_on_M3": {
+          "A1_shift_right_boundary": 0.966887,
+          "A2_shift_left_boundary": 1.0,
+          "A3_relabel_top_to_left": 1.0
+        },
+        "joint_invariance_I_all": 1.0,
+        "overall_non_margin_accuracy": 0.998018,
+        "passed_all": true
+      }
+    ],
+    "task_b_sequential": [
+      {
+        "model_id": "B_handcrafted_h3",
+        "family": "handcrafted",
+        "method": "sequential_stage2",
+        "step_choices": [
+          "stage2",
+          "stage2",
+          "stage2"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 5e-06,
+          "B2_shift_top_hinge": 9e-06,
+          "B3_invert_left_slope": 1.7e-05
+        },
+        "joint_invariance_I_mae": 1e-06,
+        "overall_non_margin_mae": 9e-06,
+        "passed_all": true
+      },
+      {
+        "model_id": "B_handcrafted_h3",
+        "family": "handcrafted",
+        "method": "sequential_hybrid",
+        "step_choices": [
+          "bundle_stage1",
+          "bundle_stage1",
+          "bundle_stage1"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 0.0,
+          "B2_shift_top_hinge": 0.0,
+          "B3_invert_left_slope": 0.0
+        },
+        "joint_invariance_I_mae": 0.0,
+        "overall_non_margin_mae": 0.0,
+        "passed_all": true
+      },
+      {
+        "model_id": "B_trained_h6_s101",
+        "family": "trained",
+        "method": "sequential_stage2",
+        "step_choices": [
+          "stage2",
+          "stage2",
+          "stage2"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 0.000104,
+          "B2_shift_top_hinge": 2.9e-05,
+          "B3_invert_left_slope": 1.4e-05
+        },
+        "joint_invariance_I_mae": 1.5e-05,
+        "overall_non_margin_mae": 5.4e-05,
+        "passed_all": true
+      },
+      {
+        "model_id": "B_trained_h6_s101",
+        "family": "trained",
+        "method": "sequential_hybrid",
+        "step_choices": [
+          "bundle_stage1",
+          "bundle_stage1",
+          "bundle_stage1"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 8.1e-05,
+          "B2_shift_top_hinge": 0.000162,
+          "B3_invert_left_slope": 0.000254
+        },
+        "joint_invariance_I_mae": 0.0,
+        "overall_non_margin_mae": 0.000147,
+        "passed_all": true
+      },
+      {
+        "model_id": "B_trained_h6_s202",
+        "family": "trained",
+        "method": "sequential_stage2",
+        "step_choices": [
+          "stage2",
+          "stage2",
+          "stage2"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 0.078008,
+          "B2_shift_top_hinge": 0.094912,
+          "B3_invert_left_slope": 0.065931
+        },
+        "joint_invariance_I_mae": 0.148953,
+        "overall_non_margin_mae": 0.086681,
+        "passed_all": false
+      },
+      {
+        "model_id": "B_trained_h6_s202",
+        "family": "trained",
+        "method": "sequential_hybrid",
+        "step_choices": [
+          "dead_unit_alloc",
+          "dead_unit_alloc",
+          "stage2_fallback"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 0.005263,
+          "B2_shift_top_hinge": 0.006322,
+          "B3_invert_left_slope": 0.005313
+        },
+        "joint_invariance_I_mae": 0.001656,
+        "overall_non_margin_mae": 0.004636,
+        "passed_all": true
+      },
+      {
+        "model_id": "B_trained_h12_s303",
+        "family": "trained",
+        "method": "sequential_stage2",
+        "step_choices": [
+          "stage2",
+          "stage2",
+          "stage2"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 0.000125,
+          "B2_shift_top_hinge": 0.000265,
+          "B3_invert_left_slope": 0.000548
+        },
+        "joint_invariance_I_mae": 0.000459,
+        "overall_non_margin_mae": 0.000324,
+        "passed_all": true
+      },
+      {
+        "model_id": "B_trained_h12_s303",
+        "family": "trained",
+        "method": "sequential_hybrid",
+        "step_choices": [
+          "bundle_stage1",
+          "dead_unit_alloc",
+          "bundle_stage1"
+        ],
+        "edit_retention_maes_on_M3": {
+          "B1_scale_right_slope": 0.000806,
+          "B2_shift_top_hinge": 0.000787,
+          "B3_invert_left_slope": 0.001622
+        },
+        "joint_invariance_I_mae": 0.0,
+        "overall_non_margin_mae": 0.000913,
+        "passed_all": true
+      }
+    ]
+  },
+  "h4b_two_layer": {
+    "classification": {
+      "summary": {
+        "num_models": 3,
+        "two_layer_symmetry_matches": "3/3",
+        "stage2_pass_rate": "9/9"
+      },
+      "models": [
+        {
+          "model_id": "2L_cla_h6x6_s101",
+          "train_meta": {
+            "seed": 101,
+            "h1": 6,
+            "h2": 6,
+            "final_loss": 0.021502,
+            "train_accuracy": 0.997917
+          },
+          "ir_vs_model_max_diff": 0.0,
+          "model_vs_oracle_accuracy": 0.99625,
+          "layer1_units": {
+            "total": 6,
+            "boundary": 5,
+            "always_on": 1,
+            "dead": 0
+          },
+          "layer2_units": {
+            "total": 6,
+            "boundary": 5,
+            "always_on": 0,
+            "dead": 1
+          },
+          "num_composed_regions": 36,
+          "symmetry_control": {
+            "raw_function_max_diff": 0.0,
+            "canonical_ir_matched": true,
+            "canonical_signature_max_diff": 0.0
+          },
+          "edits": [
+            {
+              "edit_id": "A1_shift_right_boundary",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.991964
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 3.773966,
+                "final_objective": 2.83394078,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "A2_shift_left_boundary",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.983967
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 3.278105,
+                "final_objective": 3.53395045,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "A3_relabel_top_to_left",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.979843
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 3.755739,
+                "final_objective": 3.47520857,
+                "nit": 400
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "2L_cla_h6x6_s202",
+          "train_meta": {
+            "seed": 202,
+            "h1": 6,
+            "h2": 6,
+            "final_loss": 0.022192,
+            "train_accuracy": 0.999167
+          },
+          "ir_vs_model_max_diff": 0.0,
+          "model_vs_oracle_accuracy": 0.99575,
+          "layer1_units": {
+            "total": 6,
+            "boundary": 5,
+            "always_on": 0,
+            "dead": 1
+          },
+          "layer2_units": {
+            "total": 6,
+            "boundary": 5,
+            "always_on": 0,
+            "dead": 1
+          },
+          "num_composed_regions": 44,
+          "symmetry_control": {
+            "raw_function_max_diff": 0.0,
+            "canonical_ir_matched": true,
+            "canonical_signature_max_diff": 0.0
+          },
+          "edits": [
+            {
+              "edit_id": "A1_shift_right_boundary",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.990693
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 4.566653,
+                "final_objective": 3.36073289,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "A2_shift_left_boundary",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.985225
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 5.09583,
+                "final_objective": 3.65915461,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "A3_relabel_top_to_left",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.986935
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 5.060628,
+                "final_objective": 3.95434421,
+                "nit": 400
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "2L_cla_h6x6_s303",
+          "train_meta": {
+            "seed": 303,
+            "h1": 6,
+            "h2": 6,
+            "final_loss": 0.01991,
+            "train_accuracy": 0.999167
+          },
+          "ir_vs_model_max_diff": 0.0,
+          "model_vs_oracle_accuracy": 0.9925,
+          "layer1_units": {
+            "total": 6,
+            "boundary": 5,
+            "always_on": 0,
+            "dead": 1
+          },
+          "layer2_units": {
+            "total": 6,
+            "boundary": 6,
+            "always_on": 0,
+            "dead": 0
+          },
+          "num_composed_regions": 45,
+          "symmetry_control": {
+            "raw_function_max_diff": 0.0,
+            "canonical_ir_matched": true,
+            "canonical_signature_max_diff": 0.0
+          },
+          "edits": [
+            {
+              "edit_id": "A1_shift_right_boundary",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.989078
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 4.317743,
+                "final_objective": 2.73948992,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "A2_shift_left_boundary",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.986792
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 3.748981,
+                "final_objective": 2.36223429,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "A3_relabel_top_to_left",
+              "passed": true,
+              "metrics": {
+                "efficacy_E": 1.0,
+                "locality_I_vs_orig": 0.985442
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 5.386399,
+                "final_objective": 2.50934457,
+                "nit": 400
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "regression": {
+      "summary": {
+        "num_models": 3,
+        "two_layer_symmetry_matches": "3/3",
+        "stage2_pass_rate": "9/9"
+      },
+      "models": [
+        {
+          "model_id": "2L_reg_h6x6_s101",
+          "train_meta": {
+            "seed": 101,
+            "h1": 6,
+            "h2": 6,
+            "final_loss": 5.1e-05,
+            "train_mae": 0.000406
+          },
+          "ir_vs_model_max_diff": 0.0,
+          "model_vs_oracle_mae": 0.000403,
+          "layer1_units": {
+            "total": 6,
+            "boundary": 6,
+            "always_on": 0,
+            "dead": 0
+          },
+          "layer2_units": {
+            "total": 6,
+            "boundary": 2,
+            "always_on": 1,
+            "dead": 3
+          },
+          "num_composed_regions": 25,
+          "symmetry_control": {
+            "raw_function_max_diff": 0.0,
+            "canonical_ir_matched": true,
+            "canonical_signature_max_diff": 0.0
+          },
+          "edits": [
+            {
+              "edit_id": "B1_scale_right_slope",
+              "passed": true,
+              "metrics": {
+                "mae_E": 0.00012,
+                "mae_I_vs_orig": 0.000284
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.66869,
+                "final_objective": 2.72e-05,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "B2_shift_top_hinge",
+              "passed": true,
+              "metrics": {
+                "mae_E": 0.000167,
+                "mae_I_vs_orig": 5.1e-05
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.449319,
+                "final_objective": 1.121e-05,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "B3_invert_left_slope",
+              "passed": true,
+              "metrics": {
+                "mae_E": 0.000238,
+                "mae_I_vs_orig": 0.000466
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 1.244826,
+                "final_objective": 8.915e-05,
+                "nit": 400
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "2L_reg_h6x6_s202",
+          "train_meta": {
+            "seed": 202,
+            "h1": 6,
+            "h2": 6,
+            "final_loss": 4.6e-05,
+            "train_mae": 0.000148
+          },
+          "ir_vs_model_max_diff": 0.0,
+          "model_vs_oracle_mae": 0.000148,
+          "layer1_units": {
+            "total": 6,
+            "boundary": 3,
+            "always_on": 0,
+            "dead": 3
+          },
+          "layer2_units": {
+            "total": 6,
+            "boundary": 1,
+            "always_on": 2,
+            "dead": 3
+          },
+          "num_composed_regions": 8,
+          "symmetry_control": {
+            "raw_function_max_diff": 0.0,
+            "canonical_ir_matched": true,
+            "canonical_signature_max_diff": 0.0
+          },
+          "edits": [
+            {
+              "edit_id": "B1_scale_right_slope",
+              "passed": true,
+              "metrics": {
+                "mae_E": 2e-06,
+                "mae_I_vs_orig": 1e-06
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.480354,
+                "final_objective": 1.154e-05,
+                "nit": 155
+              }
+            },
+            {
+              "edit_id": "B2_shift_top_hinge",
+              "passed": true,
+              "metrics": {
+                "mae_E": 4.9e-05,
+                "mae_I_vs_orig": 4e-06
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.309219,
+                "final_objective": 4.84e-06,
+                "nit": 33
+              }
+            },
+            {
+              "edit_id": "B3_invert_left_slope",
+              "passed": true,
+              "metrics": {
+                "mae_E": 5.2e-05,
+                "mae_I_vs_orig": 0.000108
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.663367,
+                "final_objective": 2.282e-05,
+                "nit": 162
+              }
+            }
+          ]
+        },
+        {
+          "model_id": "2L_reg_h6x6_s303",
+          "train_meta": {
+            "seed": 303,
+            "h1": 6,
+            "h2": 6,
+            "final_loss": 4.5e-05,
+            "train_mae": 0.000349
+          },
+          "ir_vs_model_max_diff": 0.0,
+          "model_vs_oracle_mae": 0.000351,
+          "layer1_units": {
+            "total": 6,
+            "boundary": 3,
+            "always_on": 2,
+            "dead": 1
+          },
+          "layer2_units": {
+            "total": 6,
+            "boundary": 1,
+            "always_on": 4,
+            "dead": 1
+          },
+          "num_composed_regions": 8,
+          "symmetry_control": {
+            "raw_function_max_diff": 0.0,
+            "canonical_ir_matched": true,
+            "canonical_signature_max_diff": 0.0
+          },
+          "edits": [
+            {
+              "edit_id": "B1_scale_right_slope",
+              "passed": true,
+              "metrics": {
+                "mae_E": 0.000104,
+                "mae_I_vs_orig": 0.000234
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.504214,
+                "final_objective": 1.498e-05,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "B2_shift_top_hinge",
+              "passed": true,
+              "metrics": {
+                "mae_E": 7.6e-05,
+                "mae_I_vs_orig": 9e-05
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.315484,
+                "final_objective": 5.49e-06,
+                "nit": 400
+              }
+            },
+            {
+              "edit_id": "B3_invert_left_slope",
+              "passed": true,
+              "metrics": {
+                "mae_E": 3.9e-05,
+                "mae_I_vs_orig": 0.000305
+              },
+              "diagnostics": {
+                "param_l2_change_canon": 0.546263,
+                "final_objective": 2.247e-05,
+                "nit": 400
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
