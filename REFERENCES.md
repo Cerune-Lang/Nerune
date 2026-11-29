@@ -10,6 +10,77 @@ Model Semantic IR 研究の出発点となった資料を記録します。網�
 - [Language Models Can Rewrite Their Own Weights](https://arxiv.org/abs/2611.21885) — related research shared in the Issue #1 discussion. [Project demonstrations](https://www.jiajunfan.com/projects/self-rewriting/). The study is distinct from Nerune's small-MLP experiments.
 - [Issue #1 methodological feedback](https://github.com/Cerune-Lang/Nerune/issues/1#issuecomment-7081514227) — suggestion to fix effect and invariance evaluation inputs before editing and test both predictions after write-back.
 
+## Related-work reading map / 関連研究の調査リスト
+
+Initial survey: 2026-11-29. The notes below explain why each work may be useful to Nerune, rather than asserting equivalence, priority, or novelty. This is a reading list based on publication and project descriptions, not a completed technical comparison or an independent reproduction.
+
+2026-11-29 時点の予備的な調査リストです。各文献と Model Semantic IR の接点を記録しています。査読の有無は掲載先に依存し、特に新しい arXiv 論文はプレプリントとして扱います。
+
+### Symbolic representations and ReLU geometry / 記号表現・ReLU の幾何学
+
+Priority: compare these with the current small-ReLU-MLP experiments first.
+
+- [A Symbolic Neural Network Representation and its Application to Understanding, Verifying, and Patching Networks](https://arxiv.org/abs/1908.06223) (2019 preprint), Sotoudeh and Thakur — symbolic restrictions of piecewise-linear networks, analysis and repair; a particularly relevant baseline for the current IR.
+- [SyReNN: A Tool for Analyzing Deep Neural Networks](https://arxiv.org/abs/2101.03263) (TACAS 2021; [extended journal version](https://thakur.cs.ucdavis.edu/bibliography/STTT2023.html)) — tooling for computing symbolic representations on restricted input domains.
+- [Mechanistic Interpretability of ReLU Neural Networks Through Piecewise-Affine Mapping (Re3)](https://doi.org/10.1007/s10994-025-06957-0) (2026) — exact piecewise-affine mappings and local interpretation; compare with region tables and coverage.
+- [Shallow Univariate ReLU Networks as Splines: Initialization, Loss Surface, Hessian, and Gradient Flow Dynamics](https://doi.org/10.3389/frai.2022.889981) (2022) — breakpoint/slope parameterization and the relationship between learned functions and training dynamics.
+
+### Functional equivalence and canonicalization / 関数等価性・正規化
+
+- [Functional vs. parametric equivalence of ReLU networks](https://iclr.cc/virtual_2020/poster_Bylx-TNKvH.html) (ICLR 2020), Phuong and Lampert — permutation and positive-rescaling symmetries and conditions for identifiability. Relevant to canonicalization; these symmetries do not exhaust all functional equivalences in general.
+
+### Provable network repair / 形式的なネットワーク修復
+
+- [Provable Repair of Deep Neural Networks (PRDNN)](https://arxiv.org/abs/2104.04413) (PLDI 2021) — weight repair subject to specifications.
+- [Architecture-Preserving Provable Repair of Deep Neural Networks (APRNN)](https://arxiv.org/abs/2304.03496) (PLDI 2023) — provable repair while retaining the architecture; a baseline for write-back without adding parameters.
+- [Sound and Complete Neural Network Repair with Minimality and Locality Guarantees (REASSURE)](https://arxiv.org/abs/2110.07682) (ICLR 2022) — repair with locality and minimality guarantees under the method's assumptions; compare with edit effects and invariance.
+
+### Program extraction and neural decompilation / プログラム抽出・逆コンパイル
+
+- [Tracr: Compiled Transformers as a Laboratory for Interpretability](https://arxiv.org/abs/2301.05062) (NeurIPS 2023) — compiles RASP programs into transformer weights; useful for fixtures with known semantics, not extraction from arbitrary learned models.
+- [Learning Transformer Programs](https://arxiv.org/abs/2306.01128) (2023) — trains specially designed transformers that can be converted to readable discrete programs.
+- [Neural Decompiling of Tracr Transformers](https://arxiv.org/abs/2410.00061) (2024 preprint) — learns to recover RASP programs from Tracr-generated weights; limited to the compiled-model setting.
+- [Opening the AI Black Box: Distilling Machine-Learned Algorithms into Code (MIPS)](https://doi.org/10.3390/e26121046) (2024) — proof-of-concept program synthesis informed by mechanistic interpretation of trained networks.
+- [Discovering Interpretable Algorithms by Decompiling Transformers to RASP (D-RASP)](https://proceedings.mlr.press/v306/huang26b.html) (ICML 2026; [project examples](https://lacoco-lab.github.io/home/decompiling_transformers/)) — transformer reparameterization and causal interventions to extract compact algorithms; relevant to future extensions beyond MLPs.
+
+### Mechanistic interpretability and causal abstraction / 機構的解釈可能性・因果的抽象化
+
+- [Transcoders find interpretable LLM feature circuits](https://proceedings.neurips.cc/paper_files/paper/2024/hash/2b8f4db0464cc5b6e9d5e6bea4b9f308-Abstract-Conference.html) (NeurIPS 2024) — sparse approximations and feature circuits for transformer MLPs; relevant to approximate semantic units.
+- [Causal Abstraction: A Theoretical Foundation for Mechanistic Interpretability](https://www.jmlr.org/papers/v26/23-0058.html) (JMLR 2025), Geiger et al. — formal correspondence between low- and high-level causal models; relevant to assessing whether a proposed semantic unit supports faithful interventions rather than only predictive descriptions.
+
+### Formal semantics and verification / 形式意味論・形式検証
+
+- [TorchLean: Formalizing Neural Networks in Lean](https://arxiv.org/abs/2602.22631) (2026 preprint; [implementation](https://github.com/lean-dojo/TorchLean)) — shared formal semantics for network execution and verification; relevant to domain-scoped contracts and the distinction between real and floating-point arithmetic.
+
+### Weight-space programming and Jiajun Fan's related research / 重み空間プログラミングと Jiajun Fan 氏の関連研究
+
+The motivating Weight-Space Programming report and *Language Models Can Rewrite Their Own Weights* are linked above. The latter was shared directly in the Issue #1 discussion. For additional publications, see [Jiajun Fan's publication list](https://www.jiajunfan.com/publications/).
+
+Directly relevant to weight editing:
+
+- [Keel: A Frontier Model Teaches a Vision-Language Model by Rewriting Its Weights](https://arxiv.org/abs/2611.25257) (2026 preprint) — agent-guided diagnosis and direct weight repair in vision-language models; relevant to linking internal analysis with edits.
+- [Self-Upgrading Embodied Agents](https://arxiv.org/abs/2611.31117) (2026 preprint; [project](https://www.jiajunfan.com/projects/self-upgrading/)) — agents diagnose failures, propose weight updates and assess them on reserved tasks; relevant to sequential edits and behavioral evaluation.
+
+Broader context for self-improvement and evaluation (not semantic IR or direct-weight-editing baselines):
+
+- [AudioRSI: Recursively Self-Improving Audio Reasoners](https://arxiv.org/abs/2610.36578) (2026 preprint; [project](https://www.jiajunfan.com/projects/audiorsi/)) — recursive process-reward improvement through reinforcement learning.
+- [Decision Models Are General-Purpose Process Reward Models](https://arxiv.org/abs/2611.27068) (2026 preprint) — decision-model-based process rewards for evaluation and optimization.
+- [Adaptive Divergence Regularized Policy Optimization for Fine-tuning Generative Models](https://arxiv.org/abs/2510.18053) (NeurIPS 2025) — adaptive regularization during generative-model fine-tuning.
+- [Online Reward-Weighted Fine-Tuning of Flow Matching with Wasserstein Regularization](https://arxiv.org/abs/2502.06061) (ICLR 2025) — reward optimization and stability in continuous generative-model fine-tuning.
+
+### Methodological feedback and comparison questions / 助言と比較課題
+
+[Jiajun Fan (@markerthu)'s Issue #1 comment](https://github.com/Cerune-Lang/Nerune/issues/1#issuecomment-7081514227) suggested reserving inputs predicted to change and inputs predicted to remain invariant before any weight edit, then evaluating both predictions after write-back. Nerune's [Phase 1–4c progress report](https://github.com/Cerune-Lang/Nerune/issues/1#issuecomment-7249837672) documents the extension to effect (E), invariance (I), boundary (B), and out-of-distribution evaluation. This is methodological feedback, separate from bibliographic citation of the author's research; it does not imply endorsement or collaboration.
+
+Key comparison questions for further reading and experiments:
+
+- Can the IR recover useful structures independently of parameter permutation and rescaling? How does this differ from a faithful functional representation?
+- When are edits realizable in the original architecture, and how do direct write-back, provable repair, fine-tuning, and retraining compare?
+- Do domain, uncertainty, and provenance metadata support meaningful pre-edit predictions, explicit rejection, and verification of side effects?
+- Can approximate or causal semantic units extend beyond shallow ReLU networks without overstating their guarantees?
+
+The current Nerune experiments and the large-model self-rewriting studies address different scales and questions. Neither an arbitrary-model decompiler nor a general bidirectional semantic IR is established by these references or the current Nerune results.
+
 ## Related project design
 
 - [Cerune: IR observability](https://github.com/Cerune-Lang/Cerune/blob/master/docs/design/observability.ja.md).
