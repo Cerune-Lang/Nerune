@@ -2,45 +2,71 @@
 
 [日本語](README.md) | English
 
-Nerune is an experimental machine learning library for [Cerune](https://github.com/Hokutaka/Cerune).
+Nerune is an experimental machine learning library for [Cerune](https://github.com/Cerune-Lang/Cerune) and a research project on bidirectional compilation via **Model Semantic IR**.
 
-The project will gradually grow support for tensor computation, linear algebra, neural networks, training, and related tools.
+The project is still at an early stage and develops two tracks in parallel while preserving its role as a machine learning library connected through a shared model representation:
 
-It is still at a very early stage. The first step is a small tensor implementation and basic numerical operations.
+1. **Nerune Library (ML library)**: tensor computation, neural network layers, autograd, optimizers, and training workflows.
+2. **Model Semantic IR & Bidirectional Compiler (research & prototype)**: intermediate representations that let both humans and AI inspect, edit, and verify trained models, together with bidirectional experiments across `Cerune HIR ⇄ Model Semantic IR ⇄ neural networks`.
 
-## Planned
+---
 
-- Tensors
-- Basic numerical operations
-- Matrix operations
-- Neural networks
-- Autograd
-- Optimizers
+## Role in the Ecosystem
 
-The current API and internal representation are provisional and may change together with Cerune.
+Nerune assumes the following separation of responsibilities across the Cerune ecosystem (see [architecture and dual roadmap (Japanese)](docs/architecture-and-roadmap.ja.md)):
 
-## Try it
+| Project | Responsibility |
+| --- | --- |
+| [Cerune](https://github.com/Cerune-Lang/Cerune) | General-purpose language, frontend, HIR/MIR, executors, observation infrastructure |
+| [Quantelia](https://github.com/Cerune-Lang/Quantelia) | ML-independent general numerics, tensors, linear algebra, interval arithmetic, error tiers |
+| **Nerune** | Machine learning library (models & training) plus Model Semantic IR, bidirectional compiler, verification, and experiments |
 
-With Cerune available, run from the repository root:
+---
+
+## Current Status and Layout
+
+| Area | Current Status | Location |
+| --- | --- | --- |
+| **Cerune implementation (Library / IR v2)** | Minimal tensor examples and Model Semantic IR v2 (extraction, editing, pre-frozen $(E, I, B)$ verification) verified across all 4 Cerune execution routes | `src/`, `examples/` |
+| **Model Semantic IR research (Phases 1–5c)** | Experiments on 1–4 layer MLPs (ReLU / Softplus / GELU / SiLU) and synthetic benchmarks, critical audit & control experiments, 29 regression tests, and a 10-document technical guide (Japanese) | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
+| **Minimal bidirectional compiler harness** | Links real `cerune-lang` HIR (`ir::Program`) ⇄ Model Semantic IR ⇄ 1-hidden-layer ReLU MLP across 8 pipeline steps, 7 explicit failure categories, reverse conversion & partial patching of Python-trained models, and 10 archived observation cases | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
+| **Not yet implemented / unverified** | Autograd, optimizers, full training loops in Cerune, multi-layer ($L \ge 2$) HIR→NN lowering, and applicability to general deep architectures or real-world datasets | [Limitations & open questions (Japanese)](docs/guide/09-limitations-and-open-questions.ja.md) |
+
+The current APIs and internal representations are provisional and may evolve together with Cerune and Quantelia.
+
+---
+
+## Try It
+
+Run any component from the repository root depending on what you want to explore:
 
 ```sh
+# 1. Cerune examples for basic tensors and Model Semantic IR v2 (requires Cerune)
 cerune run examples/basic_tensor.ceru
 cerune run examples/model_semantic_ir_v2.ceru
+
+# 2. Minimal bidirectional compiler harness (requires Rust 1.98.0)
+cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
+
+# 3. Python experiment regression tests and walkthrough tutorial (requires numpy / scipy)
+python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
+python experiments/model_semantic_ir/tutorial_walkthrough.py
 ```
 
 When using a development build of Cerune, replace `cerune` with the command appropriate for your environment, such as `cargo run --quiet --`.
 
-## Documentation
+---
 
-Design notes live under [docs](docs/README.md).
+## Documentation Entry Points
 
-## Model Semantic IR research
+- **[Architecture, Responsibilities & Dual Roadmap (Japanese)](docs/architecture-and-roadmap.ja.md)**
+- **[Model Semantic IR Technical Guide, Phases 1–5c (Japanese)](docs/guide/README.ja.md)**
+- **[Minimal Bidirectional Compiler Harness README (Japanese)](experiments/bidirectional_compiler/README.md)**
+- **[Phase 1–5c Experiment Code & Observations](experiments/model_semantic_ir/README.md)**
+- **[Design Notes Index (`docs/`)](docs/README.md)** / **[Research Questions (Issue #1)](https://github.com/Cerune-Lang/Nerune/issues/1)**
 
-The project investigates intermediate representations that allow humans and AI to inspect, edit, and verify the computational structure of trained models. Current evidence primarily concerns small MLPs and synthetic benchmarks; applicability to neural networks in general remains unverified.
-
-- [Human-oriented technical guide (Japanese)](docs/guide/README.ja.md)
-- [Experiment code and observations](experiments/model_semantic_ir/README.md)
-- [Research questions (Issue #1)](https://github.com/Cerune-Lang/Nerune/issues/1)
+---
 
 ## Citation
 

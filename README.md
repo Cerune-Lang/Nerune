@@ -2,45 +2,71 @@
 
 日本語 | [English](README.en.md)
 
-Neruneは、[Cerune](https://github.com/Hokutaka/Cerune)向けの実験的な機械学習ライブラリです。
+Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的な機械学習ライブラリ兼、**Model Semantic IR** を用いた双方向コンパイラ研究プロジェクトです。
 
-Tensor計算、線形代数、ニューラルネットワーク、学習処理などを少しずつ実装していきます。
+まだ初期段階ですが、次の 2 つの柱を並行して進めています（通常の機械学習ライブラリとしての責務を維持しつつ、共通モデル表現を介して双方向コンパイラ研究と接続する設計です）。
 
-まだかなり初期段階です。まずは小さなTensor実装と基本的な数値計算から始めます。
+1. **Nerune Library（機械学習ライブラリ）**: Tensor 計算、ニューラルネットワーク、Autograd、Optimizer、学習処理の実装
+2. **Model Semantic IR & Bidirectional Compiler（研究・試作）**: 学習済みモデルと人間・AI の双方が理解・編集・検証できる中間表現、および `Cerune HIR ⇄ Model Semantic IR ⇄ ニューラルネットワーク` の双方向変換実験
 
-## 今やりたいこと
+---
 
-- Tensor
-- 基本的な数値演算
-- 行列演算
-- ニューラルネットワーク
-- Autograd
-- Optimizer
+## エコシステム上の位置づけ
 
-現在のAPIや内部表現は仮のもので、Cerune側の機能と一緒に変わる可能性があります。
+Nerune は Cerune エコシステム内で以下の役割分担を前提としています（詳細は [全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md) を参照）。
+
+| プロジェクト | 役割 |
+| --- | --- |
+| [Cerune](https://github.com/Cerune-Lang/Cerune) | 汎用プログラミング言語、フロントエンド、HIR/MIR、実行系、観測基盤 |
+| [Quantelia](https://github.com/Cerune-Lang/Quantelia) | 機械学習に依存しない汎用数値計算、Tensor、線形代数、区間演算、誤差階層 |
+| **Nerune** | 機械学習ライブラリ（モデル定義・学習）および Model Semantic IR・双方向コンパイラ・検証・実験 |
+
+---
+
+## 現在の状況と構成
+
+| 領域 | 現状 | 主な場所 |
+| --- | --- | --- |
+| **Cerune 実装（Library / IR v2）** | 小規模 Tensor と Model Semantic IR v2（抽出・編集・事前固定 $(E, I, B)$ 検証）の最小動作例を実装済み（Cerune 4 実行経路で一致を確認） | `src/`, `examples/` |
+| **Model Semantic IR 研究（Phase 1〜5c）** | 1〜4 層 MLP（ReLU / Softplus / GELU / SiLU）と人工ベンチマークでの検証、批判的監査・対照実験、29 件の自動回帰テスト、人間向け技術ガイド 10 本を整備済み | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
+| **最小双方向コンパイラ実験ハーネス** | 実 `cerune-lang` HIR（`ir::Program`）⇄ Model Semantic IR ⇄ 1 隠れ層 ReLU MLP の最小 8 工程、7 種の明示的失敗分類、Python 学習済みモデル逆変換・部分コンパイル、全 10 ケースの観測バンドルを実装・検証済み | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
+| **未実装・未検証の範囲** | Autograd・Optimizer・Cerune 上での本格的な学習ループ、多層（$L \ge 2$）HIR→NN コンパイル、一般の深層モデルや実世界データへの適用は今後の課題 | [既知の制約・未解決課題](docs/guide/09-limitations-and-open-questions.ja.md) |
+
+現在の API や内部表現は仮のものであり、Cerune や Quantelia の発展とあわせて変更される可能性があります。
+
+---
 
 ## 試す
 
-Ceruneを用意した上で、リポジトリのルートから実行します。
+目的に応じて、リポジトリのルートから各構成要素を実行できます。
 
 ```sh
+# 1. Cerune 上での基本 Tensor 例・Model Semantic IR v2 例（Cerune 実行環境が必要）
 cerune run examples/basic_tensor.ceru
 cerune run examples/model_semantic_ir_v2.ceru
+
+# 2. 最小双方向コンパイラ実験ハーネス（Rust 1.98.0 が必要）
+cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
+
+# 3. Python 実験回帰テスト・入門チュートリアル（numpy / scipy が必要）
+python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
+python experiments/model_semantic_ir/tutorial_walkthrough.py
 ```
 
-開発中のCeruneを使う場合は、環境に合わせて `cerune` を `cargo run --quiet --` などへ置き換えてください。
+開発中の Cerune を使う場合は、環境に合わせて `cerune` を `cargo run --quiet --` などへ置き換えてください。
 
-## 文書
+---
 
-設計メモは [docs](docs/README.md) に置きます。
+## ドキュメント入口
 
-## Model Semantic IR の研究
+- **[全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)**（プロジェクト全体の設計と Library / Compiler ロードマップ）
+- **[Model Semantic IR 人間向け技術ガイド（Phase 1〜5c）](docs/guide/README.ja.md)**（再点検記録・数学的背景・IR 仕様・編集チュートリアル・API リファレンス・制約一覧）
+- **[最小双方向コンパイラ実験ハーネス README](experiments/bidirectional_compiler/README.md)**（実 Cerune HIR ⇄ IR ⇄ ReLU MLP の仕様・再現手順・全 10 ケース実測・状態区分）
+- **[Phase 1〜5c 実験コード・観測結果](experiments/model_semantic_ir/README.md)**
+- **[設計メモ一覧（docs）](docs/README.md)** / **[研究上の問い（Issue #1）](https://github.com/Cerune-Lang/Nerune/issues/1)**
 
-学習済みモデルの計算構造を抽出し、人間と AI が理解・編集・検証できる中間表現を研究しています。現時点の対象は主に小規模な MLP と人工ベンチマークであり、一般の深層モデルへの適用は未検証です。
-
-- [人間向け技術ガイド（数学・IR 編集・API）](docs/guide/README.ja.md)
-- [実験コード・観測結果](experiments/model_semantic_ir/README.md)
-- [研究上の問い（Issue #1）](https://github.com/Cerune-Lang/Nerune/issues/1)
+---
 
 ## 引用
 
