@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use Nerune or its Model Semantic IR experiments in your research, please cite this software and identify the exact commit or release used."
+title: "Nerune: Model Semantic IR Extraction, Editing, and Verification"
+type: software
+authors:
+  - family-names: "Hokutaka"
+    alias: "Hokutaka"
+repository-code: "https://github.com/Cerune-Lang/Nerune"
+url: "https://github.com/Cerune-Lang/Nerune"
+license: Apache-2.0
+abstract: "Experimental machine learning software for Cerune, including research on extracting, editing, and verifying model semantic intermediate representations in small neural networks. The research artifacts include executable Python experiments, observation logs, tests, documentation, and a partial Cerune implementation."
+keywords:
+  - model-semantic-ir
+  - model-editing
+  - neural-network-interpretability
+  - semantic-verification
+  - research-software
+  - cerune
