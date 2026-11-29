@@ -938,3 +938,108 @@ fn test_neir_v2_gan_composed_d_of_g_three_language_parity_with_cerune() {
         probs[0]
     );
 }
+
+#[test]
+fn test_neir_v2_diffusion_ddim_three_language_parity_with_cerune() {
+    // Matches `examples/diffusion_ddim.ceru` (seed=42, batch=2, d_x=2, d_hid=3,
+    // alpha_bar_t=0.64 -> alpha_bar_prev=0.81, t_norm=0.5).
+    let tile = |b: &[f64], rows: usize| -> Vec<f64> {
+        let mut out = Vec::with_capacity(rows * b.len());
+        for _ in 0..rows {
+            out.extend_from_slice(b);
+        }
+        out
+    };
+    let s_t = 0.64_f64.sqrt();
+    let sig_t = (1.0 - 0.64_f64).sqrt();
+    let s_prev = 0.81_f64.sqrt();
+    let sig_prev = (1.0 - 0.81_f64).sqrt();
+
+    let ddim_doc = NeirV2Document {
+        schema: NEIR_SCHEMA_V2.to_string(),
+        ir_kind: "tensor_graph".to_string(),
+        function: NeirV2FunctionSig {
+            name: "ddim_reverse_step".to_string(),
+            input_dim: 4,
+            output_dim: 4,
+            param_names: (0..4).map(|i| format!("x{i}")).collect(),
+            output_names: (0..4).map(|i| format!("y{i}")).collect(),
+        },
+        domain: DomainSpec {
+            kind: "l_inf_box".to_string(),
+            dim: 4,
+            radius: 2.0,
+            outside_status: "unknown".to_string(),
+        },
+        semantics: NeirV2Semantics {
+            precision: "ieee754_binary64".to_string(),
+            real_vs_float: "real_algebraic_spec_with_f64_interpreter".to_string(),
+            accumulation_order: "bias_first_left_fold".to_string(),
+            approx_error_bound: Some(0.0),
+        },
+        body: NeirV2Body::TensorGraph {
+            nodes: vec![
+                TensorGraphNode { id: "x0".into(), op: TensorOp::Input, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "eps".into(), op: TensorOp::GaussianNoise { seed: 42, mean: 0.0, std: 1.0 }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "sx0".into(), op: TensorOp::Scale { factor: s_t }, inputs: vec!["x0".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "seps".into(), op: TensorOp::Scale { factor: sig_t }, inputs: vec!["eps".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "x_t".into(), op: TensorOp::Add, inputs: vec!["sx0".into(), "seps".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "w1_x".into(), op: TensorOp::Constant { values: vec![0.6, -0.3, 0.4, -0.5, 0.7, 0.2] }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "b1_eff".into(), op: TensorOp::Constant { values: tile(&[0.25, -0.15, 0.25], 2) }, inputs: vec![], shape: vec![2, 3] },
+                TensorGraphNode { id: "w2".into(), op: TensorOp::Constant { values: vec![0.8, -0.4, 0.3, 0.6, -0.5, 0.2] }, inputs: vec![], shape: vec![3, 2] },
+                TensorGraphNode { id: "b2".into(), op: TensorOp::Constant { values: tile(&[0.05, -0.05], 2) }, inputs: vec![], shape: vec![2, 2] },
+                TensorGraphNode { id: "h_mm".into(), op: TensorOp::MatMul, inputs: vec!["x_t".into(), "w1_x".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "h_pre".into(), op: TensorOp::Add, inputs: vec!["h_mm".into(), "b1_eff".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "h".into(), op: TensorOp::Activation { activation: DagActivation::ReLU }, inputs: vec!["h_pre".into()], shape: vec![2, 3] },
+                TensorGraphNode { id: "e_mm".into(), op: TensorOp::MatMul, inputs: vec!["h".into(), "w2".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "eps_hat".into(), op: TensorOp::Add, inputs: vec!["e_mm".into(), "b2".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "neg_sig_eh".into(), op: TensorOp::Scale { factor: -sig_t }, inputs: vec!["eps_hat".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "num".into(), op: TensorOp::Add, inputs: vec!["x_t".into(), "neg_sig_eh".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "x0_hat".into(), op: TensorOp::Scale { factor: 1.0 / s_t }, inputs: vec!["num".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "p_x0".into(), op: TensorOp::Scale { factor: s_prev }, inputs: vec!["x0_hat".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "p_eps".into(), op: TensorOp::Scale { factor: sig_prev }, inputs: vec!["eps_hat".into()], shape: vec![2, 2] },
+                TensorGraphNode { id: "x_prev".into(), op: TensorOp::Add, inputs: vec!["p_x0".into(), "p_eps".into()], shape: vec![2, 2] },
+            ],
+            output_node: "x_prev".to_string(),
+            memory_budget_bytes: Some(2048),
+        },
+        guarantees: NeirGuarantees {
+            claimed_level: "machine_precision".to_string(),
+            domain_scope: "id_box_only".to_string(),
+            outside_domain_guarantee: "none_unknown".to_string(),
+            formal_proof_status: "unproven".to_string(),
+            open_obligations: Vec::new(),
+        },
+        provenance: NeirProvenance {
+            origin_kind: "edited_neir".to_string(),
+            source_digest_sha256: None,
+            parent_neir_digest_sha256: None,
+            model_digest_sha256: None,
+            tool_version: NERUNE_COMPILER_VERSION.to_string(),
+            cerune_rev: None,
+            history: Vec::new(),
+        },
+        diagnostics: Vec::new(),
+        content_digest_sha256: String::new(),
+    }
+    .finalize()
+    .expect("finalize ddim tensor_graph");
+
+    let text = ddim_doc.to_neir_text().expect("print ddim");
+    let (parsed, rep) = NeirV2Document::from_neir_text(&text).expect("parse ddim");
+    assert!(rep.valid && rep.content_digest_verified);
+
+    let x0 = vec![0.5, -0.4, -0.2, 0.7];
+    let y = parsed.evaluate_vec(&x0).expect("eval ddim");
+    // Exact parity against Cerune 4-route `examples/diffusion_ddim.ceru`
+    assert!(
+        (y[0] - (-0.95735646623187354)).abs() <= 1.0e-12,
+        "Rust DDIM x_prev[0] mismatch vs Cerune 4-route: {}",
+        y[0]
+    );
+    assert!(
+        (y[1] - (-0.54667474536540783)).abs() <= 1.0e-12,
+        "Rust DDIM x_prev[1] mismatch vs Cerune 4-route: {}",
+        y[1]
+    );
+}

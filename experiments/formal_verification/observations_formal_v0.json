@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-29T14:50:52.741609+00:00",
+  "generated_at_utc": "2026-11-29T15:06:57.638605+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 31,
-      "counterexample_count": 8
+      "theorem_count": 34,
+      "counterexample_count": 9
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 39,
+    "declarations_audited": 43,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -112,6 +112,10 @@
       "NeruneVerify.gan_generator_dead_lane_preserves_discriminator": [],
       "NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion": [],
       "NeruneVerify.dirac_gan_divergence_counterexample": [],
+      "NeruneVerify.ddim_exact_x0_recovery": [],
+      "NeruneVerify.ddim_exact_step_invariant": [],
+      "NeruneVerify.ddim_x0_error_amplification_exact": [],
+      "NeruneVerify.ddim_high_noise_error_amplification_counterexample": [],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -505,6 +509,39 @@
       "statement_summary": "Dirac-GAN simultaneous GDA expands squared radius exactly by (1 + η²)",
       "axioms": [],
       "mapped_nerune_code": "src/nn/gan.ceru::dirac_gan_step"
+    },
+    {
+      "id": "T28",
+      "priority_area": 10,
+      "module": "NeruneVerify.DiffusionDDIM",
+      "declaration": "NeruneVerify.ddim_exact_x0_recovery",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ s_t ≠ 0, σ_t, x₀, ε over [LinearOrderedField F]",
+      "statement_summary": "DDIM x0-prediction recovers x0 identically under oracle noise prediction",
+      "axioms": [],
+      "mapped_nerune_code": "src/nn/diffusion.ceru::ddim_predict_x0"
+    },
+    {
+      "id": "T29",
+      "priority_area": 10,
+      "module": "NeruneVerify.DiffusionDDIM",
+      "declaration": "NeruneVerify.ddim_exact_step_invariant",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ s_t ≠ 0, σ_t, s_prev, σ_prev, x₀, ε over [LinearOrderedField F]",
+      "statement_summary": "Deterministic DDIM (eta=0) reverse step preserves forward noising trajectory invariant",
+      "axioms": [],
+      "mapped_nerune_code": "src/nn/diffusion.ceru::ddim_reverse_step"
+    },
+    {
+      "id": "T30",
+      "priority_area": 10,
+      "module": "NeruneVerify.DiffusionDDIM",
+      "declaration": "NeruneVerify.ddim_x0_error_amplification_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ s_t ≠ 0, σ_t, x₀, ε, ε̂ over [LinearOrderedField F]",
+      "statement_summary": "Exact DDIM x0-prediction error amplification law: x0_hat - x0 = (sigma_t / s_t) * (eps - eps_hat)",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase7c_diffusion_ddim.py::ddim_predict_x0"
     }
   ],
   "lean_counterexamples": [
@@ -556,6 +593,13 @@
       "declaration": "NeruneVerify.dirac_gan_divergence_counterexample",
       "axioms": [],
       "summary": "Dirac-GAN simultaneous GDA strictly expands squared radius (1 -> 2) at theta=1, psi=0, eta=1"
+    },
+    {
+      "id": "CE9",
+      "module": "NeruneVerify.DiffusionDDIM",
+      "declaration": "NeruneVerify.ddim_high_noise_error_amplification_counterexample",
+      "axioms": [],
+      "summary": "High-noise DDIM (sigma_t/s_t = 100) amplifies unit noise prediction error by 100x > 10"
     },
     {
       "id": "CE3",

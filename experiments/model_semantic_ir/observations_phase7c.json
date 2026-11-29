@@ -1,0 +1,25 @@
+{
+  "schema": "nerune-phase7c-observations-v1",
+  "phase": "7c_diffusion_ddpm_ddim_recovery_and_time_gated_editing",
+  "rq7c_1_ddim_exact_recovery": {
+    "num_steps": 20,
+    "max_step_x0_recovery_err": 1.3322676295501878e-15,
+    "final_x0_recovery_err": 1.3322676295501878e-15
+  },
+  "ce9_high_noise_error_amplification": {
+    "alpha_bar_t": 0.0001,
+    "noise_pred_delta": 0.01,
+    "observed_x0_err": 0.99994999874996,
+    "theoretical_x0_err": 0.9999499987499375,
+    "amplification_factor": 99.994999874996,
+    "counterexample_triggered": true
+  },
+  "rq7c_2_time_localized_dead_lane_eib": {
+    "certified_dead_units": [
+      4
+    ],
+    "early_t_max_i_leakage": 0.0,
+    "exact_zero_early_t_leakage": true,
+    "late_t_max_e_err": 1.1102230246251565e-16
+  }
+}

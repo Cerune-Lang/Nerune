@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 39 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 43 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -569,6 +569,39 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion"),
             "mapped_nerune_code": "src/nn/gan.ceru::dirac_gan_step",
         },
+        {
+            "id": "T28",
+            "priority_area": 10,
+            "module": "NeruneVerify.DiffusionDDIM",
+            "declaration": "NeruneVerify.ddim_exact_x0_recovery",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ s_t ≠ 0, σ_t, x₀, ε over [LinearOrderedField F]",
+            "statement_summary": "DDIM x0-prediction recovers x0 identically under oracle noise prediction",
+            "axioms": axioms.get("NeruneVerify.ddim_exact_x0_recovery"),
+            "mapped_nerune_code": "src/nn/diffusion.ceru::ddim_predict_x0",
+        },
+        {
+            "id": "T29",
+            "priority_area": 10,
+            "module": "NeruneVerify.DiffusionDDIM",
+            "declaration": "NeruneVerify.ddim_exact_step_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ s_t ≠ 0, σ_t, s_prev, σ_prev, x₀, ε over [LinearOrderedField F]",
+            "statement_summary": "Deterministic DDIM (eta=0) reverse step preserves forward noising trajectory invariant",
+            "axioms": axioms.get("NeruneVerify.ddim_exact_step_invariant"),
+            "mapped_nerune_code": "src/nn/diffusion.ceru::ddim_reverse_step",
+        },
+        {
+            "id": "T30",
+            "priority_area": 10,
+            "module": "NeruneVerify.DiffusionDDIM",
+            "declaration": "NeruneVerify.ddim_x0_error_amplification_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ s_t ≠ 0, σ_t, x₀, ε, ε̂ over [LinearOrderedField F]",
+            "statement_summary": "Exact DDIM x0-prediction error amplification law: x0_hat - x0 = (sigma_t / s_t) * (eps - eps_hat)",
+            "axioms": axioms.get("NeruneVerify.ddim_x0_error_amplification_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase7c_diffusion_ddim.py::ddim_predict_x0",
+        },
     ]
 
     lean_counterexamples = [
@@ -620,6 +653,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.dirac_gan_divergence_counterexample",
             "axioms": axioms.get("NeruneVerify.dirac_gan_divergence_counterexample"),
             "summary": "Dirac-GAN simultaneous GDA strictly expands squared radius (1 -> 2) at theta=1, psi=0, eta=1",
+        },
+        {
+            "id": "CE9",
+            "module": "NeruneVerify.DiffusionDDIM",
+            "declaration": "NeruneVerify.ddim_high_noise_error_amplification_counterexample",
+            "axioms": axioms.get("NeruneVerify.ddim_high_noise_error_amplification_counterexample"),
+            "summary": "High-noise DDIM (sigma_t/s_t = 100) amplifies unit noise prediction error by 100x > 10",
         },
         {
             "id": "CE3",
@@ -831,7 +871,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/39 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/43 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

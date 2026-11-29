@@ -54,6 +54,12 @@ import NeruneVerify
 #print axioms NeruneVerify.dirac_gan_simultaneous_gda_radius_expansion
 #print axioms NeruneVerify.dirac_gan_divergence_counterexample
 
+-- Phase 7c: Diffusion (DDPM / DDIM) Recovery, Step Invariant, Error Amplification & CE9
+#print axioms NeruneVerify.ddim_exact_x0_recovery
+#print axioms NeruneVerify.ddim_exact_step_invariant
+#print axioms NeruneVerify.ddim_x0_error_amplification_exact
+#print axioms NeruneVerify.ddim_high_noise_error_amplification_counterexample
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

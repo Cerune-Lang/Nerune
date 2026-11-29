@@ -464,6 +464,50 @@ class TestNeirCrossLanguageInterchange(unittest.TestCase):
         y_gan = evaluate_neir_v2_vec(gan_doc, [0.0])
         self.assertAlmostEqual(y_gan[0], 0.4956313736761323, places=12)
 
+        # 9. Phase 7c: Diffusion DDPM forward + NoiseMLP + DDIM reverse 3-language parity
+        import math
+        s_t = math.sqrt(0.64)
+        sig_t = math.sqrt(1.0 - 0.64)
+        s_prev = math.sqrt(0.81)
+        sig_prev = math.sqrt(1.0 - 0.81)
+        ddim_doc, ddim_raw = sign_v2({
+            **base_meta,
+            "ir_kind": "tensor_graph",
+            "function": {"name": "ddim_reverse_step", "input_dim": 4, "output_dim": 4, "param_names": ["x0", "x1", "x2", "x3"], "output_names": ["y0", "y1", "y2", "y3"]},
+            "domain": {"kind": "l_inf_box", "dim": 4, "radius": 2.0, "outside_status": "unknown"},
+            "body": {
+                "kind": "tensor_graph",
+                "nodes": [
+                    {"id": "x0", "op": {"op": "input"}, "inputs": [], "shape": [2, 2]},
+                    {"id": "eps", "op": {"op": "gaussian_noise", "seed": 42, "mean": 0.0, "std": 1.0}, "inputs": [], "shape": [2, 2]},
+                    {"id": "sx0", "op": {"op": "scale", "factor": s_t}, "inputs": ["x0"], "shape": [2, 2]},
+                    {"id": "seps", "op": {"op": "scale", "factor": sig_t}, "inputs": ["eps"], "shape": [2, 2]},
+                    {"id": "x_t", "op": {"op": "add"}, "inputs": ["sx0", "seps"], "shape": [2, 2]},
+                    {"id": "w1_x", "op": {"op": "constant", "values": [0.6, -0.3, 0.4, -0.5, 0.7, 0.2]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "b1_eff", "op": {"op": "constant", "values": [0.25, -0.15, 0.25, 0.25, -0.15, 0.25]}, "inputs": [], "shape": [2, 3]},
+                    {"id": "w2", "op": {"op": "constant", "values": [0.8, -0.4, 0.3, 0.6, -0.5, 0.2]}, "inputs": [], "shape": [3, 2]},
+                    {"id": "b2", "op": {"op": "constant", "values": [0.05, -0.05, 0.05, -0.05]}, "inputs": [], "shape": [2, 2]},
+                    {"id": "h_mm", "op": {"op": "mat_mul"}, "inputs": ["x_t", "w1_x"], "shape": [2, 3]},
+                    {"id": "h_pre", "op": {"op": "add"}, "inputs": ["h_mm", "b1_eff"], "shape": [2, 3]},
+                    {"id": "h", "op": {"op": "activation", "activation": {"kind": "relu"}}, "inputs": ["h_pre"], "shape": [2, 3]},
+                    {"id": "e_mm", "op": {"op": "mat_mul"}, "inputs": ["h", "w2"], "shape": [2, 2]},
+                    {"id": "eps_hat", "op": {"op": "add"}, "inputs": ["e_mm", "b2"], "shape": [2, 2]},
+                    {"id": "neg_sig_eh", "op": {"op": "scale", "factor": -sig_t}, "inputs": ["eps_hat"], "shape": [2, 2]},
+                    {"id": "num", "op": {"op": "add"}, "inputs": ["x_t", "neg_sig_eh"], "shape": [2, 2]},
+                    {"id": "x0_hat", "op": {"op": "scale", "factor": 1.0 / s_t}, "inputs": ["num"], "shape": [2, 2]},
+                    {"id": "p_x0", "op": {"op": "scale", "factor": s_prev}, "inputs": ["x0_hat"], "shape": [2, 2]},
+                    {"id": "p_eps", "op": {"op": "scale", "factor": sig_prev}, "inputs": ["eps_hat"], "shape": [2, 2]},
+                    {"id": "x_prev", "op": {"op": "add"}, "inputs": ["p_x0", "p_eps"], "shape": [2, 2]},
+                ],
+                "output_node": "x_prev",
+                "memory_budget_bytes": 2048,
+            },
+        })
+        self.assertTrue(verify_neir_v2_dict(ddim_doc, raw_text=ddim_raw)["valid"])
+        y_ddim = evaluate_neir_v2_vec(ddim_doc, [0.5, -0.4, -0.2, 0.7])
+        self.assertAlmostEqual(y_ddim[0], -0.95735646623187354, places=12)
+        self.assertAlmostEqual(y_ddim[1], -0.54667474536540783, places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

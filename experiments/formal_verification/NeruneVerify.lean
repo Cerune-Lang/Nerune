@@ -7,6 +7,7 @@ import NeruneVerify.SmoothBounds
 import NeruneVerify.TransformerCircuits
 import NeruneVerify.VAELatent
 import NeruneVerify.GANGame
+import NeruneVerify.DiffusionDDIM
 import NeruneVerify.Counterexamples
 
 /-!

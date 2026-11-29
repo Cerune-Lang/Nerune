@@ -1,0 +1,140 @@
+// Nerune Library: Deterministic Diffusion (DDPM forward + DDIM eta=0 reverse, f64, 4-route identical).
+// Implements Ho et al. (2020) forward noising q(x_t | x_0) and Song et al. (2021)
+// deterministic DDIM reverse step with a time-conditioned ReLU noise predictor eps_theta(x_t, t).
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "activation.ceru" as act;
+import "../train/rng.ceru" as rng;
+
+pub type DiffusionSchedule {
+    num_steps: i64,
+    betas: [f64],
+    alphas: [f64],
+    alpha_bars: [f64],
+}
+
+pub type NoiseMLP {
+    d_x: i64,
+    d_hid: i64,
+    w1_x: [f64],  // [d_x, d_hid]
+    w1_t: [f64],  // [d_hid]
+    b1: [f64],    // [d_hid]
+    w2: [f64],    // [d_hid, d_x]
+    b2: [f64],    // [d_x]
+}
+
+pub type ForwardSampleResult {
+    x_t: [f64],
+    eps: [f64],
+    next_rng: rng::RngState,
+}
+
+pub fn make_linear_schedule(num_steps: i64, beta_start: f64, beta_end: f64) -> DiffusionSchedule {
+    mut betas: [f64] = array_repeat::<f64>(0.0, num_steps);
+    mut alphas: [f64] = array_repeat::<f64>(0.0, num_steps);
+    mut alpha_bars: [f64] = array_repeat::<f64>(0.0, num_steps);
+    mut prod: f64 = 1.0;
+    mut i: i64 = 0;
+    while i < num_steps {
+        mut frac: f64 = 0.0;
+        if num_steps > 1 {
+            frac = f64(i) / f64(num_steps - 1);
+        }
+        b: f64 = beta_start + (beta_end - beta_start) * frac;
+        a: f64 = 1.0 - b;
+        prod = prod * a;
+        betas[i] = b;
+        alphas[i] = a;
+        alpha_bars[i] = prod;
+        i = i + 1;
+    }
+    return DiffusionSchedule {
+        num_steps: num_steps,
+        betas: betas,
+        alphas: alphas,
+        alpha_bars: alpha_bars,
+    };
+}
+
+pub fn ddpm_forward_sample(
+    x0: [f64],
+    n: i64,
+    alpha_bar_t: f64,
+    state: rng::RngState,
+) -> ForwardSampleResult {
+    g_res: rng::RngVecResult = rng::rng_fill_normal(state, n, 0.0, 1.0);
+    s_t: f64 = la::sqrt_f64(alpha_bar_t);
+    sig_t: f64 = la::sqrt_f64(1.0 - alpha_bar_t);
+    mut x_t: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        x_t[i] = s_t * x0[i] + sig_t * g_res.values[i];
+        i = i + 1;
+    }
+    return ForwardSampleResult {
+        x_t: x_t,
+        eps: g_res.values,
+        next_rng: g_res.next,
+    };
+}
+
+pub fn ddim_predict_x0(x_t: [f64], eps_pred: [f64], n: i64, alpha_bar_t: f64) -> [f64] {
+    s_t: f64 = la::sqrt_f64(alpha_bar_t);
+    sig_t: f64 = la::sqrt_f64(1.0 - alpha_bar_t);
+    inv_s_t: f64 = 1.0 / s_t;
+    mut out: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        out[i] = (x_t[i] - sig_t * eps_pred[i]) * inv_s_t;
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn ddim_reverse_step(
+    x_t: [f64],
+    eps_pred: [f64],
+    n: i64,
+    alpha_bar_t: f64,
+    alpha_bar_prev: f64,
+) -> [f64] {
+    x0_hat: [f64] = ddim_predict_x0(x_t, eps_pred, n, alpha_bar_t);
+    s_prev: f64 = la::sqrt_f64(alpha_bar_prev);
+    sig_prev: f64 = la::sqrt_f64(1.0 - alpha_bar_prev);
+    mut out: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        out[i] = s_prev * x0_hat[i] + sig_prev * eps_pred[i];
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn noise_mlp_forward(model: NoiseMLP, x_t: [f64], t_norm: f64, batch: i64) -> [f64] {
+    mm1: [f64] = la::matmul_f64(x_t, model.w1_x, batch, model.d_x, model.d_hid);
+    mut h_pre: [f64] = array_repeat::<f64>(0.0, batch * model.d_hid);
+    mut r: i64 = 0;
+    while r < batch {
+        base: i64 = r * model.d_hid;
+        mut c: i64 = 0;
+        while c < model.d_hid {
+            h_pre[base + c] = mm1[base + c] + t_norm * model.w1_t[c] + model.b1[c];
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    h: [f64] = act::eval_vec(act::Activation::ReLU {}, h_pre);
+    mm2: [f64] = la::matmul_f64(h, model.w2, batch, model.d_hid, model.d_x);
+    mut out: [f64] = array_repeat::<f64>(0.0, batch * model.d_x);
+    mut r2: i64 = 0;
+    while r2 < batch {
+        base2: i64 = r2 * model.d_x;
+        mut c2: i64 = 0;
+        while c2 < model.d_x {
+            out[base2 + c2] = mm2[base2 + c2] + model.b2[c2];
+            c2 = c2 + 1;
+        }
+        r2 = r2 + 1;
+    }
+    return out;
+}

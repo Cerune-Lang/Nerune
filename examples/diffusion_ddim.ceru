@@ -1,0 +1,85 @@
+// Nerune Phase 7c Diffusion (DDPM / DDIM) Example (4-route deterministic):
+// Verifies:
+//   1. Multi-step DDIM (eta=0) exact oracle recovery (err <= 1e-12)
+//   2. Time-conditioned NoiseMLP + DDIM reverse step with Park-Miller Box-Muller seed=42
+//      (3-language parity: Cerune 4-route == Rust NEIR tensor_graph == Python)
+//   3. CE9: High-noise x0-prediction error amplification (alpha_bar = 1e-4 -> ~100x amplification)
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/train/rng.ceru" as rng;
+import "../src/nn/diffusion.ceru" as diff;
+
+fn abs_f64(v: f64) -> f64 {
+    if v < 0.0 {
+        return -v;
+    }
+    return v;
+}
+
+fn main() -> void {
+    sched: diff::DiffusionSchedule = diff::make_linear_schedule(20, 0.01, 0.20);
+    x0: [f64] = array_copy([0.5, -0.4, -0.2, 0.7]);
+    r0: rng::RngState = rng::rng_seed(42);
+
+    // 1. DDPM forward sample at t=19 (alpha_bar_19) and multi-step oracle DDIM recovery
+    fwd: diff::ForwardSampleResult = diff::ddpm_forward_sample(x0, 4, sched.alpha_bars[19], r0);
+    mut x_cur: [f64] = fwd.x_t;
+    mut t: i64 = 19;
+    while t >= 0 {
+        mut ab_prev: f64 = 1.0;
+        if t > 0 {
+            ab_prev = sched.alpha_bars[t - 1];
+        }
+        x_cur = diff::ddim_reverse_step(x_cur, fwd.eps, 4, sched.alpha_bars[t], ab_prev);
+        t = t - 1;
+    }
+    mut oracle_err: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < 4 {
+        e: f64 = abs_f64(x_cur[i] - x0[i]);
+        if e > oracle_err {
+            oracle_err = e;
+        }
+        i = i + 1;
+    }
+
+    // 2. Time-conditioned NoiseMLP + 1-step DDIM reverse (3-language parity anchor)
+    // Uses alpha_bar_t = 0.64 (s_t = 0.8, sig_t = 0.6) -> alpha_bar_prev = 0.81 (s_prev = 0.9)
+    // and t_norm = 0.5 with seed=42 Gaussian noise.
+    model: diff::NoiseMLP = diff::NoiseMLP {
+        d_x: 2,
+        d_hid: 3,
+        w1_x: array_copy([0.6, -0.3, 0.4, -0.5, 0.7, 0.2]),
+        w1_t: array_copy([0.3, -0.2, 0.5]),
+        b1: array_copy([0.1, -0.05, 0.0]),
+        w2: array_copy([0.8, -0.4, 0.3, 0.6, -0.5, 0.2]),
+        b2: array_copy([0.05, -0.05]),
+    };
+    fwd_p: diff::ForwardSampleResult = diff::ddpm_forward_sample(x0, 4, 0.64, rng::rng_seed(42));
+    eps_hat: [f64] = diff::noise_mlp_forward(model, fwd_p.x_t, 0.5, 2);
+    x_prev: [f64] = diff::ddim_reverse_step(fwd_p.x_t, eps_hat, 4, 0.64, 0.81);
+
+    // 3. CE9: High-noise error amplification at alpha_bar = 1e-4, delta_eps = 0.01
+    x0_ce9: [f64] = array_copy([0.5]);
+    eps_true_ce9: [f64] = array_copy([1.0]);
+    eps_hat_ce9: [f64] = array_copy([1.01]);
+    s_hi: f64 = la::sqrt_f64(0.0001);
+    sig_hi: f64 = la::sqrt_f64(1.0 - 0.0001);
+    xt_ce9: [f64] = array_copy([s_hi * x0_ce9[0] + sig_hi * eps_true_ce9[0]]);
+    x0_hat_ce9: [f64] = diff::ddim_predict_x0(xt_ce9, eps_hat_ce9, 1, 0.0001);
+    ce9_err: f64 = abs_f64(x0_hat_ce9[0] - x0_ce9[0]);
+
+    print("ddim_oracle_err:");
+    print(oracle_err);
+    print("ddim_x_prev[0]:");
+    print(x_prev[0]);
+    print("ddim_x_prev[1]:");
+    print(x_prev[1]);
+    print("ce9_x0_err:");
+    print(ce9_err);
+
+    all_ok: bool = oracle_err <= 1.0e-12 && ce9_err > 0.99;
+    print("ALL_NERUNE_DIFFUSION_OK:");
+    print(all_ok);
+    return;
+}
