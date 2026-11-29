@@ -56,6 +56,55 @@ pub fn diff_semantic_ir(orig_ir: &ModelSemanticIR, edited_ir: &ModelSemanticIR) 
         .map(|j| edited_ir.global_a[j] - orig_ir.global_a[j])
         .collect();
 
+    // Fast exact-plane cancellation path:
+    // When `edited_ir` was edited from ExactPlanes source (every original plane is either
+    // preserved identically or modified/augmented), cancel exact identical planes FIRST so
+    // a newly added hinge near an existing trained plane is NEVER accidentally bundle-merged
+    // with an untouched trained unit!
+    if !orig_ir.planes.is_empty() && edited_ir.planes.len() >= orig_ir.planes.len() {
+        let mut used_ed = vec![false; edited_ir.planes.len()];
+        let mut all_orig_preserved = true;
+        for op in &orig_ir.planes {
+            let mut found = None;
+            for (ei, ep) in edited_ir.planes.iter().enumerate() {
+                if used_ed[ei] {
+                    continue;
+                }
+                let cos = dot(&op.normal, &ep.normal);
+                if cos >= 1.0 - 1.0e-11
+                    && (op.offset - ep.offset).abs() <= 1.0e-9
+                    && (op.output_slope - ep.output_slope).abs() <= 1.0e-9
+                {
+                    found = Some(ei);
+                    break;
+                }
+            }
+            if let Some(ei) = found {
+                used_ed[ei] = true;
+            } else {
+                all_orig_preserved = false;
+                break;
+            }
+        }
+        if all_orig_preserved {
+            let mut ops = Vec::new();
+            for (ei, ep) in edited_ir.planes.iter().enumerate() {
+                if !used_ed[ei] && ep.output_slope.abs() > 1.0e-12 {
+                    ops.push(BundleDiffOp::AddNewHinge {
+                        normal: ep.normal.clone(),
+                        offset: ep.offset,
+                        slope: ep.output_slope,
+                    });
+                }
+            }
+            return SemanticIrDiff {
+                delta_global_b,
+                delta_global_a,
+                ops,
+            };
+        }
+    }
+
     let mut matched_orig = vec![false; orig_ir.bundles.len()];
     let mut ops: Vec<BundleDiffOp> = Vec::new();
 

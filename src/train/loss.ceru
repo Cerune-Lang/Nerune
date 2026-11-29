@@ -1,0 +1,26 @@
+// Nerune Library: deterministic loss functions and exact output gradients (f64).
+
+pub type LossAndGrad {
+    loss: f64,
+    grad_pred: [f64],
+}
+
+pub fn mse_loss_and_grad(pred: [f64], target: [f64]) -> LossAndGrad {
+    // Computes L = (1/m) * sum_k (pred[k] - target[k])^2
+    // and dL/dpred[k] = (2/m) * (pred[k] - target[k]).
+    m: i64 = array_len(pred);
+    inv_m: f64 = 1.0 / f64(m);
+    mut sum_sq: f64 = 0.0;
+    mut grad: [f64] = array_repeat::<f64>(0.0, m);
+    mut k: i64 = 0;
+    while k < m {
+        diff: f64 = pred[k] - target[k];
+        sum_sq = sum_sq + diff * diff;
+        grad[k] = 2.0 * inv_m * diff;
+        k = k + 1;
+    }
+    return LossAndGrad {
+        loss: sum_sq * inv_m,
+        grad_pred: grad,
+    };
+}

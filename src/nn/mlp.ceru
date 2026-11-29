@@ -2,6 +2,7 @@
 // and Model Semantic IR / bidirectional compiler verification.
 // Unifies 1-hidden-layer and multi-layer MLPs under one deterministic struct layout.
 
+import "../../vendor/quantelia/linalg.ceru" as la;
 import "./dense.ceru" as dense;
 
 pub type MLPModel {
@@ -98,4 +99,105 @@ pub fn mlp_forward(model: MLPModel, x: [f64]) -> [f64] {
 pub fn mlp_forward_scalar(model: MLPModel, x: [f64]) -> f64 {
     out: [f64] = mlp_forward(model, x);
     return out[0];
+}
+
+pub type MLPCache {
+    layer_caches: [dense::DenseCache],
+    output: [f64],
+}
+
+pub type MLPGrad {
+    layer_grads: [dense::DenseGrad],
+    grad_input: [f64],
+}
+
+pub fn mlp_forward_cache(model: MLPModel, x: [f64]) -> MLPCache {
+    n_layers: i64 = array_len(model.layers);
+    mut caches: [dense::DenseCache] = array_repeat::<dense::DenseCache>(dense::empty_cache(), n_layers);
+    mut cur: [f64] = x;
+    mut i: i64 = 0;
+    while i < n_layers {
+        c: dense::DenseCache = dense::dense_forward_cache(model.layers[i], cur);
+        cur = c.output;
+        caches[i] = c;
+        i = i + 1;
+    }
+    return MLPCache {
+        layer_caches: caches,
+        output: cur,
+    };
+}
+
+pub fn mlp_backward(
+    model: MLPModel,
+    cache: MLPCache,
+    d_out: [f64],
+) -> MLPGrad {
+    n_layers: i64 = array_len(model.layers);
+    mut grads: [dense::DenseGrad] = array_repeat::<dense::DenseGrad>(dense::empty_grad(), n_layers);
+    mut d_cur: [f64] = d_out;
+    mut idx: i64 = n_layers - 1;
+    while idx >= 0 {
+        g: dense::DenseGrad = dense::dense_backward(model.layers[idx], cache.layer_caches[idx], d_cur);
+        d_cur = g.grad_input;
+        grads[idx] = g;
+        idx = idx - 1;
+    }
+    return MLPGrad {
+        layer_grads: grads,
+        grad_input: d_cur,
+    };
+}
+
+pub fn mlp_grad_zero_like(model: MLPModel) -> MLPGrad {
+    n_layers: i64 = array_len(model.layers);
+    mut grads: [dense::DenseGrad] = array_repeat::<dense::DenseGrad>(dense::empty_grad(), n_layers);
+    mut i: i64 = 0;
+    while i < n_layers {
+        grads[i] = dense::zero_grad_like(model.layers[i]);
+        i = i + 1;
+    }
+    return MLPGrad {
+        layer_grads: grads,
+        grad_input: array_repeat::<f64>(0.0, model.input_dim),
+    };
+}
+
+pub fn mlp_grad_add(acc: MLPGrad, g: MLPGrad) -> MLPGrad {
+    n_layers: i64 = array_len(acc.layer_grads);
+    mut out_grads: [dense::DenseGrad] = array_repeat::<dense::DenseGrad>(dense::empty_grad(), n_layers);
+    mut i: i64 = 0;
+    while i < n_layers {
+        ga: dense::DenseGrad = acc.layer_grads[i];
+        gb: dense::DenseGrad = g.layer_grads[i];
+        out_grads[i] = dense::DenseGrad {
+            grad_weight: la::vec_add_f64(ga.grad_weight, gb.grad_weight),
+            grad_bias: la::vec_add_f64(ga.grad_bias, gb.grad_bias),
+            grad_input: la::vec_add_f64(ga.grad_input, gb.grad_input),
+        };
+        i = i + 1;
+    }
+    return MLPGrad {
+        layer_grads: out_grads,
+        grad_input: la::vec_add_f64(acc.grad_input, g.grad_input),
+    };
+}
+
+pub fn mlp_grad_scale(g: MLPGrad, scale: f64) -> MLPGrad {
+    n_layers: i64 = array_len(g.layer_grads);
+    mut out_grads: [dense::DenseGrad] = array_repeat::<dense::DenseGrad>(dense::empty_grad(), n_layers);
+    mut i: i64 = 0;
+    while i < n_layers {
+        gi: dense::DenseGrad = g.layer_grads[i];
+        out_grads[i] = dense::DenseGrad {
+            grad_weight: la::vec_scale_f64(gi.grad_weight, scale),
+            grad_bias: la::vec_scale_f64(gi.grad_bias, scale),
+            grad_input: la::vec_scale_f64(gi.grad_input, scale),
+        };
+        i = i + 1;
+    }
+    return MLPGrad {
+        layer_grads: out_grads,
+        grad_input: la::vec_scale_f64(g.grad_input, scale),
+    };
 }

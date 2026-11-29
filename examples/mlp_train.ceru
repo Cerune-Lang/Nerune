@@ -1,0 +1,187 @@
+// Nerune Library Stage 2 example:
+//   - Multi-layer `mlp_backward` gradient verification against central finite differences
+//   - Native deterministic Adam training in pure Cerune on a 2D 2-hinge target
+//   - Training-time Reserved Editable IR Lane (`freeze_mask[7] = true`, `b1[7] = -50.0`)
+//     verified bit-for-bit untouched across all epochs and all 4 Cerune execution routes
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/mlp.ceru" as mlp;
+import "../src/train/rng.ceru" as rng;
+import "../src/train/loss.ceru" as loss;
+import "../src/train/optim.ceru" as optim;
+
+fn target_fn(x0: f64, x1: f64) -> f64 {
+    mut y: f64 = 0.25;
+    if x0 - 0.20 > 0.0 {
+        y = y + 1.40 * (x0 - 0.20);
+    }
+    if x1 - 0.15 > 0.0 {
+        y = y + 1.00 * (x1 - 0.15);
+    }
+    return y;
+}
+
+fn main() -> void {
+    // -----------------------------------------------------------------------
+    // Check 0: Multi-layer `mlp_backward` vs central finite differences
+    // -----------------------------------------------------------------------
+    r0: rng::RngState = rng::rng_seed(2026);
+    init_res: rng::MLPInitResult = rng::init_relu_mlp_with_reserved_dead_lanes(
+        r0,
+        2,
+        7,
+        1,
+        -50.0,
+        0.45,
+    );
+    m0: mlp::MLPModel = init_res.model;
+
+    x_probe: [f64] = array_copy([0.65, -0.35]);
+    y_probe: [f64] = array_copy([target_fn(0.65, -0.35)]);
+    cache0: mlp::MLPCache = mlp::mlp_forward_cache(m0, x_probe);
+    lg0: loss::LossAndGrad = loss::mse_loss_and_grad(cache0.output, y_probe);
+    g0: mlp::MLPGrad = mlp::mlp_backward(m0, cache0, lg0.grad_pred);
+
+    // Check frozen reserved unit 7 gradients are strictly 0.0
+    g0_l1: dense::DenseGrad = g0.layer_grads[0];
+    g0_l2: dense::DenseGrad = g0.layer_grads[1];
+    frozen_grad_zero: bool = (g0_l1.grad_bias[7] == 0.0)
+        && (g0_l1.grad_weight[14] == 0.0)
+        && (g0_l1.grad_weight[15] == 0.0)
+        && (g0_l2.grad_weight[7] == 0.0);
+
+    // Central finite difference check across ALL layer-2 weights and layer-1 biases (unfrozen)
+    eps: f64 = 1.0e-6;
+    mut max_gdiff: f64 = 0.0;
+    l1_orig: dense::DenseLayer = m0.layers[0];
+    l2_orig: dense::DenseLayer = m0.layers[1];
+
+    mut u: i64 = 0;
+    while u < 7 {
+        mut bp: [f64] = array_copy(l1_orig.bias);
+        mut bm: [f64] = array_copy(l1_orig.bias);
+        bp[u] = bp[u] + eps;
+        bm[u] = bm[u] - eps;
+        mp: mlp::MLPModel = mlp::make_mlp(
+            2,
+            1,
+            array_copy([
+                dense::make_dense_with_freeze(2, 8, l1_orig.weight, bp, act::Activation::ReLU {}, l1_orig.freeze_mask),
+                l2_orig,
+            ]),
+        );
+        mm: mlp::MLPModel = mlp::make_mlp(
+            2,
+            1,
+            array_copy([
+                dense::make_dense_with_freeze(2, 8, l1_orig.weight, bm, act::Activation::ReLU {}, l1_orig.freeze_mask),
+                l2_orig,
+            ]),
+        );
+        lp: loss::LossAndGrad = loss::mse_loss_and_grad(mlp::mlp_forward(mp, x_probe), y_probe);
+        lm: loss::LossAndGrad = loss::mse_loss_and_grad(mlp::mlp_forward(mm, x_probe), y_probe);
+        num_g: f64 = (lp.loss - lm.loss) / (2.0 * eps);
+        diff: f64 = la::abs_f64(g0_l1.grad_bias[u] - num_g);
+        if diff > max_gdiff {
+            max_gdiff = diff;
+        }
+
+        mut w2p: [f64] = array_copy(l2_orig.weight);
+        mut w2m: [f64] = array_copy(l2_orig.weight);
+        w2p[u] = w2p[u] + eps;
+        w2m[u] = w2m[u] - eps;
+        mp2: mlp::MLPModel = mlp::make_mlp(
+            2,
+            1,
+            array_copy([l1_orig, dense::make_dense(8, 1, w2p, l2_orig.bias, act::Activation::Identity {})]),
+        );
+        mm2: mlp::MLPModel = mlp::make_mlp(
+            2,
+            1,
+            array_copy([l1_orig, dense::make_dense(8, 1, w2m, l2_orig.bias, act::Activation::Identity {})]),
+        );
+        lp2: loss::LossAndGrad = loss::mse_loss_and_grad(mlp::mlp_forward(mp2, x_probe), y_probe);
+        lm2: loss::LossAndGrad = loss::mse_loss_and_grad(mlp::mlp_forward(mm2, x_probe), y_probe);
+        num_g2: f64 = (lp2.loss - lm2.loss) / (2.0 * eps);
+        diff2: f64 = la::abs_f64(g0_l2.grad_weight[u] - num_g2);
+        if diff2 > max_gdiff {
+            max_gdiff = diff2;
+        }
+        u = u + 1;
+    }
+
+    t0_ok: bool = frozen_grad_zero && (max_gdiff <= 1.0e-8);
+    print("T0_mlp_backward_gradcheck_ok:");
+    print(t0_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 1: Build deterministic 5x5 grid dataset on [-1, 1]^2 & train with Adam
+    // -----------------------------------------------------------------------
+    steps: i64 = 5;
+    n_samples: i64 = steps * steps;
+    mut xs: [f64] = array_repeat::<f64>(0.0, n_samples * 2);
+    mut ys: [f64] = array_repeat::<f64>(0.0, n_samples);
+    mut idx: i64 = 0;
+    mut iy: i64 = 0;
+    while iy < steps {
+        x1: f64 = -1.0 + 0.5 * f64(iy);
+        mut ix: i64 = 0;
+        while ix < steps {
+            x0: f64 = -1.0 + 0.5 * f64(ix);
+            xs[idx * 2] = x0;
+            xs[idx * 2 + 1] = x1;
+            ys[idx] = target_fn(x0, x1);
+            idx = idx + 1;
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+
+    init_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(m0, xs, ys, n_samples);
+    loss_before: f64 = init_eval.mean_loss;
+
+    mut model: mlp::MLPModel = m0;
+    mut adam_st: optim::AdamState = optim::adam_init(model);
+    mut epoch: i64 = 0;
+    while epoch < 80 {
+        ev: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+        step_res: optim::AdamStepResult = optim::adam_step(
+            model,
+            ev.mean_grad,
+            adam_st,
+            0.05,
+            0.9,
+            0.999,
+            1.0e-8,
+        );
+        model = step_res.model;
+        adam_st = step_res.state;
+        epoch = epoch + 1;
+    }
+
+    final_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    loss_after: f64 = final_eval.mean_loss;
+    train_mae: f64 = optim::eval_dataset_mae(model, xs, ys, n_samples);
+
+    // Verify Reserved Editable IR Lane (unit 7) remained bit-for-bit untouched
+    f_l1: dense::DenseLayer = model.layers[0];
+    f_l2: dense::DenseLayer = model.layers[1];
+    lane_intact: bool = (f_l1.weight[14] == 0.0)
+        && (f_l1.weight[15] == 0.0)
+        && (f_l1.bias[7] == -50.0)
+        && f_l1.freeze_mask[7]
+        && (f_l2.weight[7] == 0.0);
+
+    t1_ok: bool = (loss_after < 0.05 * loss_before) && (train_mae < 0.05) && lane_intact;
+    print("T1_adam_train_and_reserved_lane_ok:");
+    print(t1_ok);
+    print("T1_loss_before_after_mae:");
+    print(loss_before);
+    print(loss_after);
+    print(train_mae);
+
+    print("ALL_NERUNE_TRAIN_STAGE2_OK:");
+    print(t0_ok && t1_ok);
+}

@@ -27,10 +27,10 @@ Nerune は Cerune エコシステム内で以下の役割分担を前提とし�
 
 | 領域 | 現状 | 主な場所 |
 | --- | --- | --- |
-| **Cerune 実装（Library / IR v2）** | 小規模 Tensor と Model Semantic IR v2（抽出・編集・事前固定 $(E, I, B)$ 検証）の最小動作例を実装済み（Cerune 4 実行経路で一致を確認） | `src/`, `examples/` |
+| **Cerune 実装（Library / IR v2）** | Tensor、`src/nn/`（`DenseLayer`・`freeze_mask`・多層 `MLPModel`・明示的逆伝播）、`src/train/`（明示状態 PRNG・MSE・SGD/Adam）、Model Semantic IR v2 を実装済み（Cerune 4 実行経路で一致を確認） | `src/`, `examples/`, `vendor/quantelia/` |
 | **Model Semantic IR 研究（Phase 1〜5c）** | 1〜4 層 MLP（ReLU / Softplus / GELU / SiLU）と人工ベンチマークでの検証、批判的監査・対照実験、29 件の自動回帰テスト、人間向け技術ガイド 10 本を整備済み | [experiments/model_semantic_ir](experiments/model_semantic_ir/README.md), [docs/guide](docs/guide/README.ja.md) |
-| **最小双方向コンパイラ実験ハーネス** | 実 `cerune-lang` HIR（`ir::Program`）⇄ Model Semantic IR ⇄ 1 隠れ層 ReLU MLP の最小 8 工程、7 種の明示的失敗分類、Python 学習済みモデル逆変換・部分コンパイル、全 10 ケースの観測バンドルを実装・検証済み | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
-| **未実装・未検証の範囲** | Autograd・Optimizer・Cerune 上での本格的な学習ループ、多層（$L \ge 2$）HIR→NN コンパイル、一般の深層モデルや実世界データへの適用は今後の課題 | [既知の制約・未解決課題](docs/guide/09-limitations-and-open-questions.ja.md) |
+| **最小双方向コンパイラ実験ハーネス** | 実 `cerune-lang` HIR（`ir::Program`）⇄ Model Semantic IR ⇄ 1 隠れ層 ReLU MLP の最小 8 工程、7 種の明示的失敗分類、Nerune Library ネイティブ学習済みモデルの Python ゼロ往復・部分コンパイル・Cerune 4 経路推論照合、全 10 ケースの観測バンドルを実装・検証済み | [experiments/bidirectional_compiler](experiments/bidirectional_compiler/README.md) |
+| **未実装・未検証の範囲** | 汎用計算グラフ Tape AD、Cross-Entropy/分類向け学習 API、多層（$L \ge 2$）HIR→NN コンパイル、滑らかな活性化（GELU/SiLU/Softplus）の Cerune 実装、一般の深層モデルや実世界データへの適用は今後の課題 | [既知の制約・未解決課題](docs/guide/09-limitations-and-open-questions.ja.md) |
 
 現在の API や内部表現は仮のものであり、Cerune や Quantelia の発展とあわせて変更される可能性があります。
 
@@ -41,8 +41,10 @@ Nerune は Cerune エコシステム内で以下の役割分担を前提とし�
 目的に応じて、リポジトリのルートから各構成要素を実行できます。
 
 ```sh
-# 1. Cerune 上での基本 Tensor 例・Model Semantic IR v2 例（Cerune 実行環境が必要）
+# 1. Cerune 上での基本 Tensor・MLP 推論・ネイティブ Adam 学習・IR v2 例（Cerune 実行環境が必要）
 cerune run examples/basic_tensor.ceru
+cerune run examples/mlp_inference.ceru
+cerune run examples/mlp_train.ceru
 cerune run examples/model_semantic_ir_v2.ceru
 
 # 2. 最小双方向コンパイラ実験ハーネス（Rust 1.98.0 が必要）

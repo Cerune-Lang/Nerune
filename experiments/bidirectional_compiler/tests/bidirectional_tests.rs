@@ -8,7 +8,10 @@ use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
-use nerune_bidir_exp::nerune_lib_bridge::verify_model_on_nerune_library_four_routes;
+use nerune_bidir_exp::nerune_lib_bridge::{
+    run_cerune_file_four_routes, train_nerune_library_model_in_cerune,
+    verify_model_on_nerune_library_four_routes,
+};
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch, diff_semantic_ir};
 use nerune_bidir_exp::verify::{
@@ -269,4 +272,109 @@ fn f(x0: f64, x1: f64) -> f64 {
         verify_model_on_nerune_library_four_routes(&crate_dir, &trained_mlp, &pts_id, 1.0e-12)
             .expect("trained model 4-route");
     assert!(rep_tr.passed, "Python-trained model failed on Nerune Library: {rep_tr:?}");
+}
+
+#[test]
+fn test_zero_python_nerune_trained_roundtrip_and_partial_patch() {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = crate_dir.parent().unwrap().parent().unwrap();
+    let pts_id = make_eval_grid_2d(7, 1.0);
+    let pts_ood = make_ood_shell_grid_2d(7, 1.0, 2.0);
+
+    // 1. Verify examples/mlp_train.ceru passes byte-for-byte identically across ALL 4 Cerune routes
+    let train_example_out =
+        run_cerune_file_four_routes(&repo_root.join("examples").join("mlp_train.ceru"))
+            .expect("examples/mlp_train.ceru 4-route");
+    assert!(
+        train_example_out.contains("ALL_NERUNE_TRAIN_STAGE2_OK:\ntrue"),
+        "unexpected mlp_train.ceru output:\n{train_example_out}"
+    );
+
+    // 2. Train MLPModel natively inside Nerune Library (src/train/optim.ceru, ZERO Python!)
+    let trained =
+        train_nerune_library_model_in_cerune(&crate_dir).expect("native Cerune Adam training");
+    assert!(trained.loss_after < 0.05 * trained.loss_before);
+    assert!(trained.train_mae < 0.05);
+    let mlp_trained = trained.model;
+
+    // 3. Extract Model Semantic IR & verify training-time Reserved Editable IR Lane (unit 7) is MathematicallyDead
+    let ir_trained = extract_ir_from_relu_mlp(
+        &mlp_trained,
+        "nerune_trained_2d",
+        Some(vec!["x0".into(), "x1".into()]),
+        1.0,
+        0.0,
+    );
+    assert!(
+        ir_trained.math_dead_indices.contains(&trained.reserved_lane_index),
+        "reserved lane {} must be certified MathematicallyDead: {:?}",
+        trained.reserved_lane_index,
+        ir_trained.math_dead_indices
+    );
+
+    // 4. Reconstruct human-readable Cerune Source & verify via real Cerune HIR executor
+    let recon_src = reconstruct_cerune_source(&ir_trained, SourceEmissionGranularity::ExactPlanes);
+    let recon_chk =
+        compare_three_way(&recon_src, "nerune_trained_2d", &ir_trained, &mlp_trained, &pts_id, 1.0e-12)
+            .expect("reconstructed source check");
+    assert!(recon_chk.passed, "reconstructed Source mismatch: {recon_chk:?}");
+
+    // 5. Human edits the Cerune Source to add a brand-new localized rule not seen in training
+    let edited_src = recon_src.replace(
+        "    return acc;\n",
+        "    acc = acc + (1.5) * relu((-x0) + (-0.3));\n    return acc;\n",
+    );
+    let edited_hir = cerune_lang::compile_to_ir(&edited_src).expect("compile edited source");
+    let edited_ir =
+        compile_hir_to_semantic_ir(&edited_hir, "nerune_trained_2d", 1.0).expect("edited hir->ir");
+    let diff = diff_semantic_ir(&ir_trained, &edited_ir);
+
+    // 6. Partial-compile into the training-time reserved lane (0 new parameters, 4 weights touched)
+    let mlp_patched = apply_partial_patch(
+        &mlp_trained,
+        &ir_trained,
+        &diff,
+        PartialStrategy::CertifiedDeadAlloc,
+    )
+    .expect("CertifiedDeadAlloc into Nerune-trained reserved lane");
+    let wdiff = mlp_trained.diff_against(&mlp_patched);
+    assert!(wdiff.same_shape);
+    // Exact normal [-1.0, 0.0], offset -0.3, slope +1.5 touches only 3 params
+    // (w1[14], b1[7], w2[7]); w1[15] remains 0.0!
+    assert_eq!(wdiff.changed_param_count, 3);
+
+    // 7. Pre-frozen (E, I, B) verification on BOTH ID and OOD — strictly zero I leakage!
+    let id_eib = evaluate_prefrozen_eib(
+        "ID",
+        &mlp_trained,
+        &mlp_patched,
+        &ir_trained,
+        &edited_ir,
+        &diff,
+        &pts_id,
+        0.04,
+        1.0e-12,
+    );
+    let ood_eib = evaluate_prefrozen_eib(
+        "OOD",
+        &mlp_trained,
+        &mlp_patched,
+        &ir_trained,
+        &edited_ir,
+        &diff,
+        &pts_ood,
+        0.04,
+        1.0e-12,
+    );
+    assert!(id_eib.passed && ood_eib.passed, "EIB failed: id={id_eib:?} ood={ood_eib:?}");
+    assert_eq!(id_eib.mae_i.value, 0.0, "ID I leakage must be strictly 0.0");
+    assert_eq!(ood_eib.mae_i.value, 0.0, "OOD I leakage must be strictly 0.0");
+
+    // 8. Re-execute the patched Nerune-trained model back inside REAL Nerune Library across ALL 4 Cerune routes!
+    let pts_check = make_eval_grid_2d(5, 1.0);
+    let rep_4 =
+        verify_model_on_nerune_library_four_routes(&crate_dir, &mlp_patched, &pts_check, 1.0e-12)
+            .expect("re-run patched Nerune-trained model across 4 routes");
+    assert!(rep_4.passed, "4-route re-execution failed: {rep_4:?}");
+    assert!(rep_4.routes_byte_identical);
 }

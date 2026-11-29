@@ -1,0 +1,252 @@
+// Nerune Library: deterministic SGD and Adam optimizers with bit-for-bit freeze_mask
+// enforcement, plus full-batch MSE dataset gradient evaluation.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "../nn/dense.ceru" as dense;
+import "../nn/mlp.ceru" as mlp;
+import "./loss.ceru" as loss;
+
+pub type AdamLayerState {
+    m_w: [f64],
+    v_w: [f64],
+    m_b: [f64],
+    v_b: [f64],
+}
+
+pub type AdamState {
+    step: i64,
+    beta1_pow: f64,
+    beta2_pow: f64,
+    layers: [AdamLayerState],
+}
+
+pub type AdamStepResult {
+    model: mlp::MLPModel,
+    state: AdamState,
+}
+
+pub type DatasetGradResult {
+    mean_loss: f64,
+    mean_grad: mlp::MLPGrad,
+}
+
+fn empty_adam_layer() -> AdamLayerState {
+    empty: [f64] = array_repeat::<f64>(0.0, 0);
+    return AdamLayerState {
+        m_w: empty,
+        v_w: empty,
+        m_b: empty,
+        v_b: empty,
+    };
+}
+
+pub fn adam_init(model: mlp::MLPModel) -> AdamState {
+    n_layers: i64 = array_len(model.layers);
+    mut states: [AdamLayerState] = array_repeat::<AdamLayerState>(empty_adam_layer(), n_layers);
+    mut i: i64 = 0;
+    while i < n_layers {
+        l: dense::DenseLayer = model.layers[i];
+        nw: i64 = l.out_dim * l.in_dim;
+        states[i] = AdamLayerState {
+            m_w: array_repeat::<f64>(0.0, nw),
+            v_w: array_repeat::<f64>(0.0, nw),
+            m_b: array_repeat::<f64>(0.0, l.out_dim),
+            v_b: array_repeat::<f64>(0.0, l.out_dim),
+        };
+        i = i + 1;
+    }
+    return AdamState {
+        step: 0,
+        beta1_pow: 1.0,
+        beta2_pow: 1.0,
+        layers: states,
+    };
+}
+
+pub fn sgd_step(
+    model: mlp::MLPModel,
+    grad: mlp::MLPGrad,
+    lr: f64,
+) -> mlp::MLPModel {
+    n_layers: i64 = array_len(model.layers);
+    mut new_layers: [dense::DenseLayer] = array_copy(model.layers);
+    mut li: i64 = 0;
+    while li < n_layers {
+        l: dense::DenseLayer = model.layers[li];
+        g: dense::DenseGrad = grad.layer_grads[li];
+        mut nw: [f64] = array_copy(l.weight);
+        mut nb: [f64] = array_copy(l.bias);
+        mut r: i64 = 0;
+        while r < l.out_dim {
+            if !l.freeze_mask[r] {
+                nb[r] = nb[r] - lr * g.grad_bias[r];
+                base: i64 = r * l.in_dim;
+                mut c: i64 = 0;
+                while c < l.in_dim {
+                    idx: i64 = base + c;
+                    nw[idx] = nw[idx] - lr * g.grad_weight[idx];
+                    c = c + 1;
+                }
+            }
+            r = r + 1;
+        }
+        new_layers[li] = dense::DenseLayer {
+            in_dim: l.in_dim,
+            out_dim: l.out_dim,
+            weight: nw,
+            bias: nb,
+            activation: l.activation,
+            freeze_mask: l.freeze_mask,
+        };
+        li = li + 1;
+    }
+    return mlp::MLPModel {
+        input_dim: model.input_dim,
+        output_dim: model.output_dim,
+        layers: new_layers,
+    };
+}
+
+pub fn adam_step(
+    model: mlp::MLPModel,
+    grad: mlp::MLPGrad,
+    state: AdamState,
+    lr: f64,
+    beta1: f64,
+    beta2: f64,
+    eps: f64,
+) -> AdamStepResult {
+    next_step: i64 = state.step + 1;
+    b1_pow: f64 = state.beta1_pow * beta1;
+    b2_pow: f64 = state.beta2_pow * beta2;
+    corr1: f64 = 1.0 - b1_pow;
+    corr2: f64 = 1.0 - b2_pow;
+
+    n_layers: i64 = array_len(model.layers);
+    mut new_layers: [dense::DenseLayer] = array_copy(model.layers);
+    mut new_states: [AdamLayerState] = array_copy(state.layers);
+
+    mut li: i64 = 0;
+    while li < n_layers {
+        l: dense::DenseLayer = model.layers[li];
+        g: dense::DenseGrad = grad.layer_grads[li];
+        st: AdamLayerState = state.layers[li];
+
+        mut nw: [f64] = array_copy(l.weight);
+        mut nb: [f64] = array_copy(l.bias);
+        mut mw: [f64] = array_copy(st.m_w);
+        mut vw: [f64] = array_copy(st.v_w);
+        mut mb: [f64] = array_copy(st.m_b);
+        mut vb: [f64] = array_copy(st.v_b);
+
+        mut r: i64 = 0;
+        while r < l.out_dim {
+            if !l.freeze_mask[r] {
+                gb: f64 = g.grad_bias[r];
+                mb_r: f64 = beta1 * mb[r] + (1.0 - beta1) * gb;
+                vb_r: f64 = beta2 * vb[r] + (1.0 - beta2) * gb * gb;
+                mb[r] = mb_r;
+                vb[r] = vb_r;
+                nb[r] = nb[r] - lr * (mb_r / corr1) / (la::sqrt_f64(vb_r / corr2) + eps);
+
+                base: i64 = r * l.in_dim;
+                mut c: i64 = 0;
+                while c < l.in_dim {
+                    idx: i64 = base + c;
+                    gw: f64 = g.grad_weight[idx];
+                    mw_i: f64 = beta1 * mw[idx] + (1.0 - beta1) * gw;
+                    vw_i: f64 = beta2 * vw[idx] + (1.0 - beta2) * gw * gw;
+                    mw[idx] = mw_i;
+                    vw[idx] = vw_i;
+                    nw[idx] = nw[idx] - lr * (mw_i / corr1) / (la::sqrt_f64(vw_i / corr2) + eps);
+                    c = c + 1;
+                }
+            }
+            r = r + 1;
+        }
+
+        new_layers[li] = dense::DenseLayer {
+            in_dim: l.in_dim,
+            out_dim: l.out_dim,
+            weight: nw,
+            bias: nb,
+            activation: l.activation,
+            freeze_mask: l.freeze_mask,
+        };
+        new_states[li] = AdamLayerState {
+            m_w: mw,
+            v_w: vw,
+            m_b: mb,
+            v_b: vb,
+        };
+        li = li + 1;
+    }
+
+    return AdamStepResult {
+        model: mlp::MLPModel {
+            input_dim: model.input_dim,
+            output_dim: model.output_dim,
+            layers: new_layers,
+        },
+        state: AdamState {
+            step: next_step,
+            beta1_pow: b1_pow,
+            beta2_pow: b2_pow,
+            layers: new_states,
+        },
+    };
+}
+
+pub fn eval_dataset_mse_and_grad(
+    model: mlp::MLPModel,
+    xs_flat: [f64],
+    ys_flat: [f64],
+    n_samples: i64,
+) -> DatasetGradResult {
+    d_in: i64 = model.input_dim;
+    d_out: i64 = model.output_dim;
+    mut total_loss: f64 = 0.0;
+    mut acc_grad: mlp::MLPGrad = mlp::mlp_grad_zero_like(model);
+
+    mut s: i64 = 0;
+    while s < n_samples {
+        x: [f64] = array_copy_range(xs_flat, s * d_in, (s + 1) * d_in);
+        y: [f64] = array_copy_range(ys_flat, s * d_out, (s + 1) * d_out);
+        cache: mlp::MLPCache = mlp::mlp_forward_cache(model, x);
+        lg: loss::LossAndGrad = loss::mse_loss_and_grad(cache.output, y);
+        g: mlp::MLPGrad = mlp::mlp_backward(model, cache, lg.grad_pred);
+        total_loss = total_loss + lg.loss;
+        acc_grad = mlp::mlp_grad_add(acc_grad, g);
+        s = s + 1;
+    }
+
+    inv_n: f64 = 1.0 / f64(n_samples);
+    return DatasetGradResult {
+        mean_loss: total_loss * inv_n,
+        mean_grad: mlp::mlp_grad_scale(acc_grad, inv_n),
+    };
+}
+
+pub fn eval_dataset_mae(
+    model: mlp::MLPModel,
+    xs_flat: [f64],
+    ys_flat: [f64],
+    n_samples: i64,
+) -> f64 {
+    d_in: i64 = model.input_dim;
+    d_out: i64 = model.output_dim;
+    mut sum_err: f64 = 0.0;
+    mut s: i64 = 0;
+    while s < n_samples {
+        x: [f64] = array_copy_range(xs_flat, s * d_in, (s + 1) * d_in);
+        pred: [f64] = mlp::mlp_forward(model, x);
+        y_base: i64 = s * d_out;
+        mut k: i64 = 0;
+        while k < d_out {
+            sum_err = sum_err + la::abs_f64(pred[k] - ys_flat[y_base + k]);
+            k = k + 1;
+        }
+        s = s + 1;
+    }
+    return sum_err / f64(n_samples * d_out);
+}

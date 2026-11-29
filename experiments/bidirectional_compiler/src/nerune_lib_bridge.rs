@@ -304,3 +304,326 @@ pub fn verify_model_on_nerune_library_four_routes(
     let _ = fs::remove_file(&harness_path);
     result
 }
+
+/// Load any standalone `.ceru` entry file via `cerune_lang::modules::load` and verify
+/// byte-for-byte identical stdout across ALL 4 Cerune routes (`IR`, `MIR`, `MIR SSA`, `VM`).
+pub fn run_cerune_file_four_routes(entry_path: &Path) -> Result<String, CompilerDiagnostic> {
+    let compilation = cerune_lang::modules::load(entry_path).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::SourceSyntaxOrTypeError,
+            "four_routes_load",
+            format!("Cerune modules::load failed: {}", e.render()),
+            None,
+            None,
+        )
+    })?;
+    let hir = compilation.to_ir().map_err(|d| {
+        CompilerDiagnostic::new(
+            FailureCategory::SourceSyntaxOrTypeError,
+            "four_routes_ir",
+            format!("Cerune to_ir failed: {d:?}"),
+            None,
+            None,
+        )
+    })?;
+    let out_ir = cerune_lang::ir_executor::run(&hir)
+        .map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "four_routes_ir_exec",
+                format!("IR executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?
+        .replace("\r\n", "\n");
+    let mir = cerune_lang::mir::lower(&hir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "four_routes_mir_lower",
+            format!("MIR lower failed: {:?}", e.diagnostic()),
+            None,
+            None,
+        )
+    })?;
+    let out_mir = cerune_lang::mir_executor::run(&mir)
+        .map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "four_routes_mir_exec",
+                format!("MIR executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?
+        .replace("\r\n", "\n");
+    let ssa = cerune_lang::mir::ssa::construct(&mir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "four_routes_ssa_construct",
+            format!("SSA construct failed: {:?}", e.diagnostic()),
+            None,
+            None,
+        )
+    })?;
+    let out_ssa = cerune_lang::ssa_executor::run(&ssa)
+        .map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "four_routes_ssa_exec",
+                format!("SSA executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?
+        .replace("\r\n", "\n");
+    let bc = cerune_lang::bytecode::lower(&hir).map_err(|d| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "four_routes_vm_lower",
+            format!("Bytecode lower failed: {d:?}"),
+            None,
+            None,
+        )
+    })?;
+    let out_vm = cerune_lang::run_bytecode(&bc)
+        .map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "four_routes_vm_exec",
+                format!("VM executor failed: {e:?}"),
+                None,
+                None,
+            )
+        })?
+        .replace("\r\n", "\n");
+
+    if out_ir != out_mir || out_ir != out_ssa || out_ir != out_vm {
+        return Err(CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "four_routes_compare",
+            "Cerune 4-route outputs diverged (IR / MIR / SSA / VM)",
+            None,
+            None,
+        ));
+    }
+    Ok(out_ir)
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NeruneTrainedModelReport {
+    pub model: ReLUMLP,
+    pub loss_before: f64,
+    pub loss_after: f64,
+    pub train_mae: f64,
+    pub reserved_lane_index: usize,
+}
+
+/// Train a 1-hidden-layer 2D ReLU MLP (`active_hidden=7`, `reserved_dead=1` at unit 7)
+/// natively inside Nerune Library (`src/nn/*` + `src/train/*` + `vendor/quantelia/*`)
+/// using Cerune's real bytecode VM — ZERO Python involved — and parse the trained weights.
+pub fn train_nerune_library_model_in_cerune(
+    crate_dir: &Path,
+) -> Result<NeruneTrainedModelReport, CompilerDiagnostic> {
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_train_driver",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let driver_path = tmp_dir.join(format!("train_export_{pid}_{seq}.ceru"));
+
+    let driver_src = r#"
+import "../../../../src/nn/dense.ceru" as dense;
+import "../../../../src/nn/mlp.ceru" as mlp;
+import "../../../../src/train/rng.ceru" as rng;
+import "../../../../src/train/optim.ceru" as optim;
+
+fn target_fn(x0: f64, x1: f64) -> f64 {
+    mut y: f64 = 0.25;
+    if x0 - 0.20 > 0.0 {
+        y = y + 1.40 * (x0 - 0.20);
+    }
+    if x1 - 0.15 > 0.0 {
+        y = y + 1.00 * (x1 - 0.15);
+    }
+    return y;
+}
+
+fn main() -> void {
+    r0: rng::RngState = rng::rng_seed(2026);
+    init_res: rng::MLPInitResult = rng::init_relu_mlp_with_reserved_dead_lanes(
+        r0,
+        2,
+        7,
+        1,
+        -50.0,
+        0.45,
+    );
+    mut model: mlp::MLPModel = init_res.model;
+
+    steps: i64 = 5;
+    n_samples: i64 = steps * steps;
+    mut xs: [f64] = array_repeat::<f64>(0.0, n_samples * 2);
+    mut ys: [f64] = array_repeat::<f64>(0.0, n_samples);
+    mut idx: i64 = 0;
+    mut iy: i64 = 0;
+    while iy < steps {
+        x1: f64 = -1.0 + 0.5 * f64(iy);
+        mut ix: i64 = 0;
+        while ix < steps {
+            x0: f64 = -1.0 + 0.5 * f64(ix);
+            xs[idx * 2] = x0;
+            xs[idx * 2 + 1] = x1;
+            ys[idx] = target_fn(x0, x1);
+            idx = idx + 1;
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+
+    init_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    mut adam_st: optim::AdamState = optim::adam_init(model);
+    mut epoch: i64 = 0;
+    while epoch < 80 {
+        ev: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+        sr: optim::AdamStepResult = optim::adam_step(model, ev.mean_grad, adam_st, 0.05, 0.9, 0.999, 1.0e-8);
+        model = sr.model;
+        adam_st = sr.state;
+        epoch = epoch + 1;
+    }
+    final_eval: optim::DatasetGradResult = optim::eval_dataset_mse_and_grad(model, xs, ys, n_samples);
+    train_mae: f64 = optim::eval_dataset_mae(model, xs, ys, n_samples);
+
+    print(init_eval.mean_loss);
+    print(final_eval.mean_loss);
+    print(train_mae);
+
+    l1: dense::DenseLayer = model.layers[0];
+    l2: dense::DenseLayer = model.layers[1];
+    mut i: i64 = 0;
+    while i < 16 {
+        print(l1.weight[i]);
+        i = i + 1;
+    }
+    mut j: i64 = 0;
+    while j < 8 {
+        print(l1.bias[j]);
+        j = j + 1;
+    }
+    mut k: i64 = 0;
+    while k < 8 {
+        print(l2.weight[k]);
+        k = k + 1;
+    }
+    print(l2.bias[0]);
+}
+"#;
+
+    fs::write(&driver_path, driver_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_train_driver",
+            format!("Failed to write training driver: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneTrainedModelReport, CompilerDiagnostic> {
+        let comp = cerune_lang::modules::load(&driver_path).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_train_load",
+                format!("Cerune modules::load failed: {}", e.render()),
+                None,
+                None,
+            )
+        })?;
+        let hir = comp.to_ir().map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::SourceSyntaxOrTypeError,
+                "nerune_train_ir",
+                format!("Cerune to_ir failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let bc = cerune_lang::bytecode::lower(&hir).map_err(|d| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_train_bc",
+                format!("Bytecode lower failed: {d:?}"),
+                None,
+                None,
+            )
+        })?;
+        let out = cerune_lang::run_bytecode(&bc).map_err(|e| {
+            CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_train_vm",
+                format!("VM training run failed: {e:?}"),
+                None,
+                None,
+            )
+        })?;
+
+        let nums: Vec<f64> = out
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| l.trim().parse::<f64>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_train_parse",
+                    format!("Failed to parse trained weights: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+        // 3 metrics + 16 w1 + 8 b1 + 8 w2 + 1 b2 = 36 numbers
+        if nums.len() != 36 {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_train_count",
+                format!("Expected 36 values from Cerune trainer, got {}", nums.len()),
+                None,
+                None,
+            ));
+        }
+        let loss_before = nums[0];
+        let loss_after = nums[1];
+        let train_mae = nums[2];
+        let w1 = nums[3..19].to_vec();
+        let b1 = nums[19..27].to_vec();
+        let w2 = nums[27..35].to_vec();
+        let b2 = nums[35];
+
+        let model = ReLUMLP {
+            d_in: 2,
+            hidden_dim: 8,
+            w1,
+            b1,
+            w2,
+            b2,
+        };
+        Ok(NeruneTrainedModelReport {
+            model,
+            loss_before,
+            loss_after,
+            train_mae,
+            reserved_lane_index: 7,
+        })
+    })();
+
+    let _ = fs::remove_file(&driver_path);
+    result
+}

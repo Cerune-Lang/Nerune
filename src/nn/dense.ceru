@@ -34,6 +34,32 @@ pub type DenseGrad {
     grad_input: [f64],
 }
 
+pub fn empty_cache() -> DenseCache {
+    empty: [f64] = array_repeat::<f64>(0.0, 0);
+    return DenseCache {
+        input: empty,
+        preact: empty,
+        output: empty,
+    };
+}
+
+pub fn empty_grad() -> DenseGrad {
+    empty: [f64] = array_repeat::<f64>(0.0, 0);
+    return DenseGrad {
+        grad_weight: empty,
+        grad_bias: empty,
+        grad_input: empty,
+    };
+}
+
+pub fn zero_grad_like(layer: DenseLayer) -> DenseGrad {
+    return DenseGrad {
+        grad_weight: array_repeat::<f64>(0.0, layer.out_dim * layer.in_dim),
+        grad_bias: array_repeat::<f64>(0.0, layer.out_dim),
+        grad_input: array_repeat::<f64>(0.0, layer.in_dim),
+    };
+}
+
 pub fn make_dense(
     in_dim: i64,
     out_dim: i64,
