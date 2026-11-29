@@ -64,6 +64,9 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 
 # Phase 4c RQ5 外部ベースライン・再学習・ファインチューニング比較の実行（observations_phase4c.json を出力）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase4c.py
+
+# Phase 5a ノイズ耐性曲線・非区分線形相関表形式タスクの実行（observations_phase5a.json を出力）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/run_phase5a.py
 ```
 
 ファイル構成は次のとおりです。
@@ -102,6 +105,10 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 | `run_phase4c.py` | Phase 4c 実行ドライバ（2D 分類・2D 回帰・16D 回帰・連続 3 編集の 6 方式比較） |
 | `test_phase4c.py` | Phase 4c 自動検証テスト（IR 直接編集の勾配評価 0 回・追加パラメータ 0 等の契約検証） |
 | `observations_phase4c.json` | Phase 4c 実行分の未丸め観測記録 |
+| `phase5a_noisy_curved.py` | Phase 5a：ノイズ耐性評価、相関特徴サンプラ、滑らか曲線リスク関数・Friedman #1 タスク、束細分化指標（$N_{\text{eff}}$・圧縮比）、厳密 IR v2 直接編集／Dead 割当て／Stage 1.5 リッジ回帰 |
+| `run_phase5a.py` | Phase 5a 実行ドライバ（Part A ノイズスイープ $\sigma \in [0, 0.20]$＋Part B 非区分線形曲線タスク 2 種） |
+| `test_phase5a.py` | Phase 5a 自動検証テスト（相関サンプラ境界・束細分化と代数的自己整合性の分離・Friedman #1） |
+| `observations_phase5a.json` | Phase 5a 実行分の未丸め観測記録 |
 
 ---
 
@@ -430,6 +437,37 @@ Phase 1〜3 で未使用の $37^\circ$ 回転 4 ヒンジ回帰（$d = 2$ およ
 
 1. **Model Semantic IR が圧倒的に優位な条件**：重み空間に幾何学的直接編集（`Bundle Stage 1` または厳密 `mathematically_dead` 割当て）が適用できる領域では、通常リプレイ FT より **40〜50 倍高速**（スクラッチ再学習より **100 倍超高速**）、勾配評価 0 回・追加パラメータ 0 で、ID・OOD ともに不変領域漏洩 `0.0`、連続 3 編集の OOD 誤差でリプレイ FT の **1/140** という決定的な優位性を示した。
 2. **Model Semantic IR が優位でない条件**：非整列な Cross-Entropy 分類器で全層最適化（`IR_stage2`）へフォールバックした場合、実行時間（`1647 ms`）でも OOD 合格率（`1/6`）でも、単純な `FT_with_replay`（`289 ms`, `3/6`）や `BlackBox_residual`（`505 ms`, `5/6`, ただし追加パラメータ +60・重み出自なし）に明確に劣った。出力層限定 `IR_stage1_5_readout` は `FT_with_replay` と互角以上（`251 ms`, OOD Eff `0.869` vs `0.837`）だが、**Model Semantic IR の本質的な価値は「直接的な構造編集・厳密 dead 割当て・事前競合警告・出自追跡」にあり、全層再最適化の代替ではない**ことが定量的に確定した。
+
+---
+
+## 2026-11-29 の Phase 5a 実測結果（ノイズ耐性曲線・非区分線形相関表形式タスク）
+
+ノイズのない合成区分線形教師という前提を外し、①観測ノイズ $\sigma \in \{0.00, 0.02, 0.05, 0.10, 0.20\}$ の段階的付与（Part A）、②真の関数に厳密ヒンジが存在しない 2 種類の相関・ノイズ付き滑らか曲線表形式タスク（Part B：`curved_risk_corr_d6`, `friedman1_tabular_d6`）を実測しました。全 22 自動テスト通過済み、未丸め生値を [observations_phase5a.json](observations_phase5a.json) に保存しています。
+
+### Part A：観測ノイズ耐性曲線（$d = 6$ 4 ヒンジ MSE、幅 16 × 3 seed × 2 編集 = 各 6 件）
+
+| ノイズ $\sigma$ | Clean Val MAE | ブラインド Prec / Rec / FP | 実効束数 $N_{\text{eff}}$ | Bundle S1（ID/OOD・FN） | Bundle S1 平均 ID MAE $E$ / OOD MAE $I$ | Stage 1.5（ID） | FT+Replay（ID/OOD・OOD MAE $I$） |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `0.00` | 0.0012 | **1.000 / 1.000 / 0.0** | 3.89 | **6/6** / **6/6**（FN=0） | `0.00081` / `2.29e-6` | 4 / 6 | 6/6 / 6/6 (`0.00198`) |
+| `0.02` | 0.0021 | **1.000 / 1.000 / 0.0** | 3.91 | **6/6** / **6/6**（FN=0） | `0.00147` / `2.50e-5` | 3 / 6 | 6/6 / 6/6 (`0.00253`) |
+| `0.05` | 0.0057 | **1.000 / 1.000 / 0.0** | 4.11 | **6/6** / **6/6**（FN=0） | `0.00440` / `6.82e-6` | 3 / 6 | 6/6 / 6/6 (`0.00791`) |
+| `0.10` | 0.0143 | **1.000 / 1.000 / 0.0** | 4.77 | **6/6** / **6/6**（FN=0） | `0.00940` / `1.70e-4` | 3 / 6 | 6/6 / 6/6 (`0.01058`) |
+| `0.20` | 0.0301 | **0.790 / 1.000 / 1.3** | **6.85** | **6/6** / **6/6**（FN=0） | `0.01636` / `7.07e-4` | 4 / 6 | 6/6 / 6/6 (`0.00763`) |
+
+### Part B：非区分線形・相関特徴の滑らか曲線表形式タスク（$d = 6$, 幅 24, $\sigma = 0.05$, 各 3 seed）
+
+| タスク | Clean Val MAE | 観測ユニット / 束数（圧縮比・$N_{\text{eff}}$） | 代数的自己整合性（汎用 DSL） | Bundle S1（ID・FN） | 厳密 Dead 割当て（ID/OOD） | Stage 1.5（ID / OOD・実行時間） | FT+Replay（ID / OOD・実行時間） |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `curved_risk_corr_d6`（$\rho=0.6$） | 0.0153 | 24.0 / 24.0（`1.00`, `13.6`） | **3 / 3**（$I$ 漏洩 `0.0`） | **0 / 3**（**FN = 0**） | 該当なし (`0/0`) | **3/3** / 1/3（`2.6 ms`） | **3/3** / **3/3**（`173 ms`） |
+| `friedman1_tabular_d6` | 0.0212 | 23.7 / 23.3（`1.02`, `10.2`） | **3 / 3**（$I$ 漏洩 `0.0`） | **0 / 3**（**FN = 0**） | **1 / 1**（$E=2.77 \times 10^{-16}$, $I=0.0$） | **3/3** / **0/3**（`2.3 ms`） | **3/3** / **2/3**（`157 ms`） |
+
+### Phase 5a で確定した知見（ノイズ耐性と「代数的自己整合 vs 人間の意味対応」の分離）
+
+1. **ノイズ下でも真のヒンジ構造がある限り、ブラインド発見と直接編集は $\sigma = 0.10$ まで堅牢**：$\sigma = 0.10$（信号標準偏差の約 15%）まで `Precision = 1.000, Recall = 1.000, FP = 0.0` を維持し、$\sigma = 0.20$（約 30% の強ノイズ）で初めてノイズ吸収ユニットが有意閾値を超えて偽束（`FP = 1.3`, `Precision = 0.790`, $N_{\text{eff}} = 6.85$）が発生した。全 30 編集ケースで未警告失敗は `FN = 0`、OOD $I$ 漏洩も `FT_with_replay` より 1〜2 桁小さかった。
+2. **真の関数が滑らかな曲線（非区分線形）になると、束細分化（Bundle Shattering）により「モデル自身の代数的 IR 自己整合性」と「人間の意味編集」が完全に乖離する**：`curved_risk_corr_d6` と `friedman1_tabular_d6` では 24 ユニットがほぼ圧縮されず（圧縮比 `1.00〜1.02`, $N_{\text{eff}} = 10.2 \sim 13.6$）、モデル自身の束に対する汎用 DSL 編集は `6/6`（ID・OOD とも $I$ 漏洩 `0.0`）で完全整合する一方、人間の意図した単一束直接編集（Bundle Stage 1）は `0/6` で全滅し、かつ事前警告が全件を捕捉した（`TP = 6, FN = 0`）。
+3. **厳密 `mathematically_dead` 割当ては教師関数が非区分線形（Friedman #1）でも成立する**：Friedman #1 学習モデルのうち 1 個だけ自然発生した厳密 dead ユニットを用いた割当ては、曲線モデルに対しても ID MAE $E = 2.77 \times 10^{-16}$・ID/OOD MAE $I = 0.0$ を達成した。
+4. **曲線モデルでのフォールバック境界（Stage 1.5 vs FT+Replay）**：細分化された 24 本のスプライン基底のおかげで閉形式リッジ回帰 `Stage 1.5`（約 `2.5 ms`・勾配 0 回）は ID では `6/6` 全勝したが、OOD では打ち消し合う大きな出力重みが外挿崩壊し（`1/6`、Friedman #1 では `0/3`・OOD MAE $E = 0.105, I = 0.081$）、OOD 安全性では `FT_with_replay`（`5/6`・OOD MAE $I = 0.015 \sim 0.028$）が明確に優位となった。
+
 
 
 
