@@ -16,4 +16,5 @@ pub mod nn_to_ir;
 pub mod partial_patch;
 pub mod semantic_ir;
 pub mod smooth_model;
+pub mod tokenizer;
 pub mod verify;

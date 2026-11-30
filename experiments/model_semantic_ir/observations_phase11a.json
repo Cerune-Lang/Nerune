@@ -1,0 +1,107 @@
+{
+  "phase": "11a",
+  "title": "Reversible UTF-8 Byte Tokenizer & Deterministic BPE (nerune-tok-v1)",
+  "byte_tokenizer": {
+    "vocab_size": 260,
+    "content_digest_sha256": "sha256:e108e4921d7cd697755f44b03aeeb08a404a2e825cbee6daacc13cd158862d38"
+  },
+  "bpe_tokenizer": {
+    "vocab_size": 292,
+    "num_merges_learned": 32,
+    "content_digest_sha256": "sha256:70c5dc3d105aec3cef7681edc6141ec4917eaec46b36529d8ef57c5cc4d86f02",
+    "first_5_merges": [
+      [
+        62,
+        36,
+        260
+      ],
+      [
+        105,
+        118,
+        261
+      ],
+      [
+        231,
+        133,
+        262
+      ],
+      [
+        109,
+        119,
+        263
+      ],
+      [
+        119,
+        261,
+        264
+      ]
+    ]
+  },
+  "roundtrip_samples": {
+    "empty": {
+      "utf8_byte_len": 0,
+      "byte_token_len_with_bos_eos": 2,
+      "bpe_token_len_with_bos_eos": 2,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    },
+    "ascii": {
+      "utf8_byte_len": 25,
+      "byte_token_len_with_bos_eos": 27,
+      "bpe_token_len_with_bos_eos": 21,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    },
+    "japanese": {
+      "utf8_byte_len": 63,
+      "byte_token_len_with_bos_eos": 65,
+      "bpe_token_len_with_bos_eos": 63,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    },
+    "emoji_and_zwj": {
+      "utf8_byte_len": 41,
+      "byte_token_len_with_bos_eos": 43,
+      "bpe_token_len_with_bos_eos": 43,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    },
+    "combining_nfd_vs_nfc": {
+      "utf8_byte_len": 25,
+      "byte_token_len_with_bos_eos": 27,
+      "bpe_token_len_with_bos_eos": 24,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    },
+    "embedded_nul": {
+      "utf8_byte_len": 13,
+      "byte_token_len_with_bos_eos": 15,
+      "bpe_token_len_with_bos_eos": 15,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    },
+    "literal_special_like": {
+      "utf8_byte_len": 20,
+      "byte_token_len_with_bos_eos": 22,
+      "bpe_token_len_with_bos_eos": 22,
+      "byte_roundtrip_exact": true,
+      "bpe_roundtrip_exact": true
+    }
+  },
+  "invalid_utf8_rejections": {
+    "overlong_2byte": true,
+    "overlong_3byte": true,
+    "utf16_surrogate": true,
+    "above_u10ffff": true,
+    "truncated_japanese": true,
+    "lone_continuation": true
+  },
+  "invalid_token_rejections": {
+    "negative_id": true,
+    "out_of_range_id": true,
+    "reserved_unk": true,
+    "truncated_utf8_token": true,
+    "special_disallowed_when_no_strip": true
+  },
+  "tampered_digest_rejected": true
+}

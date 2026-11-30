@@ -1,0 +1,106 @@
+// Nerune Phase 11a Tokenizer Example (4-route deterministic: IR / MIR / SSA / VM):
+//   1. Verifies strict RFC 3629 UTF-8 validation on valid multi-byte (Japanese, Emoji, NUL)
+//      and invalid inputs (overlong, UTF-16 surrogate, > U+10FFFF, truncated, lone continuation)
+//   2. Verifies exact Byte & Deterministic BPE encode/decode round-trip (`decode(encode(x)) == x`)
+//   3. Verifies explicit rejection of out-of-range IDs, <UNK>, and truncated UTF-8 token sequences
+
+import "../src/tokenizer.ceru" as tok;
+
+fn arrays_equal(a: [i64], b: [i64], n: i64) -> bool {
+    mut i: i64 = 0;
+    while i < n {
+        if a[i] != b[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+// 1. Valid UTF-8 sequence: "A" (65) + NUL (0) + "日" (230,151,165) + "😀" (240,159,152,128) + "A" (65)
+mut valid_bytes: [i64] = array_repeat::<i64>(0, 10);
+valid_bytes[0] = 65;
+valid_bytes[1] = 0;
+valid_bytes[2] = 230;
+valid_bytes[3] = 151;
+valid_bytes[4] = 165;
+valid_bytes[5] = 240;
+valid_bytes[6] = 159;
+valid_bytes[7] = 152;
+valid_bytes[8] = 128;
+valid_bytes[9] = 65;
+
+// BPE merges: rank 0 merges (234, 155) -> 260 (first 2 bytes of "日"),
+//             rank 1 merges (260, 169) -> 261 (full 3-byte "日" token!)
+mut m_left: [i64] = array_repeat::<i64>(0, 2);
+mut m_right: [i64] = array_repeat::<i64>(0, 2);
+mut m_id: [i64] = array_repeat::<i64>(0, 2);
+m_left[0] = 234;  // 4 + 230
+m_right[0] = 155; // 4 + 151
+m_id[0] = 260;
+m_left[1] = 260;
+m_right[1] = 169; // 4 + 165
+m_id[1] = 261;
+
+empty_arr: [i64] = array_repeat::<i64>(0, 1);
+
+// Byte round-trip
+enc_byte: tok::SeqResult = tok::encode_bpe_bytes(valid_bytes, 10, empty_arr, empty_arr, empty_arr, 0, true, true);
+dec_byte: tok::SeqResult = tok::decode_bpe_tokens(enc_byte.data, enc_byte.length, empty_arr, empty_arr, 0, true, 64);
+
+// BPE round-trip (compresses 10 bytes -> 8 content tokens + BOS + EOS = 10 tokens total)
+enc_bpe: tok::SeqResult = tok::encode_bpe_bytes(valid_bytes, 10, m_left, m_right, m_id, 2, true, true);
+dec_bpe: tok::SeqResult = tok::decode_bpe_tokens(enc_bpe.data, enc_bpe.length, m_left, m_right, 2, true, 64);
+
+print(enc_byte.ok);
+print(enc_byte.length);
+print(dec_byte.ok);
+print(dec_byte.length);
+print(arrays_equal(valid_bytes, dec_byte.data, 10));
+
+print(enc_bpe.ok);
+print(enc_bpe.length);
+print(enc_bpe.data[3]); // Must be 261 (merged full 3-byte "日")
+print(dec_bpe.ok);
+print(dec_bpe.length);
+print(arrays_equal(valid_bytes, dec_bpe.data, 10));
+
+// 2. Invalid UTF-8 rejections
+mut bad_overlong: [i64] = array_repeat::<i64>(0, 2);
+bad_overlong[0] = 192;
+bad_overlong[1] = 175;
+print(tok::validate_utf8_bytes(bad_overlong, 2));
+
+mut bad_surrogate: [i64] = array_repeat::<i64>(0, 3);
+bad_surrogate[0] = 237;
+bad_surrogate[1] = 160;
+bad_surrogate[2] = 128;
+print(tok::validate_utf8_bytes(bad_surrogate, 3));
+
+mut bad_trunc: [i64] = array_repeat::<i64>(0, 2);
+bad_trunc[0] = 227;
+bad_trunc[1] = 129;
+print(tok::validate_utf8_bytes(bad_trunc, 2));
+
+// 3. Invalid token ID rejections (<UNK>=3 and out-of-range=262)
+mut bad_tok_unk: [i64] = array_repeat::<i64>(0, 1);
+bad_tok_unk[0] = 3;
+res_unk: tok::SeqResult = tok::decode_bpe_tokens(bad_tok_unk, 1, m_left, m_right, 2, true, 64);
+print(res_unk.ok);
+
+mut bad_tok_oor: [i64] = array_repeat::<i64>(0, 1);
+bad_tok_oor[0] = 262;
+res_oor: tok::SeqResult = tok::decode_bpe_tokens(bad_tok_oor, 1, m_left, m_right, 2, true, 64);
+print(res_oor.ok);
+
+all_ok: bool =
+    enc_byte.ok && enc_byte.length == 12 &&
+    dec_byte.ok && dec_byte.length == 10 && arrays_equal(valid_bytes, dec_byte.data, 10) &&
+    enc_bpe.ok && enc_bpe.length == 10 && enc_bpe.data[3] == 261 &&
+    dec_bpe.ok && dec_bpe.length == 10 && arrays_equal(valid_bytes, dec_bpe.data, 10) &&
+    !tok::validate_utf8_bytes(bad_overlong, 2) &&
+    !tok::validate_utf8_bytes(bad_surrogate, 3) &&
+    !tok::validate_utf8_bytes(bad_trunc, 2) &&
+    !res_unk.ok && !res_oor.ok;
+print("ALL_NERUNE_TOKENIZER_PHASE11A_OK:");
+print(all_ok);

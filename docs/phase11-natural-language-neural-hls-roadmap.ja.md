@@ -1,0 +1,96 @@
+# Phase 11 研究ロードマップ・実現可能性と批判的整理：Tokenizer・Tiny Language Model・自然言語レベルの Neural HLS
+
+> [!IMPORTANT]
+> 本ドキュメントは **Phase 10h までの完了成果（53 普遍定理 + 12 反例 = 65/65 宣言 clean、Python 68 テスト、Rust 32 テスト、Cerune 12 例題 × 4 経路）** を前提に、**Phase 11a〜11h（自然言語レベルの Neural HLS）** の実現可能性・先行研究・依存関係・研究上の問い・技術的限界を批判的に整理した設計・計画書である。本ドキュメント時点では Phase 11a〜11h は **未実装（計画中）** である。
+
+---
+
+## 1. 既存資産の棚卸しと依存関係
+
+Phase 11 の各構成要素に対し、既存リポジトリ（Nerune / Cerune / Quantelia）で再利用できる資産と不足している要素を整理する。
+
+| 構成要素 | 既存資産（利用可能） | 不足・新規開発が必要な要素 |
+| --- | --- | --- |
+| **Transformer 本体** | `phase8b_multilayer_causal_lm.py`（Pre-Norm Multi-Layer Causal Transformer LM + 解析的逆伝播 + Adam）、`src/nn/transformer.ceru`、`phase6b` KV-Cache プロトタイプ | 永続 KV-Cache の Prefill / Decode 分離 API、サンプリング（Greedy / Temperature / Top-k / Top-p）、モデル＋Tokenizer の一体保存・復元 |
+| **決定論的 PRNG** | `src/train/rng.ceru`（明示状態 Park-Miller + Box-Muller）、Python/Rust 側シード固定 | 言語横断（Python / Rust / Cerune）でビット一致するサンプリング用 PRNG 契約 |
+| **NEIR / 資源予算** | NEIR v2 `tensor_graph`、`nerune-neir` CLI（SHA-256 署名・検証・評価）、Phase 10c 資源コストモデル | Tokenizer 仕様のシリアライズ形式（例：`.ntok.json`）・SHA-256 署名と NEIR / モデルとの紐付け |
+| **因果抽出・編集・移植** | Phase 9a/9b（ヘッド役割発見・DAS 直交部分空間分解・CE12 暗記拒否）、Phase 10e–10h（SEC・部分再合成・回転基底移植・統合パイプライン） | 複数トークンに跨る自然言語スパンに対する因果介入・編集契約（文字列／トークン／logit／生成系列の 4 層保存契約） |
+| **Cerune 言語機能** | `string` 型、`byte_len(s: string) -> i64`（日本語・絵文字・結合文字・NUL 対応）、`string_concat`、固定長配列 `[T; N]`、`u8`/`i64`、4 経路（IR/MIR/SSA/VM）一致 | **`string` からの 1 バイト読出し（`byte_at` 等）、UTF-8 検証付きバイト列→`string` 復元、動的配列・辞書（ハッシュマップ）**（実測に基づき Cerune 本体への要望として整理する） |
+| **Lean 4 検証基盤** | `NeruneVerify`（Lean 4.36.0、外部依存ゼロ、65/65 宣言 clean） | Tokenizer 可逆性・BPE マージ保存・停止性・範囲安全・トークナイザ横断等価性の抽象定理（実装依存の境界は `OPEN-*` として分離） |
+
+---
+
+## 2. 先行研究との位置づけ（接地済み参照のみ）
+
+Phase 11 で直接関係する確立された先行研究は次のとおり（`REFERENCES.md` 既存の Vaswani et al. 2017、Elhage et al. 2021、Olsson et al. 2022、Geiger et al. 2024/2025、Meng et al. 2022 ROME、Lindner et al. 2023 Tracr に加えて）：
+
+1. **Byte-Level / Subword Tokenization**:
+   - Gage (1994), *A New Algorithm for Data Compression*（BPE の原型）
+   - Sennrich, Haddow, and Birch (2016), *Neural Machine Translation of Rare Words with Subword Units*（NLP 向け BPE）
+   - Radford et al. (2019), *Language Models are Unsupervised Multitask Learners*（GPT-2 の Byte-level BPE：未知語ゼロ・UTF-8 バイト可逆性の基礎）
+2. **Decoding / Sampling**:
+   - Fan, Lewis, and Dauphin (2018), *Hierarchical Neural Story Generation*（Top-k sampling）
+   - Holtzman et al. (2020), *The Curious Case of Neural Text Degeneration*（Nucleus / Top-p sampling）
+3. **Model Editing & Causal Abstraction（Phase 11e–11g の比較対象）**:
+   - Meng et al. (2022), *Locating and Editing Factual Associations in GPT (ROME)*（単発知識編集の比較基準。Nerune は $(E, I, B)$ 事前凍結・厳密ゼロ漏れ境界・CE10/CE11 制御と対比する）
+   - Geiger et al. (2024 DAS / 2025 Causal Abstraction)（相関的プローブと因果的アルゴリズム認定の厳密分離）
+
+> [!NOTE]
+> Phase 11 は「既存 LLM の大規模再現」ではなく、**Tokenizer を含む計算体系全体を意味保存・可逆性・因果介入・形式契約の対象として扱う**点に研究上の独自性がある。
+
+---
+
+## 3. 実現可能性の批判的評価と技術的限界（事前に明示するリスク）
+
+### 3.1 CPU `f64` での学習スケール制約（Phase 11c）
+- Phase 8a/8b の実測より、NumPy `f64` CPU での 1 ステップ推論は `L=4, T=128, d=128` で約 `17.3 ms` だが、**語彙数 $V$ の増大**（`V=260` バイト語彙〜`V=512..1024` BPE）により最終 LM Head（`[B, T, d] @ [d, V]`）と Softmax/CE の計算量が支配的になる。
+- **現実的な研究スケール**:
+  - まず `L=2, d=64, H=2, T=64, V=260`（Byte）および `V=384..512`（小規模 BPE）で検証し、学習・検証スループット（tokens/sec、メモリ、FLOPs）を実測したうえで `L=4, d=128, T=128` へ拡張する。
+  - 大規模自然言語理解は対象外とし、**文書・会話単位で厳密分離された限定ドメイン（定型 QA・名前/属性記憶・簡単な算術・記号ルール）**で実験する。
+
+### 3.2 Tokenizer の形式検証と UTF-8 境界（Phase 11a/11b）
+- **重要な落とし穴**:
+  - 不正 UTF-8 バイト列（サロゲート半端 `0xED 0xA0..0xBF`、過長符号化 `0xC0 0xAF`、範囲外 `> U+10FFFF`、途中切断シーケンス）を黙って `U+FFFD` に置換すると `decode(encode(x)) == x` の可逆契約が壊れる。**必ず明示拒否（エラー返却）**とする。
+  - BPE の**マージ決定性**: 同率頻度のペアに対するタイブレーク規則（例：辞書順最小 `(left_id, right_id)`）と、適用時の優先順序（学習時のマージ順位 `rank` 最小ペアを左から貪欲適用）を仕様として固定しないと Python / Rust / Cerune で分割が食い違う。
+  - **特殊トークン（BOS/EOS/PAD）の混入問題**: 生テキスト中に `"<EOS>"` のような文字列が来た場合、特殊トークン ID として誤解釈しない設計（バイト空間と特殊 ID 空間の完全分離）が必須。
+  - **Lean 4 と実装の分離**: Lean 4 では「バイト列↔トークン列の可逆性・BPE マージ展開のバイト保存・停止性（各マージで系列長が厳密減少）・ID 範囲不変条件」を普遍証明し、UTF-8 バイトエンコーダの OS/言語ライブラリ依存部分は未証明義務として明示分離する。
+
+### 3.3 自然言語モデルへの直接編集 vs 逆合成後再合成（Phase 11f）
+- Phase 9b/10f で確立したとおり、**通常の勾配学習モデル（密な回転表現＋最終 LN あり）への直接重み編集**では、CE10（最終 LN の語彙間結合）・CE11（中間層編集の下流波及）・表現の重ね合わせ（superposition）により、**ビット完全 `0.0` の不変集合 $I$ 保持は一般に成立しない**。
+- したがって Phase 11f では以下を**厳密に区別・並列比較**する：
+  1. **逆合成 → 再合成（Model B → S2 → Model A' + Dead Lane 編集）**: 理論上 `0.0` 漏れが成立する領域
+  2. **学習済みモデルへの直接編集（最終層 Dead Lane / ランク 1 編集）**: 漏れ量（logit 差分・生成系列変化率）を実測し、限界を反例として保存
+  3. **比較ベースライン**: Fine-tuning（勾配更新による忘却・漏れの実測）および外部ルールベース上書き
+
+### 3.4 異なる Tokenizer 間の意味等価性と移植の限界（Phase 11g）
+- **トークン境界の非整合（Tokenization Boundary Mismatch）**:
+  - Byte Tokenizer では `"Alice"` が 5 トークン、BPE では 1〜2 トークンになるため、**トークン位置 $t$ ごとの 1 対 1 logit 比較や単一時刻の隠れ状態スワップは原理的に定義できない**。
+  - したがって Phase 11g の等価性定義は、**復号後文字列 $f_{\text{str}}(s) = \text{decode}(\text{gen}(M, \text{encode}(s)))$** および **文字列レベル共通仕様 $S_{\text{str}}$**、さらに **スパン単位の因果介入（複数トークンに跨る値スパンの置換）** に基づく必要がある。
+  - **非成立条件の明示**: トークン境界が意味単位（単語・数値桁）を分断する BPE 語彙（例：`"12"` が 1 トークンで `"1"`+`"3"` が 2 トークン）では、算術や文字コピーの内部回路構造が本質的に異なるため、単純な 1 対 1 回路移植は失敗し得る。これも反例として記録する。
+
+---
+
+## 4. 研究上の主要な問い（Phase 11 Research Questions）
+
+- **RQ11-1（Tokenizer 可逆性と 3 言語一致）**: UTF-8 Byte Tokenizer および決定論的 BPE において、Python・Rust・Cerune の 3 実装は日本語・絵文字・結合文字・NUL・不正 UTF-8 を含む全テストケースでバイト完全一致し、Lean 4 の抽象可逆契約を満たせるか？
+- **RQ11-2（KV-Cache 自己回帰等価性）**: Prefill/Decode 分離＋永続 KV-Cache は、キャッシュなし全系列再計算と `<= 1e-12` で一致し、決定論的 PRNG 下で生成系列が 100% 再現可能か？
+- **RQ11-3（実テキストでの因果抽象境界）**: 限定ドメインの実テキスト学習済み Tiny LM において、相関的表現ではなく **因果介入（IIA）で認証可能なアルゴリズム回路**（コピー・連想想起・固有情報保持）はどこまで抽出でき、どこで暗記（CE12 相当）と分離できるか？
+- **RQ11-4（自然言語レベルの部分再合成と漏れ比較）**: 文字列／トークン／logit／生成系列の 4 層保存契約において、直接編集・逆合成後再合成・Fine-tuning・外部ルールの間で $(E, I, B)$ の精度と漏れはどう異なるか？
+- **RQ11-5（Tokenizer 横断の意味等価性）**: 異なる Tokenizer（Byte vs BPE、異なる語彙数）と異なるモデル構造（幅・深さ・基底）を跨いで、文字列レベルの共通仕様 $S_{\text{str}}$ による SEC と意味移植はどこまで成立し、どこで破綻するか？
+
+---
+
+## 5. Phase 11 段階的ロードマップ（5 段階サイクル厳守）
+
+全フェーズを従来どおり **① Python 理論・検証 → ② Rust / Cerune 独立実装・差分テスト → ③ Lean 4 形式検証 → ④ 独立批判的監査 → ⑤ 修正・回帰・CI 固定** の順で進める。
+
+| Phase | 状態 | テーマ | 主な成果物・検証基準 |
+| --- | --- | --- | --- |
+| **11a** | **完了** | **Tokenizer の設計・実装（UTF-8 Byte + 決定論的 BPE）** | `nerune-tok-v1` 仕様で Python（`phase11a_tokenizer.py`）・Rust（`src/tokenizer.rs`）・Cerune（`src/tokenizer.ceru`, `examples/tokenizer_byte_bpe.ceru`）の 3 言語独立実装を完了。特殊トークン（0..3）とバイト空間（4..259）の完全分離、日本語・英語・絵文字・ZWJ・結合文字（NFD/NFC 無損失保存）・NUL 対応、厳密 RFC 3629 UTF-8 不正入力＆不正 ID の明示拒否、決定論的 BPE 学習・エンコード、Python⇄Rust 間の **SHA-256 バイト完全一致**（Byte `e108e492...` / BPE 32 merges `70c5dc3d...`）および Cerune 4 経路一致を確認 |
+| **11b** | **次に着手** | **Tokenizer の意味論・形式検証・Differential Testing** | Python ⇄ Rust ⇄ Cerune ランダム文字列／境界ケース差分テスト、Lean 4 定理群（Byte 可逆性・ID 範囲不変・BPE 停止性・BPE マージ復号保存・不正入力拒否）と未証明境界の明示分離 |
+| **11c** | 計画中 | **Tiny Causal Language Model（実テキスト学習・ベンチマーク）** | 文書・会話単位の厳密分割＋重複監査付き限定ドメインデータセット、`L=2/4, d=64/128` CPU `f64` 学習、Loss/PPL/精度/Tokens/sec/メモリ/FLOPs の定量記録（複数シード） |
+| **11d** | 計画中 | **自己回帰生成・会話インターフェース（Nerune Tiny Chat）** | 永続 KV-Cache（Prefill/Decode 分離）、Greedy / Temperature / Top-k / Top-p、決定論的 PRNG、EOS・最大長・メモリ予算停止契約、KV-Cache 有無 logit 等価性（`<= 1e-12`）、保存・復元 |
+| **11e** | 計画中 | **自然言語レベルの意味抽出（S0/S1/S2 + 因果介入）** | 人工タスク→実テキストの段階移行、Head 役割発見・固有情報保持・連想想起・DAS 部分空間回復、因果 IIA 認定と相関プローブ／暗記（CE12）の厳密分離 |
+| **11f** | 計画中 | **自然言語モデルの部分再合成（4 層保存契約と比較実験）** | 事前凍結 $(E, I, B)$、文字列／トークン／logit／生成系列の 4 層測定、直接編集 vs 逆合成再合成 vs Fine-tuning vs 外部ルールの定量比較と失敗反例の記録 |
+| **11g** | 計画中 | **異なる Tokenizer 間の意味等価性と意味移植** | Byte vs BPE・異語彙数・異境界・異モデル構造に対する文字列レベル SEC・スパン単位因果介入・意味移植の成立条件と破綻反例の検証 |
+| **11h** | 計画中 | **自然言語 End-to-End 統合パイプラインと批判的監査** | `自然言語 → Tokenizer → Transformer → NEIR → 抽出 → 編集 → 部分再合成 → 自己回帰生成 → Detokenizer → End-to-End 検証` の統合、Lean 4 統合定理、Cerune 本体要件レポート |
