@@ -18,6 +18,7 @@ import NeruneVerify.PartialResynthesis
 import NeruneVerify.SemanticTransfer
 import NeruneVerify.NeuralHLSIntegrated
 import NeruneVerify.TokenizerSemantics
+import NeruneVerify.GenerationContract
 import NeruneVerify.Counterexamples
 
 /-!

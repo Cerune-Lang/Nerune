@@ -1,0 +1,40 @@
+{
+  "phase": "11d",
+  "title": "Autoregressive Generation, Persistent KV-Cache & Nerune Tiny Chat",
+  "base_model_train_loss": 0.5240903994344037,
+  "kv_cache_vs_uncached_parity": {
+    "steps_compared": 5,
+    "max_abs_logit_diff": 1.4210854715202004e-14,
+    "stop_reason": "eos",
+    "kv_memory_bytes": 110592
+  },
+  "sampling_determinism": {
+    "strategy": "sample(T=0.8, top_k=8, top_p=0.9, seed=777)",
+    "reproducible_exact": true,
+    "generated_ids": [
+      36,
+      103,
+      105,
+      105,
+      65,
+      105,
+      14,
+      2
+    ],
+    "decoded_text": " cee=e\n",
+    "stop_reason": "eos"
+  },
+  "stop_contracts": {
+    "max_new_tokens_3_reason": "max_new_tokens",
+    "long_gen_stop_reason": "eos",
+    "tight_kv_memory_budget_refused": true
+  },
+  "bundle_save_restore": {
+    "digests": {
+      "tokenizer_digest_sha256": "sha256:e108e4921d7cd697755f44b03aeeb08a404a2e825cbee6daacc13cd158862d38",
+      "weights_sha256": "sha256:de403c6759e7e1e3375154b2c3b07d239ec5849b445f1a4179ad96b7683d3f34"
+    },
+    "chat_reply_exact_match_after_reload": true,
+    "sample_chat_reply": " ce\n"
+  }
+}

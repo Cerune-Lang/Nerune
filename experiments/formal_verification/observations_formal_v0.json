@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-30T14:24:49.708142+00:00",
+  "generated_at_utc": "2026-11-30T15:00:07.391213+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 57,
+      "theorem_count": 59,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 69,
+    "declarations_audited": 71,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -166,6 +166,13 @@
         "Quot.sound"
       ],
       "NeruneVerify.tokenizer_rejects_invalid_token_id": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.kv_cache_incremental_prefix_and_memory_bound": [
+        "propext"
+      ],
+      "NeruneVerify.autoregressive_stop_contract_bounded_and_eos_halts": [
         "propext",
         "Quot.sound"
       ],
@@ -875,6 +882,33 @@
         "Quot.sound"
       ],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer.decode_to_bytes"
+    },
+    {
+      "id": "T54",
+      "priority_area": 21,
+      "module": "NeruneVerify.GenerationContract",
+      "declaration": "NeruneVerify.kv_cache_incremental_prefix_and_memory_bound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ T, KV, proj, xs, x, len, maxCtx, bytesPerTok",
+      "statement_summary": "Incremental KV-Cache append equals uncached prefix recomputation and KV memory usage is monotone in sequence length",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11d_tiny_chat.py::kv_decode_step"
+    },
+    {
+      "id": "T55",
+      "priority_area": 21,
+      "module": "NeruneVerify.GenerationContract",
+      "declaration": "NeruneVerify.autoregressive_stop_contract_bounded_and_eos_halts",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ stepFn, eosId, maxNew, ctx",
+      "statement_summary": "Bounded autoregressive generation always terminates in <= maxNew tokens and halts immediately upon emitting eosId",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11d_tiny_chat.py::generate_with_kv_cache"
     }
   ],
   "lean_counterexamples": [

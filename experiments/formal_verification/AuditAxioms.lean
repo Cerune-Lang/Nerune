@@ -106,6 +106,10 @@ import NeruneVerify
 #print axioms NeruneVerify.bpe_multi_pass_decode_exact
 #print axioms NeruneVerify.tokenizer_rejects_invalid_token_id
 
+-- Phase 11d: Autoregressive Generation & Persistent KV-Cache Stop Contracts
+#print axioms NeruneVerify.kv_cache_incremental_prefix_and_memory_bound
+#print axioms NeruneVerify.autoregressive_stop_contract_bounded_and_eos_halts
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

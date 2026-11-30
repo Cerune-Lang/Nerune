@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 69 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 71 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -855,6 +855,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.tokenizer_rejects_invalid_token_id"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer.decode_to_bytes",
         },
+        {
+            "id": "T54",
+            "priority_area": 21,
+            "module": "NeruneVerify.GenerationContract",
+            "declaration": "NeruneVerify.kv_cache_incremental_prefix_and_memory_bound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ T, KV, proj, xs, x, len, maxCtx, bytesPerTok",
+            "statement_summary": "Incremental KV-Cache append equals uncached prefix recomputation and KV memory usage is monotone in sequence length",
+            "axioms": axioms.get("NeruneVerify.kv_cache_incremental_prefix_and_memory_bound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11d_tiny_chat.py::kv_decode_step",
+        },
+        {
+            "id": "T55",
+            "priority_area": 21,
+            "module": "NeruneVerify.GenerationContract",
+            "declaration": "NeruneVerify.autoregressive_stop_contract_bounded_and_eos_halts",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ stepFn, eosId, maxNew, ctx",
+            "statement_summary": "Bounded autoregressive generation always terminates in <= maxNew tokens and halts immediately upon emitting eosId",
+            "axioms": axioms.get("NeruneVerify.autoregressive_stop_contract_bounded_and_eos_halts"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11d_tiny_chat.py::generate_with_kv_cache",
+        },
     ]
 
     lean_counterexamples = [
@@ -1154,7 +1176,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/69 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/71 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
