@@ -205,3 +205,57 @@ def fit_das_orthogonal_subspace(
         "final_das_loss": final_loss,
         "orthonormality_err": ortho_err,
     }
+
+
+def fit_axis_aligned_subspace(
+    model: MultiLayerCausalTransformerLM,
+    train_pairs: list[tuple[np.ndarray, np.ndarray, int, int, int, int]],
+    rank: int = 6,
+) -> tuple[np.ndarray, list[int]]:
+    """Fair rank-matched axis-aligned (standard-basis) baseline:
+    greedily selects `rank` standard coordinates maximizing cross-key CE reduction
+    (via train_pairs IIA / negative cross-entropy loss) without any rotation."""
+    if rank < 1 or rank >= model.d_model:
+        raise ValueError(f"rank must be in [1, {model.d_model - 1}], got {rank}")
+
+    base_h0_list, delta_list, bpos_list, tgt_list = [], [], [], []
+    for base_seq, src_seq, bpos, spos, _, v_src in train_pairs:
+        _, bc = model.forward_with_cache(base_seq[None, :])
+        _, sc = model.forward_with_cache(src_seq[None, :])
+        hb = bc["layer_caches"][0]["h2"][0]
+        hs = sc["layer_caches"][0]["h2"][0]
+        base_h0_list.append(hb)
+        delta_list.append(hs[spos] - hb[bpos])
+        bpos_list.append(bpos)
+        tgt_list.append(v_src)
+
+    base_h0 = np.stack(base_h0_list, axis=0)
+    deltas = np.stack(delta_list, axis=0)
+    targets = np.array(tgt_list, dtype=np.int64)[:, None]
+    n = len(train_pairs)
+    row_idx = np.arange(n)
+    bpos_arr = np.array(bpos_list, dtype=np.int64)
+
+    selected: list[int] = []
+    remaining = list(range(model.d_model))
+    for _ in range(rank):
+        best_c = remaining[0]
+        best_loss = float("inf")
+        for c in remaining:
+            cols = selected + [c]
+            h_int = base_h0.copy()
+            for col in cols:
+                h_int[row_idx, bpos_arr, col] += deltas[:, col]
+            h_l1, _ = model.layers[1].forward_with_cache(h_int)
+            logits = h_l1 @ model.w_lm + model.b_lm
+            loss, _ = cross_entropy_logits_loss_and_grad(logits[:, -1:, :], targets)
+            if loss < best_loss:
+                best_loss = loss
+                best_c = c
+        selected.append(best_c)
+        remaining.remove(best_c)
+
+    u_axis = np.zeros((model.d_model, rank), dtype=np.float64)
+    for k, col in enumerate(selected):
+        u_axis[col, k] = 1.0
+    return u_axis, selected

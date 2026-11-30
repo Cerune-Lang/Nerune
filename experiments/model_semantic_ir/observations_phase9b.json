@@ -5,7 +5,7 @@
     "steps": 700,
     "final_train_loss": 0.00047045626514146966,
     "heldout_query_acc": 1.0,
-    "train_wall_ms": 4607.351100000016,
+    "train_wall_ms": 4997.61819999992,
     "head_role_discovery": {
       "layer0_prev_token_head_scores": [
         0.9943164826251547,
@@ -27,7 +27,16 @@
   "cross_key_das_comparison": {
     "train_pairs": 64,
     "heldout_test_pairs": 64,
-    "full_slot_cross_key_iia": 0.265625,
+    "full_slot_cross_key_iia_P_eq_I": 0.265625,
+    "axis_aligned_rank6_coords": [
+      6,
+      5,
+      8,
+      11,
+      10,
+      15
+    ],
+    "axis_aligned_rank6_cross_key_iia": 0.53125,
     "das_fit_stats": {
       "rank": 6,
       "steps": 120,
@@ -35,7 +44,7 @@
       "final_das_loss": 0.0023755424279308605,
       "orthonormality_err": 4.440892098500626e-16
     },
-    "das_subspace_heldout_cross_key_iia": 0.984375,
-    "das_recovers_value_subspace": true
+    "das_rotated_rank6_heldout_cross_key_iia": 0.984375,
+    "das_beats_full_slot_and_axis_aligned": true
   }
 }

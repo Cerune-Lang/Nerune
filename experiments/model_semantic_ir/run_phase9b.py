@@ -11,6 +11,7 @@ from phase8b_multilayer_causal_lm import make_induction_recall_dataset
 from phase9a_causal_abstraction import find_match_slot, run_layer0_slot_interchange_intervention
 from phase9b_das_subspace_abstraction import (
     evaluate_subspace_interchange_iia,
+    fit_axis_aligned_subspace,
     fit_das_orthogonal_subspace,
     make_cross_key_pairs,
     train_generalized_induction_lm,
@@ -44,11 +45,15 @@ def run_phase9b() -> dict:
         if run_layer0_slot_interchange_intervention(model, base, src_ctrl, 2 * other + 1, 2 * other + 1) == v_base:
             ctrl_hits += 1
 
-    # 2. Cross-key full-slot IIA (P = I: overwrites bound key -> fails!)
+    # 2. Cross-key full-slot IIA (P = I, rank=d_model: overwrites bound key -> fails!)
     full_eye = np.eye(model.d_model, dtype=np.float64)
     cross_key_full_slot_iia = evaluate_subspace_interchange_iia(model, test_pairs, full_eye)
 
-    # 3. Cross-key DAS orthogonal subspace IIA (P = U U^T, rank=6, preserving key+pos in I - P!)
+    # 3. Cross-key axis-aligned standard-basis baseline (P = diag(m), rank=6, greedy best coordinates)
+    u_axis, axis_coords = fit_axis_aligned_subspace(model, train_pairs, rank=6)
+    cross_key_axis_aligned_iia = evaluate_subspace_interchange_iia(model, test_pairs, u_axis)
+
+    # 4. Cross-key DAS orthogonal rotated subspace IIA (P = U U^T, rank=6, preserving key+pos in I - P!)
     u_das, das_stats = fit_das_orthogonal_subspace(model, train_pairs, rank=6, steps=120, lr=0.08, seed=2026)
     cross_key_das_heldout_iia = evaluate_subspace_interchange_iia(model, test_pairs, u_das)
 
@@ -64,12 +69,15 @@ def run_phase9b() -> dict:
         "cross_key_das_comparison": {
             "train_pairs": len(train_pairs),
             "heldout_test_pairs": len(test_pairs),
-            "full_slot_cross_key_iia": cross_key_full_slot_iia,
+            "full_slot_cross_key_iia_P_eq_I": cross_key_full_slot_iia,
+            "axis_aligned_rank6_coords": axis_coords,
+            "axis_aligned_rank6_cross_key_iia": cross_key_axis_aligned_iia,
             "das_fit_stats": das_stats,
-            "das_subspace_heldout_cross_key_iia": cross_key_das_heldout_iia,
-            "das_recovers_value_subspace": (
+            "das_rotated_rank6_heldout_cross_key_iia": cross_key_das_heldout_iia,
+            "das_beats_full_slot_and_axis_aligned": (
                 cross_key_das_heldout_iia >= 0.85
                 and cross_key_das_heldout_iia > cross_key_full_slot_iia + 0.30
+                and cross_key_das_heldout_iia > cross_key_axis_aligned_iia
             ),
         },
     }

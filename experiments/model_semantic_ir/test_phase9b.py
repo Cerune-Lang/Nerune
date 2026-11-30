@@ -27,7 +27,8 @@ class TestPhase9bDASSubspaceAbstraction(unittest.TestCase):
 
         ck = obs["cross_key_das_comparison"]
         self.assertLessEqual(ck["das_fit_stats"]["orthonormality_err"], 1.0e-12)
-        self.assertTrue(ck["das_recovers_value_subspace"])
+        self.assertEqual(len(ck["axis_aligned_rank6_coords"]), 6)
+        self.assertTrue(ck["das_beats_full_slot_and_axis_aligned"])
 
     def test_rejects_invalid_das_hyperparameters(self) -> None:
         m = make_multilayer_causal_lm(n_layers=2, vocab_size=6, seq_len=6, d_model=8, n_heads=2, d_ff=16)
