@@ -83,6 +83,10 @@ import NeruneVerify
 #print axioms NeruneVerify.synthesized_associative_recall_exact
 #print axioms NeruneVerify.budget_guarded_synthesis_sound
 
+-- Phase 10e: Neural HLS Reverse Synthesis, Semantic Equivalence Checking & Causal Refusal
+#print axioms NeruneVerify.reverse_synthesis_sec_sound
+#print axioms NeruneVerify.sec_rejects_non_causal_memorizer
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

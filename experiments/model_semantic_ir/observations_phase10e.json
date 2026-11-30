@@ -1,0 +1,247 @@
+{
+  "phase": "10e",
+  "title": "Neural HLS Reverse Synthesis from Trained Transformer + Semantic Equivalence Checking",
+  "trained_model_b_summary": {
+    "steps": 700,
+    "heldout_query_acc": 1.0,
+    "final_train_loss": 0.00047045626514146966
+  },
+  "sec_model_a_vs_trained_model_b": {
+    "equivalent": true,
+    "io_agreement_rate": 1.0,
+    "shared_spec": {
+      "kind": "associative_recall",
+      "vocab_size": 6,
+      "seq_len": 6
+    },
+    "reasons": [],
+    "model_a": {
+      "d_model": 18,
+      "n_layers": 2,
+      "n_heads": 1,
+      "param_count": 5622,
+      "certificate": {
+        "status": "certified",
+        "recovered_spec": {
+          "kind": "associative_recall",
+          "vocab_size": 6,
+          "seq_len": 6
+        },
+        "functional_acc": 1.0,
+        "causal_iia": 1.0,
+        "control_acc": 1.0,
+        "alignment_method": "standard_basis",
+        "subspace_rank": 6,
+        "orthonormality_err": 0.0,
+        "head_roles": {
+          "layer0_prev_token_head_scores": [
+            1.0
+          ],
+          "layer0_top_prev_token_head": 0,
+          "layer1_lookup_head_scores": [
+            1.0
+          ],
+          "layer1_top_lookup_head": 0
+        },
+        "refusal_reason": null
+      }
+    },
+    "model_b": {
+      "d_model": 16,
+      "n_layers": 2,
+      "n_heads": 2,
+      "param_count": 4486,
+      "certificate": {
+        "status": "certified",
+        "recovered_spec": {
+          "kind": "associative_recall",
+          "vocab_size": 6,
+          "seq_len": 6
+        },
+        "functional_acc": 1.0,
+        "causal_iia": 0.96875,
+        "control_acc": 1.0,
+        "alignment_method": "das_orthogonal",
+        "subspace_rank": 6,
+        "orthonormality_err": 4.440892098500626e-16,
+        "head_roles": {
+          "layer0_prev_token_head_scores": [
+            0.9946633330426047,
+            0.009068319165817518
+          ],
+          "layer0_top_prev_token_head": 0,
+          "layer1_lookup_head_scores": [
+            0.9674136084205807,
+            0.9569595860133813
+          ],
+          "layer1_top_lookup_head": 0
+        },
+        "refusal_reason": null
+      }
+    }
+  },
+  "negative_control_ce12_memorized": {
+    "train_acc_on_96_seqs": 1.0,
+    "sec_on_heldout": {
+      "equivalent": false,
+      "io_agreement_rate": 0.6015625,
+      "shared_spec": null,
+      "reasons": [
+        "model_b rejected: No candidate spec satisfied functional_acc>=0.95, causal_iia>=0.9, control_acc>=0.9 (best candidate=associative_recall, acc=0.602, iia=0.000, ctrl=0.000)",
+        "recovered spec mismatch: AlgorithmicSpec(kind='associative_recall', vocab_size=6, seq_len=6) vs None",
+        "io_agreement 0.602 < 0.950"
+      ],
+      "model_a": {
+        "d_model": 18,
+        "n_layers": 2,
+        "n_heads": 1,
+        "param_count": 5622,
+        "certificate": {
+          "status": "certified",
+          "recovered_spec": {
+            "kind": "associative_recall",
+            "vocab_size": 6,
+            "seq_len": 6
+          },
+          "functional_acc": 1.0,
+          "causal_iia": 1.0,
+          "control_acc": 1.0,
+          "alignment_method": "standard_basis",
+          "subspace_rank": 6,
+          "orthonormality_err": 0.0,
+          "head_roles": {
+            "layer0_prev_token_head_scores": [
+              1.0
+            ],
+            "layer0_top_prev_token_head": 0,
+            "layer1_lookup_head_scores": [
+              1.0
+            ],
+            "layer1_top_lookup_head": 0
+          },
+          "refusal_reason": null
+        }
+      },
+      "model_b": {
+        "d_model": 16,
+        "n_layers": 2,
+        "n_heads": 2,
+        "param_count": 4486,
+        "certificate": {
+          "status": "rejected",
+          "recovered_spec": null,
+          "functional_acc": 0.6015625,
+          "causal_iia": 0.0,
+          "control_acc": 0.0,
+          "alignment_method": "none",
+          "subspace_rank": 0,
+          "orthonormality_err": 0.0,
+          "head_roles": null,
+          "refusal_reason": "No candidate spec satisfied functional_acc>=0.95, causal_iia>=0.9, control_acc>=0.9 (best candidate=associative_recall, acc=0.602, iia=0.000, ctrl=0.000)"
+        }
+      }
+    },
+    "reverse_synth_on_memorized_train_set": {
+      "status": "rejected",
+      "recovered_spec": null,
+      "functional_acc": 1.0,
+      "causal_iia": 0.05454545454545454,
+      "control_acc": 0.9818181818181818,
+      "alignment_method": "none",
+      "subspace_rank": 0,
+      "orthonormality_err": 0.0,
+      "head_roles": null,
+      "refusal_reason": "No candidate spec satisfied functional_acc>=0.95, causal_iia>=0.9, control_acc>=0.9 (best candidate=associative_recall, acc=1.000, iia=0.055, ctrl=0.982)"
+    }
+  },
+  "negative_control_different_spec_first_token_copy": {
+    "equivalent": false,
+    "io_agreement_rate": 0.234375,
+    "shared_spec": null,
+    "reasons": [
+      "recovered spec mismatch: AlgorithmicSpec(kind='associative_recall', vocab_size=6, seq_len=6) vs AlgorithmicSpec(kind='first_token_copy', vocab_size=6, seq_len=6)",
+      "io_agreement 0.234 < 0.950"
+    ],
+    "model_a": {
+      "d_model": 18,
+      "n_layers": 2,
+      "n_heads": 1,
+      "param_count": 5622,
+      "certificate": {
+        "status": "certified",
+        "recovered_spec": {
+          "kind": "associative_recall",
+          "vocab_size": 6,
+          "seq_len": 6
+        },
+        "functional_acc": 1.0,
+        "causal_iia": 1.0,
+        "control_acc": 1.0,
+        "alignment_method": "standard_basis",
+        "subspace_rank": 6,
+        "orthonormality_err": 0.0,
+        "head_roles": {
+          "layer0_prev_token_head_scores": [
+            1.0
+          ],
+          "layer0_top_prev_token_head": 0,
+          "layer1_lookup_head_scores": [
+            1.0
+          ],
+          "layer1_top_lookup_head": 0
+        },
+        "refusal_reason": null
+      }
+    },
+    "model_b": {
+      "d_model": 12,
+      "n_layers": 1,
+      "n_heads": 1,
+      "param_count": 1410,
+      "certificate": {
+        "status": "certified",
+        "recovered_spec": {
+          "kind": "first_token_copy",
+          "vocab_size": 6,
+          "seq_len": 6
+        },
+        "functional_acc": 1.0,
+        "causal_iia": 1.0,
+        "control_acc": 1.0,
+        "alignment_method": "input_pos_interchange",
+        "subspace_rank": 1,
+        "orthonormality_err": 0.0,
+        "head_roles": null,
+        "refusal_reason": null
+      }
+    }
+  },
+  "negative_control_untrained_random": {
+    "status": "rejected",
+    "recovered_spec": null,
+    "functional_acc": 0.1953125,
+    "causal_iia": 0.0,
+    "control_acc": 0.0,
+    "alignment_method": "none",
+    "subspace_rank": 0,
+    "orthonormality_err": 0.0,
+    "head_roles": null,
+    "refusal_reason": "No candidate spec satisfied functional_acc>=0.95, causal_iia>=0.9, control_acc>=0.9 (best candidate=associative_recall, acc=0.195, iia=0.000, ctrl=0.000)"
+  },
+  "closed_loop_b4_roundtrip": {
+    "recovered_spec": {
+      "kind": "associative_recall",
+      "vocab_size": 6,
+      "seq_len": 6
+    },
+    "roundtrip_agreement_with_trained_model_b": 1.0,
+    "neir_digest_sha256": "sha256:2c566d63aac0c78b4792a99d5ab61654064d5850e1b406122e2b0e3d1acfc26b",
+    "rust_cli_check": {
+      "status": "passed",
+      "verify_stdout": "{\n  \"valid\": true,\n  \"content_digest_verified\": true,\n  \"ir_kind\": \"tensor_graph\",\n  \"input_dim\": 108,\n  \"output_dim\": 36,\n  \"claimed_guarantee_level\": \"machine_precision\",\n  \"effective_guarantee_level\": \"machine_precision\",\n  \"downgraded_reason\": null,\n  \"warnings\": [],\n  \"errors\": []\n}",
+      "max_abs_err": 1.687538997430238e-14,
+      "neir_digest_sha256": "sha256:2c566d63aac0c78b4792a99d5ab61654064d5850e1b406122e2b0e3d1acfc26b",
+      "param_count": 5724
+    }
+  }
+}

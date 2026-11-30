@@ -13,6 +13,7 @@ import NeruneVerify.MultiLayerCausal
 import NeruneVerify.CausalAbstraction
 import NeruneVerify.ResourceBudget
 import NeruneVerify.SynthesisSoundness
+import NeruneVerify.ReverseSynthesisEquiv
 import NeruneVerify.Counterexamples
 
 /-!

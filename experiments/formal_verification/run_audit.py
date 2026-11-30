@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 56 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 58 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -712,6 +712,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.budget_guarded_synthesis_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase10d_algo_to_transformer_synth.py::synthesize_algorithm_to_transformer",
         },
+        {
+            "id": "T41",
+            "priority_area": 16,
+            "module": "NeruneVerify.ReverseSynthesisEquiv",
+            "declaration": "NeruneVerify.reverse_synthesis_sec_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ X, Y, evalA, evalB, evalRT, spec, causalOkA, causalOkB",
+            "statement_summary": "Shared S2 causal certification implies cross-architecture functional equivalence, causal soundness, and closed-loop B4 round-trip exactness",
+            "axioms": axioms.get("NeruneVerify.reverse_synthesis_sec_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10e_reverse_synthesis_and_sec.py::check_semantic_equivalence",
+        },
+        {
+            "id": "T42",
+            "priority_area": 16,
+            "module": "NeruneVerify.ReverseSynthesisEquiv",
+            "declaration": "NeruneVerify.sec_rejects_non_causal_memorizer",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ S, spec, funcOk, causalOk",
+            "statement_summary": "Violating the causal interchange obligation forces reverse synthesis to return none even when functional accuracy is 100%",
+            "axioms": axioms.get("NeruneVerify.sec_rejects_non_causal_memorizer"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10e_reverse_synthesis_and_sec.py::reverse_synthesize_transformer_to_spec",
+        },
     ]
 
     lean_counterexamples = [
@@ -1002,7 +1024,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/56 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/58 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
