@@ -1,0 +1,65 @@
+{
+  "phase": "10f",
+  "title": "Neural HLS Algorithm-Level Partial Re-Synthesis (Zero Retraining, Zero Extra Params)",
+  "key_remap_patch": {
+    "grad_steps_used": 0,
+    "extra_params_added": 0,
+    "metadata": {
+      "key_a": 0,
+      "key_b": 1,
+      "modified_layer": 1,
+      "modified_tensor": "layers[1].w_q[0]",
+      "ce11_layer0_frozen": true
+    },
+    "eib_contract": {
+      "edit_set_size": 21,
+      "invariant_set_size": 152,
+      "edit_set_modified_spec_acc": 1.0,
+      "invariant_set_pred_preservation_acc": 1.0,
+      "invariant_set_last_logit_max_abs_diff": 0.0,
+      "invariant_set_full_matrix_max_abs_diff": 4.799982028809998
+    },
+    "involution_roundtrip_max_diff": 0.0,
+    "rust_cli_check": {
+      "status": "passed",
+      "verify_valid": true,
+      "content_digest_verified": true,
+      "neir_digest_sha256": "sha256:fe83d5754a8062d22f9807a841da2e1917f99298e02665a5957146b3ba42a620",
+      "max_abs_err": 8.881784197001252e-16
+    }
+  },
+  "conditional_value_override_patch": {
+    "grad_steps_used": 0,
+    "extra_params_added": 0,
+    "metadata": {
+      "v_trigger": 2,
+      "v_target": 4,
+      "allocated_lane_idx": 0,
+      "dead_lanes_before": 36,
+      "dead_lanes_after": 35,
+      "target_layer": 1,
+      "ce10_guard_passed": true,
+      "ce11_guard_passed": true
+    },
+    "eib_contract": {
+      "edit_set_size": 54,
+      "invariant_set_size": 202,
+      "edit_set_modified_spec_acc": 1.0,
+      "invariant_set_pred_preservation_acc": 1.0,
+      "invariant_set_last_logit_max_abs_diff": 0.0,
+      "invariant_set_full_matrix_max_abs_diff": 0.0
+    },
+    "rust_cli_check": {
+      "status": "passed",
+      "verify_valid": true,
+      "content_digest_verified": true,
+      "neir_digest_sha256": "sha256:edf376559ec699f7657de127689cec32464bad1a1d526473ee0a5662e83bb39f",
+      "max_abs_err": 8.881784197001252e-16
+    }
+  },
+  "boundary_guards": {
+    "ce11_intermediate_layer_rejected": true,
+    "ce10_final_layernorm_rejected": true,
+    "reused_non_dead_lane_rejected": true
+  }
+}

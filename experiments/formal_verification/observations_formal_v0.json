@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-30T10:55:06.235119+00:00",
+  "generated_at_utc": "2026-11-30T11:04:38.417393+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 46,
+      "theorem_count": 48,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 58,
+    "declarations_audited": 60,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -135,6 +135,11 @@
       "NeruneVerify.budget_guarded_synthesis_sound": [],
       "NeruneVerify.reverse_synthesis_sec_sound": [],
       "NeruneVerify.sec_rejects_non_causal_memorizer": [],
+      "NeruneVerify.key_remap_partial_resynth_eib_exact": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.final_layer_dead_lane_override_eib_exact": [],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -697,6 +702,31 @@
       "statement_summary": "Violating the causal interchange obligation forces reverse synthesis to return none even when functional accuracy is 100%",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase10e_reverse_synthesis_and_sec.py::reverse_synthesize_transformer_to_spec"
+    },
+    {
+      "id": "T43",
+      "priority_area": 17,
+      "module": "NeruneVerify.PartialResynthesis",
+      "declaration": "NeruneVerify.key_remap_partial_resynth_eib_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ K, V, DecidableEq K, pairs, ka, kb, q",
+      "statement_summary": "S2 query-key swap partial re-synthesis has zero leakage on invariant keys I, exact swap on E, and is an exact involution",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_key_remap"
+    },
+    {
+      "id": "T44",
+      "priority_area": 17,
+      "module": "NeruneVerify.PartialResynthesis",
+      "declaration": "NeruneVerify.final_layer_dead_lane_override_eib_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], orig, preAct, deltaOut : F",
+      "statement_summary": "Final-layer reserved dead FFN lane override yields exact zero leakage when preAct <= 0 and exact additive override when 0 <= preAct",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override"
     }
   ],
   "lean_counterexamples": [

@@ -87,6 +87,10 @@ import NeruneVerify
 #print axioms NeruneVerify.reverse_synthesis_sec_sound
 #print axioms NeruneVerify.sec_rejects_non_causal_memorizer
 
+-- Phase 10f: Neural HLS Algorithm-Level Partial Re-Synthesis E/I Exactness
+#print axioms NeruneVerify.key_remap_partial_resynth_eib_exact
+#print axioms NeruneVerify.final_layer_dead_lane_override_eib_exact
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

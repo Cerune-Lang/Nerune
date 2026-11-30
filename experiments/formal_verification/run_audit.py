@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 58 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 60 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -734,6 +734,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.sec_rejects_non_causal_memorizer"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase10e_reverse_synthesis_and_sec.py::reverse_synthesize_transformer_to_spec",
         },
+        {
+            "id": "T43",
+            "priority_area": 17,
+            "module": "NeruneVerify.PartialResynthesis",
+            "declaration": "NeruneVerify.key_remap_partial_resynth_eib_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ K, V, DecidableEq K, pairs, ka, kb, q",
+            "statement_summary": "S2 query-key swap partial re-synthesis has zero leakage on invariant keys I, exact swap on E, and is an exact involution",
+            "axioms": axioms.get("NeruneVerify.key_remap_partial_resynth_eib_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_key_remap",
+        },
+        {
+            "id": "T44",
+            "priority_area": 17,
+            "module": "NeruneVerify.PartialResynthesis",
+            "declaration": "NeruneVerify.final_layer_dead_lane_override_eib_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], orig, preAct, deltaOut : F",
+            "statement_summary": "Final-layer reserved dead FFN lane override yields exact zero leakage when preAct <= 0 and exact additive override when 0 <= preAct",
+            "axioms": axioms.get("NeruneVerify.final_layer_dead_lane_override_eib_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override",
+        },
     ]
 
     lean_counterexamples = [
@@ -1024,7 +1046,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/58 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/60 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
