@@ -79,6 +79,10 @@ import NeruneVerify
 #print axioms NeruneVerify.resource_budget_monotonicity
 #print axioms NeruneVerify.dead_lane_allocation_conservation_and_exhaustion
 
+-- Phase 10d: Neural HLS Budget-Guarded High-Level Synthesis Soundness
+#print axioms NeruneVerify.synthesized_associative_recall_exact
+#print axioms NeruneVerify.budget_guarded_synthesis_sound
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

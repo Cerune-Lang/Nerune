@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 54 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 56 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -690,6 +690,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.dead_lane_allocation_conservation_and_exhaustion"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase10c_resource_cost_model.py::plan_sequential_dead_lane_allocations",
         },
+        {
+            "id": "T39",
+            "priority_area": 15,
+            "module": "NeruneVerify.SynthesisSoundness",
+            "declaration": "NeruneVerify.synthesized_associative_recall_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ K, V, DecidableEq K, k, q, v, rest",
+            "statement_summary": "Exact S2 associative-recall lookup head-hit and distinct-key skip semantics",
+            "axioms": axioms.get("NeruneVerify.synthesized_associative_recall_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10d_algo_to_transformer_synth.py::AlgorithmicSpec",
+        },
+        {
+            "id": "T40",
+            "priority_area": 15,
+            "module": "NeruneVerify.SynthesisSoundness",
+            "declaration": "NeruneVerify.budget_guarded_synthesis_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ M, cost, specSound, candidate, m, budget",
+            "statement_summary": "Budget-guarded Neural HLS synthesis guarantees both cost m <= budget and specSound m whenever synthesis succeeds",
+            "axioms": axioms.get("NeruneVerify.budget_guarded_synthesis_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10d_algo_to_transformer_synth.py::synthesize_algorithm_to_transformer",
+        },
     ]
 
     lean_counterexamples = [
@@ -980,7 +1002,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/54 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/56 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

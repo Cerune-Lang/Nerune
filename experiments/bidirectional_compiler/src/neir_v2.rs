@@ -58,9 +58,12 @@ pub struct MultiOutputPlane {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DagActivation {
     Identity,
+    #[serde(rename = "relu")]
     ReLU,
     Softplus { beta: f64 },
+    #[serde(rename = "silu")]
     SiLU,
+    #[serde(rename = "gelu")]
     GELU,
     Sigmoid,
     Tanh,

@@ -1,0 +1,61 @@
+{
+  "schema": "nerune-phase10d-observations-v1",
+  "phase": "10d_high_level_algorithm_to_transformer_synthesis",
+  "synthesized_algorithms": {
+    "associative_recall": {
+      "n_layers": 2,
+      "d_model": 18,
+      "heldout_exact_spec_acc": 1.0,
+      "neir_valid": true,
+      "neir_py_vs_model_max_err": 1.7763568394002505e-14,
+      "neir_rust_vs_py_max_err": 3.552713678800501e-15,
+      "resource_cost": {
+        "model_kind": "tensor_graph",
+        "param_count": 5724,
+        "activation_floats": 3600,
+        "static_memory_bytes": 74592,
+        "estimated_flops": 72504,
+        "reserved_dead_lanes": 0
+      },
+      "causal_abstraction": {
+        "matched_interventions": 48,
+        "matched_iia": 1.0,
+        "control_interventions": 48,
+        "control_preservation_rate": 1.0
+      }
+    },
+    "first_token_copy": {
+      "n_layers": 1,
+      "d_model": 12,
+      "heldout_exact_spec_acc": 1.0,
+      "neir_valid": true,
+      "neir_py_vs_model_max_err": 8.881784197001252e-16,
+      "neir_rust_vs_py_max_err": 8.881784197001252e-16,
+      "resource_cost": {
+        "model_kind": "tensor_graph",
+        "param_count": 1368,
+        "activation_floats": 1260,
+        "static_memory_bytes": 21024,
+        "estimated_flops": 17748,
+        "reserved_dead_lanes": 0
+      }
+    },
+    "prev_token_echo": {
+      "n_layers": 1,
+      "d_model": 12,
+      "heldout_exact_spec_acc": 1.0,
+      "neir_valid": true,
+      "neir_py_vs_model_max_err": 1.7763568394002505e-15,
+      "neir_rust_vs_py_max_err": 8.881784197001252e-16,
+      "resource_cost": {
+        "model_kind": "tensor_graph",
+        "param_count": 1368,
+        "activation_floats": 1260,
+        "static_memory_bytes": 21024,
+        "estimated_flops": 17748,
+        "reserved_dead_lanes": 0
+      }
+    }
+  },
+  "tight_budget_refusal_verified": true
+}
