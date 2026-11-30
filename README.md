@@ -2,7 +2,7 @@
 
 日本語 | [English](README.en.md)
 
-Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的な機械学習ライブラリ兼、研究概念 **Model Semantic IR** を具体化した独立中間表現 **Nerune IR（NEIR / `.neir`）** による双方向コンパイラ・形式検証プロジェクトです。
+Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的な機械学習ライブラリ兼、研究概念 **Model Semantic IR** に基づく **Bidirectional Neural High-Level Synthesis（双方向ニューラル高位合成 / Neural HLS）**・独立中間表現 **Nerune IR（NEIR / `.neir`）**・形式検証フレームワークです。
 
 次の 3 つの柱で構成されています。
 
@@ -73,6 +73,7 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 ## ドキュメント入口
 
 - **設計・仕様・総括**
+  - **[Bidirectional Neural HLS（概念定義）](docs/neural-hls.ja.md)** / **[形式モデル](docs/neural-hls-formal-model.ja.md)** / **[研究ロードマップ（Phase 10a〜10h）](docs/neural-hls-roadmap.ja.md)**
   - **[研究・開発成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md)**
   - **[NEIR 正式意味論仕様書（Formal Semantics）](docs/neir-formal-semantics.ja.md)** / **[Semantics 階層・双方向分類・再現境界の体系整理](docs/semantics-and-bidirectionality-taxonomy.ja.md)**
   - [Phase 8a/8b スケーリング実測・GPU 導入判断レポート](docs/phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)

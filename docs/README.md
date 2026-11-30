@@ -11,7 +11,10 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 ## 文書一覧
 
-- **[Nerune 研究・開発成果総括（Phase 1〜8b）](research-summary-phase1-to-8b.ja.md)**（全 Phase 結果マトリクス、Lean 4 38 定理 + 11 反例 = 49/49 宣言、3 言語パリティ、GPU 判断総括、未証明義務一覧）
+- **[Bidirectional Neural High-Level Synthesis（Neural HLS）概念・位置づけ](neural-hls.ja.md)**（定義、hls4ml / Tracr 等との差異、4 層概念階層、Model A vs Model B の中心課題）
+- **[Neural HLS 形式モデル（Formal Model）](neural-hls-formal-model.ja.md)**（合成・逆合成・部分再合成・3 段階等価性検証・資源制約の数学的定義）
+- **[Neural HLS 研究ロードマップ（Phase 1〜9b 対応・Phase 10a〜10h 計画）](neural-hls-roadmap.ja.md)**（実装済み成果と提案ロードマップの厳密分離）
+- **[Nerune 研究・開発成果総括（Phase 1〜8b）](research-summary-phase1-to-8b.ja.md)**（全 Phase 結果マトリクス、Lean 4 定理/反例、3 言語パリティ、GPU 判断総括、未証明義務一覧）
 - **[Nerune IR（NEIR）正式意味論仕様書（Formal Semantics）](neir-formal-semantics.ja.md)**（抽象構文・静的型/形状規則・Big-Step 評価意味論・$(E,I,B)$ 編集契約・Lean 4 1 対 1 トレーサビリティ）
 - **[Semantics の階層・双方向性の分類・再現可能／不可能境界の体系整理](semantics-and-bidirectionality-taxonomy.ja.md)**（S0–S2 意味論階層、B1–B4 双方向分類、数学的不可能境界 vs DAS 等の突破可能境界）
 - **[Phase 8a/8b 学習済み Causal Transformer スケーリング実測・GPU 導入判断レポート](phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)**（1 層・2 層・4 層 CPU `f64` 実測、Cerune 4 経路比較、CE10/CE11、GPU Go/No-Go 基準）

@@ -2,7 +2,7 @@
 
 [日本語](README.md) | English
 
-Nerune is an experimental machine learning library for [Cerune](https://github.com/Cerune-Lang/Cerune), together with **Nerune IR (NEIR / `.neir`)** — a standalone intermediate representation concretizing the **Model Semantic IR** research concept — and a bidirectional compiler & formal verification workbench.
+Nerune is an experimental **bidirectional neural high-level synthesis (Neural HLS)** and formal verification framework for [Cerune](https://github.com/Cerune-Lang/Cerune) based on **Model Semantic IR** and the standalone **Nerune IR (NEIR / `.neir`)** representation.
 
 The project is organized into three pillars:
 
@@ -73,6 +73,7 @@ When using a development build of Cerune, replace `cerune` with the command appr
 ## Documentation Entry Points
 
 - **Architecture, Specifications & Summary**
+  - **[Bidirectional Neural HLS (Japanese)](docs/neural-hls.ja.md)** / **[Formal Model (Japanese)](docs/neural-hls-formal-model.ja.md)** / **[Roadmap Phase 10a–10h (Japanese)](docs/neural-hls-roadmap.ja.md)**
   - **[Research & Engineering Summary, Phases 1–8b (Japanese)](docs/research-summary-phase1-to-8b.ja.md)**
   - **[NEIR Formal Semantics (Japanese)](docs/neir-formal-semantics.ja.md)** / **[Semantics, Bidirectionality & Impossibility Taxonomy (Japanese)](docs/semantics-and-bidirectionality-taxonomy.ja.md)**
   - [Phase 8a/8b Scaling Benchmark & GPU Assessment (Japanese)](docs/phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)

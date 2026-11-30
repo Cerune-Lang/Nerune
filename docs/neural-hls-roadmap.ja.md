@@ -1,0 +1,42 @@
+# Neural HLS 研究ロードマップ（既存成果との対応と今後の計画）
+
+> [!IMPORTANT]
+> 本ドキュメントは **「実装・検証済みの既存成果（Phase 1〜9b）」** と **「今後の提案ロードマップ（Phase 10a〜10h）」** を厳密に区別して記録する。Phase 10b 以降は研究計画であり、現在の実装済み範囲を意味しない。
+
+---
+
+## 1. 既存成果（Phase 1〜9b）と Neural HLS の対応
+
+これまでに実装・CI 検証・Lean 4 形式検証（**40 普遍定理 + 12 機械検査反例 = 52/52 宣言 clean**）を完了した成果は、Neural HLS の各構成要素の最小核として次のように位置づけられる（詳細は [Phase 1〜8b 成果総括](research-summary-phase1-to-8b.ja.md)）。
+
+| 完了 Phase | Neural HLS 上の位置づけ | 到達した具体成果 |
+| --- | --- | --- |
+| **Phase 1〜4c** | **S1 回路合成・逆合成・部分再合成（B1–B3）** | 1–2 層 ReLU MLP と Cerune HIR / NEIR の双方向変換、$(E,I,B)$ 事前凍結契約、勾配 0 回・追加パラメータ 0 の直接編集 |
+| **Phase 5a〜5c** | **滑らか活性化・深層資源管理・丸め安全マージン** | Softplus/SiLU/tanh-GELU 誤差上界（T12–T14）、4 層 IBP デッドチェーン、T8 `f64` 丸め安全マージン（CE3 修正） |
+| **Phase 6a〜7c** | **S0 `tensor_graph`・モダンアーキテクチャ基盤** | Transformer（QK/OV ゲージ・Causal MHA・KV-Cache）・VAE・GAN・Diffusion（DDPM/DDIM）の Cerune 4 経路 ⇄ Rust ⇄ Python 3 言語パリティ、CE4–CE9 |
+| **Phase 8a〜8b** | **学習済み多層 Causal LM 検証・スケーリング実測** | 1 層・2 層 Induction LM（正解率 100%）、CE10（最終 LN 語彙結合）・CE11（中間層編集の下流因果波及）、CPU/GPU 定量判定（現スケールは CPU 余裕・Cerune 実行系最適化優先） |
+| **Phase 9a〜9b** | **S2 因果アルゴリズム抽出・DAS 部分空間回復（B4 の原型）** | 正式意味論仕様書、`nerune-neir explain`、合成モデル 100% IIA vs 暗記モデル CE12（2.1% IIA）、ランダム初期値学習モデルでの 3 者比較（$P=I$ `26.6%` vs 固定座標 rank-6 `53.1%` vs DAS 回転 rank-6 **`98.4%`**）、Lean T35–T36 |
+
+---
+
+## 2. 今後の研究ロードマップ（Phase 10a〜10h：提案）
+
+すべての Phase は従来どおり **5 段階サイクル（① 理論・Python 検証 → ② 双方向コンパイラ・独立再現 → ③ Lean 4 形式検証 → ④ 独立批判的監査 → ⑤ 修正・回帰・CI 固定）** で進める。
+
+| Phase | 状態 | 研究テーマ | 主な目標・検証対象 |
+| --- | --- | --- | --- |
+| **10a** | **完了** | **Neural HLS の概念・定義・関連研究の整理** | [概念定義](neural-hls.ja.md)・[形式モデル](neural-hls-formal-model.ja.md)・本ロードマップ・Tracr 系関連研究の整理 |
+| **10b** | 計画中 | **Issue #2 によるランダム検証基盤** | [Issue #2](https://github.com/Cerune-Lang/Nerune/issues/2)：ランダム Cerune/モデル/DAG 生成、Stateful Property-Based Testing（操作列反復）、境界値・不正 NEIR Fuzzing、3 言語差分テスト、最小反例縮小・回帰固定 |
+| **10c** | 計画中 | **合成時の資源割当て・コストモデル** | 隠れ幅・ヘッド数・層数・予約デッドレーン容量・`memory_budget_bytes` を統一的に見積り、資源不足や枯渇を事前判定・最適割当てするコストモデル |
+| **10d** | 計画中 | **高レベルアルゴリズムから Transformer への合成** | 人間が記述した小規模アルゴリズム（例：`associative_recall`, 条件付きカウント、有限状態遷移）を Cerune / S2 IR から Transformer 重み（NEIR `tensor_graph`）へ自動合成（Model A） |
+| **10e** | 計画中 | **学習済み Transformer からのアルゴリズム逆合成** | ランダム初期値から勾配学習した Transformer（Model B）に対し、自動ヘッド役割発見＋DAS 直交部分空間分解で S2 アルゴリズム IR へ逆合成し、Model A との **Semantic Equivalence Checking** を実施 |
+| **10f** | 計画中 | **アルゴリズム単位の部分再合成** | S2 アルゴリズム仕様の一部変更（例：条件分岐・キー照合規則の変更）を、全体再学習なしで既存 Transformer の部分空間・予約レーンへ部分再合成（CE10/CE11 境界の明示制御含む） |
+| **10g** | 計画中 | **異なるモデル間の意味移植** | ある学習済みモデルから逆合成した S1/S2 意味構造を、幅・深さ・基底が異なる別モデルへ移植し、移植後の $(E, I, B)$・IIA 等価性を検証 |
+| **10h** | 計画中 | **合成・逆合成・編集契約の統合形式検証** | 合成・逆合成・部分再合成・資源制約・等価性検証の結合仕様を Lean 4 で統合し、`OPEN-1`〜`OPEN-5` のうち優先度の高い証明義務（`FloatLib Binary 11 52` 連携等）を段階的に解消 |
+
+---
+
+## 3. 未解決のまま管理する制約（過剰主張の防止）
+
+- **大規模実世界モデルへのスケーリング**: 現在の検証は小〜中規模（$d \le 128, T \le 256, L \le 4$）に限定される。大規模モデルへの拡張には Cerune 側 CPU ネイティブ実行化および将来的な [GPU Compute Target](cerune-gpu-compute-target-design.ja.md)（`T >= 512, d >= 512` 基準）が必要。
+- **任意モデルの完全自動逆コンパイル**: 暗記モデル（CE12）や非一意な密表現（`OPEN-5`）では、因果整合（IIA）を満たさない限り高位アルゴリズムを断定せず、明示的に拒否する契約を維持する。
