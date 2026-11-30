@@ -23,7 +23,7 @@ import numpy as np
 from neir_io import (
     NEIR_SCHEMA_V2,
     evaluate_neir_v2_vec,
-    sha256_prefixed,
+    sign_neir_v2_canonical,
     verify_neir_v2_dict,
 )
 from phase8b_multilayer_causal_lm import make_multilayer_causal_lm
@@ -94,17 +94,22 @@ def run_random_differential_tests(
         wq = [_clean_f64(round(float(v), 4)) for v in rng.uniform(-0.6, 0.6, size=d * d)]
         wk = [_clean_f64(round(float(v), 4)) for v in rng.uniform(-0.6, 0.6, size=d * d)]
         wv = [_clean_f64(round(float(v), 4)) for v in rng.uniform(-0.6, 0.6, size=d * d)]
+        eps_choices = [1.0e-5, 1.0e-6, 1.5e-5, 1.0e-4]
+        eps_val = eps_choices[t % len(eps_choices)]
+        scale_choices = [1.0, 1.0e-5, 1.0e-12, 2.5e-6]
+        sc_val = scale_choices[t % len(scale_choices)]
         nodes = [
             {"id": "x", "op": {"op": "input"}, "inputs": [], "shape": [seq, d]},
             {"id": "wq", "op": {"op": "constant", "values": wq}, "inputs": [], "shape": [d, d]},
             {"id": "wk", "op": {"op": "constant", "values": wk}, "inputs": [], "shape": [d, d]},
             {"id": "wv", "op": {"op": "constant", "values": wv}, "inputs": [], "shape": [d, d]},
-            {"id": "ln", "op": {"op": "layer_norm", "eps": 0.0001}, "inputs": ["x"], "shape": [seq, d]},
+            {"id": "ln", "op": {"op": "layer_norm", "eps": eps_val}, "inputs": ["x"], "shape": [seq, d]},
             {"id": "q", "op": {"op": "mat_mul"}, "inputs": ["ln", "wq"], "shape": [seq, d]},
             {"id": "k", "op": {"op": "mat_mul"}, "inputs": ["ln", "wk"], "shape": [seq, d]},
             {"id": "v", "op": {"op": "mat_mul"}, "inputs": ["ln", "wv"], "shape": [seq, d]},
             {"id": "ctx", "op": {"op": "causal_scaled_dot_product_attention"}, "inputs": ["q", "k", "v"], "shape": [seq, d]},
-            {"id": "out", "op": {"op": "add"}, "inputs": ["x", "ctx"], "shape": [seq, d]},
+            {"id": "sc", "op": {"op": "scale", "factor": sc_val}, "inputs": ["ctx"], "shape": [seq, d]},
+            {"id": "out", "op": {"op": "add"}, "inputs": ["x", "sc"], "shape": [seq, d]},
         ]
         budget = sum(int(np.prod(n["shape"])) * 8 for n in nodes)
         doc = {
@@ -144,10 +149,7 @@ def run_random_differential_tests(
             "diagnostics": [],
             "content_digest_sha256": "",
         }
-        raw_blank = json.dumps(doc, indent=2) + "\n"
-        digest = sha256_prefixed(raw_blank.encode("utf-8"))
-        doc["content_digest_sha256"] = digest
-        raw = raw_blank.replace('"content_digest_sha256": ""', f'"content_digest_sha256": "{digest}"', 1)
+        doc, raw = sign_neir_v2_canonical(doc)
         vrep = verify_neir_v2_dict(doc, raw_text=raw)
         assert vrep["valid"], f"Generated random NEIR failed verification: {vrep['errors']}"
 
@@ -157,7 +159,7 @@ def run_random_differential_tests(
         err = float(np.max(np.abs(y_py - y_np)))
         max_py_vs_np_err = max(max_py_vs_np_err, err)
 
-        if rust_cli_bin is not None and rust_cli_bin.exists() and t < 4:
+        if rust_cli_bin is not None and rust_cli_bin.exists() and t < 8:
             with tempfile.NamedTemporaryFile("w", suffix=".neir", delete=False, encoding="utf-8") as tf:
                 tf.write(raw)
                 tmp_path = Path(tf.name)

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,64 @@ F64_EPS = sys.float_info.epsilon
 
 def sha256_prefixed(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+_JSON_TOKEN_RE = re.compile(
+    r'"(?:\\.|[^"\\])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?[eE][+-]?\d+'
+)
+
+
+def _normalize_float_exponent_for_rust_ryu(match: re.Match[str]) -> str:
+    tok = match.group(0)
+    if tok.startswith('"'):
+        return tok  # Never modify string literals
+    mant, exp_part = re.split(r"[eE]", tok, maxsplit=1)
+    sign = ""
+    if exp_part.startswith("-"):
+        sign = "-"
+        exp_digits = exp_part[1:]
+    elif exp_part.startswith("+"):
+        exp_digits = exp_part[1:]
+    else:
+        exp_digits = exp_part
+    exp_int = int(exp_digits)
+    signed_exp = -exp_int if sign == "-" else exp_int
+    # Rust serde_json (ryu) formats 10^-5 <= |x| < 10^-4 in fixed decimal notation
+    # (e.g. 1e-5 -> 0.00001, 1.5e-5 -> 0.000015), whereas Python switches to scientific at 10^-5.
+    if signed_exp == -5:
+        neg = mant.startswith("-")
+        m_abs = mant[1:] if neg else mant
+        digits = m_abs.replace(".", "")
+        return ("-0.0000" if neg else "0.0000") + digits
+    # Match Rust serde_json / ryu: strip trailing .0 before exponent (e.g. 1.0e-6 -> 1e-6),
+    # omit '+' on positive exponents, and omit leading zeros in exponent.
+    if mant.endswith(".0"):
+        mant = mant[:-2]
+    return f"{mant}e{sign}{exp_int}"
+
+
+def dumps_canonical_neir_json(obj: Any) -> str:
+    """Serialize NEIR JSON matching Rust `serde_json::to_string_pretty` (ryu float formatting)
+    plus trailing newline, so Python and Rust produce byte-identical SHA-256 content digests
+    even for scientific-notation floats like 1e-5, 1e-12, 1e20, or 1e-300."""
+    raw = json.dumps(obj, indent=2, ensure_ascii=False)
+    normalized = _JSON_TOKEN_RE.sub(_normalize_float_exponent_for_rust_ryu, raw)
+    return normalized + "\n"
+
+
+def sign_neir_v2_canonical(doc: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Compute Rust-compatible canonical SHA-256 content digest for a NEIR v2 document."""
+    signed = json.loads(json.dumps(doc))
+    signed["content_digest_sha256"] = ""
+    blank_text = dumps_canonical_neir_json(signed)
+    digest = sha256_prefixed(blank_text.encode("utf-8"))
+    signed["content_digest_sha256"] = digest
+    final_text = blank_text.replace(
+        '"content_digest_sha256": ""',
+        f'"content_digest_sha256": "{digest}"',
+        1,
+    )
+    return signed, final_text
 
 
 def _reject_non_finite_constant(token: str) -> Any:

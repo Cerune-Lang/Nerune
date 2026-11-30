@@ -3,8 +3,8 @@
   "phase": "10b_issue2_random_differential_and_causal_fuzzing",
   "random_differential_neir_v2": {
     "trials": 12,
-    "max_py_vs_numpy_ref_err": 2.4424906541753444e-15,
-    "rust_cli_trials": 4,
+    "max_py_vs_numpy_ref_err": 4.440892098500626e-16,
+    "rust_cli_trials": 8,
     "max_rust_vs_py_err": 4.440892098500626e-16
   },
   "random_causal_intervention_and_gauge": {
