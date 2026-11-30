@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 62 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 65 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -778,6 +778,39 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.cross_model_semantic_transfer_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase10g_semantic_transfer.py::transfer_s2_to_target_architecture",
         },
+        {
+            "id": "T47",
+            "priority_area": 19,
+            "module": "NeruneVerify.NeuralHLSIntegrated",
+            "declaration": "NeruneVerify.neural_hls_end_to_end_pipeline_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ X, [LinearOrderedField F], evalS, evalT, spec, synthTarget, costT, budget, cap",
+            "statement_summary": "End-to-end Neural HLS pipeline composes reverse synthesis, budget-guarded transfer, dead-lane conservation, and post-transfer (E,I,B) exactness",
+            "axioms": axioms.get("NeruneVerify.neural_hls_end_to_end_pipeline_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10h_integrated_hls_pipeline.py::run_integrated_neural_hls_pipeline",
+        },
+        {
+            "id": "T48",
+            "priority_area": 19,
+            "module": "NeruneVerify.NeuralHLSIntegrated",
+            "declaration": "NeruneVerify.neural_hls_pipeline_fail_closed",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ X, Y, spec, funcOkS, causalOkS, synthTarget, costT, budget, cap, needed",
+            "statement_summary": "Integrated Neural HLS pipeline fails closed on non-causal sources (CE12), budget overflow, and dead-lane exhaustion",
+            "axioms": axioms.get("NeruneVerify.neural_hls_pipeline_fail_closed"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10h_integrated_hls_pipeline.py::run_integrated_neural_hls_pipeline",
+        },
+        {
+            "id": "T49",
+            "priority_area": 19,
+            "module": "NeruneVerify.NeuralHLSIntegrated",
+            "declaration": "NeruneVerify.f64_rounding_margin_preserves_partial_resynth_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], orig, preExact, preFloat, delta, deltaOut : F",
+            "statement_summary": "Bridges OPEN-3 rounding bound delta to partial re-synthesis: preExact + delta <= 0 and preFloat <= preExact + delta imply zero floating-point leakage",
+            "axioms": axioms.get("NeruneVerify.f64_rounding_margin_preserves_partial_resynth_invariant"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override",
+        },
     ]
 
     lean_counterexamples = [
@@ -1068,7 +1101,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/62 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/65 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

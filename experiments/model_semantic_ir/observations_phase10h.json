@@ -1,0 +1,70 @@
+{
+  "phase": "10h",
+  "title": "Integrated End-to-End Neural HLS Pipeline & Fail-Closed Contract Verification",
+  "end_to_end_success": {
+    "source_cert": {
+      "status": "certified",
+      "recovered_spec": {
+        "kind": "associative_recall",
+        "vocab_size": 6,
+        "seq_len": 6
+      },
+      "functional_acc": 1.0,
+      "causal_iia": 0.953125,
+      "control_acc": 1.0,
+      "alignment_method": "das_orthogonal",
+      "subspace_rank": 6,
+      "orthonormality_err": 4.440892098500626e-16,
+      "head_roles": {
+        "layer0_prev_token_head_scores": [
+          0.99431451142489,
+          0.008257294556220107
+        ],
+        "layer0_top_prev_token_head": 0,
+        "layer1_lookup_head_scores": [
+          0.9717413881417043,
+          0.9571144124747347
+        ],
+        "layer1_top_lookup_head": 0
+      },
+      "refusal_reason": null
+    },
+    "target_cost": {
+      "model_kind": "tensor_graph",
+      "param_count": 14832,
+      "activation_floats": 7092,
+      "static_memory_bytes": 175392,
+      "estimated_flops": 185436,
+      "reserved_dead_lanes": 0
+    },
+    "io_agreement_source_vs_transfer": 1.0,
+    "transfer_rotated_iia": 1.0,
+    "transfer_rotated_control": 1.0,
+    "dead_lanes_before": 48,
+    "dead_lanes_after": 47,
+    "eib_vs_transferred": {
+      "edit_set_size": 50,
+      "invariant_set_size": 142,
+      "edit_set_modified_spec_acc": 1.0,
+      "invariant_set_pred_preservation_acc": 1.0,
+      "invariant_set_last_logit_max_abs_diff": 0.0,
+      "invariant_set_full_matrix_max_abs_diff": 0.0
+    },
+    "eib_vs_original_source_pred_acc": {
+      "edit_set_modified_spec_acc": 1.0,
+      "invariant_set_pred_preservation_acc": 1.0
+    },
+    "rust_cli_check": {
+      "status": "passed",
+      "verify_valid": true,
+      "content_digest_verified": true,
+      "neir_digest_sha256": "sha256:3afcf37aeb95f6e0c92628a2d9cb8c7f45d9403d1cd214f450142cd7bab85c43",
+      "max_abs_err": 4.651834473179406e-13
+    }
+  },
+  "fail_closed_controls": {
+    "ce12_memorized_source_rejected": true,
+    "tight_resource_budget_rejected": true,
+    "invalid_dead_lane_rejected": true
+  }
+}

@@ -95,6 +95,11 @@ import NeruneVerify
 #print axioms NeruneVerify.layernorm_mean_preserving_orthogonal_equivariance
 #print axioms NeruneVerify.cross_model_semantic_transfer_sound
 
+-- Phase 10h: Integrated End-to-End Neural HLS Pipeline Soundness, Fail-Closed Safety & Rounding Bridge
+#print axioms NeruneVerify.neural_hls_end_to_end_pipeline_sound
+#print axioms NeruneVerify.neural_hls_pipeline_fail_closed
+#print axioms NeruneVerify.f64_rounding_margin_preserves_partial_resynth_invariant
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample
