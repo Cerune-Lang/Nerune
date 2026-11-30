@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-30T11:22:06.936389+00:00",
+  "generated_at_utc": "2026-11-30T14:24:49.708142+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 53,
+      "theorem_count": 57,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -15,7 +15,7 @@
     },
     "unproven_open_obligation": {
       "guarantee": "Explicitly NOT proven; tracked to prevent overclaiming and guide TorchLean/FloatLib integration.",
-      "obligation_count": 5
+      "obligation_count": 6
     }
   },
   "lean_verification_run": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 65,
+    "declarations_audited": 69,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -153,6 +153,22 @@
         "propext"
       ],
       "NeruneVerify.f64_rounding_margin_preserves_partial_resynth_invariant": [],
+      "NeruneVerify.byte_tokenizer_roundtrip_exact": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.bpe_merge_step_preserves_decode_and_terminates": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.bpe_multi_pass_decode_exact": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.tokenizer_rejects_invalid_token_id": [
+        "propext",
+        "Quot.sound"
+      ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -803,6 +819,62 @@
       "statement_summary": "Bridges OPEN-3 rounding bound delta to partial re-synthesis: preExact + delta <= 0 and preFloat <= preExact + delta imply zero floating-point leakage",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override"
+    },
+    {
+      "id": "T50",
+      "priority_area": 20,
+      "module": "NeruneVerify.TokenizerSemantics",
+      "declaration": "NeruneVerify.byte_tokenizer_roundtrip_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ bs : List Nat, (∀ b ∈ bs, b < 256)",
+      "statement_summary": "Base UTF-8 byte tokenizer satisfies exact decode(encode(bs)) = some bs and strict ID range [4, 260) disjoint from special tokens 0..3",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer"
+    },
+    {
+      "id": "T51",
+      "priority_area": 20,
+      "module": "NeruneVerify.TokenizerSemantics",
+      "declaration": "NeruneVerify.bpe_merge_step_preserves_decode_and_terminates",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ expand, l, r, m, seq : List Nat",
+      "statement_summary": "Every valid BPE merge pass preserves decoded byte sequence identically and strictly decreases length on any match (guaranteed termination)",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::_apply_merge_left_to_right"
+    },
+    {
+      "id": "T52",
+      "priority_area": 20,
+      "module": "NeruneVerify.TokenizerSemantics",
+      "declaration": "NeruneVerify.bpe_multi_pass_decode_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ expand, rules, bs : List Nat",
+      "statement_summary": "Multi-pass BPE encoding over any finite list of valid merge rules recovers the exact original byte list bs",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer.encode_bytes"
+    },
+    {
+      "id": "T53",
+      "priority_area": 20,
+      "module": "NeruneVerify.TokenizerSemantics",
+      "declaration": "NeruneVerify.tokenizer_rejects_invalid_token_id",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ vocabSize, seq : List Nat",
+      "statement_summary": "Any token sequence containing an out-of-range ID (>= vocabSize) or reserved <UNK> (3) is strictly rejected (none)",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer.decode_to_bytes"
     }
   ],
   "lean_counterexamples": [
@@ -1103,6 +1175,17 @@
       "what_is_proved_now": "1-layer positive-scaling canonicalization (T2) and 4 algebraic unit classifications (T3a-d).",
       "what_remains_unproven": "General L >= 2 CPWL polytope extraction is non-unique (empirically observed in Phase 4b); exact equivalence classes and decidable canonical forms remain open.",
       "required_foundation": "Tropical/CPWL polytope geometry formalization."
+    },
+    {
+      "id": "OPEN-6",
+      "status": "unproven_open_obligation",
+      "priority_areas": [
+        20
+      ],
+      "title": "Host-language RFC 3629 UTF-8 validator & BPE training equivalence with abstract Lean 4 tokenizer model",
+      "what_is_proved_now": "Abstract Byte round-trip & ID range safety (T50), BPE merge byte-preservation & termination (T51), multi-pass BPE exactness (T52), and invalid ID rejection (T53) in Lean 4.",
+      "what_remains_unproven": "Machine-checked refinement proof linking Python/Rust/Cerune RFC 3629 UTF-8 byte validators and BPE pair-counting trainers to the Lean 4 functional specification (currently verified via 3-language randomized differential testing).",
+      "required_foundation": "Formal RFC 3629 UTF-8 automaton in Lean 4 + extraction/refinement to Rust and Cerune."
     }
   ]
 }

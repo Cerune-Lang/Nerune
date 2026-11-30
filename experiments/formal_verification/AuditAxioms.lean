@@ -100,6 +100,12 @@ import NeruneVerify
 #print axioms NeruneVerify.neural_hls_pipeline_fail_closed
 #print axioms NeruneVerify.f64_rounding_margin_preserves_partial_resynth_invariant
 
+-- Phase 11b: Tokenizer Semantics (Byte Round-Trip, BPE Preservation/Termination, Invalid ID Rejection)
+#print axioms NeruneVerify.byte_tokenizer_roundtrip_exact
+#print axioms NeruneVerify.bpe_merge_step_preserves_decode_and_terminates
+#print axioms NeruneVerify.bpe_multi_pass_decode_exact
+#print axioms NeruneVerify.tokenizer_rejects_invalid_token_id
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

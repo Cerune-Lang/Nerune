@@ -87,8 +87,8 @@ Phase 11 で直接関係する確立された先行研究は次のとおり（`R
 | Phase | 状態 | テーマ | 主な成果物・検証基準 |
 | --- | --- | --- | --- |
 | **11a** | **完了** | **Tokenizer の設計・実装（UTF-8 Byte + 決定論的 BPE）** | `nerune-tok-v1` 仕様で Python（`phase11a_tokenizer.py`）・Rust（`src/tokenizer.rs`）・Cerune（`src/tokenizer.ceru`, `examples/tokenizer_byte_bpe.ceru`）の 3 言語独立実装を完了。特殊トークン（0..3）とバイト空間（4..259）の完全分離、日本語・英語・絵文字・ZWJ・結合文字（NFD/NFC 無損失保存）・NUL 対応、厳密 RFC 3629 UTF-8 不正入力＆不正 ID の明示拒否、決定論的 BPE 学習・エンコード、Python⇄Rust 間の **SHA-256 バイト完全一致**（Byte `e108e492...` / BPE 32 merges `70c5dc3d...`）および Cerune 4 経路一致を確認 |
-| **11b** | **次に着手** | **Tokenizer の意味論・形式検証・Differential Testing** | Python ⇄ Rust ⇄ Cerune ランダム文字列／境界ケース差分テスト、Lean 4 定理群（Byte 可逆性・ID 範囲不変・BPE 停止性・BPE マージ復号保存・不正入力拒否）と未証明境界の明示分離 |
-| **11c** | 計画中 | **Tiny Causal Language Model（実テキスト学習・ベンチマーク）** | 文書・会話単位の厳密分割＋重複監査付き限定ドメインデータセット、`L=2/4, d=64/128` CPU `f64` 学習、Loss/PPL/精度/Tokens/sec/メモリ/FLOPs の定量記録（複数シード） |
+| **11b** | **完了** | **Tokenizer の意味論・形式検証・Differential Testing** | Lean 4 にて **T50（Byte 可逆性＋ID 範囲 `[4, 260)` 不変）・T51（BPE マージのバイト保存＋厳密長減少による停止性）・T52（多段 BPE 復号保存）・T53（範囲外／`<UNK>` 明示拒否）** を普遍証明（累計 **69/69 宣言 clean：57 定理 + 12 反例**、実装依存の RFC 3629 UTF-8 検証器等は `OPEN-6` として明示分離）。Python（`phase11b_tokenizer_differential.py`：多言語 800 往復・不正 UTF-8 60 件・不正 ID 10 件）と Rust（`tokenizer_tests.rs`：多言語 483 往復・不正 UTF-8 40 件）でランダム PBT/Fuzzing を完了 |
+| **11c** | **次に着手** | **Tiny Causal Language Model（実テキスト学習・ベンチマーク）** | 文書・会話単位の厳密分割＋重複監査付き限定ドメインデータセット、`L=2/4, d=64/128` CPU `f64` 学習、Loss/PPL/精度/Tokens/sec/メモリ/FLOPs の定量記録（複数シード） |
 | **11d** | 計画中 | **自己回帰生成・会話インターフェース（Nerune Tiny Chat）** | 永続 KV-Cache（Prefill/Decode 分離）、Greedy / Temperature / Top-k / Top-p、決定論的 PRNG、EOS・最大長・メモリ予算停止契約、KV-Cache 有無 logit 等価性（`<= 1e-12`）、保存・復元 |
 | **11e** | 計画中 | **自然言語レベルの意味抽出（S0/S1/S2 + 因果介入）** | 人工タスク→実テキストの段階移行、Head 役割発見・固有情報保持・連想想起・DAS 部分空間回復、因果 IIA 認定と相関プローブ／暗記（CE12）の厳密分離 |
 | **11f** | 計画中 | **自然言語モデルの部分再合成（4 層保存契約と比較実験）** | 事前凍結 $(E, I, B)$、文字列／トークン／logit／生成系列の 4 層測定、直接編集 vs 逆合成再合成 vs Fine-tuning vs 外部ルールの定量比較と失敗反例の記録 |

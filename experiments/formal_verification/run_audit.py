@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 65 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 69 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -811,6 +811,50 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.f64_rounding_margin_preserves_partial_resynth_invariant"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override",
         },
+        {
+            "id": "T50",
+            "priority_area": 20,
+            "module": "NeruneVerify.TokenizerSemantics",
+            "declaration": "NeruneVerify.byte_tokenizer_roundtrip_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ bs : List Nat, (∀ b ∈ bs, b < 256)",
+            "statement_summary": "Base UTF-8 byte tokenizer satisfies exact decode(encode(bs)) = some bs and strict ID range [4, 260) disjoint from special tokens 0..3",
+            "axioms": axioms.get("NeruneVerify.byte_tokenizer_roundtrip_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer",
+        },
+        {
+            "id": "T51",
+            "priority_area": 20,
+            "module": "NeruneVerify.TokenizerSemantics",
+            "declaration": "NeruneVerify.bpe_merge_step_preserves_decode_and_terminates",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ expand, l, r, m, seq : List Nat",
+            "statement_summary": "Every valid BPE merge pass preserves decoded byte sequence identically and strictly decreases length on any match (guaranteed termination)",
+            "axioms": axioms.get("NeruneVerify.bpe_merge_step_preserves_decode_and_terminates"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::_apply_merge_left_to_right",
+        },
+        {
+            "id": "T52",
+            "priority_area": 20,
+            "module": "NeruneVerify.TokenizerSemantics",
+            "declaration": "NeruneVerify.bpe_multi_pass_decode_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ expand, rules, bs : List Nat",
+            "statement_summary": "Multi-pass BPE encoding over any finite list of valid merge rules recovers the exact original byte list bs",
+            "axioms": axioms.get("NeruneVerify.bpe_multi_pass_decode_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer.encode_bytes",
+        },
+        {
+            "id": "T53",
+            "priority_area": 20,
+            "module": "NeruneVerify.TokenizerSemantics",
+            "declaration": "NeruneVerify.tokenizer_rejects_invalid_token_id",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ vocabSize, seq : List Nat",
+            "statement_summary": "Any token sequence containing an out-of-range ID (>= vocabSize) or reserved <UNK> (3) is strictly rejected (none)",
+            "axioms": axioms.get("NeruneVerify.tokenizer_rejects_invalid_token_id"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11a_tokenizer.py::NeruneTokenizer.decode_to_bytes",
+        },
     ]
 
     lean_counterexamples = [
@@ -1061,6 +1105,15 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "what_remains_unproven": "General L >= 2 CPWL polytope extraction is non-unique (empirically observed in Phase 4b); exact equivalence classes and decidable canonical forms remain open.",
             "required_foundation": "Tropical/CPWL polytope geometry formalization.",
         },
+        {
+            "id": "OPEN-6",
+            "status": "unproven_open_obligation",
+            "priority_areas": [20],
+            "title": "Host-language RFC 3629 UTF-8 validator & BPE training equivalence with abstract Lean 4 tokenizer model",
+            "what_is_proved_now": "Abstract Byte round-trip & ID range safety (T50), BPE merge byte-preservation & termination (T51), multi-pass BPE exactness (T52), and invalid ID rejection (T53) in Lean 4.",
+            "what_remains_unproven": "Machine-checked refinement proof linking Python/Rust/Cerune RFC 3629 UTF-8 byte validators and BPE pair-counting trainers to the Lean 4 functional specification (currently verified via 3-language randomized differential testing).",
+            "required_foundation": "Formal RFC 3629 UTF-8 automaton in Lean 4 + extraction/refinement to Rust and Cerune.",
+        },
     ]
 
     return {
@@ -1101,7 +1154,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/65 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/69 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

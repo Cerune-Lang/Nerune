@@ -76,3 +76,69 @@ fn test_phase11a_rejects_invalid_utf8_and_invalid_tokens() {
     assert!(tok.decode(&[BYTE_OFFSET + 0xE3], true).is_err());
     assert!(tok.decode(&[PAD_ID, BYTE_OFFSET + 65], false).is_err());
 }
+
+#[test]
+fn test_phase11b_randomized_multilingual_pbt_and_invalid_utf8_fuzzing() {
+    let pool: &[&str] = &[
+        "a", "b", "z", "0", "9", " ", "\n", "\0",
+        "あ", "い", "漢", "字", "ネ", "ル", "。",
+        "😀", "🚀", "🇯🇵", "👨‍👩‍👧‍👦", "e\u{0301}", "\u{00e9}",
+        "<PAD>", "<BOS>", "<EOS>", "<UNK>", "user:", "assistant:",
+    ];
+
+    // Deterministic LCG PRNG
+    let mut state: u64 = 11021;
+    let mut next_usize = |bound: usize| -> usize {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((state >> 33) as usize) % bound
+    };
+
+    let mut samples: Vec<String> = vec![String::new()];
+    for _ in 0..160 {
+        let len = 1 + next_usize(20);
+        let mut s = String::new();
+        for _ in 0..len {
+            s.push_str(pool[next_usize(pool.len())]);
+        }
+        samples.push(s);
+    }
+
+    let corpus_refs: Vec<&str> = samples[..40].iter().map(|s| s.as_str()).collect();
+    let tok_byte = NeruneTokenizer::byte_tokenizer();
+    for num_merges in [0usize, 8, 32] {
+        let tok = if num_merges == 0 {
+            tok_byte.clone()
+        } else {
+            NeruneTokenizer::train_bpe(&corpus_refs, num_merges).expect("train bpe")
+        };
+        let (raw_json, _) = tok.to_canonical_json_and_digest();
+        let tok_rt = NeruneTokenizer::from_json(&raw_json).expect("reload json");
+
+        for s in &samples {
+            let b_ids = tok_byte.encode(s, false, false).expect("byte encode");
+            let ids1 = tok.encode(s, true, true).expect("encode1");
+            let ids2 = tok_rt.encode(s, true, true).expect("encode2");
+            assert_eq!(ids1, ids2);
+            assert_eq!(ids1[0], BOS_ID);
+            assert_eq!(*ids1.last().unwrap(), EOS_ID);
+            let interior = &ids1[1..ids1.len() - 1];
+            assert!(interior.len() <= b_ids.len());
+            for &tid in interior {
+                assert!(tid >= BYTE_OFFSET && tid < tok.vocab_size);
+            }
+            assert_eq!(tok_rt.decode(&ids1, true).expect("decode"), *s);
+        }
+    }
+
+    // Randomized invalid UTF-8 fuzzing (40 cases)
+    for case_idx in 0..40 {
+        let mut bytes: Vec<u8> = b"ok".to_vec();
+        match case_idx % 4 {
+            0 => bytes.push(0xC0),
+            1 => bytes.extend_from_slice(&[0xED, 0xA0 + (case_idx % 32) as u8, 0x80]),
+            2 => bytes.extend_from_slice(&[0xF4, 0x90 + (case_idx % 16) as u8, 0x80, 0x80]),
+            _ => bytes.extend_from_slice(&[0xE3, 0x81]),
+        }
+        assert!(tok_byte.encode_bytes(&bytes, false, false).is_err());
+    }
+}

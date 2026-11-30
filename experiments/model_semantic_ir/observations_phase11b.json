@@ -1,0 +1,46 @@
+{
+  "phase": "11b",
+  "title": "Tokenizer Semantics & Randomized Differential Verification",
+  "num_strings_per_vocab": 200,
+  "total_roundtrips_verified": 800,
+  "total_invalid_utf8_rejected": 60,
+  "total_invalid_tokens_rejected": 10,
+  "per_vocab_summary": [
+    {
+      "kind": "byte",
+      "requested_merges": 0,
+      "actual_merges": 0,
+      "vocab_size": 260,
+      "content_digest_sha256": "sha256:e108e4921d7cd697755f44b03aeeb08a404a2e825cbee6daacc13cd158862d38",
+      "min_len_ratio_vs_byte": 1.0,
+      "max_len_ratio_vs_byte": 1.0
+    },
+    {
+      "kind": "bpe",
+      "requested_merges": 8,
+      "actual_merges": 8,
+      "vocab_size": 268,
+      "content_digest_sha256": "sha256:364f527073ef179f7b71191585127bee42b1f082164d21cb495a8c38b17f8bdd",
+      "min_len_ratio_vs_byte": 0.32,
+      "max_len_ratio_vs_byte": 1.0
+    },
+    {
+      "kind": "bpe",
+      "requested_merges": 32,
+      "actual_merges": 32,
+      "vocab_size": 292,
+      "content_digest_sha256": "sha256:4add18ca9adc1675efe158e702a679b9a42db88a4ab8f0c0a6c4faa227e5f743",
+      "min_len_ratio_vs_byte": 0.1,
+      "max_len_ratio_vs_byte": 1.0
+    },
+    {
+      "kind": "bpe",
+      "requested_merges": 64,
+      "actual_merges": 64,
+      "vocab_size": 324,
+      "content_digest_sha256": "sha256:c850fe869615bd069d5be4d3ba249b833b3a526deb93cd00c69d9a0de7ae379a",
+      "min_len_ratio_vs_byte": 0.04,
+      "max_len_ratio_vs_byte": 1.0
+    }
+  ]
+}
