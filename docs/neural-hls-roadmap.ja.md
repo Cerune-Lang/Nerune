@@ -26,7 +26,7 @@
 | Phase | 状態 | 研究テーマ | 主な目標・検証対象 |
 | --- | --- | --- | --- |
 | **10a** | **完了** | **Neural HLS の概念・定義・関連研究の整理** | [概念定義](neural-hls.ja.md)・[形式モデル](neural-hls-formal-model.ja.md)・本ロードマップ・Tracr 系関連研究の整理 |
-| **10b** | 計画中 | **Issue #2 によるランダム検証基盤** | [Issue #2](https://github.com/Cerune-Lang/Nerune/issues/2)：ランダム Cerune/モデル/DAG 生成、Stateful Property-Based Testing（操作列反復）、境界値・不正 NEIR Fuzzing、3 言語差分テスト、最小反例縮小・回帰固定 |
+| **10b** | **完了** | **Issue #2 によるランダム検証基盤** | [Issue #2](https://github.com/Cerune-Lang/Nerune/issues/2)：Rust ランダム Cerune/モデル/DAG・Stateful 操作列・逆操作・Dead Lane 枯渇・境界値/不正 NEIR Fuzzing（`property_fuzz_tests.rs` 6 本）＋ Python 独立 NumPy/Rust CLI 差分テスト（`4.44e-16`）・ランダム因果介入・最小反例縮小器（`phase10b_random_differential.py`）。なお差分テストにより Python `json.dumps` (`1e-05`) と Rust `serde_json` (`1e-5`) の指数表記差によるダイジェスト不一致エッジケースも検出・記録 |
 | **10c** | 計画中 | **合成時の資源割当て・コストモデル** | 隠れ幅・ヘッド数・層数・予約デッドレーン容量・`memory_budget_bytes` を統一的に見積り、資源不足や枯渇を事前判定・最適割当てするコストモデル |
 | **10d** | 計画中 | **高レベルアルゴリズムから Transformer への合成** | 人間が記述した小規模アルゴリズム（例：`associative_recall`, 条件付きカウント、有限状態遷移）を Cerune / S2 IR から Transformer 重み（NEIR `tensor_graph`）へ自動合成（Model A） |
 | **10e** | 計画中 | **学習済み Transformer からのアルゴリズム逆合成** | ランダム初期値から勾配学習した Transformer（Model B）に対し、自動ヘッド役割発見＋DAS 直交部分空間分解で S2 アルゴリズム IR へ逆合成し、Model A との **Semantic Equivalence Checking** を実施 |

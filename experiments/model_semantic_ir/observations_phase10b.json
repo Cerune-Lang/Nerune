@@ -1,0 +1,31 @@
+{
+  "schema": "nerune-phase10b-observations-v1",
+  "phase": "10b_issue2_random_differential_and_causal_fuzzing",
+  "random_differential_neir_v2": {
+    "trials": 12,
+    "max_py_vs_numpy_ref_err": 2.4424906541753444e-15,
+    "rust_cli_trials": 4,
+    "max_rust_vs_py_err": 4.440892098500626e-16
+  },
+  "random_causal_intervention_and_gauge": {
+    "trials": 20,
+    "max_past_position_leakage": 0.0,
+    "exact_zero_past_leakage": true,
+    "max_random_gauge_err": 2.7755575615628914e-16
+  },
+  "counterexample_shrinker_check": {
+    "initial_len": 7,
+    "shrunk_len": 2,
+    "shrunk_ops": [
+      {
+        "op": "exhaust_dead_lane",
+        "id": 3
+      },
+      {
+        "op": "exhaust_dead_lane",
+        "id": 5
+      }
+    ],
+    "minimized_exact": true
+  }
+}
