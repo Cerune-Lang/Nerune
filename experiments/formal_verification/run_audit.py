@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 52 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 54 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -668,6 +668,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.orthogonal_subspace_interchange_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase9b_das_subspace_abstraction.py::fit_das_orthogonal_subspace",
         },
+        {
+            "id": "T37",
+            "priority_area": 14,
+            "module": "NeruneVerify.ResourceBudget",
+            "declaration": "NeruneVerify.resource_budget_monotonicity",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ base, delta, budget : Nat",
+            "statement_summary": "Additive Neural HLS resource budget monotonicity: base + delta <= budget -> base <= budget",
+            "axioms": axioms.get("NeruneVerify.resource_budget_monotonicity"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10c_resource_cost_model.py::check_budget_feasibility",
+        },
+        {
+            "id": "T38",
+            "priority_area": 14,
+            "module": "NeruneVerify.ResourceBudget",
+            "declaration": "NeruneVerify.dead_lane_allocation_conservation_and_exhaustion",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ cap, used : Nat",
+            "statement_summary": "Exact dead-lane conservation (used + (cap - used) = cap) and exhaustion rejection (cap < used -> not used <= cap)",
+            "axioms": axioms.get("NeruneVerify.dead_lane_allocation_conservation_and_exhaustion"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10c_resource_cost_model.py::plan_sequential_dead_lane_allocations",
+        },
     ]
 
     lean_counterexamples = [
@@ -958,7 +980,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/52 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/54 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

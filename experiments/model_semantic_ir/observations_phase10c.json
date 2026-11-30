@@ -1,0 +1,87 @@
+{
+  "schema": "nerune-phase10c-observations-v1",
+  "phase": "10c_neural_hls_resource_allocation_and_cost_model",
+  "cpwl_synthesis": {
+    "cost": {
+      "model_kind": "cpwl_1layer",
+      "param_count": 67,
+      "activation_floats": 16,
+      "static_memory_bytes": 664,
+      "estimated_flops": 121,
+      "reserved_dead_lanes": 3
+    },
+    "feasible_check": {
+      "feasible": true,
+      "violations": [],
+      "headroom_memory_bytes": 360
+    },
+    "tight_budget_rejection": {
+      "feasible": false,
+      "violations": [
+        "memory_exceeded: required=664 B > budget=656 B"
+      ],
+      "headroom_memory_bytes": -8
+    }
+  },
+  "transformer_tensor_graph_cost": {
+    "cost": {
+      "model_kind": "tensor_graph",
+      "param_count": 512,
+      "activation_floats": 480,
+      "static_memory_bytes": 7936,
+      "estimated_flops": 5136,
+      "reserved_dead_lanes": 0
+    },
+    "exact_budget_check": {
+      "feasible": true,
+      "violations": [],
+      "headroom_memory_bytes": 0
+    },
+    "under_budget_rejection": {
+      "feasible": false,
+      "violations": [
+        "memory_exceeded: required=7936 B > budget=7928 B"
+      ],
+      "headroom_memory_bytes": -8
+    }
+  },
+  "sequential_dead_lane_plan": {
+    "initial_dead_lanes": 2,
+    "final_remaining_dead_lanes": 0,
+    "all_accepted": false,
+    "exhausted_at_step": 4,
+    "trace": [
+      {
+        "step": 0,
+        "op": "direct_bundle_patch",
+        "accepted": true,
+        "remaining_dead_lanes": 2
+      },
+      {
+        "step": 1,
+        "op": "certified_dead_alloc",
+        "accepted": true,
+        "remaining_dead_lanes": 1
+      },
+      {
+        "step": 2,
+        "op": "direct_bundle_patch",
+        "accepted": true,
+        "remaining_dead_lanes": 1
+      },
+      {
+        "step": 3,
+        "op": "certified_dead_alloc",
+        "accepted": true,
+        "remaining_dead_lanes": 0
+      },
+      {
+        "step": 4,
+        "op": "certified_dead_alloc",
+        "accepted": false,
+        "remaining_dead_lanes": 0,
+        "reason": "dead_lane_exhausted"
+      }
+    ]
+  }
+}

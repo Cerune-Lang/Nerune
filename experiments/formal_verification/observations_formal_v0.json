@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-30T09:48:56.735468+00:00",
+  "generated_at_utc": "2026-11-30T10:35:44.797082+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 40,
+      "theorem_count": 42,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 52,
+    "declarations_audited": 54,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -125,6 +125,10 @@
       "NeruneVerify.causal_abstraction_interchange_sound": [],
       "NeruneVerify.orthogonal_subspace_interchange_sound": [],
       "NeruneVerify.unaligned_abstraction_interchange_failure_counterexample": [],
+      "NeruneVerify.resource_budget_monotonicity": [],
+      "NeruneVerify.dead_lane_allocation_conservation_and_exhaustion": [
+        "propext"
+      ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -617,6 +621,30 @@
       "statement_summary": "DAS subspace interchange b + P(s-b) replaces P-subspace with P(s) while preserving Q-complement Q(b) identically",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase9b_das_subspace_abstraction.py::fit_das_orthogonal_subspace"
+    },
+    {
+      "id": "T37",
+      "priority_area": 14,
+      "module": "NeruneVerify.ResourceBudget",
+      "declaration": "NeruneVerify.resource_budget_monotonicity",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ base, delta, budget : Nat",
+      "statement_summary": "Additive Neural HLS resource budget monotonicity: base + delta <= budget -> base <= budget",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase10c_resource_cost_model.py::check_budget_feasibility"
+    },
+    {
+      "id": "T38",
+      "priority_area": 14,
+      "module": "NeruneVerify.ResourceBudget",
+      "declaration": "NeruneVerify.dead_lane_allocation_conservation_and_exhaustion",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ cap, used : Nat",
+      "statement_summary": "Exact dead-lane conservation (used + (cap - used) = cap) and exhaustion rejection (cap < used -> not used <= cap)",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase10c_resource_cost_model.py::plan_sequential_dead_lane_allocations"
     }
   ],
   "lean_counterexamples": [

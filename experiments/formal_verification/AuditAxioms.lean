@@ -75,6 +75,10 @@ import NeruneVerify
 #print axioms NeruneVerify.orthogonal_subspace_interchange_sound
 #print axioms NeruneVerify.unaligned_abstraction_interchange_failure_counterexample
 
+-- Phase 10c: Neural HLS Resource Budget Monotonicity & Dead-Lane Conservation
+#print axioms NeruneVerify.resource_budget_monotonicity
+#print axioms NeruneVerify.dead_lane_allocation_conservation_and_exhaustion
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

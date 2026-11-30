@@ -1280,4 +1280,10 @@ fn test_neir_v2_multilayer_causal_lm_three_language_parity_with_cerune() {
     assert!(explained.contains("[CE1]"));
     assert!(explained.contains("[CE4/CE5/CE10]"));
     assert!(explained.contains("[CE11]"));
+
+    // Phase 10c: exact static resource cost accounting must match static memory & FLOPs
+    let cost = parsed.estimate_resource_cost();
+    assert_eq!(cost.param_count, 2 * (4 * 64 + 2 * 128) + 64);
+    assert!(cost.static_memory_bytes <= 32768);
+    assert!(cost.estimated_flops > 0);
 }

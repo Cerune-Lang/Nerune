@@ -334,6 +334,16 @@ pub struct TransformerCircuits {
     pub w_ov: Vec<f64>,
 }
 
+/// Exact static resource cost summary for a NEIR v2 document (Phase 10c Neural HLS).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NeirV2ResourceCost {
+    pub param_count: usize,
+    pub activation_floats: usize,
+    pub static_memory_bytes: usize,
+    pub estimated_flops: usize,
+    pub reserved_dead_lanes: usize,
+}
+
 impl NeirV2Document {
     /// Extract bilinear gauge-invariant QK and OV circuit matrices from a Transformer `tensor_graph`.
     pub fn extract_transformer_circuits(&self) -> Result<TransformerCircuits, CompilerDiagnostic> {
@@ -2559,6 +2569,110 @@ impl NeirV2Document {
             content_digest_sha256: String::new(),
         }
         .finalize()
+    }
+
+    /// Exact static resource cost accounting (params, activations, static bytes, FLOPs, dead lanes).
+    /// Matches Python `phase10c_resource_cost_model::estimate_neir_v2_tensor_graph_cost` 1:1.
+    pub fn estimate_resource_cost(&self) -> NeirV2ResourceCost {
+        match &self.body {
+            NeirV2Body::CpwlMultiOutput {
+                planes,
+                reserved_lanes,
+                ..
+            } => {
+                let d_in = self.function.input_dim;
+                let d_out = self.function.output_dim;
+                let h = planes.len() + reserved_lanes.math_dead_indices.len();
+                let params = d_out * d_in + d_out + h * (d_in + 1 + d_out);
+                let acts = d_in + h + d_out;
+                let flops = 2 * d_out * d_in + h * (2 * d_in + 2 * d_out + 1);
+                NeirV2ResourceCost {
+                    param_count: params,
+                    activation_floats: acts,
+                    static_memory_bytes: (params + acts) * 8,
+                    estimated_flops: flops,
+                    reserved_dead_lanes: reserved_lanes.math_dead_indices.len(),
+                }
+            }
+            NeirV2Body::CpwlDeepDag { nodes, .. } | NeirV2Body::SmoothHybrid { nodes, .. } => {
+                let mut params = 0usize;
+                let mut acts = 0usize;
+                let mut flops = 0usize;
+                for n in nodes {
+                    acts += n.out_dim;
+                    match &n.op {
+                        DagOp::Affine { in_dim, out_dim, .. } => {
+                            params += in_dim * out_dim + out_dim;
+                            flops += 2 * in_dim * out_dim + out_dim;
+                        }
+                        DagOp::Activation { .. } | DagOp::Add => flops += n.out_dim,
+                        DagOp::Input | DagOp::Concat => {}
+                    }
+                }
+                NeirV2ResourceCost {
+                    param_count: params,
+                    activation_floats: acts,
+                    static_memory_bytes: (params + acts) * 8,
+                    estimated_flops: flops,
+                    reserved_dead_lanes: 0,
+                }
+            }
+            NeirV2Body::TensorGraph { nodes, .. } => {
+                let mut shapes: HashMap<&str, &Vec<usize>> = HashMap::new();
+                let mut params = 0usize;
+                let mut acts = 0usize;
+                let mut flops = 0usize;
+                for n in nodes {
+                    let numel: usize = n.shape.iter().product();
+                    match &n.op {
+                        TensorOp::Constant { .. } => params += numel,
+                        _ => acts += numel,
+                    }
+                    match &n.op {
+                        TensorOp::MatMul => {
+                            if let (Some(sa), Some(sb)) = (
+                                shapes.get(n.inputs[0].as_str()),
+                                shapes.get(n.inputs[1].as_str()),
+                            ) {
+                                flops += 2 * sa[0] * sa[1] * sb[1];
+                            }
+                        }
+                        TensorOp::Add
+                        | TensorOp::Mul
+                        | TensorOp::Scale { .. }
+                        | TensorOp::Activation { .. } => flops += numel,
+                        TensorOp::LayerNorm { .. }
+                        | TensorOp::RMSNorm { .. }
+                        | TensorOp::Softmax => flops += 5 * numel,
+                        TensorOp::ScaledDotProductAttention
+                        | TensorOp::CausalScaledDotProductAttention => {
+                            if let (Some(sq), Some(sk), Some(sv)) = (
+                                shapes.get(n.inputs[0].as_str()),
+                                shapes.get(n.inputs[1].as_str()),
+                                shapes.get(n.inputs[2].as_str()),
+                            ) {
+                                flops += 2 * sq[0] * sk[0] * sq[1]
+                                    + 5 * sq[0] * sk[0]
+                                    + 2 * sq[0] * sk[0] * sv[1];
+                            }
+                        }
+                        TensorOp::Input
+                        | TensorOp::Constant { .. }
+                        | TensorOp::Transpose2D
+                        | TensorOp::ConcatLastAxis
+                        | TensorOp::GaussianNoise { .. } => {}
+                    }
+                    shapes.insert(n.id.as_str(), &n.shape);
+                }
+                NeirV2ResourceCost {
+                    param_count: params,
+                    activation_floats: acts,
+                    static_memory_bytes: (params + acts) * 8,
+                    estimated_flops: flops,
+                    reserved_dead_lanes: 0,
+                }
+            }
+        }
     }
 
     /// Human-readable decompiler / explain view of any NEIR v2 document:
