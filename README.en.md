@@ -74,6 +74,7 @@ When using a development build of Cerune, replace `cerune` with the command appr
 
 - **Architecture, Specifications & Summary**
   - **[Research & Engineering Summary, Phases 1–8b (Japanese)](docs/research-summary-phase1-to-8b.ja.md)**
+  - **[NEIR Formal Semantics (Japanese)](docs/neir-formal-semantics.ja.md)** / **[Semantics, Bidirectionality & Impossibility Taxonomy (Japanese)](docs/semantics-and-bidirectionality-taxonomy.ja.md)**
   - [Phase 8a/8b Scaling Benchmark & GPU Assessment (Japanese)](docs/phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)
   - [Architecture, Responsibilities & Dual Roadmap (Japanese)](docs/architecture-and-roadmap.ja.md)
   - [Nerune IR (NEIR / `.neir`) Specification, JSON Schemas & Observation Bundles (Japanese)](docs/neir-specification.ja.md)

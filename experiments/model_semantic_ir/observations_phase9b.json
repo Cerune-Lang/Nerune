@@ -1,0 +1,41 @@
+{
+  "schema": "nerune-phase9b-observations-v1",
+  "phase": "9b_trained_generalized_induction_and_das_subspace_abstraction",
+  "training": {
+    "steps": 700,
+    "final_train_loss": 0.00047045626514146966,
+    "heldout_query_acc": 1.0,
+    "train_wall_ms": 4607.351100000016,
+    "head_role_discovery": {
+      "layer0_prev_token_head_scores": [
+        0.9943164826251547,
+        0.008757222959639302
+      ],
+      "layer0_top_prev_token_head": 0,
+      "layer1_lookup_head_scores": [
+        0.9604188673042371,
+        0.966740107863199
+      ],
+      "layer1_top_lookup_head": 1
+    }
+  },
+  "same_key_full_slot": {
+    "trials": 64,
+    "same_key_iia": 0.984375,
+    "unmatched_slot_control_preservation": 1.0
+  },
+  "cross_key_das_comparison": {
+    "train_pairs": 64,
+    "heldout_test_pairs": 64,
+    "full_slot_cross_key_iia": 0.265625,
+    "das_fit_stats": {
+      "rank": 6,
+      "steps": 120,
+      "initial_das_loss": 6.47911860904067,
+      "final_das_loss": 0.0023755424279308605,
+      "orthonormality_err": 4.440892098500626e-16
+    },
+    "das_subspace_heldout_cross_key_iia": 0.984375,
+    "das_recovers_value_subspace": true
+  }
+}

@@ -13,6 +13,7 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 - **[Nerune 研究・開発成果総括（Phase 1〜8b）](research-summary-phase1-to-8b.ja.md)**（全 Phase 結果マトリクス、Lean 4 38 定理 + 11 反例 = 49/49 宣言、3 言語パリティ、GPU 判断総括、未証明義務一覧）
 - **[Nerune IR（NEIR）正式意味論仕様書（Formal Semantics）](neir-formal-semantics.ja.md)**（抽象構文・静的型/形状規則・Big-Step 評価意味論・$(E,I,B)$ 編集契約・Lean 4 1 対 1 トレーサビリティ）
+- **[Semantics の階層・双方向性の分類・再現可能／不可能境界の体系整理](semantics-and-bidirectionality-taxonomy.ja.md)**（S0–S2 意味論階層、B1–B4 双方向分類、数学的不可能境界 vs DAS 等の突破可能境界）
 - **[Phase 8a/8b 学習済み Causal Transformer スケーリング実測・GPU 導入判断レポート](phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)**（1 層・2 層・4 層 CPU `f64` 実測、Cerune 4 経路比較、CE10/CE11、GPU Go/No-Go 基準）
 - **[Nerune 全体アーキテクチャ・責務分離・二系統ロードマップ](architecture-and-roadmap.ja.md)**（7 論理責務・既存コード対応・Cerune 再利用・Quantelia 重複整理・Library / Compiler 独立ロードマップ）
 - **[Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](neir-specification.ja.md)**（公式命名、既存形式棚卸し、9 本の JSON Schema、`nerune-neir` CLI、NEIR v2 / `tensor_graph`、SHA-256 拘束証明書、無損失移行）

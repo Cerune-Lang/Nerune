@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 51 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 52 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -657,6 +657,17 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.causal_abstraction_interchange_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase9a_causal_abstraction.py::evaluate_causal_abstraction",
         },
+        {
+            "id": "T36",
+            "priority_area": 13,
+            "module": "NeruneVerify.CausalAbstraction",
+            "declaration": "NeruneVerify.orthogonal_subspace_interchange_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ linear idempotent P, orthogonal complement Q (Q∘P = 0), b, s over [LinearOrderedField F]",
+            "statement_summary": "DAS subspace interchange b + P(s-b) replaces P-subspace with P(s) while preserving Q-complement Q(b) identically",
+            "axioms": axioms.get("NeruneVerify.orthogonal_subspace_interchange_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase9b_das_subspace_abstraction.py::fit_das_orthogonal_subspace",
+        },
     ]
 
     lean_counterexamples = [
@@ -947,7 +958,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/51 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/52 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

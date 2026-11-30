@@ -74,6 +74,7 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 
 - **設計・仕様・総括**
   - **[研究・開発成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md)**
+  - **[NEIR 正式意味論仕様書（Formal Semantics）](docs/neir-formal-semantics.ja.md)** / **[Semantics 階層・双方向分類・再現境界の体系整理](docs/semantics-and-bidirectionality-taxonomy.ja.md)**
   - [Phase 8a/8b スケーリング実測・GPU 導入判断レポート](docs/phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)
   - [全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)
   - [Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](docs/neir-specification.ja.md)
