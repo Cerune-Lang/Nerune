@@ -15,6 +15,7 @@ import NeruneVerify.ResourceBudget
 import NeruneVerify.SynthesisSoundness
 import NeruneVerify.ReverseSynthesisEquiv
 import NeruneVerify.PartialResynthesis
+import NeruneVerify.SemanticTransfer
 import NeruneVerify.Counterexamples
 
 /-!

@@ -1,0 +1,79 @@
+{
+  "phase": "10g",
+  "title": "Neural HLS Cross-Model Semantic Transfer (Different Width, Depth, and Rotated Basis)",
+  "source_model_b": {
+    "n_layers": 2,
+    "d_model": 16,
+    "n_heads": 2,
+    "param_count": 4486,
+    "reverse_synth_certificate": {
+      "status": "certified",
+      "recovered_spec": {
+        "kind": "associative_recall",
+        "vocab_size": 6,
+        "seq_len": 6
+      },
+      "functional_acc": 1.0,
+      "causal_iia": 0.96875,
+      "control_acc": 1.0,
+      "alignment_method": "das_orthogonal",
+      "subspace_rank": 6,
+      "orthonormality_err": 4.440892098500626e-16,
+      "head_roles": {
+        "layer0_prev_token_head_scores": [
+          0.9946633330426047,
+          0.009068319165817518
+        ],
+        "layer0_top_prev_token_head": 0,
+        "layer1_lookup_head_scores": [
+          0.9674136084205807,
+          0.9569595860133813
+        ],
+        "layer1_top_lookup_head": 0
+      },
+      "refusal_reason": null
+    }
+  },
+  "target_model_t": {
+    "n_layers": 3,
+    "d_model": 24,
+    "n_heads": 1,
+    "param_count": 14478,
+    "basis_q_ortho_err": 6.661338147750939e-16,
+    "basis_q_mean_preservation_err": 4.440892098500626e-16,
+    "basis_q_offdiag_l2": 4.815568695819384,
+    "io_agreement_with_source_b": 1.0,
+    "heldout_spec_acc": 1.0,
+    "rotated_subspace_iia": 1.0,
+    "rotated_subspace_control": 1.0,
+    "naive_unrotated_std_basis_iia": 0.234375,
+    "rust_cli_check": {
+      "status": "passed",
+      "verify_valid": true,
+      "content_digest_verified": true,
+      "neir_digest_sha256": "sha256:b9c7076b37ad6b8fa858be808cbe20ba4d76af566347cabb8b3938a0948040ee",
+      "max_abs_err": 6.938893903907228e-14
+    }
+  },
+  "post_transfer_rotated_edit": {
+    "eib_contract": {
+      "edit_set_size": 49,
+      "invariant_set_size": 207,
+      "edit_set_modified_spec_acc": 1.0,
+      "invariant_set_pred_preservation_acc": 1.0,
+      "invariant_set_last_logit_max_abs_diff": 0.0,
+      "invariant_set_full_matrix_max_abs_diff": 0.0
+    },
+    "rust_cli_check": {
+      "status": "passed",
+      "verify_valid": true,
+      "content_digest_verified": true,
+      "neir_digest_sha256": "sha256:3ea182f0cd3deaca85a136edbf06c0c7cecd604dbb33cd388bbac92b632ee753",
+      "max_abs_err": 6.52367049269742e-13
+    }
+  },
+  "negative_controls": {
+    "ce12_memorized_source_rejected": true,
+    "non_mean_preserving_basis_rejected": true
+  }
+}

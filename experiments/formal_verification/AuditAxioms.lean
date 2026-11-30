@@ -91,6 +91,10 @@ import NeruneVerify
 #print axioms NeruneVerify.key_remap_partial_resynth_eib_exact
 #print axioms NeruneVerify.final_layer_dead_lane_override_eib_exact
 
+-- Phase 10g: Neural HLS Cross-Model Semantic Transfer & LayerNorm Orthogonal Equivariance
+#print axioms NeruneVerify.layernorm_mean_preserving_orthogonal_equivariance
+#print axioms NeruneVerify.cross_model_semantic_transfer_sound
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

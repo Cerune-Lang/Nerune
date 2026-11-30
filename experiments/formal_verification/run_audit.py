@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 60 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 62 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -756,6 +756,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.final_layer_dead_lane_override_eib_exact"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override",
         },
+        {
+            "id": "T45",
+            "priority_area": 18,
+            "module": "NeruneVerify.SemanticTransfer",
+            "declaration": "NeruneVerify.layernorm_mean_preserving_orthogonal_equivariance",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], d, Q, meanOf, x",
+            "statement_summary": "Mean-preserving orthogonal basis change (Q^T Q = I, Q 1 = 1) commutes with centering and preserves centered variance numerator",
+            "axioms": axioms.get("NeruneVerify.layernorm_mean_preserving_orthogonal_equivariance"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10g_semantic_transfer.py::rotate_lm_residual_basis",
+        },
+        {
+            "id": "T46",
+            "priority_area": 18,
+            "module": "NeruneVerify.SemanticTransfer",
+            "declaration": "NeruneVerify.cross_model_semantic_transfer_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ X, Y, evalS, spec, causalOkS, causalOkT, synthTarget",
+            "statement_summary": "Cross-model semantic transfer preserves pointwise I/O equivalence and causal soundness across architectures, and refuses uncertified sources",
+            "axioms": axioms.get("NeruneVerify.cross_model_semantic_transfer_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase10g_semantic_transfer.py::transfer_s2_to_target_architecture",
+        },
     ]
 
     lean_counterexamples = [
@@ -1046,7 +1068,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/60 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/62 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

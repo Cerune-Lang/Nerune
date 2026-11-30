@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-11-30T11:04:38.417393+00:00",
+  "generated_at_utc": "2026-11-30T11:13:46.662558+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 48,
+      "theorem_count": 50,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 60,
+    "declarations_audited": 62,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -140,6 +140,11 @@
         "Quot.sound"
       ],
       "NeruneVerify.final_layer_dead_lane_override_eib_exact": [],
+      "NeruneVerify.layernorm_mean_preserving_orthogonal_equivariance": [],
+      "NeruneVerify.cross_model_semantic_transfer_sound": [
+        "propext",
+        "Quot.sound"
+      ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -727,6 +732,31 @@
       "statement_summary": "Final-layer reserved dead FFN lane override yields exact zero leakage when preAct <= 0 and exact additive override when 0 <= preAct",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase10f_partial_resynthesis.py::partial_resynth_conditional_value_override"
+    },
+    {
+      "id": "T45",
+      "priority_area": 18,
+      "module": "NeruneVerify.SemanticTransfer",
+      "declaration": "NeruneVerify.layernorm_mean_preserving_orthogonal_equivariance",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, Q, meanOf, x",
+      "statement_summary": "Mean-preserving orthogonal basis change (Q^T Q = I, Q 1 = 1) commutes with centering and preserves centered variance numerator",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase10g_semantic_transfer.py::rotate_lm_residual_basis"
+    },
+    {
+      "id": "T46",
+      "priority_area": 18,
+      "module": "NeruneVerify.SemanticTransfer",
+      "declaration": "NeruneVerify.cross_model_semantic_transfer_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ X, Y, evalS, spec, causalOkS, causalOkT, synthTarget",
+      "statement_summary": "Cross-model semantic transfer preserves pointwise I/O equivalence and causal soundness across architectures, and refuses uncertified sources",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase10g_semantic_transfer.py::transfer_s2_to_target_architecture"
     }
   ],
   "lean_counterexamples": [
