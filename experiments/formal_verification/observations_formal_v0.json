@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-01T10:33:37.063019+00:00",
+  "generated_at_utc": "2026-12-01T10:41:03.269431+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 65,
+      "theorem_count": 67,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 77,
+    "declarations_audited": 79,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -187,6 +187,13 @@
       "NeruneVerify.cross_tokenizer_string_sec_sound": [],
       "NeruneVerify.boundary_fusion_breaks_fixed_slot_length": [
         "propext"
+      ],
+      "NeruneVerify.natural_language_hls_end_to_end_sound": [
+        "propext"
+      ],
+      "NeruneVerify.natural_language_hls_fail_closed": [
+        "propext",
+        "Quot.sound"
       ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
@@ -993,6 +1000,33 @@
         "propext"
       ],
       "mapped_nerune_code": "experiments/model_semantic_ir/run_phase11g.py::boundary_fusion_counterexample"
+    },
+    {
+      "id": "T62",
+      "priority_area": 25,
+      "module": "NeruneVerify.NaturalLanguageHLSIntegrated",
+      "declaration": "NeruneVerify.natural_language_hls_end_to_end_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ Str, Tok1, Tok2, enc1, dec1, enc2, dec2, mOrig, mPatched, specStr, trig, tgt",
+      "statement_summary": "End-to-end NL Neural HLS composition guarantees exact string override on E and exact cross-tokenizer string preservation on I union B",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11h_nl_hls_integrated.py::run_end_to_end_nl_hls_pipeline"
+    },
+    {
+      "id": "T63",
+      "priority_area": 25,
+      "module": "NeruneVerify.NaturalLanguageHLSIntegrated",
+      "declaration": "NeruneVerify.natural_language_hls_fail_closed",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ S, spec, funcOk, causalOk, vocabSize, seq",
+      "statement_summary": "NL Neural HLS pipeline fails closed on both non-causal source models (CE12) and invalid token IDs (>= vocabSize or <UNK>)",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11h_nl_hls_integrated.py::run_end_to_end_nl_hls_pipeline"
     }
   ],
   "lean_counterexamples": [

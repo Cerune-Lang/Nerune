@@ -11,7 +11,8 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 ## 文書一覧
 
-- **[Phase 11 研究ロードマップ・実現可能性と批判的整理（Tokenizer・Tiny LM・自然言語 Neural HLS）](phase11-natural-language-neural-hls-roadmap.ja.md)**（既存資産監査、先行研究、CPU/UTF-8/BPE/編集/異 Tokenizer 限界の批判的評価、Phase 11a〜11h 計画）
+- **[Phase 11 実証に基づく Cerune 本体要件レポート・批判的監査総括（Phase 11a〜11h）](phase11-cerune-requirements-and-audit.ja.md)**（Cerune 言語/ランタイム優先度付き要件、79/79 Lean 4 定理総括、1.3M「大阪モデル」解剖・反例、`OPEN-1`〜`OPEN-6`、Colab GPU 学習連携契約）
+- **[Phase 11 研究ロードマップ・実現可能性と批判的整理（Tokenizer・Tiny LM・自然言語 Neural HLS）](phase11-natural-language-neural-hls-roadmap.ja.md)**（既存資産監査、先行研究、CPU/UTF-8/BPE/編集/異 Tokenizer 限界の批判的評価、Phase 11a〜11h 全完了実績）
 - **[Bidirectional Neural High-Level Synthesis（Neural HLS）概念・位置づけ](neural-hls.ja.md)**（定義、hls4ml / Tracr 等との差異、4 層概念階層、Model A vs Model B の中心課題）
 - **[Neural HLS 形式モデル（Formal Model）](neural-hls-formal-model.ja.md)**（合成・逆合成・部分再合成・3 段階等価性検証・資源制約の数学的定義）
 - **[Neural HLS 研究ロードマップ（Phase 1〜9b 対応・Phase 10a〜10h 計画）](neural-hls-roadmap.ja.md)**（実装済み成果と提案ロードマップの厳密分離）

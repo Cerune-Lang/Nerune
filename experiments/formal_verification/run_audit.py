@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 77 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 79 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -943,6 +943,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.boundary_fusion_breaks_fixed_slot_length"),
             "mapped_nerune_code": "experiments/model_semantic_ir/run_phase11g.py::boundary_fusion_counterexample",
         },
+        {
+            "id": "T62",
+            "priority_area": 25,
+            "module": "NeruneVerify.NaturalLanguageHLSIntegrated",
+            "declaration": "NeruneVerify.natural_language_hls_end_to_end_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Str, Tok1, Tok2, enc1, dec1, enc2, dec2, mOrig, mPatched, specStr, trig, tgt",
+            "statement_summary": "End-to-end NL Neural HLS composition guarantees exact string override on E and exact cross-tokenizer string preservation on I union B",
+            "axioms": axioms.get("NeruneVerify.natural_language_hls_end_to_end_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11h_nl_hls_integrated.py::run_end_to_end_nl_hls_pipeline",
+        },
+        {
+            "id": "T63",
+            "priority_area": 25,
+            "module": "NeruneVerify.NaturalLanguageHLSIntegrated",
+            "declaration": "NeruneVerify.natural_language_hls_fail_closed",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ S, spec, funcOk, causalOk, vocabSize, seq",
+            "statement_summary": "NL Neural HLS pipeline fails closed on both non-causal source models (CE12) and invalid token IDs (>= vocabSize or <UNK>)",
+            "axioms": axioms.get("NeruneVerify.natural_language_hls_fail_closed"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11h_nl_hls_integrated.py::run_end_to_end_nl_hls_pipeline",
+        },
     ]
 
     lean_counterexamples = [
@@ -1242,7 +1264,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/77 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/79 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

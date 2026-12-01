@@ -1,0 +1,67 @@
+{
+  "phase": "11h",
+  "title": "End-to-End Natural-Language Neural HLS Integrated Pipeline & Critical Audit",
+  "end_to_end_pipeline": {
+    "tokenizer_digest_sha256": "sha256:e108e4921d7cd697755f44b03aeeb08a404a2e825cbee6daacc13cd158862d38",
+    "source_extraction": {
+      "status": "certified",
+      "recovered_s2_spec": "utf8_kv_associative_recall",
+      "utf8_text_acc": 0.99375,
+      "correlational_linear_probe_acc": 0.8375,
+      "head_roles": {
+        "l0_slot0_gather_head": 1,
+        "l0_slot0_gather_attn": 0.7216294230014586,
+        "l0_slot1_gather_head": 0,
+        "l0_slot1_gather_attn": 0.9999514195386243
+      },
+      "causal_intervention": {
+        "das_rank": 5,
+        "orthonormality_err": 6.661338147750939e-16,
+        "slot_causal_iia": 1.0,
+        "slot_non_matched_control_acc": 1.0,
+        "das_query_bottleneck_iia": 0.953125
+      }
+    },
+    "frozen_eib_sizes": {
+      "E": 33,
+      "I": 127,
+      "B": 71
+    },
+    "four_layer_preservation": {
+      "layer1_string": {
+        "E_override_acc": 1.0,
+        "I_preservation_acc": 1.0,
+        "B_boundary_preservation_acc": 1.0
+      },
+      "layer2_token_id": {
+        "E_override_acc": 1.0,
+        "I_preservation_acc": 1.0,
+        "B_boundary_preservation_acc": 1.0
+      },
+      "layer3_logit_max_abs_diff": {
+        "I_max_abs_diff": 0.0,
+        "B_boundary_max_abs_diff": 0.0
+      },
+      "layer4_autoregressive_seq_preservation_I": 1.0
+    },
+    "kv_cache_max_abs_logit_diff": 1.4210854715202004e-14,
+    "neir_v2_rust_cli": {
+      "status": "passed",
+      "verify_valid": true,
+      "content_digest_verified": true,
+      "neir_digest_sha256": "sha256:b3ec882f3f6259a17f2f099bfb86eda359bdd1598497f54c5fed52c345ee9f49",
+      "max_abs_err": 3.4638958368304884e-14
+    },
+    "bundle_save_restore": {
+      "digests": {
+        "tokenizer_digest_sha256": "sha256:e108e4921d7cd697755f44b03aeeb08a404a2e825cbee6daacc13cd158862d38",
+        "weights_sha256": "sha256:440ec34b194d0781382313ff31cf39015dc4e400d94d9ee19b7dbeb7fa1e2f6b"
+      },
+      "reload_decoded_override_exact": true
+    }
+  },
+  "fail_closed_controls": {
+    "ce12_memorized_source_rejected": true,
+    "invalid_utf8_input_rejected": true
+  }
+}

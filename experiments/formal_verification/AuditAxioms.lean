@@ -122,6 +122,10 @@ import NeruneVerify
 #print axioms NeruneVerify.cross_tokenizer_string_sec_sound
 #print axioms NeruneVerify.boundary_fusion_breaks_fixed_slot_length
 
+-- Phase 11h: End-to-End Natural-Language Neural HLS Integrated Soundness & Fail-Closed Safety
+#print axioms NeruneVerify.natural_language_hls_end_to_end_sound
+#print axioms NeruneVerify.natural_language_hls_fail_closed
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample
