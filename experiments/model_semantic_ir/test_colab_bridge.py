@@ -27,6 +27,30 @@ from phase8b_multilayer_causal_lm import make_multilayer_causal_lm
 
 
 class TestColabBridgeAndBundleCLI(unittest.TestCase):
+    def test_fast_bpe_matches_reference_sha256_exactly(self) -> None:
+        colab_dir = REPO_ROOT / "colab"
+        if str(colab_dir) not in sys.path:
+            sys.path.insert(0, str(colab_dir))
+        from fast_bpe import train_bpe_fast
+
+        corpus = [
+            "こんにちは、Neruneの日本語会話モデルです。こんにちは！",
+            "aaaa aaaa bbbb abab abab Tokyo Osaka Tokyo",
+            "メモ: オ光=オ風。オ光は？ 回答: オ風 🚀✨",
+            "こんにちは、Neruneの日本語会話モデルです。こんにちは！",  # duplicate doc
+            "Note: Vkor lives in Vtan and owns Vmira. Vkor lives in Vtan.",
+        ] * 4
+        ref_tok = NeruneTokenizer.train_bpe(corpus, num_merges=48)
+        fast_tok = train_bpe_fast(corpus, num_merges=48, show_progress=False)
+        ref_doc, _ = ref_tok.to_canonical_dict_and_json()
+        fast_doc, _ = fast_tok.to_canonical_dict_and_json()
+        self.assertEqual(fast_tok.merges, ref_tok.merges)
+        self.assertEqual(fast_doc["content_digest_sha256"], ref_doc["content_digest_sha256"])
+
+        sample = "こんにちは、Nerune 🚀 aaaa Vkor"
+        self.assertEqual(fast_tok.encode(sample), ref_tok.encode(sample))
+        self.assertEqual(fast_tok.decode(fast_tok.encode(sample)), sample)
+
     def test_colab_notebook_is_valid_json(self) -> None:
         nb_path = REPO_ROOT / "colab" / "nerune_colab_train.ipynb"
         self.assertTrue(nb_path.exists())

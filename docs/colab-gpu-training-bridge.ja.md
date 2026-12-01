@@ -56,8 +56,17 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/nerune_bu
 
 ---
 
-## 4. 検証済み保証と注意点
+## 4. 検証済み保証と明示的な未検証範囲
 
-- **PyTorch ⇄ NumPy 厳密パリティ**: `nerune_torch_model.py` は `float64` モードで `MultiLayerCausalTransformerLM.forward` と `<= 1e-11` で一致する（`test_colab_bridge.py` に自動検証テストを収録）。
-- **予約デッド FFN レーンの無傷保持**: 学習ループの毎ステップで `zero_dead_lane_grads()` と `enforce_dead_lanes()` を呼ぶため、数千万トークンの GPU 学習後も最終層末尾レーンは `0.0` のまま保持され、持ち帰り後にそのまま Nerune のデッドレーン編集実験へ投入できる。
-- **改ざん検出（Fail-Closed）**: `model_weights.npz` や `tokenizer.ntok.json` が 1 バイトでも破損・改ざんされている場合、`load_tiny_chat_bundle` / `nerune_bundle_cli.py` は即座に `ValueError` で拒否する。
+### ローカル CI で検証済みの事項
+- **高速インクリメンタル BPE のビット完全一致**: [`colab/fast_bpe.py`](../colab/fast_bpe.py)（重複系列集約＋転置インデックス＋遅延最大ヒープ）は、参照実装 `NeruneTokenizer.train_bpe` と**全マージ規則および `content_digest_sha256` がビット完全一致**することを `test_colab_bridge.py` で自動検証している（`--bpe-max-bytes` でサンプル上限を制御し、データ取得・BPE 学習・トークン化・GPU 学習の全工程で `tqdm` 進捗バーを表示）。
+- **決定論的チェックポイント再開**: `checkpoint_latest.pt` にモデル・Optimizer に加え **AMP `GradScaler` および Python / NumPy / PyTorch / CUDA の全乱数状態**を保存・復元する。
+- **予約デッド FFN レーンの無傷保持**: 学習ループの毎ステップで `zero_dead_lane_grads()` と `enforce_dead_lanes()` を呼ぶため、最終層末尾レーンは `0.0` のまま保持される。
+- **バンドル整合性と `float32 -> float64` 昇格**: `model_weights.npz`（`float64` / `float32` 双方）の SHA-256 検証、改ざん時の即座の拒否（Fail-Closed）、およびローカル `float64` KV-Cache パリティ（`<= 1e-12`）を自動テスト済み。
+
+### 明示的な未検証範囲（実 GPU 実行待ち）
+> [!WARNING]
+> 本リポジトリのローカル CI は CPU 専用（PyTorch 未導入）であるため、以下は**現時点のコミットでは未実測**であり、実際に Google Colab GPU（T4 / L4 / A100）上で実行して初めて確定する項目である：
+> - `colab_t4_max`（45M）・`colab_a100_max`（125M）の実 GPU スループット（tok/s）およびピーク VRAM 使用量
+> - Stage 1（日本語 Wikipedia）→ Stage 2（日本語会話 SFT）後の実際の日本語対話品質・流暢さ・ハルシネーション頻度
+> - 大規模データ学習後の実モデルに対する未見エンティティ CE12 監査結果

@@ -39,6 +39,7 @@ if str(MODEL_IR_DIR) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from fast_bpe import train_bpe_fast  # noqa: E402
 from nerune_torch_model import (  # noqa: E402
     MODEL_PRESETS,
     NeruneCausalTransformerLM,
@@ -141,13 +142,18 @@ def load_chat_pairs_hf(args: argparse.Namespace) -> tuple[list[tuple[str, str]],
     )
     pairs: list[tuple[str, str]] = []
     target_total = args.max_train_docs + args.max_val_docs
+    pbar = tqdm(total=target_total, desc="Fetching HF chat", dynamic_ncols=True) if tqdm else None
     for row in ds:
         pair = _extract_chat_pair(row)
         if pair is None:
             continue
         pairs.append(pair)
+        if pbar is not None:
+            pbar.update(1)
         if len(pairs) >= target_total:
             break
+    if pbar is not None:
+        pbar.close()
     if len(pairs) < 20:
         raise RuntimeError(f"Too few chat pairs loaded from HF dataset {args.hf_dataset}: {len(pairs)}")
     rng = random.Random(args.seed)
@@ -200,13 +206,18 @@ def load_corpus_documents(args: argparse.Namespace) -> tuple[list[str], list[str
         )
         all_docs: list[str] = []
         target_total = args.max_train_docs + args.max_val_docs
+        pbar = tqdm(total=target_total, desc="Fetching HF docs", dynamic_ncols=True) if tqdm else None
         for row in ds:
             txt = str(row.get(args.hf_text_field, "")).strip()
             if len(txt) < 16:
                 continue
             all_docs.append(txt)
+            if pbar is not None:
+                pbar.update(1)
             if len(all_docs) >= target_total:
                 break
+        if pbar is not None:
+            pbar.close()
         if len(all_docs) < 20:
             raise RuntimeError(f"Too few documents loaded from HF dataset: {len(all_docs)}")
         n_val = min(args.max_val_docs, max(10, len(all_docs) // 20))
@@ -215,19 +226,26 @@ def load_corpus_documents(args: argparse.Namespace) -> tuple[list[str], list[str
     raise ValueError(f"Unsupported dataset_mode: {args.dataset_mode}")
 
 
-def encode_documents_to_stream(tokenizer: NeruneTokenizer, docs: list[str]) -> np.ndarray:
+def encode_documents_to_stream(
+    tokenizer: NeruneTokenizer, docs: list[str], desc: str = "Tokenizing"
+) -> np.ndarray:
     chunks: list[int] = []
-    for doc in docs:
+    it = tqdm(docs, desc=desc, dynamic_ncols=True) if tqdm else docs
+    for doc in it:
         chunks.extend(tokenizer.encode(doc, add_bos=True, add_eos=True))
     return np.asarray(chunks, dtype=np.int64)
 
 
 def encode_chat_pairs_for_sft(
-    tokenizer: NeruneTokenizer, pairs: list[tuple[str, str]], seq_len: int
+    tokenizer: NeruneTokenizer,
+    pairs: list[tuple[str, str]],
+    seq_len: int,
+    desc: str = "Tokenizing SFT",
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Encodes `(user, assistant)` pairs as `(x, y)` with `ignore_index=-100` on user prompt tokens."""
     examples: list[tuple[np.ndarray, np.ndarray]] = []
-    for user_msg, asst_msg in pairs:
+    it = tqdm(pairs, desc=desc, dynamic_ncols=True) if tqdm else pairs
+    for user_msg, asst_msg in it:
         prefix = f"user: {user_msg}\nassistant: "
         prefix_ids = tokenizer.encode(prefix, add_bos=True, add_eos=False)
         reply_ids = tokenizer.encode(asst_msg, add_bos=False, add_eos=True)
@@ -367,6 +385,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--seq-len", type=int, default=None, help="Override preset seq_len")
     p.add_argument("--tokenizer", choices=("byte", "bpe"), default="bpe")
     p.add_argument("--bpe-merges", type=int, default=2048)
+    p.add_argument("--bpe-max-bytes", type=int, default=250000, help="Max UTF-8 bytes sampled for fast BPE training")
     p.add_argument("--dataset-mode", choices=("builtin_demo", "text_file", "hf", "hf_chat"), default="builtin_demo")
     p.add_argument("--text-path", type=str, default="")
     p.add_argument("--hf-dataset", type=str, default="wikimedia/wikipedia")
@@ -429,8 +448,21 @@ def main() -> None:
     elif args.tokenizer == "byte":
         tokenizer = NeruneTokenizer.byte_tokenizer()
     else:
-        print(f"[Tokenizer] Training deterministic BPE ({args.bpe_merges} merges) on {len(bpe_texts)} docs...", flush=True)
-        tokenizer = NeruneTokenizer.train_bpe(bpe_texts, num_merges=args.bpe_merges)
+        # Cap BPE training sample by UTF-8 byte budget so 2048-4096 merges finish quickly on CPU
+        bpe_sample: list[str] = []
+        sampled_bytes = 0
+        for txt in bpe_texts:
+            b = txt.encode("utf-8", errors="strict")
+            if sampled_bytes + len(b) > args.bpe_max_bytes and bpe_sample:
+                break
+            bpe_sample.append(txt)
+            sampled_bytes += len(b)
+        print(
+            f"[Tokenizer] Fast incremental BPE ({args.bpe_merges} merges) on "
+            f"{len(bpe_sample)} docs ({sampled_bytes:,} UTF-8 bytes)...",
+            flush=True,
+        )
+        tokenizer = train_bpe_fast(bpe_sample, num_merges=args.bpe_merges, show_progress=True)
 
     tok_doc, tok_canonical_json = tokenizer.to_canonical_dict_and_json()
     print(
@@ -471,12 +503,12 @@ def main() -> None:
 
     # Encode dataset
     if is_sft:
-        train_data: Any = encode_chat_pairs_for_sft(tokenizer, train_pairs, cfg.seq_len)
-        val_data: Any = encode_chat_pairs_for_sft(tokenizer, val_pairs, cfg.seq_len)
+        train_data: Any = encode_chat_pairs_for_sft(tokenizer, train_pairs, cfg.seq_len, desc="Tokenizing SFT train")
+        val_data: Any = encode_chat_pairs_for_sft(tokenizer, val_pairs, cfg.seq_len, desc="Tokenizing SFT val")
         print(f"[SFT Data] train_examples={len(train_data):,}, val_examples={len(val_data):,}", flush=True)
     else:
-        train_data = encode_documents_to_stream(tokenizer, train_docs)
-        val_data = encode_documents_to_stream(tokenizer, val_docs)
+        train_data = encode_documents_to_stream(tokenizer, train_docs, desc="Tokenizing train")
+        val_data = encode_documents_to_stream(tokenizer, val_docs, desc="Tokenizing val")
         print(f"[Tokens] train_tokens={len(train_data):,}, val_tokens={len(val_data):,}", flush=True)
 
     model = NeruneCausalTransformerLM(cfg, grad_checkpoint=args.grad_checkpoint).to(device)
@@ -503,9 +535,23 @@ def main() -> None:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model_state"])
         optimizer.load_state_dict(ckpt["optimizer_state"])
+        if "scaler_state" in ckpt and ckpt["scaler_state"] is not None:
+            scaler.load_state_dict(ckpt["scaler_state"])
+        if "py_rng_state" in ckpt:
+            random.setstate(ckpt["py_rng_state"])
+        if "np_rng_state" in ckpt:
+            np.random.set_state(ckpt["np_rng_state"])
+        if "torch_rng_state" in ckpt:
+            torch.set_rng_state(ckpt["torch_rng_state"].cpu())
+        if device.type == "cuda" and ckpt.get("cuda_rng_state") is not None:
+            torch.cuda.set_rng_state_all([s.cpu() for s in ckpt["cuda_rng_state"]])
         start_step = int(ckpt["step"]) + 1
         history = list(ckpt.get("history", []))
-        print(f"[Resume] Resumed from {ckpt_path} at step {start_step}/{args.steps}", flush=True)
+        print(
+            f"[Resume] Resumed from {ckpt_path} at step {start_step}/{args.steps} "
+            f"(restored model, optimizer, AMP scaler, and Python/NumPy/Torch/CUDA RNG states)",
+            flush=True,
+        )
 
     warmup_steps = max(20, args.steps // 10)
 
@@ -606,6 +652,11 @@ def main() -> None:
                     "step": step,
                     "model_state": model.state_dict(),
                     "optimizer_state": optimizer.state_dict(),
+                    "scaler_state": scaler.state_dict() if scaler.is_enabled() else None,
+                    "py_rng_state": random.getstate(),
+                    "np_rng_state": np.random.get_state(),
+                    "torch_rng_state": torch.get_rng_state(),
+                    "cuda_rng_state": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
                     "history": history,
                 },
                 ckpt_out,
