@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 75 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 77 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -921,6 +921,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.string_override_eib_boundary_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase11f_text_partial_resynthesis.py::method1_resynth_dead_lane_patch",
         },
+        {
+            "id": "T60",
+            "priority_area": 24,
+            "module": "NeruneVerify.CrossTokenizerEquiv",
+            "declaration": "NeruneVerify.cross_tokenizer_string_sec_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Str, Tok1, Tok2, enc1, dec1, enc2, dec2, m1, m2, specStr",
+            "statement_summary": "Two models over distinct tokenizers satisfying the same string spec produce identical decoded strings on all inputs",
+            "axioms": axioms.get("NeruneVerify.cross_tokenizer_string_sec_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11g_cross_tokenizer_sec.py::evaluate_string_level_sec",
+        },
+        {
+            "id": "T61",
+            "priority_area": 24,
+            "module": "NeruneVerify.CrossTokenizerEquiv",
+            "declaration": "NeruneVerify.boundary_fusion_breaks_fixed_slot_length",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ k, v, m : Nat",
+            "statement_summary": "Fusing a 2-token key-value pair into 1 BPE token strictly reduces sequence length (2 -> 1), breaking fixed-slot assumptions",
+            "axioms": axioms.get("NeruneVerify.boundary_fusion_breaks_fixed_slot_length"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/run_phase11g.py::boundary_fusion_counterexample",
+        },
     ]
 
     lean_counterexamples = [
@@ -1220,7 +1242,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/75 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/77 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

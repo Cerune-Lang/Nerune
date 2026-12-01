@@ -21,6 +21,7 @@ import NeruneVerify.TokenizerSemantics
 import NeruneVerify.GenerationContract
 import NeruneVerify.TextCausalExtraction
 import NeruneVerify.TextPartialResynthesis
+import NeruneVerify.CrossTokenizerEquiv
 import NeruneVerify.Counterexamples
 
 /-!

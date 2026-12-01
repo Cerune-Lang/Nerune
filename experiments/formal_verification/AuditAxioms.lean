@@ -118,6 +118,10 @@ import NeruneVerify
 #print axioms NeruneVerify.four_layer_preservation_hierarchy
 #print axioms NeruneVerify.string_override_eib_boundary_sound
 
+-- Phase 11g: Cross-Tokenizer String-Level SEC & Boundary-Fusion Counterexample
+#print axioms NeruneVerify.cross_tokenizer_string_sec_sound
+#print axioms NeruneVerify.boundary_fusion_breaks_fixed_slot_length
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

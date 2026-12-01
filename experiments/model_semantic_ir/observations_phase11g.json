@@ -1,0 +1,158 @@
+{
+  "phase": "11g",
+  "title": "Cross-Tokenizer String-Level SEC (Byte vs BPE), Boundary-Fusion CE & 1.3M Osaka Forensics",
+  "cross_tokenizer_sec_byte_vs_bpe": {
+    "equivalent": true,
+    "string_io_agreement": 1.0,
+    "model_x": {
+      "tokenizer_kind": "byte",
+      "vocab_size": 260,
+      "token_lengths_observed": [
+        8
+      ],
+      "n_layers": 2,
+      "d_model": 20,
+      "string_spec_acc": 1.0,
+      "string_span_iia": 1.0,
+      "string_span_control": 1.0
+    },
+    "model_y": {
+      "tokenizer_kind": "bpe",
+      "vocab_size": 261,
+      "token_lengths_observed": [
+        7
+      ],
+      "n_layers": 3,
+      "d_model": 24,
+      "string_spec_acc": 1.0,
+      "string_span_iia": 1.0,
+      "string_span_control": 1.0
+    }
+  },
+  "boundary_fusion_counterexample": {
+    "fused_pair": "ab -> token_261",
+    "affected_items_count": 19,
+    "sec_result": {
+      "equivalent": false,
+      "string_io_agreement": 0.2631578947368421,
+      "model_x": {
+        "tokenizer_kind": "byte",
+        "vocab_size": 260,
+        "token_lengths_observed": [
+          8
+        ],
+        "n_layers": 2,
+        "d_model": 20,
+        "string_spec_acc": 1.0,
+        "string_span_iia": 1.0,
+        "string_span_control": 1.0
+      },
+      "model_y": {
+        "tokenizer_kind": "bpe",
+        "vocab_size": 262,
+        "token_lengths_observed": [
+          6
+        ],
+        "n_layers": 2,
+        "d_model": 20,
+        "string_spec_acc": 0.2631578947368421,
+        "string_span_iia": 0.8181818181818182,
+        "string_span_control": 0.36363636363636365
+      }
+    }
+  },
+  "osaka_1_3m_model_forensics": {
+    "status": "executed",
+    "model_config": {
+      "n_layers": 4,
+      "d_model": 192,
+      "n_heads": 4,
+      "seq_len": 80,
+      "vocab_size": 260
+    },
+    "string_sec_verdict": "rejected_classification_shortcut_ce12",
+    "train_cities_span_swap": {
+      "exact_match_acc": 1.0,
+      "details": [
+        {
+          "input_city": "東京",
+          "predicted": "東京",
+          "exact_match": true
+        },
+        {
+          "input_city": "大阪",
+          "predicted": "大阪",
+          "exact_match": true
+        },
+        {
+          "input_city": "京都",
+          "predicted": "京都",
+          "exact_match": true
+        },
+        {
+          "input_city": "札幌",
+          "predicted": "札幌",
+          "exact_match": true
+        }
+      ]
+    },
+    "unseen_cities_span_swap": {
+      "exact_match_acc": 0.0,
+      "details": [
+        {
+          "input_city": "金沢",
+          "predicted": "大阪",
+          "exact_match": false
+        },
+        {
+          "input_city": "広島",
+          "predicted": "大阪",
+          "exact_match": false
+        },
+        {
+          "input_city": "福岡",
+          "predicted": "神戸",
+          "exact_match": false
+        },
+        {
+          "input_city": "横浜",
+          "predicted": "札幌",
+          "exact_match": false
+        }
+      ]
+    },
+    "attention_on_kanazawa_span_4x4_heads": [
+      [
+        4.132589107519491e-74,
+        7.982138880525538e-50,
+        1.5678013626517535e-16,
+        2.6809851611442163e-101
+      ],
+      [
+        8.8094466351144e-297,
+        0.0,
+        3.101085981933682e-272,
+        1.5457948684585971e-115
+      ],
+      [
+        2.933721247065534e-214,
+        5.17923271719172e-81,
+        3.193183229790229e-53,
+        5.447815082000038e-160
+      ],
+      [
+        0.0,
+        2.5002180353422775e-69,
+        1.3077158823174622e-185,
+        6.053827868947987e-218
+      ]
+    ],
+    "max_attention_on_kanazawa_all_16_heads": 1.5678013626517535e-16,
+    "reserved_dead_lane_383_integrity": {
+      "certified_dead_after_18000_steps": true,
+      "w1_max_abs": 0.0,
+      "b1_value": -50.0,
+      "w2_max_abs": 0.0
+    }
+  }
+}
