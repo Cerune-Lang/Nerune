@@ -110,6 +110,10 @@ import NeruneVerify
 #print axioms NeruneVerify.kv_cache_incremental_prefix_and_memory_bound
 #print axioms NeruneVerify.autoregressive_stop_contract_bounded_and_eos_halts
 
+-- Phase 11e: Natural-Language Semantic Extraction (Probe vs Causal IIA Separation & Text Composition)
+#print axioms NeruneVerify.correlation_probe_does_not_imply_causal_iia
+#print axioms NeruneVerify.text_level_causal_abstraction_sound
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample
