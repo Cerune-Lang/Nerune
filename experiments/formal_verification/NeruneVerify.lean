@@ -23,6 +23,7 @@ import NeruneVerify.TextCausalExtraction
 import NeruneVerify.TextPartialResynthesis
 import NeruneVerify.CrossTokenizerEquiv
 import NeruneVerify.NaturalLanguageHLSIntegrated
+import NeruneVerify.NeuralLinker
 import NeruneVerify.Counterexamples
 
 /-!

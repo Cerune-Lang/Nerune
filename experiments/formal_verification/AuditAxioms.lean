@@ -126,6 +126,12 @@ import NeruneVerify
 #print axioms NeruneVerify.natural_language_hls_end_to_end_sound
 #print axioms NeruneVerify.natural_language_hls_fail_closed
 
+-- Neural Linker & Semantic Allocator (Issues #2, #3, #4: T64–T67)
+#print axioms NeruneVerify.neural_linker_disjoint_composition_sound
+#print axioms NeruneVerify.semantic_deallocate_exact_restoration
+#print axioms NeruneVerify.orthogonal_basis_relocation_preserves_plane
+#print axioms NeruneVerify.analytic_farkas_l1_disjoint_planes_sound
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample

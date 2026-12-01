@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-01T10:41:03.269431+00:00",
+  "generated_at_utc": "2026-12-01T18:07:12.479132+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 67,
+      "theorem_count": 71,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 79,
+    "declarations_audited": 83,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -192,6 +192,19 @@
         "propext"
       ],
       "NeruneVerify.natural_language_hls_fail_closed": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.neural_linker_disjoint_composition_sound": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.semantic_deallocate_exact_restoration": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.orthogonal_basis_relocation_preserves_plane": [],
+      "NeruneVerify.analytic_farkas_l1_disjoint_planes_sound": [
         "propext",
         "Quot.sound"
       ],
@@ -1027,6 +1040,59 @@
         "Quot.sound"
       ],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase11h_nl_hls_integrated.py::run_end_to_end_nl_hls_pipeline"
+    },
+    {
+      "id": "T64",
+      "priority_area": 26,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.neural_linker_disjoint_composition_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, base, objA, objB, x ∈ F^d",
+      "statement_summary": "Linking two relocatable objects onto a base ReLU MLP satisfies exact additive composition, mutual non-interference, and exact zero leakage on I_A ∩ I_B",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::link_static"
+    },
+    {
+      "id": "T65",
+      "priority_area": 26,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.semantic_deallocate_exact_restoration",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, base, scrubbedBiases, x ∈ F^d",
+      "statement_summary": "Deallocating an object by scrubbing owned slots to canonical Reserved dead lanes (w1=0, w2=0) and restoring b2 recovers evalMLP base x identically for ALL x ∈ F^d (zero OOD wake-up)",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::SemanticAllocator::deallocate"
+    },
+    {
+      "id": "T66",
+      "priority_area": 26,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.orthogonal_basis_relocation_preserves_plane",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, R (inner-product preserving), p, x ∈ F^d",
+      "statement_summary": "Orthogonal basis relocation R preserves boundary-plane semantics identically (evalPlane (relocate R p) (R x) = evalPlane p x) for ALL x ∈ F^d",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::NeuralObject::relocate_orthogonal"
+    },
+    {
+      "id": "T67",
+      "priority_area": 26,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.analytic_farkas_l1_disjoint_planes_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, p1, p2, R ≥ 0, x ∈ [-R, R]^d",
+      "statement_summary": "O(d) analytic l1-Farkas certificate R*‖n1+n2‖_1 + (c1+c2) ≤ 0 guarantees two half-spaces never simultaneously fire at ANY x ∈ [-R, R]^d (eliminating rare-corner sampling blind spots)",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::planes_analytically_disjoint_on_hypercube"
     }
   ],
   "lean_counterexamples": [

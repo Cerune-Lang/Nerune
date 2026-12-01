@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 79 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 83 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -965,6 +965,50 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.natural_language_hls_fail_closed"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase11h_nl_hls_integrated.py::run_end_to_end_nl_hls_pipeline",
         },
+        {
+            "id": "T64",
+            "priority_area": 26,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.neural_linker_disjoint_composition_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], d, base, objA, objB, x ∈ F^d",
+            "statement_summary": "Linking two relocatable objects onto a base ReLU MLP satisfies exact additive composition, mutual non-interference, and exact zero leakage on I_A ∩ I_B",
+            "axioms": axioms.get("NeruneVerify.neural_linker_disjoint_composition_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::link_static",
+        },
+        {
+            "id": "T65",
+            "priority_area": 26,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.semantic_deallocate_exact_restoration",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], d, base, scrubbedBiases, x ∈ F^d",
+            "statement_summary": "Deallocating an object by scrubbing owned slots to canonical Reserved dead lanes (w1=0, w2=0) and restoring b2 recovers evalMLP base x identically for ALL x ∈ F^d (zero OOD wake-up)",
+            "axioms": axioms.get("NeruneVerify.semantic_deallocate_exact_restoration"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::SemanticAllocator::deallocate",
+        },
+        {
+            "id": "T66",
+            "priority_area": 26,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.orthogonal_basis_relocation_preserves_plane",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], d, R (inner-product preserving), p, x ∈ F^d",
+            "statement_summary": "Orthogonal basis relocation R preserves boundary-plane semantics identically (evalPlane (relocate R p) (R x) = evalPlane p x) for ALL x ∈ F^d",
+            "axioms": axioms.get("NeruneVerify.orthogonal_basis_relocation_preserves_plane"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::NeuralObject::relocate_orthogonal",
+        },
+        {
+            "id": "T67",
+            "priority_area": 26,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.analytic_farkas_l1_disjoint_planes_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], d, p1, p2, R ≥ 0, x ∈ [-R, R]^d",
+            "statement_summary": "O(d) analytic l1-Farkas certificate R*‖n1+n2‖_1 + (c1+c2) ≤ 0 guarantees two half-spaces never simultaneously fire at ANY x ∈ [-R, R]^d (eliminating rare-corner sampling blind spots)",
+            "axioms": axioms.get("NeruneVerify.analytic_farkas_l1_disjoint_planes_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::planes_analytically_disjoint_on_hypercube",
+        },
     ]
 
     lean_counterexamples = [
@@ -1264,7 +1308,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/79 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/83 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
