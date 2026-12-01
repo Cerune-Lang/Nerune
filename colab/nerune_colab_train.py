@@ -39,7 +39,7 @@ if str(MODEL_IR_DIR) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fast_bpe import train_bpe_fast  # noqa: E402
+from fast_bpe import encode_bpe_fast, train_bpe_fast  # noqa: E402
 from nerune_torch_model import (  # noqa: E402
     MODEL_PRESETS,
     NeruneCausalTransformerLM,
@@ -232,7 +232,7 @@ def encode_documents_to_stream(
     chunks: list[int] = []
     it = tqdm(docs, desc=desc, dynamic_ncols=True) if tqdm else docs
     for doc in it:
-        chunks.extend(tokenizer.encode(doc, add_bos=True, add_eos=True))
+        chunks.extend(encode_bpe_fast(tokenizer, doc, add_bos=True, add_eos=True))
     return np.asarray(chunks, dtype=np.int64)
 
 
@@ -247,8 +247,8 @@ def encode_chat_pairs_for_sft(
     it = tqdm(pairs, desc=desc, dynamic_ncols=True) if tqdm else pairs
     for user_msg, asst_msg in it:
         prefix = f"user: {user_msg}\nassistant: "
-        prefix_ids = tokenizer.encode(prefix, add_bos=True, add_eos=False)
-        reply_ids = tokenizer.encode(asst_msg, add_bos=False, add_eos=True)
+        prefix_ids = encode_bpe_fast(tokenizer, prefix, add_bos=True, add_eos=False)
+        reply_ids = encode_bpe_fast(tokenizer, asst_msg, add_bos=False, add_eos=True)
         full_ids = prefix_ids + reply_ids
         if len(full_ids) > seq_len + 1:
             full_ids = full_ids[: seq_len + 1]
@@ -303,6 +303,8 @@ def evaluate_model(
     batch_size: int,
     seq_len: int,
     device: torch.device,
+    use_amp: bool = False,
+    amp_dtype: torch.dtype = torch.float16,
     eval_batches: int = 16,
 ) -> dict[str, float]:
     model.eval()
@@ -314,8 +316,9 @@ def evaluate_model(
             if is_sft
             else sample_stream_batch(val_data, batch_size, seq_len, device)
         )
-        logits = model(xb)
-        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), yb.reshape(-1), ignore_index=-100)
+        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+            logits = model(xb)
+            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), yb.reshape(-1), ignore_index=-100)
         preds = logits.argmax(dim=-1)
         valid = yb != -100
         if valid.any():
@@ -398,6 +401,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--grad-accum", type=int, default=4, help="Gradient accumulation steps")
     p.add_argument("--grad-checkpoint", action="store_true", help="Enable activation checkpointing to save VRAM")
+    p.add_argument("--compile", action="store_true", help="Enable torch.compile() on CUDA for faster GPU throughput")
     p.add_argument("--lr", type=float, default=3e-4)
     p.add_argument("--weight-decay", type=float, default=0.05)
     p.add_argument("--eval-interval", type=int, default=250)
@@ -420,6 +424,8 @@ def main() -> None:
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = (device.type == "cuda") and (not args.no_amp)
+    if device.type == "cuda":
+        torch.set_float32_matmul_precision("high")
     amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
     gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
     print(f"[Nerune Colab] device={device} ({gpu_name}), amp={use_amp} ({amp_dtype if use_amp else 'fp32'})", flush=True)
@@ -525,8 +531,20 @@ def main() -> None:
         flush=True,
     )
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    adamw_kwargs: dict[str, Any] = {"lr": args.lr, "weight_decay": args.weight_decay}
+    if device.type == "cuda":
+        adamw_kwargs["fused"] = True
+    try:
+        optimizer = torch.optim.AdamW(model.parameters(), **adamw_kwargs)
+    except (TypeError, RuntimeError):
+        adamw_kwargs.pop("fused", None)
+        optimizer = torch.optim.AdamW(model.parameters(), **adamw_kwargs)
     scaler = torch.amp.GradScaler("cuda", enabled=(use_amp and amp_dtype == torch.float16))
+
+    train_model: Any = model
+    if args.compile and device.type == "cuda" and hasattr(torch, "compile"):
+        print("[Compile] Enabling torch.compile() for GPU training loop...", flush=True)
+        train_model = torch.compile(model)
 
     start_step = 1
     history: list[dict[str, float]] = []
@@ -582,7 +600,7 @@ def main() -> None:
                 else sample_stream_batch(train_data, args.batch_size, cfg.seq_len, device)
             )
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                logits = model(xb)
+                logits = train_model(xb)
                 loss = F.cross_entropy(logits.reshape(-1, cfg.vocab_size), yb.reshape(-1), ignore_index=-100)
                 scaled_loss = loss / float(args.grad_accum)
             if scaler.is_enabled():
@@ -620,7 +638,8 @@ def main() -> None:
 
         if step == start_step or step % args.eval_interval == 0 or step == args.steps:
             val_metrics = evaluate_model(
-                model, val_data, is_sft, min(args.batch_size, 8), cfg.seq_len, device
+                train_model, val_data, is_sft, min(args.batch_size, 8), cfg.seq_len, device,
+                use_amp=use_amp, amp_dtype=amp_dtype,
             )
             last_val_loss = val_metrics["loss"]
             eta_s = (elapsed / max(done_steps, 1)) * max(0, args.steps - step)

@@ -129,18 +129,28 @@ class NeruneCausalTransformerLayer(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # x: [B, T, d_model]
-        ln1 = F.layer_norm(x, (self.d_model,), weight=None, bias=None, eps=self.eps)
-        # Q, K, V: [B, H, T, d_head]
-        q = torch.einsum("btd,hdk->bhtk", ln1, self.w_q)
-        k = torch.einsum("btd,hdk->bhtk", ln1, self.w_k)
-        v = torch.einsum("btd,hdk->bhtk", ln1, self.w_v)
+        bsz, seq_len, d_model = x.shape
+        ln1 = F.layer_norm(x, (d_model,), weight=None, bias=None, eps=self.eps)
+
+        # Fused QKV GEMM mathematically identical to:
+        #   q/k/v = einsum("btd,hdk->bhtk", ln1, w_q/w_k/w_v)
+        wq_2d = self.w_q.permute(1, 0, 2).reshape(d_model, d_model)
+        wk_2d = self.w_k.permute(1, 0, 2).reshape(d_model, d_model)
+        wv_2d = self.w_v.permute(1, 0, 2).reshape(d_model, d_model)
+        qkv = ln1 @ torch.cat((wq_2d, wk_2d, wv_2d), dim=1)
+        q, k, v = qkv.split(d_model, dim=-1)
+        q = q.view(bsz, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        k = k.view(bsz, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        v = v.view(bsz, seq_len, self.n_heads, self.d_head).transpose(1, 2)
 
         # Exact causal scaled dot-product attention
         ctx = F.scaled_dot_product_attention(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=True)
-        attn_sum = torch.einsum("bhtk,hkd->btd", ctx, self.w_o)
+        # Mathematically identical to: einsum("bhtk,hkd->btd", ctx, w_o)
+        ctx_2d = ctx.transpose(1, 2).reshape(bsz, seq_len, d_model)
+        attn_sum = ctx_2d @ self.w_o.reshape(d_model, d_model)
 
         h1 = x + attn_sum
-        ln2 = F.layer_norm(h1, (self.d_model,), weight=None, bias=None, eps=self.eps)
+        ln2 = F.layer_norm(h1, (d_model,), weight=None, bias=None, eps=self.eps)
         ff_act = F.relu(ln2 @ self.w_1 + self.b_1)
         h2 = h1 + (ff_act @ self.w_2 + self.b_2)
         return h2

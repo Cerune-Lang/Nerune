@@ -93,14 +93,48 @@ bad_tok_oor[0] = 262;
 res_oor: tok::SeqResult = tok::decode_bpe_tokens(bad_tok_oor, 1, m_left, m_right, 2, true, 64);
 print(res_oor.ok);
 
-all_ok: bool =
+// 4. Native Cerune `string` round-trip via `std:string` (`to_bytes` + `try_from_utf8`)
+sample_str: string = "A日😀A";
+str_enc_byte: tok::SeqResult = tok::encode_byte_string(sample_str, true, true);
+str_dec_byte: tok::TextResult = tok::decode_byte_to_string(str_enc_byte.data, str_enc_byte.length, true, 64);
+
+str_enc_bpe: tok::SeqResult = tok::encode_bpe_string(sample_str, m_left, m_right, m_id, 2, true, true);
+str_dec_bpe: tok::TextResult = tok::decode_bpe_to_string(str_enc_bpe.data, str_enc_bpe.length, m_left, m_right, 2, true, 64);
+
+empty_enc: tok::SeqResult = tok::encode_byte_string("", true, true);
+empty_dec: tok::TextResult = tok::decode_byte_to_string(empty_enc.data, empty_enc.length, true, 16);
+
+// Truncated multi-byte BPE token: token 260 expands to [0xE6, 0x97] (first 2 bytes of "日") -> Invalid { offset: 0 }
+mut trunc_tok: [i64] = array_repeat::<i64>(0, 2);
+trunc_tok[0] = 69;  // 'A' (4 + 65)
+trunc_tok[1] = 260; // truncated 2-byte prefix of "日" at byte offset 1
+trunc_dec: tok::TextResult = tok::decode_bpe_to_string(trunc_tok, 2, m_left, m_right, 2, true, 64);
+
+print(str_dec_byte.ok);
+print(str_dec_byte.text == sample_str);
+print(str_enc_bpe.data[2]); // Must be 261 (merged full 3-byte "日" in "A日😀A")
+print(str_dec_bpe.ok);
+print(str_dec_bpe.text == sample_str);
+print(empty_dec.ok && empty_dec.text == "");
+print(!trunc_dec.ok && trunc_dec.err_offset == 1);
+
+bytes_ok: bool =
     enc_byte.ok && enc_byte.length == 12 &&
     dec_byte.ok && dec_byte.length == 10 && arrays_equal(valid_bytes, dec_byte.data, 10) &&
     enc_bpe.ok && enc_bpe.length == 10 && enc_bpe.data[3] == 261 &&
-    dec_bpe.ok && dec_bpe.length == 10 && arrays_equal(valid_bytes, dec_bpe.data, 10) &&
+    dec_bpe.ok && dec_bpe.length == 10 && arrays_equal(valid_bytes, dec_bpe.data, 10);
+invalid_ok: bool =
     !tok::validate_utf8_bytes(bad_overlong, 2) &&
     !tok::validate_utf8_bytes(bad_surrogate, 3) &&
     !tok::validate_utf8_bytes(bad_trunc, 2) &&
     !res_unk.ok && !res_oor.ok;
+str_ok: bool =
+    str_enc_byte.ok && str_enc_byte.length == 11 &&
+    str_dec_byte.ok && str_dec_byte.text == sample_str &&
+    str_enc_bpe.ok && str_enc_bpe.length == 9 && str_enc_bpe.data[2] == 261 &&
+    str_dec_bpe.ok && str_dec_bpe.text == sample_str &&
+    empty_enc.ok && empty_enc.length == 2 && empty_dec.ok && empty_dec.text == "" &&
+    !trunc_dec.ok && trunc_dec.err_offset == 1;
+all_ok: bool = bytes_ok && invalid_ok && str_ok;
 print("ALL_NERUNE_TOKENIZER_PHASE11A_OK:");
 print(all_ok);

@@ -7,10 +7,18 @@
 //   4..259: raw UTF-8 bytes 0..255 (`id = 4 + byte`)
 //   260..:  BPE merged tokens (`id = 260 + rank`, acyclic DAG)
 
+import "std:string" as str;
+
 pub type SeqResult {
     ok: bool,
     length: i64,
     data: [i64],
+}
+
+pub type TextResult {
+    ok: bool,
+    err_offset: i64,
+    text: string,
 }
 
 pub fn pad_id() -> i64 { return 0; }
@@ -278,4 +286,105 @@ pub fn decode_bpe_tokens(
         return SeqResult { ok: false, length: 0, data: array_repeat::<i64>(0, 1) };
     }
     return SeqResult { ok: true, length: out_len, data: out };
+}
+
+// Encodes a native Cerune UTF-8 `string` into BPE token IDs using `std:string::to_bytes`.
+pub fn encode_bpe_string(
+    text: string,
+    merge_left: [i64],
+    merge_right: [i64],
+    merge_id: [i64],
+    num_merges: i64,
+    add_bos: bool,
+    add_eos: bool
+) -> SeqResult {
+    raw_u8: [u8] = str::to_bytes(text);
+    n: i64 = array_len(raw_u8);
+    mut raw: [i64] = array_repeat::<i64>(0, n + 1);
+    mut i: i64 = 0;
+    while i < n {
+        raw[i] = i64(raw_u8[i]);
+        i = i + 1;
+    }
+    return encode_bpe_bytes(raw, n, merge_left, merge_right, merge_id, num_merges, add_bos, add_eos);
+}
+
+// Encodes a native Cerune UTF-8 `string` in pure byte mode (`num_merges == 0`).
+pub fn encode_byte_string(text: string, add_bos: bool, add_eos: bool) -> SeqResult {
+    empty: [i64] = array_repeat::<i64>(0, 1);
+    return encode_bpe_string(text, empty, empty, empty, 0, add_bos, add_eos);
+}
+
+// Decodes BPE/Byte token IDs directly into a native Cerune `string` via `std:string::try_from_utf8`.
+// Rejects out-of-range IDs, <UNK>, unstripped specials (err_offset = -2), and invalid UTF-8
+// byte sequences (returning the exact first invalid byte offset from `std:string::FromUtf8::Invalid`).
+pub fn decode_bpe_to_string(
+    tokens: [i64],
+    n: i64,
+    merge_left: [i64],
+    merge_right: [i64],
+    num_merges: i64,
+    strip_special: bool,
+    max_out_bytes: i64
+) -> TextResult {
+    vocab_size: i64 = 260 + num_merges;
+    mut buf: [u8] = array_repeat::<u8>(0u8, max_out_bytes + 1);
+    mut out_len: i64 = 0;
+    mut stack: [i64] = array_repeat::<i64>(0, max_out_bytes + 16);
+
+    mut i: i64 = 0;
+    while i < n {
+        tid: i64 = tokens[i];
+        if tid < 0 || tid >= vocab_size || tid == 3 {
+            return TextResult { ok: false, err_offset: -2, text: "" };
+        }
+        if tid == 0 || tid == 1 || tid == 2 {
+            if !strip_special {
+                return TextResult { ok: false, err_offset: -2, text: "" };
+            }
+            i = i + 1;
+        } else {
+            mut sp: i64 = 1;
+            stack[0] = tid;
+            while sp > 0 {
+                sp = sp - 1;
+                cur: i64 = stack[sp];
+                if cur < 260 {
+                    if out_len >= max_out_bytes {
+                        return TextResult { ok: false, err_offset: -2, text: "" };
+                    }
+                    buf[out_len] = u8(cur - 4);
+                    out_len = out_len + 1;
+                } else {
+                    rank: i64 = cur - 260;
+                    stack[sp] = merge_right[rank];
+                    stack[sp + 1] = merge_left[rank];
+                    sp = sp + 2;
+                }
+            }
+            i = i + 1;
+        }
+    }
+
+    exact: [u8] = array_copy_range(buf, 0, out_len);
+    res: str::FromUtf8 = str::try_from_utf8(exact);
+    match res {
+        str::FromUtf8::Ok { text: decoded } => {
+            return TextResult { ok: true, err_offset: -1, text: decoded };
+        },
+        str::FromUtf8::Invalid { offset: err_pos } => {
+            return TextResult { ok: false, err_offset: err_pos, text: "" };
+        }
+    }
+}
+
+// Decodes byte-mode token IDs directly into a native Cerune `string`.
+pub fn decode_byte_to_string(
+    tokens: [i64],
+    n: i64,
+    strip_special: bool,
+    max_out_bytes: i64
+) -> TextResult {
+    empty: [i64] = array_repeat::<i64>(0, 1);
+    return decode_bpe_to_string(tokens, n, empty, empty, 0, strip_special, max_out_bytes);
 }

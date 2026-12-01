@@ -14,7 +14,8 @@ Phase 11a（`src/tokenizer.ceru`, `examples/tokenizer_byte_bpe.ceru`）および
 
 ### 1.1 既存 Cerune で実証済みの強み
 - `string` 型、`byte_len(s: string) -> i64`（日本語・絵文字・ZWJ・結合文字・NUL 対応）、`string_concat`
-- 動的配列 `[i64]` / `[f64]` と `array_repeat::<T>`
+- **仮想標準モジュール `std:string`（Cerune PR #345 で全 10 経路実装済み）**: `byte_at` / `byte_at_i64` / `try_byte_at` / `to_bytes` / `validate_utf8_offset` / `try_from_utf8` / `from_utf8` により、`src/tokenizer.ceru` と `examples/tokenizer_byte_bpe.ceru` でネイティブ `string` のまま UTF-8 バイト読出し・BPE 圧縮・厳密 RFC 3629 UTF-8 復元・切断トークン拒否を 4 経路一致で実行済み
+- 動的配列 `[i64]` / `[f64]` / `[u8]` と `array_repeat::<T>` / `array_copy_range`
 - 4 実行経路（`run` / `run-mir` / `run-mir --ssa` / `run-vm`）の**バイト完全一致**（現在 **13 例題**すべて CI で自動検証済み）
 - 明示状態 PRNG（`src/train/rng.ceru`：Park-Miller + Box-Muller）による言語横断決定性
 
@@ -22,7 +23,7 @@ Phase 11a（`src/tokenizer.ceru`, `examples/tokenizer_byte_bpe.ceru`）および
 
 | 優先度 | 要件カテゴリ | 具体的な不足要素（Phase 11 での実測根拠） | 期待される API / 言語仕様の方向性 |
 | --- | --- | --- | --- |
-| **P0** | **UTF-8 バイトアクセスと厳密検証復元** | `src/tokenizer.ceru` は現在 `byte_len` のみ利用可能で、文字列から直接バイト列を読み出せずテスト側で `[i64]` バイト配列を渡す回避が必要だった。また RFC 3629 厳密 UTF-8 検証（サロゲート・過長符号化・切断バイト列の明示拒否）を言語標準で提供する必要がある。 | `string_byte_at(s: string, i: i64) -> i64`（または `string_to_bytes(s: string) -> [u8]`）、および `string_from_utf8_checked(bytes: [u8]) -> Result<string, Utf8Error>`（`U+FFFD` への暗黙置換を禁止） |
+| ~~**P0**~~ **解決済** | **UTF-8 バイトアクセスと厳密検証復元** | **Cerune PR #345（`std:string`）で全経路解決済み**。`src/tokenizer.ceru` に `encode_bpe_string` / `decode_bpe_to_string` を統合し、ネイティブ `string` 往復と切断 UTF-8 トークンのオフセット付き拒否を 4 経路で実証済み。 | `std:string::{byte_at, byte_at_i64, try_byte_at, to_bytes, validate_utf8_offset, try_from_utf8, from_utf8}` として確定 |
 | **P0** | **可変長バッファ / 連想コンテナ** | BPE マージ表（数百〜数千ルール）と永続 KV-Cache の `append` / 検索において、固定長または全コピー前提の配列操作では $O(N^2)$ になり実用スケール（`T=128..512`, `V=512..4096`）でボトルネック化する。 | `Vec<T>` 相当の `push` / `pop` / `slice` と、決定論的イテレーションまたはキー検索可能な `HashMap<K, V>`（BPE ペア `(i64, i64) -> rank` の $O(1)$ 参照用） |
 | **P1** | **構文一貫性（`else if` 等）** | Phase 11a の `release/cerune.exe` ビルドで `else if` が構文エラー（`expected LeftBrace, found If`）となり、`else { if ... }` への書き換えが必要だった。 | `else if` チェーンのフロントエンド正式サポートおよび HIR/MIR/VM 全経路での回帰テスト固定 |
 | **P1** | **数値行列積（`f64` GEMM）のネイティブ / SIMD バックエンド** | Phase 8a/11c の実測より、NumPy `f64` CPU では `L=4, d=128, T=128`（625k params）が `36.36 ms/step` で動く一方、Cerune VM 上の純粋ループ行列積では桁違いのオーバーヘッドが支配的になる。 | Quantelia 側の ML 非依存 BLAS/SIMD 層（決定論的固定木リダクション付き `f64` GEMM）を Cerune ランタイムから呼び出す経路（GPU より先に CPU 実行系最適化を優先） |

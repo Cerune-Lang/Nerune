@@ -34,7 +34,7 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
         colab_dir = REPO_ROOT / "colab"
         if str(colab_dir) not in sys.path:
             sys.path.insert(0, str(colab_dir))
-        from fast_bpe import train_bpe_fast
+        from fast_bpe import encode_bpe_fast, train_bpe_fast
 
         corpus = [
             "こんにちは、Neruneの日本語会話モデルです。こんにちは！",
@@ -50,9 +50,31 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
         self.assertEqual(fast_tok.merges, ref_tok.merges)
         self.assertEqual(fast_doc["content_digest_sha256"], ref_doc["content_digest_sha256"])
 
-        sample = "こんにちは、Nerune 🚀 aaaa Vkor"
-        self.assertEqual(fast_tok.encode(sample), ref_tok.encode(sample))
-        self.assertEqual(fast_tok.decode(fast_tok.encode(sample)), sample)
+        samples = [
+            "",
+            "a",
+            "aa",
+            "aaa",
+            "aaaa",
+            "aaaaa",
+            "aaaaaaa",
+            "A\x00日本語🚀✨\x00Z",
+            "こんにちは、Nerune 🚀 aaaa Vkor こんにちは、Neruneの日本語会話モデルです。",
+            ("こんにちは、Neruneの日本語会話モデルです。" + "aaaa abab Tokyo ") * 20,
+        ]
+        byte_tok = NeruneTokenizer.byte_tokenizer()
+        for sample in samples:
+            for add_bos in (False, True):
+                for add_eos in (False, True):
+                    self.assertEqual(
+                        encode_bpe_fast(fast_tok, sample, add_bos=add_bos, add_eos=add_eos),
+                        ref_tok.encode(sample, add_bos=add_bos, add_eos=add_eos),
+                    )
+                    self.assertEqual(
+                        encode_bpe_fast(byte_tok, sample, add_bos=add_bos, add_eos=add_eos),
+                        byte_tok.encode(sample, add_bos=add_bos, add_eos=add_eos),
+                    )
+        self.assertEqual(fast_tok.decode(encode_bpe_fast(fast_tok, samples[-1])), samples[-1])
 
     def test_colab_notebook_is_valid_json(self) -> None:
         nb_path = REPO_ROOT / "colab" / "nerune_colab_train.ipynb"
