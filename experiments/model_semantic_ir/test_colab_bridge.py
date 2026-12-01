@@ -20,14 +20,18 @@ from nerune_bundle_cli import (
     FastF32CausalLM,
     audit_bundle_ce12,
     inspect_bundle,
+    link_manifest_to_bundle,
     link_phrase_to_bundle,
+    link_pipeline_to_bundle,
     link_skill_to_bundle,
     list_linked_skills,
     patch_reserved_dead_lane,
     run_chat,
     scan_attention_heads,
     unlink_phrase_from_bundle,
+    unlink_pipeline_from_bundle,
     unlink_skill_from_bundle,
+    verify_linked_bundle,
 )
 from phase11a_tokenizer import NeruneTokenizer
 from phase11d_tiny_chat import save_tiny_chat_bundle
@@ -355,6 +359,135 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
 
             info = inspect_bundle(bdir)
             self.assertTrue(info["reserved_dead_lane"]["intact_exact_zero"])
+
+    def test_multi_layer_pipeline_and_declarative_manifest_roundtrip(self) -> None:
+        # 1. Validate the committed declarative Nobunaga 89M manifest schema & structure
+        mpath = REPO_ROOT / "examples" / "skills" / "nobunaga_89m_manifest.json"
+        self.assertTrue(mpath.exists())
+        spec = json.loads(mpath.read_text(encoding="utf-8"))
+        self.assertEqual(spec.get("schema"), "nerune-skill-manifest-v1")
+        self.assertGreaterEqual(len(spec.get("skills", [])), 5)
+        self.assertTrue(any(s.get("kind") == "pipeline" for s in spec["skills"]))
+        self.assertTrue(any(s.get("kind") == "phrase" for s in spec["skills"]))
+
+        # 2. Build a small 4-layer Transformer bundle and run link-pipeline / unlink-pipeline / link-manifest / verify-skills
+        tok = NeruneTokenizer.byte_tokenizer()
+        model = make_multilayer_causal_lm(
+            vocab_size=tok.vocab_size,
+            seq_len=64,
+            d_model=24,
+            n_heads=3,
+            d_ff=32,
+            n_layers=4,
+            seed=19,
+            reserve_dead_ffn_all_layers=True,
+        )
+        with tempfile.TemporaryDirectory(prefix="nerune_pipe_test_") as td:
+            td_path = Path(td)
+            base_dir = td_path / "base"
+            save_tiny_chat_bundle(model, tok, base_dir)
+
+            # Standalone link-pipeline (Layer 1 -> Quiet Bus -> Layer 3) + T69 causal ablation + unlink-pipeline
+            pp_dir = td_path / "piped"
+            pp_res = link_pipeline_to_bundle(
+                base_dir,
+                symbol="pipe::alpha",
+                triggers=["Q: alpha one\nA: ", "Q: alpha two\nA: "],
+                reply_text="ALPHA_OK",
+                out_bundle_dir=pp_dir,
+                detector_layer=1,
+                generator_layer=3,
+                detector_threshold=0.95,
+                detector_saturation_gap=0.03,
+                bus_strength=80.0,
+                consumer_threshold=0.60,
+                chain_threshold=0.92,
+                logit_boost=60.0,
+                align_pool_multiple=16,
+            )
+            self.assertTrue(pp_res["all_triggers_exact_match"])
+            self.assertTrue(pp_res["causal_ablation_exact_zero"])
+            self.assertEqual(pp_res["step0_consumer_lane_count"], 1)
+            self.assertEqual(pp_res["bus_channel_idx"], 0)
+            self.assertEqual(list_linked_skills(pp_dir)["linked_pipeline_count"], 1)
+
+            up_dir = td_path / "unpiped"
+            up_res = unlink_pipeline_from_bundle(pp_dir, symbol="pipe::alpha", out_bundle_dir=up_dir)
+            self.assertEqual(up_res["remaining_linked_pipelines"], 0)
+            self.assertEqual(up_res["reclaimed_detector_lanes"], pp_res["detector_lanes"])
+            self.assertEqual(up_res["reclaimed_generator_lanes"], pp_res["generator_lanes"])
+
+            # Declarative manifest batch link: 2 orthogonal pipelines (bus 0 & 1) + 1 multi-prototype phrase
+            mini_manifest = {
+                "schema": "nerune-skill-manifest-v1",
+                "name": "unit-test-pipeline-pack",
+                "manifest_version": "1.0.0",
+                "align_pool_multiple": 16,
+                "min_pool_lanes": 64,
+                "control_prompts": [
+                    "Q: unrelated weather\nA: ",
+                    "Q: random math 2+2\nA: ",
+                ],
+                "skills": [
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::topic_a",
+                        "version": "1.0.0",
+                        "detector_layer": 1,
+                        "generator_layer": 3,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.85,
+                        "chain_threshold": 0.985,
+                        "logit_boost": 60.0,
+                        "triggers": ["Q: castle north? [A1]", "Q: castle east? [A2]"],
+                        "reply": "NORTH",
+                    },
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::topic_b",
+                        "version": "1.0.0",
+                        "detector_layer": 1,
+                        "generator_layer": 3,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.85,
+                        "chain_threshold": 0.985,
+                        "logit_boost": 60.0,
+                        "triggers": ["Q: ocean blue? [B1]", "Q: ocean deep? [B2]"],
+                        "reply": "OCEAN",
+                    },
+                    {
+                        "kind": "phrase",
+                        "symbol": "fact::forest",
+                        "version": "1.0.0",
+                        "entry_threshold": 0.985,
+                        "chain_threshold": 0.985,
+                        "logit_boost": 55.0,
+                        "triggers": ["Q: forest green? [C1]", "Q: forest pine? [C2]"],
+                        "reply": "TREES",
+                    },
+                ],
+            }
+            mini_path = td_path / "mini_manifest.json"
+            mini_path.write_text(json.dumps(mini_manifest, indent=2), encoding="utf-8")
+            batch_dir = td_path / "batch_out"
+            batch_res = link_manifest_to_bundle(base_dir, mini_path, batch_dir)
+            self.assertTrue(batch_res["all_post_batch_triggers_exact_match"])
+            self.assertEqual(batch_res["post_batch_trigger_pass_count"], 6)
+            self.assertTrue(batch_res["cross_detector_isolation"]["zero_cross_detector_fire"])
+            self.assertTrue(batch_res["control_bit_exact_zero_vs_pool"])
+            self.assertEqual(batch_res["linked_pipeline_count"], 2)
+            self.assertEqual(batch_res["linked_phrase_count"], 1)
+
+            # Reload from disk and verify via verify_linked_bundle
+            ver = verify_linked_bundle(batch_dir, base_bundle_path=base_dir, manifest_path=mini_path)
+            self.assertTrue(ver["sha256_verified"])
+            self.assertTrue(ver["all_triggers_exact_match"])
+            self.assertTrue(ver["all_pipelines_causal_ablation_zero"])
+            self.assertTrue(ver["cross_detector_isolation"]["zero_cross_detector_fire"])
 
 
 if __name__ == "__main__":

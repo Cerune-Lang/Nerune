@@ -144,3 +144,72 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py chat \
   --prompt $'user: 織田信長について教えてください。\nassistant: ' \
   --strategy top_p --top-p 0.9 --temperature 0.7 --seed 42 --max-new-tokens 64
 ```
+
+---
+
+## 5. 実戦強化：宣言的マニフェスト・マルチプロトタイプ共有トランク・Layer 6 → Layer 11 多層直列パイプライン（定理 T69 実証）
+
+単層単発の `link-phrase` を発展させ、[nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) に次の 4 サブコマンドを追加し、別派生バンドル `artifacts/models/Nerune-89M-JA-v0.1.0-pipeline`（`.gitignore` 管理）で 89M 織田信長モデルに対する実証を行った。
+
+- `link-manifest`: 宣言的 JSON マニフェスト（`nerune-skill-manifest-v1`、[examples/skills/nobunaga_89m_manifest.json](../examples/skills/nobunaga_89m_manifest.json)）から、複数言い換え（マルチプロトタイプ）フレーズと多層直列パイプラインを一括リンクし、固定 64 アラインプール確保・全トリガ再検証・未知言い換えテスト・クロス検出器隔離・コントロール `0.0e+00` 検証を自動実行する。
+- `link-pipeline` / `unlink-pipeline`: Lean 4 定理 **T69（`serial_pipeline_layer_composition_sound`）** の実 Transformer 実装。
+  1. **Quiet Residual Bus（低干渉直交バス基底）**: Unembedding 行列 $W_{\mathrm{lm}} \in \mathbb{R}^{768 \times 8192}$ のグラム行列 $G = W_{\mathrm{lm}} W_{\mathrm{lm}}^\top$ の最小固有ベクトル（$\lambda_0 = 0.604, \lambda_1 = 0.682, \lambda_2 = 0.701$ vs 最大 $263.4$）を直交バスチャネル $e_0, e_1, e_2$ として自動確保する。語彙ロジットへの直接擾乱が極めて小さく（$\alpha = 100$ 注入時でも $\max|\text{logits}| \approx 11.35$）、Layer 7〜10 を通過してもチャネル間の直交性（`cos(Nob+b0, Cap+b1) = -0.022`）を保つ。
+  2. **Stage 1（Layer 6 意図分類器・2 レーン ReLU 飽和クランプ）**: 各言い換えプロトタイプごとに 2 本の dead lane で $\mathrm{ReLU}(\cos - \tau_{\mathrm{low}}) - \mathrm{ReLU}(\cos - \tau_{\mathrm{high}})$ のレール・トゥ・レール飽和クランプを構成し、$\cos \le \tau_{\mathrm{low}}$ で厳密 `0.0`、$\cos \ge \tau_{\mathrm{high}}$ で一定振幅 $100 \cdot e_k$ を残差ストリームへ送出する。
+  3. **Stage 2（Layer 11 回答生成器・単一コンシューマ収束＋共有トランク圧縮）**: Layer 6 が送出したバス信号により、言い回しが全く異なる 3 種の質問すべてが Layer 11 `ln2` で **単一コンシューマレーン 1 本（最小コサイン `0.9955〜0.9986`）** へ収束する。Step 1 以降は共有トランク自動マージによりレーン数を 60% 以上削減する。
+- `verify-skills`: ディスクから再読込し、SHA-256・全トリガ・未知言い換え・全パイプラインの **T69 因果アブレーション（Layer 6 をゼロ化すると Layer 11 コンシューマの活性化が厳密 `0.0` になる証明）**・元バンドル比較を一括検証する。
+
+### 5.1 層別セマンティック分離マージンの実測（Layer 6〜11）
+
+初期実行時（$\tau_{\mathrm{low}} = 0.90$）に、自動クロス検出器ガードが Layer 6 上の文末テンプレート重複（「自己紹介してください。」vs「光合成について教えてください。」の `cos = 0.9194`）をフェイルクローズで検出し、保存前に安全停止した。全トリガ・未知言い換え 8 種・コントロール 6 種（「徳川家康について教えてください。」含む）の層別分離マージンを実測した結果は次の通りである：
+
+| 層 | 異トピック最大 cos | コントロール最大 cos | 未知言い換え最小 cos | 分離マージン |
+|---:|---:|---:|---:|---:|
+| **Layer 6** | `0.9194` | `0.9199`（徳川家康 vs 織田信長） | `0.9374` | **`+0.0175`**（`tau=0.93` で完全分離） |
+| **Layer 7** | `0.8818` | `0.8354` | `0.9090` | `+0.0272` |
+| **Layer 8** | `0.7858` | `0.7878` | `0.8858` | **`+0.0980`**（Layer 6 の 5.6 倍） |
+| **Layer 9** | `0.7110` | `0.7487` | `0.8808` | **`+0.1321`**（Layer 6 の 7.5 倍） |
+| **Layer 11** | `0.7319` | `0.7524` | `0.9237` | `+0.1713` |
+
+### 5.2 `nobunaga_89m_manifest.json` 一括リンク実測結果（`d_ff = 3328` 固定・残り 82 レーン空き）
+
+| Symbol | 種別 | 構成 / バス固有値 | 使用レーン（単純展開比） | Step-0 収束最小 cos | **T69 因果アブレーション（L6 遮断時 L11 活性 / cos）** | 登録トリガ | 未知言い換え |
+|---|---|---|---|---:|---:|---:|---:|
+| `pipe::nobunaga_bio` | Pipeline (`L6→L11`) | Bus ch0 (`λ=0.604`) | L6: 6 / L11: **30**（81→49 マージ） | **`0.99796`**（1 レーン） | **`0.0`**（`0.9980 → 0.2215`） | **3/3 (`eos`)** | **2/2 (`eos`)** |
+| `pipe::japan_capital` | Pipeline (`L6→L11`) | Bus ch1 (`λ=0.682`) | L6: 6 / L11: **27**（81→52 マージ） | **`0.99858`**（1 レーン） | **`0.0`**（`0.9986 → 0.0626`） | **3/3 (`eos`)** | **2/2 (`eos`)** |
+| `pipe::nerune_identity` | Pipeline (`L6→L11`) | Bus ch2 (`λ=0.701`) | L6: 6 / L11: **33**（75→40 マージ） | **`0.99553`**（1 レーン） | **`0.0`**（`0.9955 → 0.1962`） | **3/3 (`eos`)** | **1/2 (`eos`)**（2 件目も全文一致・末尾 `<EOS>` のみ未達） |
+| `fact::photosynthesis` | Multi-Proto (`L11`) | 3 言い換え共有トランク | L11: **50**（138→88 マージ） | — | — | **3/3 (`eos`)** | **1/1 (`eos`)** |
+| `skill::cerune_intro` | Multi-Proto (`L11`) | 3 言い換え共有トランク | L11: **35**（90→55 マージ） | — | — | **3/3 (`eos`)** | **1/1 (`eos`)** |
+
+- **登録トリガ全 15/15 完全一致（`<EOS>` 停止）**、**未知言い換え 7/8 完全一致（`<EOS>` 停止）**（8 件目 `自己紹介をお願いします。` も 24 トークン本文を完全生成）。
+- **クロス検出器発火**: **`0.0`（完全ゼロ）**。
+- **全 6 コントロールプロンプト**（挨拶・東京の人口・プログラミング・富士山・**徳川家康**・**大阪の名物**）:
+  - 固定プール基準比: **`0.0e+00`（全 6 種ビット完全一致）**
+  - 元 `.zip` (`d_ff=3072`) 比: 最大 `6.68e-06`（`float32` OpenBLAS `3072→3328` タイル分割の丸め差のみで発火ゼロ）
+
+### 5.3 宣言的マニフェスト＆多層パイプラインの厳密再現コマンド（Windows PowerShell）
+
+```powershell
+# 1. 元 .zip から宣言的マニフェストで一括リンク（元の .zip は無改変）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py link-manifest `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  --manifest examples\skills\nobunaga_89m_manifest.json `
+  --out-bundle artifacts\models\Nerune-89M-JA-v0.1.0-pipeline
+
+# 2. 保存済みパイプラインバンドルの全自動検証（SHA-256・15トリガ・8未知言い換え・T69因果アブレーション・元zip比較）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py verify-skills `
+  artifacts\models\Nerune-89M-JA-v0.1.0-pipeline `
+  --manifest examples\skills\nobunaga_89m_manifest.json `
+  --base-bundle artifacts\models\Nerune-89M-JA-v0.1.0.zip
+
+# 3. 未知の言い換えで Layer 6 -> Quiet Bus -> Layer 11 パイプライン推論を確認
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py chat `
+  artifacts\models\Nerune-89M-JA-v0.1.0-pipeline --fast-f32 `
+  --prompt "user: 織田信長って誰？`nassistant: " `
+  --strategy greedy --max-new-tokens 48
+
+# 4. 近縁ドメインのコントロール質問（「徳川家康」）が一切誤発火しないことを確認
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py chat `
+  artifacts\models\Nerune-89M-JA-v0.1.0-pipeline --fast-f32 `
+  --prompt "user: 徳川家康について教えてください。`nassistant: " `
+  --strategy greedy --max-new-tokens 48
+```

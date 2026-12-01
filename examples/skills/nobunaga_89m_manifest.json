@@ -1,0 +1,121 @@
+{
+  "schema": "nerune-skill-manifest-v1",
+  "name": "nobunaga-89m-pipeline-pack",
+  "manifest_version": "1.0.0",
+  "description": "Declarative multi-prototype + Layer 6 -> Layer 11 serial pipeline (Theorem T69) skill pack for Nerune-89M-JA-v0.1.0.",
+  "align_pool_multiple": 64,
+  "min_pool_lanes": 256,
+  "control_prompts": [
+    "user: こんにちは！\nassistant: ",
+    "user: 東京の人口は？\nassistant: ",
+    "user: プログラミングとは何ですか？\nassistant: ",
+    "user: 富士山の標高は？\nassistant: ",
+    "user: 徳川家康について教えてください。\nassistant: ",
+    "user: 大阪の名物は何ですか？\nassistant: "
+  ],
+  "skills": [
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::nobunaga_bio",
+      "version": "1.0.0",
+      "detector_layer": 6,
+      "generator_layer": 11,
+      "detector_threshold": 0.93,
+      "detector_saturation_gap": 0.03,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.65,
+      "chain_threshold": 0.88,
+      "logit_boost": 70.0,
+      "triggers": [
+        "user: 織田信長について教えてください。\nassistant: ",
+        "user: 織田信長ってどんな人？\nassistant: ",
+        "user: 織田信長は何をした人物ですか？\nassistant: "
+      ],
+      "test_paraphrases": [
+        "user: 織田信長を簡単に教えて。\nassistant: ",
+        "user: 織田信長って誰？\nassistant: "
+      ],
+      "reply": "織田信長は戦国時代の武将で、天下統一の基礎を築きました。"
+    },
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::japan_capital",
+      "version": "1.0.0",
+      "detector_layer": 6,
+      "generator_layer": 11,
+      "detector_threshold": 0.93,
+      "detector_saturation_gap": 0.03,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.65,
+      "chain_threshold": 0.88,
+      "logit_boost": 70.0,
+      "triggers": [
+        "user: 日本の首都について教えてください。\nassistant: ",
+        "user: 日本の首都はどこですか？\nassistant: ",
+        "user: 日本の首都ってどこ？\nassistant: "
+      ],
+      "test_paraphrases": [
+        "user: 日本の首都はどこ？\nassistant: ",
+        "user: 日本の首都を教えてください。\nassistant: "
+      ],
+      "reply": "日本の首都は東京です。政治・経済・文化の中心地として知られています。"
+    },
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::nerune_identity",
+      "version": "1.0.0",
+      "detector_layer": 6,
+      "generator_layer": 11,
+      "detector_threshold": 0.93,
+      "detector_saturation_gap": 0.03,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.65,
+      "chain_threshold": 0.88,
+      "logit_boost": 70.0,
+      "triggers": [
+        "user: あなたは誰ですか？\nassistant: ",
+        "user: 自己紹介してください。\nassistant: ",
+        "user: あなたは何のモデルですか？\nassistant: "
+      ],
+      "test_paraphrases": [
+        "user: あなたはだれ？\nassistant: ",
+        "user: 自己紹介をお願いします。\nassistant: "
+      ],
+      "reply": "私はNeruneで学習された89Mパラメータの日本語モデルです。"
+    },
+    {
+      "kind": "phrase",
+      "symbol": "fact::photosynthesis",
+      "version": "1.0.0",
+      "entry_threshold": 0.88,
+      "chain_threshold": 0.88,
+      "logit_boost": 50.0,
+      "triggers": [
+        "user: 光合成とは何ですか？\nassistant: ",
+        "user: 光合成について教えてください。\nassistant: ",
+        "user: 光合成って何？\nassistant: "
+      ],
+      "test_paraphrases": [
+        "user: 光合成とは？\nassistant: "
+      ],
+      "reply": "光合成は、植物が太陽の光エネルギーを使って二酸化炭素と水から栄養分と酸素を作る働きです。"
+    },
+    {
+      "kind": "phrase",
+      "symbol": "skill::cerune_intro",
+      "version": "1.0.0",
+      "entry_threshold": 0.88,
+      "chain_threshold": 0.88,
+      "logit_boost": 50.0,
+      "triggers": [
+        "user: Ceruneについて教えてください。\nassistant: ",
+        "user: Ceruneとは何ですか？\nassistant: ",
+        "user: Ceruneってどんな言語？\nassistant: "
+      ],
+      "test_paraphrases": [
+        "user: Ceruneとは？\nassistant: "
+      ],
+      "reply": "Ceruneは決定論的実行と形式検証を重視したプログラミング言語です。"
+    }
+  ]
+}
