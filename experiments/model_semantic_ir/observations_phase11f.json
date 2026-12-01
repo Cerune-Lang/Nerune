@@ -1,0 +1,96 @@
+{
+  "phase": "11f",
+  "title": "Natural-Language Partial Re-Synthesis: 4-Layer Preservation & 4-Way Comparison",
+  "frozen_eib_sizes": {
+    "E": 46,
+    "I": 154,
+    "B": 83
+  },
+  "model_b_train_acc": 0.9765625,
+  "methods": {
+    "method1_resynth_dead_lane": {
+      "grad_steps": 0,
+      "weights_modified": true,
+      "metrics": {
+        "layer1_string": {
+          "E_override_acc": 1.0,
+          "I_preservation_acc": 1.0,
+          "B_boundary_preservation_acc": 1.0
+        },
+        "layer2_token_id": {
+          "E_override_acc": 1.0,
+          "I_preservation_acc": 1.0,
+          "B_boundary_preservation_acc": 1.0
+        },
+        "layer3_logit_max_abs_diff": {
+          "I_max_abs_diff": 0.0,
+          "B_boundary_max_abs_diff": 0.0
+        },
+        "layer4_autoregressive_seq_preservation_I": 1.0
+      }
+    },
+    "method2_direct_edit_trained_model": {
+      "grad_steps": 0,
+      "weights_modified": true,
+      "metrics": {
+        "layer1_string": {
+          "E_override_acc": 0.6521739130434783,
+          "I_preservation_acc": 0.9935064935064936,
+          "B_boundary_preservation_acc": 0.9879518072289156
+        },
+        "layer2_token_id": {
+          "E_override_acc": 0.6521739130434783,
+          "I_preservation_acc": 0.9935064935064936,
+          "B_boundary_preservation_acc": 0.9879518072289156
+        },
+        "layer3_logit_max_abs_diff": {
+          "I_max_abs_diff": 20.89124886192284,
+          "B_boundary_max_abs_diff": 20.89124886192284
+        },
+        "layer4_autoregressive_seq_preservation_I": 1.0
+      }
+    },
+    "method3_finetune_on_E": {
+      "grad_steps": 40,
+      "weights_modified": true,
+      "metrics": {
+        "layer1_string": {
+          "E_override_acc": 1.0,
+          "I_preservation_acc": 0.24675324675324675,
+          "B_boundary_preservation_acc": 0.26506024096385544
+        },
+        "layer2_token_id": {
+          "E_override_acc": 1.0,
+          "I_preservation_acc": 0.24675324675324675,
+          "B_boundary_preservation_acc": 0.26506024096385544
+        },
+        "layer3_logit_max_abs_diff": {
+          "I_max_abs_diff": 48.17881233644709,
+          "B_boundary_max_abs_diff": 48.17881233644709
+        },
+        "layer4_autoregressive_seq_preservation_I": 0.375
+      }
+    },
+    "method4_external_rule_postproc": {
+      "grad_steps": 0,
+      "weights_modified": false,
+      "metrics": {
+        "layer1_string": {
+          "E_override_acc": 1.0,
+          "I_preservation_acc": 1.0,
+          "B_boundary_preservation_acc": 1.0
+        },
+        "layer2_token_id": {
+          "E_override_acc": 1.0,
+          "I_preservation_acc": 1.0,
+          "B_boundary_preservation_acc": 1.0
+        },
+        "layer3_logit_max_abs_diff": {
+          "I_max_abs_diff": 0.0,
+          "B_boundary_max_abs_diff": 0.0
+        },
+        "layer4_autoregressive_seq_preservation_I": 1.0
+      }
+    }
+  }
+}

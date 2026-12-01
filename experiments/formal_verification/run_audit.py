@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 73 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 75 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -899,6 +899,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.text_level_causal_abstraction_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/phase11e_text_semantic_extraction.py::evaluate_text_recall_accuracy",
         },
+        {
+            "id": "T58",
+            "priority_area": 23,
+            "module": "NeruneVerify.TextPartialResynthesis",
+            "declaration": "NeruneVerify.four_layer_preservation_hierarchy",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Logits, Tok, Str, argmax, decode, l1, l2, step1, step2",
+            "statement_summary": "Proves 4-layer preservation hierarchy: logit equality => token equality => decoded string equality, and step equality => sequence equality",
+            "axioms": axioms.get("NeruneVerify.four_layer_preservation_hierarchy"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11f_text_partial_resynthesis.py::evaluate_4layer_preservation_contract",
+        },
+        {
+            "id": "T59",
+            "priority_area": 23,
+            "module": "NeruneVerify.TextPartialResynthesis",
+            "declaration": "NeruneVerify.string_override_eib_boundary_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ X, Str, DecidableEq Str, spec, trig, tgt, x",
+            "statement_summary": "String-level override rule hits exact target on E and incurs strictly zero boundary leakage on I union B",
+            "axioms": axioms.get("NeruneVerify.string_override_eib_boundary_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/phase11f_text_partial_resynthesis.py::method1_resynth_dead_lane_patch",
+        },
     ]
 
     lean_counterexamples = [
@@ -1198,7 +1220,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/73 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/75 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

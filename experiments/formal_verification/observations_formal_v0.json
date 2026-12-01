@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-01T10:00:14.269263+00:00",
+  "generated_at_utc": "2026-12-01T10:23:15.354339+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 61,
+      "theorem_count": 63,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 73,
+    "declarations_audited": 75,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -178,6 +178,12 @@
       ],
       "NeruneVerify.correlation_probe_does_not_imply_causal_iia": [],
       "NeruneVerify.text_level_causal_abstraction_sound": [],
+      "NeruneVerify.four_layer_preservation_hierarchy": [
+        "propext"
+      ],
+      "NeruneVerify.string_override_eib_boundary_sound": [
+        "propext"
+      ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
       "NeruneVerify.non_isolated_chain_leakage_counterexample": [],
       "NeruneVerify.naive_zero_margin_roundoff_counterexample": []
@@ -933,6 +939,32 @@
       "statement_summary": "Reversible tokenization composed with token-level causal abstraction guarantees exact string-level semantic equivalence",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/phase11e_text_semantic_extraction.py::evaluate_text_recall_accuracy"
+    },
+    {
+      "id": "T58",
+      "priority_area": 23,
+      "module": "NeruneVerify.TextPartialResynthesis",
+      "declaration": "NeruneVerify.four_layer_preservation_hierarchy",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ Logits, Tok, Str, argmax, decode, l1, l2, step1, step2",
+      "statement_summary": "Proves 4-layer preservation hierarchy: logit equality => token equality => decoded string equality, and step equality => sequence equality",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11f_text_partial_resynthesis.py::evaluate_4layer_preservation_contract"
+    },
+    {
+      "id": "T59",
+      "priority_area": 23,
+      "module": "NeruneVerify.TextPartialResynthesis",
+      "declaration": "NeruneVerify.string_override_eib_boundary_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ X, Str, DecidableEq Str, spec, trig, tgt, x",
+      "statement_summary": "String-level override rule hits exact target on E and incurs strictly zero boundary leakage on I union B",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/phase11f_text_partial_resynthesis.py::method1_resynth_dead_lane_patch"
     }
   ],
   "lean_counterexamples": [

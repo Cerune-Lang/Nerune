@@ -20,6 +20,7 @@ import NeruneVerify.NeuralHLSIntegrated
 import NeruneVerify.TokenizerSemantics
 import NeruneVerify.GenerationContract
 import NeruneVerify.TextCausalExtraction
+import NeruneVerify.TextPartialResynthesis
 import NeruneVerify.Counterexamples
 
 /-!

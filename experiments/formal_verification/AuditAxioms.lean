@@ -114,6 +114,10 @@ import NeruneVerify
 #print axioms NeruneVerify.correlation_probe_does_not_imply_causal_iia
 #print axioms NeruneVerify.text_level_causal_abstraction_sound
 
+-- Phase 11f: Natural-Language Partial Re-Synthesis (4-Layer Preservation Hierarchy & Override E/I/B)
+#print axioms NeruneVerify.four_layer_preservation_hierarchy
+#print axioms NeruneVerify.string_override_eib_boundary_sound
+
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample
