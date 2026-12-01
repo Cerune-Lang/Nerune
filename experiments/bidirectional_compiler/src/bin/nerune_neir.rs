@@ -39,8 +39,11 @@ use nerune_bidir_exp::neir_bundle::{
     generate_full_observation_bundle, replay_observation_bundle,
 };
 use nerune_bidir_exp::neir_v2::{NEIR_SCHEMA_V2, NeirV2Document};
+use nerune_bidir_exp::nerune_ir_text::{
+    ArirDocument, OpirDocument, parse_arir, parse_ciir, parse_opir, print_arir, print_ciir,
+    print_opir, verify_three_tier_equivalence,
+};
 use nerune_bidir_exp::neural_linker::{ConflictPolicy, LinkInput, NeuralObject, link_static};
-use nerune_bidir_exp::neural_linker_experiments::{parse_ciir_object, print_ciir_object};
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch};
 use nerune_bidir_exp::verify::{evaluate_prefrozen_eib, make_eval_grid_2d};
@@ -63,8 +66,12 @@ fn print_usage() {
            nerune-neir migrate     (--legacy-ir <legacy.json> | --legacy-fixture <fixture.json>) --out <out>\n\
            nerune-neir upgrade-v2  --input <v1.neir> --out <v2.neir>\n\
            nerune-neir explain     <file.neir>\n\
-           nerune-neir emit-ciir   --input <file.ceru> --fn <name> --symbol <sym> [--radius R] --out <out.ciir>\n\
+           nerune-neir emit-arir   --input <file.ceru> --fn <name> [--name <id>] [--radius R] --out <out.arir>\n\
+           nerune-neir emit-ciir   --input <file.ceru|file.arir> [--fn <name>] [--symbol <sym>] [--radius R] --out <out.ciir>\n\
+           nerune-neir emit-opir   --input <file.ciir|file.model.json> [--reserved-dead K] [--memory-budget B] --out <out.opir>\n\
+           nerune-neir inspect-ir  <file.arir|file.ciir|file.opir>\n\
            nerune-neir inspect-ciir <file.ciir>\n\
+           nerune-neir verify-tiers --arir <a.arir> --ciir <b.ciir> --opir <c.opir>\n\
            nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]"
     );
 }
@@ -604,32 +611,138 @@ fn run() -> Result<(), String> {
             print!("{}", v2.explain_human_readable());
             Ok(())
         }
-        "emit-ciir" => {
+        "emit-arir" => {
             let input = require_flag(rest, "--input")?;
             let fn_name = require_flag(rest, "--fn")?;
-            let symbol = require_flag(rest, "--symbol")?;
             let out = require_flag(rest, "--out")?;
+            let name = flag_val(rest, "--name").unwrap_or_else(|| fn_name.clone());
             let radius: f64 = flag_val(rest, "--radius")
                 .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
                 .transpose()?
                 .unwrap_or(1.0);
             let src = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
-            let obj = NeuralObject::from_cerune_source(&symbol, &src, &fn_name, radius)
+            let doc = ArirDocument::from_cerune_source(&name, &src, &fn_name, radius)
                 .map_err(|d| d.to_string())?;
-            let text = print_ciir_object(&obj);
+            let text = print_arir(&doc);
             fs::write(&out, &text).map_err(|e| format!("Write `{out}`: {e}"))?;
             println!(
-                "Wrote `.ciir` object `{out}` (symbol={}, planes={}, required_slots={})",
+                "Wrote `.arir` (S2) `{out}` (algorithm={}, rules={})",
+                doc.name,
+                doc.rules.len()
+            );
+            Ok(())
+        }
+        "emit-ciir" => {
+            let input = require_flag(rest, "--input")?;
+            let out = require_flag(rest, "--out")?;
+            let raw = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let obj = if input.ends_with(".arir") || raw.contains("arir v1 algorithm ") {
+                let arir = parse_arir(&raw)?;
+                let mut o = arir.lower_to_ciir();
+                if let Some(sym) = flag_val(rest, "--symbol") {
+                    o.symbol = sym;
+                }
+                o
+            } else {
+                let fn_name = require_flag(rest, "--fn")?;
+                let symbol = require_flag(rest, "--symbol")?;
+                let radius: f64 = flag_val(rest, "--radius")
+                    .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                    .transpose()?
+                    .unwrap_or(1.0);
+                NeuralObject::from_cerune_source(&symbol, &raw, &fn_name, radius)
+                    .map_err(|d| d.to_string())?
+            };
+            let text = print_ciir(&obj);
+            fs::write(&out, &text).map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!(
+                "Wrote `.ciir` (S1) `{out}` (symbol={}, planes={}, required_slots={})",
                 obj.symbol,
                 obj.planes.len(),
                 obj.required_slots()
             );
             Ok(())
         }
+        "emit-opir" => {
+            let input = require_flag(rest, "--input")?;
+            let out = require_flag(rest, "--out")?;
+            let reserved_dead: usize = flag_val(rest, "--reserved-dead")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --reserved-dead `{s}`")))
+                .transpose()?
+                .unwrap_or(0);
+            let memory_budget: usize = flag_val(rest, "--memory-budget")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --memory-budget `{s}`")))
+                .transpose()?
+                .unwrap_or(65536);
+            let raw = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let opir = if input.ends_with(".ciir") || raw.contains("ciir v1 object ") {
+                let obj = parse_ciir(&raw)?;
+                OpirDocument::lower_from_ciir(&obj, reserved_dead, memory_budget)?
+            } else {
+                let art = ModelArtifactV1::from_json_text(&raw).map_err(|d| d.to_string())?;
+                let mlp = art.to_relu_mlp().map_err(|d| d.to_string())?;
+                OpirDocument::from_relu_mlp(&input, &mlp, memory_budget)?
+            };
+            let text = print_opir(&opir);
+            fs::write(&out, &text).map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!(
+                "Wrote `.opir` (S0) `{out}` (nodes={}, mem={}B/{}B)",
+                opir.nodes.len(),
+                opir.estimated_memory_bytes(),
+                opir.memory_budget_bytes
+            );
+            Ok(())
+        }
+        "inspect-ir" => {
+            let path = rest.first().ok_or("Missing <file.arir|file.ciir|file.opir>")?;
+            let raw = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let summary = if path.ends_with(".arir") || raw.contains("arir v1 algorithm ") {
+                let doc = parse_arir(&raw)?;
+                serde_json::json!({
+                    "tier": "S2",
+                    "format": "nerune-arir-v1",
+                    "name": doc.name,
+                    "origin_kind": doc.origin_kind,
+                    "origin_ref": doc.origin_ref,
+                    "inputs": doc.param_names,
+                    "domain_radius": doc.domain_radius,
+                    "guarantee": doc.guarantee,
+                    "rules_count": doc.rules.len(),
+                })
+            } else if path.ends_with(".ciir") || raw.contains("ciir v1 object ") {
+                let obj = parse_ciir(&raw)?;
+                serde_json::json!({
+                    "tier": "S1",
+                    "format": "nerune-ciir-v1",
+                    "symbol": obj.symbol,
+                    "origin": obj.origin,
+                    "input_dim": obj.input_dim,
+                    "domain_radius": obj.domain_radius,
+                    "planes_count": obj.planes.len(),
+                    "required_slots": obj.required_slots(),
+                })
+            } else if path.ends_with(".opir") || raw.contains("opir v1 graph ") {
+                let opir = parse_opir(&raw)?;
+                serde_json::json!({
+                    "tier": "S0",
+                    "format": "nerune-opir-v1",
+                    "name": opir.name,
+                    "reduction_order": opir.reduction_order,
+                    "nodes_count": opir.nodes.len(),
+                    "estimated_memory_bytes": opir.estimated_memory_bytes(),
+                    "memory_budget_bytes": opir.memory_budget_bytes,
+                    "output_id": opir.output_id,
+                })
+            } else {
+                return Err(format!("Unrecognized Nerune text IR format in `{path}`"));
+            };
+            println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+            Ok(())
+        }
         "inspect-ciir" => {
             let path = rest.first().ok_or("Missing <file.ciir>")?;
             let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
-            let obj = parse_ciir_object(&text)?;
+            let obj = parse_ciir(&text)?;
             let summary = serde_json::json!({
                 "format": "nerune-ciir-v1",
                 "symbol": obj.symbol,
@@ -641,6 +754,26 @@ fn run() -> Result<(), String> {
                 "required_slots": obj.required_slots(),
             });
             println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+            Ok(())
+        }
+        "verify-tiers" => {
+            let arir_path = require_flag(rest, "--arir")?;
+            let ciir_path = require_flag(rest, "--ciir")?;
+            let opir_path = require_flag(rest, "--opir")?;
+            let arir = parse_arir(
+                &fs::read_to_string(&arir_path).map_err(|e| format!("Read `{arir_path}`: {e}"))?,
+            )?;
+            let ciir = parse_ciir(
+                &fs::read_to_string(&ciir_path).map_err(|e| format!("Read `{ciir_path}`: {e}"))?,
+            )?;
+            let opir = parse_opir(
+                &fs::read_to_string(&opir_path).map_err(|e| format!("Read `{opir_path}`: {e}"))?,
+            )?;
+            let rep = verify_three_tier_equivalence(&arir, &ciir, &opir, 1.0e-12)?;
+            println!("{}", serde_json::to_string_pretty(&rep).unwrap());
+            if !rep.all_tiers_equivalent {
+                return Err("3-tier equivalence check FAILED".to_string());
+            }
             Ok(())
         }
         "link" => {
@@ -680,7 +813,7 @@ fn run() -> Result<(), String> {
             let mut objs = Vec::with_capacity(obj_paths.len());
             for p in &obj_paths {
                 let raw = fs::read_to_string(p).map_err(|e| format!("Read `{p}`: {e}"))?;
-                objs.push(parse_ciir_object(&raw)?);
+                objs.push(parse_ciir(&raw)?);
             }
             let inputs: Vec<LinkInput<'_>> = objs
                 .iter()

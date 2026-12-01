@@ -1,0 +1,18 @@
+// Canonical Nerune S0 Operational IR (`.opir`) example (Issue #4).
+// Lowered from `examples/ir/rule_high_x0.ciir` with 1 reserved dead FFN lane (`b1 = -50.0, w2 = 0.0`).
+// Verified equivalent to `rule_high_x0.arir` (S2) and `rule_high_x0.ciir` (S1) via `nerune-neir verify-tiers`.
+opir v1 graph "rule::high_x0" {
+  reduction_order bias_first_left_fold;
+  memory_budget_bytes 1024;
+  input %x : tensor<f64, [1, 2]>;
+  param %w1_t : tensor<f64, [2, 2]> = [1.0, 0.0, 0.0, 0.0];
+  param %b1 : tensor<f64, [1, 2]> = [-0.4, -50.0];
+  param %w2 : tensor<f64, [2, 1]> = [2.5, 0.0];
+  param %b2 : tensor<f64, [1, 1]> = [0.0];
+  %mm1 : tensor<f64, [1, 2]> = matmul(%x, %w1_t);
+  %pre1 : tensor<f64, [1, 2]> = add(%mm1, %b1);
+  %act1 : tensor<f64, [1, 2]> = relu(%pre1);
+  %mm2 : tensor<f64, [1, 1]> = matmul(%act1, %w2);
+  %y : tensor<f64, [1, 1]> = add(%mm2, %b2);
+  output %y;
+}

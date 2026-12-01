@@ -1,0 +1,13 @@
+// Canonical Nerune S2 Algorithmic IR (`.arir`) example (Issue #4).
+// Generated from Cerune source:
+//   fn rule_a(x0: f64, x1: f64) -> f64 { return 2.5 * relu(x0 - 0.4) + 0.0 * x1; }
+// Lowers to: `examples/ir/rule_high_x0.ciir` (S1) -> `examples/ir/rule_high_x0.opir` (S0).
+arir v1 algorithm "rule::high_x0" {
+  origin cerune_hir "rule_a";
+  inputs (x0: f64, x1: f64) -> f64;
+  domain hypercube radius 1.0;
+  guarantee analytic_exact;
+  base_bias 0.0;
+  base_linear [0.0, 0.0];
+  rule R0 when dot([1.0, 0.0], x) + -0.4 > 0.0 add 2.5;
+}

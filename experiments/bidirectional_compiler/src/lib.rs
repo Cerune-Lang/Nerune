@@ -11,6 +11,7 @@ pub mod model;
 pub mod neir;
 pub mod neir_bundle;
 pub mod neir_v2;
+pub mod nerune_ir_text;
 pub mod nerune_lib_bridge;
 pub mod neural_linker;
 pub mod neural_linker_experiments;
