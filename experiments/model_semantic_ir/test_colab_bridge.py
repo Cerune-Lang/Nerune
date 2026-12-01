@@ -30,10 +30,14 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
     def test_colab_notebook_is_valid_json(self) -> None:
         nb_path = REPO_ROOT / "colab" / "nerune_colab_train.ipynb"
         self.assertTrue(nb_path.exists())
-        nb = json.loads(nb_path.read_text(encoding="utf-8"))
+        raw = nb_path.read_text(encoding="utf-8")
+        nb = json.loads(raw)
         self.assertEqual(nb.get("nbformat"), 4)
-        self.assertGreaterEqual(len(nb.get("cells", [])), 6)
+        self.assertGreaterEqual(len(nb.get("cells", [])), 7)
         self.assertEqual(nb.get("metadata", {}).get("accelerator"), "GPU")
+        self.assertIn("colab_t4_max", raw)
+        self.assertIn("colab_a100_max", raw)
+        self.assertIn("hf_chat", raw)
 
     def test_bundle_cli_inspect_audit_chat_and_tamper_rejection(self) -> None:
         tok = NeruneTokenizer.byte_tokenizer()
@@ -88,7 +92,28 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertIn("decoded_text", chat_out)
             self.assertGreater(chat_out["kv_memory_bytes"], 0)
 
-            # 4. Tamper rejection (corrupt model_weights.npz -> must raise ValueError)
+            # 4. Verify float32-stored bundle upcasts cleanly to float64 with exact KV-Cache parity
+            bdir_f32 = Path(td) / "bundle_f32"
+            bdir_f32.mkdir()
+            (bdir_f32 / "tokenizer.ntok.json").write_text(
+                (bdir / "tokenizer.ntok.json").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            with np.load(bdir / "model_weights.npz") as src_w:
+                f32_arrays = {k: src_w[k].astype(np.float32) for k in src_w.files}
+            w_f32_path = bdir_f32 / "model_weights.npz"
+            np.savez(w_f32_path, **f32_arrays)
+            import hashlib
+
+            m_f32 = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
+            m_f32["weights_sha256"] = "sha256:" + hashlib.sha256(w_f32_path.read_bytes()).hexdigest()
+            m_f32["model_config"]["storage_dtype"] = "float32"
+            (bdir_f32 / "manifest.json").write_text(json.dumps(m_f32, indent=2) + "\n", encoding="utf-8")
+            info_f32 = inspect_bundle(bdir_f32)
+            self.assertTrue(info_f32["sha256_verified"])
+            self.assertTrue(info_f32["reserved_dead_lane"]["intact_exact_zero"])
+            self.assertLessEqual(info_f32["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
+
+            # 5. Tamper rejection (corrupt model_weights.npz -> must raise ValueError)
             wpath = bdir / "model_weights.npz"
             raw = bytearray(wpath.read_bytes())
             raw[-1] ^= 0xFF

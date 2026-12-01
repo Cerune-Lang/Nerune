@@ -18,22 +18,24 @@
 
 ## 2. モデル規模プリセット（Colab GPU 目安）
 
-| プリセット | 層数 $L$ | 隠れ次元 $d$ | ヘッド数 $H$ | FFN $d_{\text{ff}}$ | 文脈長 $T$ | パラメータ数（Byte `V=260` 時） | 用途目安 |
+| プリセット | 層数 $L$ | 隠れ次元 $d$ | ヘッド数 $H$ | FFN $d_{\text{ff}}$ | 文脈長 $T$ | パラメータ数目安 | 用途・推奨 GPU |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `tiny` | 4 | 192 | 4 | 384 | 128 | 約 **1.3M** | 動作確認・高エントロピー連想学習テスト（T4 で数分） |
-| `small` | 6 | 384 | 6 | 1536 | 256 | 約 **11M** | 日本語／英語の実テキスト Tiny LM（T4 で 15〜30 分） |
-| `base` | 8 | 512 | 8 | 2048 | 512 | 約 **26M** | 本格的な Nerune モデル構築（L4 / A100 推奨） |
+| `small` | 6 | 384 | 6 | 1536 | 256 | 約 **11M** | 軽量 Tiny LM（T4 で 15〜30 分） |
+| `base` | 8 | 512 | 8 | 2048 | 512 | 約 **26M** | 標準 Nerune LM（T4 / L4） |
+| **`colab_t4_max`** | **10** | **576** | **9** | **2304** | **512** | **約 45M** | **Colab T4 (16GB) 限界クラス**（`--grad-checkpoint` + `fp16` AMP + 勾配蓄積） |
+| **`colab_a100_max`** | **12** | **768** | **12** | **3072** | **512** | **約 125M** | **GPT-2 Small 級・Colab L4 (24GB) / A100 (40GB) 限界クラス**（`bf16` AMP） |
 
 ---
 
-## 3. 使い方（Google Colab → ローカル Nerune）
+## 3. 自然な日本語会話のための 2 段階学習レシピ（Colab → ローカル Nerune）
 
-### Step 1: Google Colab で学習して `.zip` をダウンロード
+### Step 1: Google Colab で 2 段階学習して `.zip` をダウンロード
 1. [`colab/nerune_colab_train.ipynb`](../colab/nerune_colab_train.ipynb) を Google Colab で開き、ランタイムを **GPU（T4 / L4 / A100）** に設定する。
-2. Cell 3 で `PRESET`, `TOKENIZER` (`"byte"` / `"bpe"`), `DATASET_MODE` (`"builtin_demo"` / `"hf"` / `"text_file"`), `STEPS` を設定する。
-   - HuggingFace 例（英語物語）: `DATASET_MODE="hf"`, `HF_DATASET="roneneldan/TinyStories"`, `HF_TEXT_FIELD="text"`
-   - HuggingFace 例（日本語 Wikipedia）: `DATASET_MODE="hf"`, `HF_DATASET="wikimedia/wikipedia"`, `HF_CONFIG="20231101.ja"`, `HF_TEXT_FIELD="text"`
-3. Cell 4〜6 を実行すると、学習・整合性検証後に `nerune_bundle_out.zip` がローカル PC へダウンロードされる。
+2. Cell 1 を実行すると GPU VRAM を自動判定し、T4 なら `colab_t4_max`（45M / BPE 2048）、L4・A100 なら `colab_a100_max`（125M / BPE 4096）が自動選択される。長時間学習時は `USE_DRIVE = True` で Google Drive へチェックポイントを自動保存できる。
+3. **Cell 4（Stage 1: 基盤言語事前学習）**: 日本語 Wikipedia（`wikimedia/wikipedia`, `20231101.ja`）で流暢な日本語表現を獲得。`!python -u` + `tqdm` により、**進捗バー・loss・tok/s・VRAM・残り時間 ETA** がリアルタイム表示される。途中で切れても `--resume-from <checkpoint_latest.pt>` で再開可能。
+4. **Cell 5（Stage 2: 日本語会話 SFT）**: `--init-from-bundle` で Stage 1 の重み＋Tokenizer を引き継ぎ、`kunishou/databricks-dolly-15k-ja` を `user: ... / assistant: ...` 形式＆**アシスタント発話のみ損失計算（`ignore_index=-100`）** で微調整する。
+5. **Cell 6〜7**: 学習曲線（`training_curve.png`）の表示・`nerune_bundle_cli.py inspect`・日本語会話テストを確認し、`stage2_chat_final.zip`（`--export-dtype float32` により 45M で約 180MB、125M で約 500MB）をダウンロードする。
 
 ### Step 2: ローカル PC（純粋 NumPy）で検証・監査・対話
 

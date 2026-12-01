@@ -479,14 +479,14 @@ def load_tiny_chat_bundle(bundle_dir: Path) -> tuple[MultiLayerCausalTransformer
                     d_ff=cfg["d_ff"],
                     eps=cfg["eps"],
                     reserved_dead_ffn_idx=None,
-                    w_q=data[f"l{li}_wq"].copy(),
-                    w_k=data[f"l{li}_wk"].copy(),
-                    w_v=data[f"l{li}_wv"].copy(),
-                    w_o=data[f"l{li}_wo"].copy(),
-                    w_1=data[f"l{li}_w1"].copy(),
-                    b_1=data[f"l{li}_b1"].copy(),
-                    w_2=data[f"l{li}_w2"].copy(),
-                    b_2=data[f"l{li}_b2"].copy(),
+                    w_q=np.asarray(data[f"l{li}_wq"], dtype=np.float64).copy(),
+                    w_k=np.asarray(data[f"l{li}_wk"], dtype=np.float64).copy(),
+                    w_v=np.asarray(data[f"l{li}_wv"], dtype=np.float64).copy(),
+                    w_o=np.asarray(data[f"l{li}_wo"], dtype=np.float64).copy(),
+                    w_1=np.asarray(data[f"l{li}_w1"], dtype=np.float64).copy(),
+                    b_1=np.asarray(data[f"l{li}_b1"], dtype=np.float64).copy(),
+                    w_2=np.asarray(data[f"l{li}_w2"], dtype=np.float64).copy(),
+                    b_2=np.asarray(data[f"l{li}_b2"], dtype=np.float64).copy(),
                 )
             )
         model = MultiLayerCausalTransformerLM(
@@ -496,10 +496,10 @@ def load_tiny_chat_bundle(bundle_dir: Path) -> tuple[MultiLayerCausalTransformer
             n_heads=cfg["n_heads"],
             d_ff=cfg["d_ff"],
             eps=cfg["eps"],
-            tok_emb=data["tok_emb"].copy(),
-            pos_emb=data["pos_emb"].copy(),
+            tok_emb=np.asarray(data["tok_emb"], dtype=np.float64).copy(),
+            pos_emb=np.asarray(data["pos_emb"], dtype=np.float64).copy(),
             layers=layers,
-            w_lm=data["w_lm"].copy(),
-            b_lm=data["b_lm"].copy(),
+            w_lm=np.asarray(data["w_lm"], dtype=np.float64).copy(),
+            b_lm=np.asarray(data["b_lm"], dtype=np.float64).copy(),
         )
     return model, tokenizer

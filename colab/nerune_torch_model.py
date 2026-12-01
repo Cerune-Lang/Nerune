@@ -57,8 +57,12 @@ MODEL_PRESETS: dict[str, dict[str, int]] = {
     "tiny": {"n_layers": 4, "d_model": 192, "n_heads": 4, "d_ff": 384, "seq_len": 128},
     # ~11M params (practical Japanese/English Tiny LM on Colab T4)
     "small": {"n_layers": 6, "d_model": 384, "n_heads": 6, "d_ff": 1536, "seq_len": 256},
-    # ~26M params (stronger Nerune LM on Colab L4 / A100 or longer T4)
+    # ~26M params (stronger Nerune LM on Colab T4 / L4)
     "base": {"n_layers": 8, "d_model": 512, "n_heads": 8, "d_ff": 2048, "seq_len": 512},
+    # ~45M params (Colab T4 16GB practical limit with fp16 AMP + grad checkpointing)
+    "colab_t4_max": {"n_layers": 10, "d_model": 576, "n_heads": 9, "d_ff": 2304, "seq_len": 512},
+    # ~125M params (GPT-2 Small class — Colab L4 24GB / A100 40GB practical limit)
+    "colab_a100_max": {"n_layers": 12, "d_model": 768, "n_heads": 12, "d_ff": 3072, "seq_len": 512},
 }
 
 
@@ -145,9 +149,10 @@ class NeruneCausalTransformerLayer(nn.Module):
 class NeruneCausalTransformerLM(nn.Module):
     """Exact PyTorch counterpart of `MultiLayerCausalTransformerLM`."""
 
-    def __init__(self, cfg: NeruneModelConfig) -> None:
+    def __init__(self, cfg: NeruneModelConfig, grad_checkpoint: bool = False) -> None:
         super().__init__()
         self.cfg = cfg
+        self.grad_checkpoint = grad_checkpoint
         self.tok_emb = nn.Parameter(torch.empty(cfg.vocab_size, cfg.d_model))
         self.pos_emb = nn.Parameter(torch.empty(cfg.seq_len, cfg.d_model))
         nn.init.normal_(self.tok_emb, mean=0.0, std=0.02)
@@ -189,7 +194,10 @@ class NeruneCausalTransformerLM(nn.Module):
             raise ValueError(f"Sequence length {t} exceeds model seq_len={self.cfg.seq_len}")
         h = F.embedding(token_ids, self.tok_emb) + self.pos_emb[:t].unsqueeze(0)
         for layer in self.layers:
-            h = layer(h)
+            if self.grad_checkpoint and self.training:
+                h = torch.utils.checkpoint.checkpoint(layer, h, use_reentrant=False)
+            else:
+                h = layer(h)
         logits = h @ self.get_w_lm() + self.b_lm
         return logits
 
@@ -208,27 +216,58 @@ class NeruneCausalTransformerLM(nn.Module):
     def parameter_count(self) -> int:
         return sum(p.numel() for p in self.parameters())
 
-    def export_numpy_weights_f64(self) -> dict[str, np.ndarray]:
-        """Exports all weights as contiguous float64 NumPy arrays matching `nerune-tiny-chat-bundle-v1`."""
+    def export_numpy_weights(self, export_dtype: str = "float64") -> dict[str, np.ndarray]:
+        """Exports all weights as contiguous NumPy arrays (`float64` or `float32`) matching `nerune-tiny-chat-bundle-v1`."""
+        if export_dtype == "float64":
+            tdtype = torch.float64
+        elif export_dtype == "float32":
+            tdtype = torch.float32
+        else:
+            raise ValueError(f"Unsupported export_dtype: {export_dtype} (use 'float64' or 'float32')")
         self.enforce_dead_lanes()
-        w_lm = self.get_w_lm().detach().cpu().to(torch.float64).numpy().copy()
+        w_lm = self.get_w_lm().detach().cpu().to(tdtype).numpy().copy()
         arrays: dict[str, np.ndarray] = {
-            "tok_emb": self.tok_emb.detach().cpu().to(torch.float64).numpy().copy(),
-            "pos_emb": self.pos_emb.detach().cpu().to(torch.float64).numpy().copy(),
+            "tok_emb": self.tok_emb.detach().cpu().to(tdtype).numpy().copy(),
+            "pos_emb": self.pos_emb.detach().cpu().to(tdtype).numpy().copy(),
             "w_lm": w_lm,
-            "b_lm": self.b_lm.detach().cpu().to(torch.float64).numpy().copy(),
+            "b_lm": self.b_lm.detach().cpu().to(tdtype).numpy().copy(),
         }
         for li, lay in enumerate(self.layers):
             assert isinstance(lay, NeruneCausalTransformerLayer)
-            arrays[f"l{li}_wq"] = lay.w_q.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_wk"] = lay.w_k.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_wv"] = lay.w_v.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_wo"] = lay.w_o.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_w1"] = lay.w_1.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_b1"] = lay.b_1.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_w2"] = lay.w_2.detach().cpu().to(torch.float64).numpy().copy()
-            arrays[f"l{li}_b2"] = lay.b_2.detach().cpu().to(torch.float64).numpy().copy()
+            arrays[f"l{li}_wq"] = lay.w_q.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_wk"] = lay.w_k.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_wv"] = lay.w_v.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_wo"] = lay.w_o.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_w1"] = lay.w_1.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_b1"] = lay.b_1.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_w2"] = lay.w_2.detach().cpu().to(tdtype).numpy().copy()
+            arrays[f"l{li}_b2"] = lay.b_2.detach().cpu().to(tdtype).numpy().copy()
         return arrays
+
+    def export_numpy_weights_f64(self) -> dict[str, np.ndarray]:
+        return self.export_numpy_weights(export_dtype="float64")
+
+    @torch.no_grad()
+    def load_from_numpy_weights(self, arrays: dict[str, np.ndarray]) -> None:
+        """Loads weights from a `nerune-tiny-chat-bundle-v1` `.npz` dict (e.g. for Stage 2 Chat SFT)."""
+        dev = self.tok_emb.device
+        dt = self.tok_emb.dtype
+        self.tok_emb.copy_(torch.from_numpy(arrays["tok_emb"]).to(device=dev, dtype=dt))
+        self.pos_emb.copy_(torch.from_numpy(arrays["pos_emb"]).to(device=dev, dtype=dt))
+        if not self.cfg.tie_weights and self.w_lm_untied is not None:
+            self.w_lm_untied.copy_(torch.from_numpy(arrays["w_lm"]).to(device=dev, dtype=dt))
+        self.b_lm.copy_(torch.from_numpy(arrays["b_lm"]).to(device=dev, dtype=dt))
+        for li, lay in enumerate(self.layers):
+            assert isinstance(lay, NeruneCausalTransformerLayer)
+            lay.w_q.copy_(torch.from_numpy(arrays[f"l{li}_wq"]).to(device=dev, dtype=dt))
+            lay.w_k.copy_(torch.from_numpy(arrays[f"l{li}_wk"]).to(device=dev, dtype=dt))
+            lay.w_v.copy_(torch.from_numpy(arrays[f"l{li}_wv"]).to(device=dev, dtype=dt))
+            lay.w_o.copy_(torch.from_numpy(arrays[f"l{li}_wo"]).to(device=dev, dtype=dt))
+            lay.w_1.copy_(torch.from_numpy(arrays[f"l{li}_w1"]).to(device=dev, dtype=dt))
+            lay.b_1.copy_(torch.from_numpy(arrays[f"l{li}_b1"]).to(device=dev, dtype=dt))
+            lay.w_2.copy_(torch.from_numpy(arrays[f"l{li}_w2"]).to(device=dev, dtype=dt))
+            lay.b_2.copy_(torch.from_numpy(arrays[f"l{li}_b2"]).to(device=dev, dtype=dt))
+        self.enforce_dead_lanes()
 
 
 def export_nerune_bundle(
@@ -237,6 +276,7 @@ def export_nerune_bundle(
     tokenizer_canonical_json: str,
     bundle_dir: Path,
     training_metadata: dict[str, Any] | None = None,
+    export_dtype: str = "float64",
 ) -> dict[str, Any]:
     """Exports a PyTorch Nerune LM into a SHA-256 verified `nerune-tiny-chat-bundle-v1` directory."""
     bundle_dir = Path(bundle_dir)
@@ -246,7 +286,7 @@ def export_nerune_bundle(
     tok_path.write_text(tokenizer_canonical_json, encoding="utf-8")
 
     weights_path = bundle_dir / "model_weights.npz"
-    arrays = model.export_numpy_weights_f64()
+    arrays = model.export_numpy_weights(export_dtype=export_dtype)
     np.savez(weights_path, **arrays)
     weights_sha = "sha256:" + hashlib.sha256(weights_path.read_bytes()).hexdigest()
 
@@ -263,6 +303,7 @@ def export_nerune_bundle(
             "eps": float(cfg.eps),
             "tie_weights": bool(cfg.tie_weights),
             "reserved_dead_ffn_idx": cfg.reserved_dead_ffn_idx,
+            "storage_dtype": export_dtype,
         },
         "tokenizer_digest_sha256": tokenizer_doc["content_digest_sha256"],
         "weights_sha256": weights_sha,
