@@ -1,0 +1,467 @@
+{
+  "phase": "11c_plus_overnight",
+  "generated_at_utc": "2026-11-30T19:24:21.037429+00:00",
+  "stop_reason": "completed_total_steps",
+  "steps_completed": 18000,
+  "total_wall_sec": 15142.8257071,
+  "total_tokens_seen": 14318165,
+  "config": {
+    "n_layers": 4,
+    "d_model": 192,
+    "n_heads": 4,
+    "d_ff": 384,
+    "seq_len": 80,
+    "vocab_size": 260,
+    "param_count": 1297412,
+    "static_param_memory_bytes": 10379296,
+    "estimated_forward_flops_per_seq": 216391680,
+    "reserved_dead_ffn_final_layer_idx": 383,
+    "batch_size": 16,
+    "base_lr": 0.003,
+    "warmup_steps": 150,
+    "seed": 2026
+  },
+  "dataset_split_audit": {
+    "train_doc_count": 211,
+    "val_doc_count": 64,
+    "train_internal_duplicates": 0,
+    "val_internal_duplicates": 0,
+    "exact_cross_split_overlap": 0,
+    "normalized_cross_split_overlap": 0,
+    "clean": true
+  },
+  "final_metrics": {
+    "val_loss": 4.333236302221564,
+    "val_ppl": 76.19046336892406,
+    "val_acc": 0.7290174735032942,
+    "val_exact_answer_acc_64": 0.078125,
+    "best_val_loss": 1.7685180269892318,
+    "best_exact_answer_acc": 0.15625,
+    "samples_preview": [
+      {
+        "prompt": "user: mode=B val=coral\nassistant: ",
+        "expected": "ok",
+        "predicted": "ok",
+        "exact_match": true,
+        "stop_reason": "eos"
+      },
+      {
+        "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+        "expected": "金沢",
+        "predicted": "大阪",
+        "exact_match": false,
+        "stop_reason": "eos"
+      },
+      {
+        "prompt": "user: 5 + 5 = ?\nassistant: ",
+        "expected": "10",
+        "predicted": "11",
+        "exact_match": false,
+        "stop_reason": "eos"
+      },
+      {
+        "prompt": "user: 7 + 8 = ?\nassistant: ",
+        "expected": "15",
+        "predicted": "14",
+        "exact_match": false,
+        "stop_reason": "eos"
+      },
+      {
+        "prompt": "user: 名前はアオイ、出身は広島。出身は？\nassistant: ",
+        "expected": "広島",
+        "predicted": "大阪",
+        "exact_match": false,
+        "stop_reason": "eos"
+      },
+      {
+        "prompt": "user: mode=A val=silver\nassistant: ",
+        "expected": "silver",
+        "predicted": "navyavyn",
+        "exact_match": false,
+        "stop_reason": "eos"
+      }
+    ]
+  },
+  "kv_cache_parity": {
+    "steps_compared": 4,
+    "max_abs_logit_diff": 4.973799150320701e-14,
+    "stop_reason": "eos",
+    "kv_memory_bytes": 466944
+  },
+  "latest_bundle_digests": {
+    "tokenizer_digest_sha256": "sha256:e108e4921d7cd697755f44b03aeeb08a404a2e825cbee6daacc13cd158862d38",
+    "weights_sha256": "sha256:24e767494bd11899278fb765c6d8a294f991efe203b5dcfed3260f0b3cce9eac"
+  },
+  "history_tail": [
+    {
+      "step": 17100,
+      "elapsed_sec": 14432.287039699997,
+      "lr": 0.00016783959327678325,
+      "grad_norm": 0.3578524182324587,
+      "train_loss": 0.14335878562111587,
+      "train_acc": 0.9491525423728814,
+      "val_loss": 4.224558246662799,
+      "val_ppl": 68.34430555395959,
+      "val_acc": 0.7290174735032942,
+      "val_exact_answer_acc": 0.125,
+      "total_tokens_seen": 13601335,
+      "train_tokens_per_sec": 942.424091385223,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "11",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17200,
+      "elapsed_sec": 14511.044032000002,
+      "lr": 0.0001641016702264246,
+      "grad_norm": 0.3313102930085631,
+      "train_loss": 0.14888076466941472,
+      "train_acc": 0.9436274509803921,
+      "val_loss": 4.239409729895189,
+      "val_ppl": 69.36689454789699,
+      "val_acc": 0.7307361787453451,
+      "val_exact_answer_acc": 0.15625,
+      "total_tokens_seen": 13680695,
+      "train_tokens_per_sec": 942.7781329745192,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "9",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17300,
+      "elapsed_sec": 14589.823277400003,
+      "lr": 0.00016080077371749158,
+      "grad_norm": 0.484995823106981,
+      "train_loss": 0.15387939737158296,
+      "train_acc": 0.9445255474452555,
+      "val_loss": 4.25807665803695,
+      "val_ppl": 70.67392252948274,
+      "val_acc": 0.7344600401031223,
+      "val_exact_answer_acc": 0.125,
+      "total_tokens_seen": 13760959,
+      "train_tokens_per_sec": 943.1888747628675,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "9",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17400,
+      "elapsed_sec": 14668.4906505,
+      "lr": 0.00015793792620451123,
+      "grad_norm": 0.3116624163871437,
+      "train_loss": 0.13651158413920708,
+      "train_acc": 0.9467592592592593,
+      "val_loss": 4.25138557820502,
+      "val_ppl": 70.20261620431143,
+      "val_acc": 0.7330277857347465,
+      "val_exact_answer_acc": 0.15625,
+      "total_tokens_seen": 13841371,
+      "train_tokens_per_sec": 943.6124908685267,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "9",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17500,
+      "elapsed_sec": 14747.230296099999,
+      "lr": 0.00015551401445609131,
+      "grad_norm": 0.4416517834316868,
+      "train_loss": 0.15585390410295052,
+      "train_acc": 0.9440745672436751,
+      "val_loss": 4.285605448127705,
+      "val_ppl": 72.64651710528311,
+      "val_acc": 0.7275852191349184,
+      "val_exact_answer_acc": 0.125,
+      "total_tokens_seen": 13921179,
+      "train_tokens_per_sec": 943.9860041842262,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "11",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17600,
+      "elapsed_sec": 14825.889365899999,
+      "lr": 0.00015352978928024233,
+      "grad_norm": 0.3346719855222929,
+      "train_loss": 0.145736124575604,
+      "train_acc": 0.9438202247191011,
+      "val_loss": 4.292330786756095,
+      "val_ppl": 73.13673612973685,
+      "val_acc": 0.7293039243769693,
+      "val_exact_answer_acc": 0.125,
+      "total_tokens_seen": 14000337,
+      "train_tokens_per_sec": 944.3168402565586,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "11",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17700,
+      "elapsed_sec": 14904.653788499996,
+      "lr": 0.0001519858652918146,
+      "grad_norm": 0.44257160028714904,
+      "train_loss": 0.15887038250933316,
+      "train_acc": 0.9465317919075145,
+      "val_loss": 4.355977871679053,
+      "val_ppl": 77.94300634161566,
+      "val_acc": 0.7310226296190203,
+      "val_exact_answer_acc": 0.15625,
+      "total_tokens_seen": 14080010,
+      "train_tokens_per_sec": 944.6720601362598,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "11",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17800,
+      "elapsed_sec": 14983.294881400001,
+      "lr": 0.00015088272072212138,
+      "grad_norm": 0.4124636978808664,
+      "train_loss": 0.1494291486097586,
+      "train_acc": 0.944954128440367,
+      "val_loss": 4.34884947935814,
+      "val_ppl": 77.389373613739,
+      "val_acc": 0.7293039243769693,
+      "val_exact_answer_acc": 0.125,
+      "total_tokens_seen": 14159514,
+      "train_tokens_per_sec": 945.0200447951787,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "11",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 17900,
+      "elapsed_sec": 15061.9340749,
+      "lr": 0.00015022069727080583,
+      "grad_norm": 0.361977272990927,
+      "train_loss": 0.14925452727605346,
+      "train_acc": 0.942998760842627,
+      "val_loss": 4.359423391825545,
+      "val_ppl": 78.21202372651453,
+      "val_acc": 0.7278716700085935,
+      "val_exact_answer_acc": 0.125,
+      "total_tokens_seen": 14238239,
+      "train_tokens_per_sec": 945.3127951029444,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "9",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    },
+    {
+      "step": 18000,
+      "elapsed_sec": 15140.635583500003,
+      "lr": 0.00015000000000000001,
+      "grad_norm": 0.3871018840541339,
+      "train_loss": 0.13814709313304774,
+      "train_acc": 0.9561643835616438,
+      "val_loss": 4.333236302221564,
+      "val_ppl": 76.19046336892406,
+      "val_acc": 0.7290174735032942,
+      "val_exact_answer_acc": 0.15625,
+      "total_tokens_seen": 14318165,
+      "train_tokens_per_sec": 945.6779354496639,
+      "samples_preview": [
+        {
+          "prompt": "user: mode=B val=coral\nassistant: ",
+          "expected": "ok",
+          "predicted": "ok",
+          "exact_match": true,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 出身は金沢、名前はナギサ。出身は？\nassistant: ",
+          "expected": "金沢",
+          "predicted": "大阪",
+          "exact_match": false,
+          "stop_reason": "eos"
+        },
+        {
+          "prompt": "user: 5 + 5 = ?\nassistant: ",
+          "expected": "10",
+          "predicted": "11",
+          "exact_match": false,
+          "stop_reason": "eos"
+        }
+      ]
+    }
+  ]
+}
