@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-01T18:07:12.479132+00:00",
+  "generated_at_utc": "2026-12-01T18:24:20.084792+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 71,
+      "theorem_count": 73,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 83,
+    "declarations_audited": 85,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -206,6 +206,14 @@
       "NeruneVerify.orthogonal_basis_relocation_preserves_plane": [],
       "NeruneVerify.analytic_farkas_l1_disjoint_planes_sound": [
         "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.spherical_triggers_disjoint_sound": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "NeruneVerify.serial_pipeline_layer_composition_sound": [
         "Quot.sound"
       ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
@@ -1093,6 +1101,34 @@
         "Quot.sound"
       ],
       "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::planes_analytically_disjoint_on_hypercube"
+    },
+    {
+      "id": "T68",
+      "priority_area": 26,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.spherical_triggers_disjoint_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, u1, u2, z in unit ball, τ ≥ 0",
+      "statement_summary": "O(d) spherical Cauchy-Schwarz certificate 2 + 2*(u1·u2) ≤ (2τ)^2 guarantees two Transformer dead-lane triggers never simultaneously fire for ANY unit-ball vector z (including all Pre-Norm LN(h)/√d even with ε > 0)",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker_experiments.rs::spherical_max_safe_cosine"
+    },
+    {
+      "id": "T69",
+      "priority_area": 26,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.serial_pipeline_layer_composition_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], inD, outD, lay, lay', x, x', dPrev, dNext",
+      "statement_summary": "Column-isolated cross-layer Export/Import serial linking preserves every base downstream neuron identically (zero cross-talk) while injecting exact nested composition s*ReLU(w*ReLU(pPre)+b)",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker_experiments.rs::PipelineLinker"
     }
   ],
   "lean_counterexamples": [

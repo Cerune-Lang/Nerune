@@ -597,6 +597,227 @@ def patch_reserved_dead_lane(
     }
 
 
+def _spherical_max_safe_cosine(tau1: float, tau2: float) -> float:
+    """Theorem T68 spherical Cauchy-Schwarz disjointness threshold on unit ball ||z||_2 <= 1."""
+    s1 = float(np.sqrt(max(0.0, 1.0 - tau1 * tau1)))
+    s2 = float(np.sqrt(max(0.0, 1.0 - tau2 * tau2)))
+    return float(tau1 * tau2 - s1 * s2)
+
+
+def _find_free_final_dead_lanes(
+    model: MultiLayerCausalTransformerLM, allocated_lanes: set[int]
+) -> list[int]:
+    lay = model.layers[-1]
+    free: list[int] = []
+    for idx in range(lay.d_ff):
+        if idx in allocated_lanes:
+            continue
+        if (
+            float(np.max(np.abs(lay.w_1[:, idx]))) == 0.0
+            and float(np.max(np.abs(lay.w_2[idx, :]))) == 0.0
+            and float(lay.b_1[idx]) <= 0.0
+        ):
+            free.append(idx)
+    return free
+
+
+def _append_reserved_dead_lane_all_layers(model: MultiLayerCausalTransformerLM) -> int:
+    """Appends 1 canonical dead FFN lane (w1=0, b1=-50, w2=0) across all layers (zero output change)."""
+    new_idx = model.d_ff
+    for lay in model.layers:
+        lay.w_1 = np.concatenate([lay.w_1, np.zeros((lay.d_model, 1), dtype=np.float64)], axis=1)
+        lay.b_1 = np.concatenate([lay.b_1, np.asarray([-50.0], dtype=np.float64)], axis=0)
+        lay.w_2 = np.concatenate([lay.w_2, np.zeros((1, lay.d_model), dtype=np.float64)], axis=0)
+        lay.d_ff += 1
+    model.d_ff += 1
+    return new_idx
+
+
+def list_linked_skills(path: Path) -> dict[str, Any]:
+    """Lists all linked Transformer dead-lane skills and free reserved capacity in a bundle."""
+    with open_bundle_dir(path) as bdir:
+        manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
+        model, _ = load_tiny_chat_bundle(bdir)
+    skills: list[dict[str, Any]] = list(manifest.get("linked_skills", []))
+    used = {int(s["lane_idx"]) for s in skills}
+    free_lanes = _find_free_final_dead_lanes(model, used)
+    return {
+        "d_ff": model.d_ff,
+        "linked_skill_count": len(skills),
+        "free_reserved_dead_lanes": free_lanes,
+        "linked_skills": [
+            {k: v for k, v in s.items() if k != "trigger_unit_key"}
+            for s in skills
+        ],
+    }
+
+
+def link_skill_to_bundle(
+    path: Path,
+    symbol: str,
+    trigger_prompt: str,
+    target_text: str,
+    out_bundle_dir: Path,
+    cosine_threshold: float = 0.995,
+    logit_boost: float = 40.0,
+    auto_reserve_lane: bool = True,
+) -> dict[str, Any]:
+    """Links a named skill into a Transformer bundle's final-layer reserved dead FFN lane
+    with Lean-4-proven Theorem T68 Spherical Cauchy-Schwarz conflict checking and
+    automatic slot reclamation / expansion.
+    """
+    with open_bundle_dir(path) as bdir:
+        orig_manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
+        model, tok = load_tiny_chat_bundle(bdir)
+
+    skills: list[dict[str, Any]] = list(orig_manifest.get("linked_skills", []))
+    if any(s["symbol"] == symbol for s in skills):
+        raise ValueError(f"Duplicate linked skill symbol: {symbol!r}")
+
+    trig_ids = tok.encode(trigger_prompt, add_bos=True, add_eos=False)
+    target_ids = tok.encode(target_text, add_bos=False, add_eos=False)
+    if not target_ids:
+        raise ValueError("target_text must encode to at least 1 token")
+    if len(trig_ids) > model.seq_len:
+        raise ValueError(f"trigger_prompt length {len(trig_ids)} exceeds seq_len={model.seq_len}")
+    target_tid = target_ids[0]
+
+    def _eval_last(prompt_str: str) -> tuple[np.ndarray, np.ndarray]:
+        ids = tok.encode(prompt_str, add_bos=True, add_eos=False)
+        x = np.full((1, model.seq_len), PAD_ID, dtype=np.int64)
+        x[0, : len(ids)] = ids
+        logits, cache = model.forward_with_cache(x)
+        pos = len(ids) - 1
+        return logits[0, pos, :].copy(), cache["layer_caches"][-1]["ln2"][0, pos, :].copy()
+
+    trig_logits_before, trig_ln2 = _eval_last(trigger_prompt)
+    ln2_norm = float(np.linalg.norm(trig_ln2))
+    if ln2_norm < 1e-12:
+        raise ValueError("Degenerate zero ln2 norm on trigger_prompt")
+    u_unit = trig_ln2 / ln2_norm
+
+    # Theorem T68 Spherical Cauchy-Schwarz conflict guard against all currently linked skills!
+    for ex in skills:
+        ex_u = np.asarray(ex["trigger_unit_key"], dtype=np.float64)
+        cos_sim = float(np.dot(u_unit, ex_u))
+        max_safe = _spherical_max_safe_cosine(float(ex["cosine_threshold"]), float(cosine_threshold))
+        if cos_sim > max_safe:
+            raise ValueError(
+                f"Spherical trigger conflict (Theorem T68) between {symbol!r} and {ex['symbol']!r}: "
+                f"cos={cos_sim:.6f} > max_safe={max_safe:.6f}"
+            )
+
+    used_lanes = {int(s["lane_idx"]) for s in skills}
+    free_lanes = _find_free_final_dead_lanes(model, used_lanes)
+    expanded = False
+    if free_lanes:
+        lane_idx = free_lanes[0]
+    elif auto_reserve_lane:
+        lane_idx = _append_reserved_dead_lane_all_layers(model)
+        expanded = True
+    else:
+        raise ValueError("No free reserved dead FFN lane available and auto_reserve_lane=False")
+
+    control_prompts = [
+        c
+        for c in ("Hello Nerune, how are you?", "今日はとても良い天気ですね。", "1 + 1 = 2")
+        if c != trigger_prompt and all(c != ex["trigger_prompt"] for ex in skills)
+    ]
+    ctrl_before = [_eval_last(c)[0] for c in control_prompts]
+
+    final_layer = model.layers[-1]
+    final_layer.w_1[:, lane_idx] = u_unit / ln2_norm
+    final_layer.b_1[lane_idx] = -float(cosine_threshold)
+    act_on_trig = 1.0 - float(cosine_threshold)
+    w_col = model.w_lm[:, target_tid]
+    w_col_norm_sq = float(np.dot(w_col, w_col))
+    if w_col_norm_sq < 1e-12:
+        raise ValueError(f"Degenerate zero w_lm column for target token id {target_tid}")
+    final_layer.w_2[lane_idx, :] = (float(logit_boost) / act_on_trig) * (w_col / w_col_norm_sq)
+
+    trig_logits_after, _ = _eval_last(trigger_prompt)
+    after_top1 = int(np.argmax(trig_logits_after))
+    max_ctrl_diff = max(
+        (float(np.max(np.abs(_eval_last(c)[0] - b))) for c, b in zip(control_prompts, ctrl_before)),
+        default=0.0,
+    )
+
+    digests = save_tiny_chat_bundle(model, tok, out_bundle_dir)
+    # Persist linked_skills table (and preserve training_metadata) inside manifest.json
+    new_manifest = json.loads((out_bundle_dir / "manifest.json").read_text(encoding="utf-8"))
+    if "training_metadata" in orig_manifest:
+        new_manifest["training_metadata"] = orig_manifest["training_metadata"]
+    skills.append(
+        {
+            "symbol": symbol,
+            "lane_idx": int(lane_idx),
+            "trigger_prompt": trigger_prompt,
+            "target_text": target_text,
+            "target_first_token_id": int(target_tid),
+            "cosine_threshold": float(cosine_threshold),
+            "logit_boost": float(logit_boost),
+            "trigger_unit_key": [float(v) for v in u_unit.tolist()],
+        }
+    )
+    new_manifest["linked_skills"] = skills
+    (out_bundle_dir / "manifest.json").write_text(
+        json.dumps(new_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return {
+        "symbol": symbol,
+        "lane_idx": int(lane_idx),
+        "expanded_d_ff": expanded,
+        "new_d_ff": model.d_ff,
+        "total_linked_skills": len(skills),
+        "before_top1_token_id": int(np.argmax(trig_logits_before)),
+        "after_top1_token_id": after_top1,
+        "target_became_top1": bool(after_top1 == target_tid),
+        "control_max_abs_logit_diff": max_ctrl_diff,
+        "zero_control_leakage": bool(max_ctrl_diff == 0.0),
+        "bundle_digests": digests,
+    }
+
+
+def unlink_skill_from_bundle(
+    path: Path,
+    symbol: str,
+    out_bundle_dir: Path,
+) -> dict[str, Any]:
+    """Deallocates a linked skill by scrubbing its owned FFN lane back to canonical dead
+    `(w1=0, b1=-50, w2=0)` (Theorem T65) so the lane is immediately reusable.
+    """
+    with open_bundle_dir(path) as bdir:
+        orig_manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
+        model, tok = load_tiny_chat_bundle(bdir)
+
+    skills: list[dict[str, Any]] = list(orig_manifest.get("linked_skills", []))
+    match_idx = next((i for i, s in enumerate(skills) if s["symbol"] == symbol), None)
+    if match_idx is None:
+        raise ValueError(f"Unresolved linked skill symbol: {symbol!r}")
+
+    removed = skills.pop(match_idx)
+    lane_idx = int(removed["lane_idx"])
+    final_layer = model.layers[-1]
+    final_layer.w_1[:, lane_idx] = 0.0
+    final_layer.b_1[lane_idx] = -50.0
+    final_layer.w_2[lane_idx, :] = 0.0
+
+    digests = save_tiny_chat_bundle(model, tok, out_bundle_dir)
+    new_manifest = json.loads((out_bundle_dir / "manifest.json").read_text(encoding="utf-8"))
+    if "training_metadata" in orig_manifest:
+        new_manifest["training_metadata"] = orig_manifest["training_metadata"]
+    new_manifest["linked_skills"] = skills
+    (out_bundle_dir / "manifest.json").write_text(
+        json.dumps(new_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return {
+        "unlinked_symbol": symbol,
+        "reclaimed_lane_idx": lane_idx,
+        "remaining_linked_skills": len(skills),
+        "bundle_digests": digests,
+    }
+
+
 def run_chat(
     path: Path,
     prompt: str | None,
@@ -724,6 +945,24 @@ def main() -> None:
     p_pat.add_argument("--cosine-threshold", type=float, default=0.995)
     p_pat.add_argument("--logit-boost", type=float, default=40.0)
 
+    p_link = sub.add_parser("link-skill", help="Link a named skill into final-layer reserved dead lane (Theorem T68 guarded)")
+    p_link.add_argument("bundle", type=Path)
+    p_link.add_argument("--symbol", type=str, required=True)
+    p_link.add_argument("--trigger-prompt", type=str, required=True)
+    p_link.add_argument("--target-text", type=str, required=True)
+    p_link.add_argument("--out-bundle", type=Path, required=True)
+    p_link.add_argument("--cosine-threshold", type=float, default=0.995)
+    p_link.add_argument("--logit-boost", type=float, default=40.0)
+    p_link.add_argument("--no-auto-reserve", action="store_true", help="Fail closed if no free dead lane exists")
+
+    p_unlink = sub.add_parser("unlink-skill", help="Unlink (deallocate) a linked skill and reclaim its dead FFN lane (Theorem T65)")
+    p_unlink.add_argument("bundle", type=Path)
+    p_unlink.add_argument("--symbol", type=str, required=True)
+    p_unlink.add_argument("--out-bundle", type=Path, required=True)
+
+    p_list = sub.add_parser("list-skills", help="List linked skills and free reserved dead FFN lanes in a bundle")
+    p_list.add_argument("bundle", type=Path)
+
     p_chat = sub.add_parser("chat", help="Run one-shot or interactive local chat")
     p_chat.add_argument("bundle", type=Path)
     p_chat.add_argument("--prompt", type=str, default=None)
@@ -753,6 +992,27 @@ def main() -> None:
             logit_boost=args.logit_boost,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.cmd == "link-skill":
+        res = link_skill_to_bundle(
+            args.bundle,
+            symbol=args.symbol,
+            trigger_prompt=args.trigger_prompt,
+            target_text=args.target_text,
+            out_bundle_dir=args.out_bundle,
+            cosine_threshold=args.cosine_threshold,
+            logit_boost=args.logit_boost,
+            auto_reserve_lane=(not args.no_auto_reserve),
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.cmd == "unlink-skill":
+        res = unlink_skill_from_bundle(
+            args.bundle,
+            symbol=args.symbol,
+            out_bundle_dir=args.out_bundle,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.cmd == "list-skills":
+        print(json.dumps(list_linked_skills(args.bundle), indent=2, ensure_ascii=False))
     elif args.cmd == "chat":
         out = run_chat(
             args.bundle,

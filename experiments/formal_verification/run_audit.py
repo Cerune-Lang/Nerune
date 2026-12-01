@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 83 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 85 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -1009,6 +1009,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.analytic_farkas_l1_disjoint_planes_sound"),
             "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker.rs::planes_analytically_disjoint_on_hypercube",
         },
+        {
+            "id": "T68",
+            "priority_area": 26,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.spherical_triggers_disjoint_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], d, u1, u2, z in unit ball, τ ≥ 0",
+            "statement_summary": "O(d) spherical Cauchy-Schwarz certificate 2 + 2*(u1·u2) ≤ (2τ)^2 guarantees two Transformer dead-lane triggers never simultaneously fire for ANY unit-ball vector z (including all Pre-Norm LN(h)/√d even with ε > 0)",
+            "axioms": axioms.get("NeruneVerify.spherical_triggers_disjoint_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker_experiments.rs::spherical_max_safe_cosine",
+        },
+        {
+            "id": "T69",
+            "priority_area": 26,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.serial_pipeline_layer_composition_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], inD, outD, lay, lay', x, x', dPrev, dNext",
+            "statement_summary": "Column-isolated cross-layer Export/Import serial linking preserves every base downstream neuron identically (zero cross-talk) while injecting exact nested composition s*ReLU(w*ReLU(pPre)+b)",
+            "axioms": axioms.get("NeruneVerify.serial_pipeline_layer_composition_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker_experiments.rs::PipelineLinker",
+        },
     ]
 
     lean_counterexamples = [
@@ -1308,7 +1330,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/83 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/85 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")

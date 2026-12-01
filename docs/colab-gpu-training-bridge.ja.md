@@ -49,10 +49,13 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py audit path/to/stage2_c
 # 3. 全レイヤー・全ヘッドの役割自動スキャン（前トークン・誘導コピー・BOS シンク）
 python experiments/model_semantic_ir/nerune_bundle_cli.py scan-heads path/to/stage2_chat_final.zip
 
-# 4. 予約デッド FFN レーンへの無勾配ランク 1 パッチ実験（無関係な会話への漏れ 0.0 を検証）
-python experiments/model_semantic_ir/nerune_bundle_cli.py patch-dead-lane path/to/stage2_chat_final.zip \
-  --trigger-prompt "user: 合言葉は？\nassistant: " --target-text "ネルネ" \
-  --out-bundle runs/patched_bundle
+# 4. 予約デッド FFN レーンへの複数スキル動的リンク／一覧／解放（Theorem T68 球面衝突検査＋制御漏れ 0.0）
+python experiments/model_semantic_ir/nerune_bundle_cli.py link-skill path/to/stage2_chat_final.zip \
+  --symbol skill::passphrase --trigger-prompt "user: 合言葉は？\nassistant: " --target-text "ネルネ" \
+  --out-bundle runs/linked_bundle
+python experiments/model_semantic_ir/nerune_bundle_cli.py list-skills runs/linked_bundle
+python experiments/model_semantic_ir/nerune_bundle_cli.py unlink-skill runs/linked_bundle \
+  --symbol skill::passphrase --out-bundle runs/restored_bundle
 
 # 5. ローカル高速対話チャット（45M/125M 向け --fast-f32 + 逐次ストリーミング出力）
 python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/stage2_chat_final.zip \

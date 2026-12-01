@@ -39,6 +39,8 @@ use nerune_bidir_exp::neir_bundle::{
     generate_full_observation_bundle, replay_observation_bundle,
 };
 use nerune_bidir_exp::neir_v2::{NEIR_SCHEMA_V2, NeirV2Document};
+use nerune_bidir_exp::neural_linker::{ConflictPolicy, LinkInput, NeuralObject, link_static};
+use nerune_bidir_exp::neural_linker_experiments::{parse_ciir_object, print_ciir_object};
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch};
 use nerune_bidir_exp::verify::{evaluate_prefrozen_eib, make_eval_grid_2d};
@@ -60,8 +62,18 @@ fn print_usage() {
            nerune-neir replay      <bundle_dir>\n\
            nerune-neir migrate     (--legacy-ir <legacy.json> | --legacy-fixture <fixture.json>) --out <out>\n\
            nerune-neir upgrade-v2  --input <v1.neir> --out <v2.neir>\n\
-           nerune-neir explain     <file.neir>"
+           nerune-neir explain     <file.neir>\n\
+           nerune-neir emit-ciir   --input <file.ceru> --fn <name> --symbol <sym> [--radius R] --out <out.ciir>\n\
+           nerune-neir inspect-ciir <file.ciir>\n\
+           nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]"
     );
+}
+
+fn flag_vals(args: &[String], name: &str) -> Vec<String> {
+    args.windows(2)
+        .filter(|w| w[0] == name)
+        .map(|w| w[1].clone())
+        .collect()
 }
 
 fn flag_val(args: &[String], name: &str) -> Option<String> {
@@ -590,6 +602,142 @@ fn run() -> Result<(), String> {
                 NeirV2Document::from_v1(&v1).map_err(|d| d.to_string())?
             };
             print!("{}", v2.explain_human_readable());
+            Ok(())
+        }
+        "emit-ciir" => {
+            let input = require_flag(rest, "--input")?;
+            let fn_name = require_flag(rest, "--fn")?;
+            let symbol = require_flag(rest, "--symbol")?;
+            let out = require_flag(rest, "--out")?;
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let src = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let obj = NeuralObject::from_cerune_source(&symbol, &src, &fn_name, radius)
+                .map_err(|d| d.to_string())?;
+            let text = print_ciir_object(&obj);
+            fs::write(&out, &text).map_err(|e| format!("Write `{out}`: {e}"))?;
+            println!(
+                "Wrote `.ciir` object `{out}` (symbol={}, planes={}, required_slots={})",
+                obj.symbol,
+                obj.planes.len(),
+                obj.required_slots()
+            );
+            Ok(())
+        }
+        "inspect-ciir" => {
+            let path = rest.first().ok_or("Missing <file.ciir>")?;
+            let text = fs::read_to_string(path).map_err(|e| format!("Read `{path}`: {e}"))?;
+            let obj = parse_ciir_object(&text)?;
+            let summary = serde_json::json!({
+                "format": "nerune-ciir-v1",
+                "symbol": obj.symbol,
+                "origin": obj.origin,
+                "input_dim": obj.input_dim,
+                "domain_radius": obj.domain_radius,
+                "delta_global_b": obj.delta_global_b,
+                "planes_count": obj.planes.len(),
+                "required_slots": obj.required_slots(),
+            });
+            println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+            Ok(())
+        }
+        "link" => {
+            let base_path = require_flag(rest, "--base")?;
+            let obj_paths = flag_vals(rest, "--obj");
+            if obj_paths.is_empty() {
+                return Err("Specify at least one `--obj <file.ciir>`".to_string());
+            }
+            let out_model = require_flag(rest, "--out-model")?;
+            let out_report = flag_val(rest, "--out-report");
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let reserve: usize = flag_val(rest, "--reserve")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --reserve `{s}`")))
+                .transpose()?
+                .unwrap_or(0);
+            let policy = match flag_val(rest, "--policy").as_deref().unwrap_or("analytic_disjoint")
+            {
+                "reject_overlap" => ConflictPolicy::RejectOverlap,
+                "analytic_disjoint" => ConflictPolicy::RequireAnalyticDisjoint,
+                "additive" => ConflictPolicy::AllowAdditive,
+                other => {
+                    return Err(format!(
+                        "Unsupported --policy `{other}` (expected reject_overlap|analytic_disjoint|additive)"
+                    ));
+                }
+            };
+
+            let base_text =
+                fs::read_to_string(&base_path).map_err(|e| format!("Read `{base_path}`: {e}"))?;
+            let base_art =
+                ModelArtifactV1::from_json_text(&base_text).map_err(|d| d.to_string())?;
+            let base_mlp = base_art.to_relu_mlp().map_err(|d| d.to_string())?;
+
+            let mut objs = Vec::with_capacity(obj_paths.len());
+            for p in &obj_paths {
+                let raw = fs::read_to_string(p).map_err(|e| format!("Read `{p}`: {e}"))?;
+                objs.push(parse_ciir_object(&raw)?);
+            }
+            let inputs: Vec<LinkInput<'_>> = objs
+                .iter()
+                .map(|o| LinkInput {
+                    object: o,
+                    relocation: None,
+                })
+                .collect();
+
+            let linked = link_static(&base_mlp, &inputs, policy, radius, reserve)
+                .map_err(|e| format!("Link failed: {e:?}"))?;
+            let snap = linked.allocator.inspect();
+            let linked_art = ModelArtifactV1::from_relu_mlp(
+                &linked.allocator.model,
+                None,
+                Some(ReservedMetadataV1 {
+                    reserved_dead_lanes: linked
+                        .allocator
+                        .slots
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, s)| {
+                            matches!(s, nerune_bidir_exp::neural_linker::SlotState::Reserved)
+                                .then_some(i)
+                        })
+                        .collect(),
+                    deep_dead_chains: Vec::new(),
+                    dead_lane_bias: Some(-50.0),
+                }),
+                ModelProvenanceV1 {
+                    created_by: format!("{NERUNE_COMPILER_VERSION}/neural_linker"),
+                    parent_model_digest_sha256: Some(base_art.content_digest_sha256),
+                    neir_digest_sha256: None,
+                },
+            )
+            .map_err(|d| d.to_string())?;
+            fs::write(
+                &out_model,
+                linked_art.to_json_text().map_err(|d| d.to_string())?,
+            )
+            .map_err(|e| format!("Write `{out_model}`: {e}"))?;
+
+            let report_json = serde_json::json!({
+                "linked_model_digest_sha256": linked_art.content_digest_sha256,
+                "allocator_snapshot": snap,
+                "verification_report": linked.report,
+            });
+            if let Some(rp) = out_report {
+                fs::write(&rp, serde_json::to_string_pretty(&report_json).unwrap() + "\n")
+                    .map_err(|e| format!("Write `{rp}`: {e}"))?;
+            }
+            println!(
+                "Linked {} `.ciir` object(s) -> `{out_model}` (max_err={:.3e}, joint_inv_leak={:.3e})",
+                objs.len(),
+                linked.report.max_abs_err_all,
+                linked.report.max_abs_leakage_on_joint_invariant
+            );
             Ok(())
         }
         _ => {

@@ -13,6 +13,7 @@ pub mod neir_bundle;
 pub mod neir_v2;
 pub mod nerune_lib_bridge;
 pub mod neural_linker;
+pub mod neural_linker_experiments;
 pub mod nn_to_ir;
 pub mod partial_patch;
 pub mod semantic_ir;

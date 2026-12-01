@@ -20,9 +20,12 @@ from nerune_bundle_cli import (
     FastF32CausalLM,
     audit_bundle_ce12,
     inspect_bundle,
+    link_skill_to_bundle,
+    list_linked_skills,
     patch_reserved_dead_lane,
     run_chat,
     scan_attention_heads,
+    unlink_skill_from_bundle,
 )
 from phase11a_tokenizer import NeruneTokenizer
 from phase11d_tiny_chat import save_tiny_chat_bundle
@@ -179,6 +182,70 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(patch_res["control_max_abs_logit_diff"], 0.0)
             patched_info = inspect_bundle(patched_dir)
             self.assertTrue(patched_info["sha256_verified"])
+
+            # 3d. Multi-skill Transformer Neural Linker (link -> link -> conflict reject -> unlink -> reclaim!)
+            s1_dir = Path(td) / "linked_s1"
+            s2_dir = Path(td) / "linked_s2"
+            s3_dir = Path(td) / "unlinked_s1"
+            s4_dir = Path(td) / "reclaimed_s3"
+
+            r1 = link_skill_to_bundle(
+                zpath,
+                symbol="skill::alpha",
+                trigger_prompt="ALPHA_SECRET_KEY:",
+                target_text="X",
+                out_bundle_dir=s1_dir,
+            )
+            self.assertEqual(r1["lane_idx"], 31)
+            self.assertFalse(r1["expanded_d_ff"])
+            self.assertTrue(r1["target_became_top1"])
+            self.assertTrue(r1["zero_control_leakage"])
+
+            # Second skill auto-expands d_ff (32 -> 33) with spherical conflict check passing
+            r2 = link_skill_to_bundle(
+                s1_dir,
+                symbol="skill::beta",
+                trigger_prompt="BETA_DIFFERENT_PROMPT_12345!",
+                target_text="Y",
+                out_bundle_dir=s2_dir,
+            )
+            self.assertEqual(r2["lane_idx"], 32)
+            self.assertTrue(r2["expanded_d_ff"])
+            self.assertEqual(r2["new_d_ff"], 33)
+            self.assertTrue(r2["target_became_top1"])
+            self.assertTrue(r2["zero_control_leakage"])
+            self.assertEqual(list_linked_skills(s2_dir)["linked_skill_count"], 2)
+
+            # Near-identical trigger to skill::alpha MUST fail closed via Theorem T68 spherical guard!
+            with self.assertRaises(ValueError):
+                link_skill_to_bundle(
+                    s2_dir,
+                    symbol="skill::alpha_conflict",
+                    trigger_prompt="ALPHA_SECRET_KEY:",
+                    target_text="Q",
+                    out_bundle_dir=Path(td) / "should_not_exist",
+                )
+
+            # Unlink skill::alpha -> reclaims lane 31 and restores exact 0.0 on ALPHA_SECRET_KEY while keeping skill::beta!
+            u1 = unlink_skill_from_bundle(s2_dir, symbol="skill::alpha", out_bundle_dir=s3_dir)
+            self.assertEqual(u1["reclaimed_lane_idx"], 31)
+            self.assertEqual(u1["remaining_linked_skills"], 1)
+            self.assertIn(31, list_linked_skills(s3_dir)["free_reserved_dead_lanes"])
+
+            # Re-link skill::gamma -> reuses reclaimed lane 31 WITHOUT growing d_ff!
+            r3 = link_skill_to_bundle(
+                s3_dir,
+                symbol="skill::gamma",
+                trigger_prompt="GAMMA_THIRD_PROMPT_999?",
+                target_text="W",
+                out_bundle_dir=s4_dir,
+                auto_reserve_lane=False,
+            )
+            self.assertEqual(r3["lane_idx"], 31)
+            self.assertFalse(r3["expanded_d_ff"])
+            self.assertEqual(r3["new_d_ff"], 33)
+            self.assertTrue(r3["target_became_top1"])
+            self.assertTrue(r3["zero_control_leakage"])
 
             # 4. Verify float32-stored bundle upcasts cleanly to float64 with exact KV-Cache parity
             bdir_f32 = Path(td) / "bundle_f32"

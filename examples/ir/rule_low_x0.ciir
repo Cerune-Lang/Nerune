@@ -1,0 +1,12 @@
+// Canonical Nerune S1 Circuit IR (`.ciir`) relocatable neural object example.
+// Generated from Cerune source: `fn rule_b(x0: f64, x1: f64) -> f64 { return -1.75 * relu(-x0 - 0.4) + 0.0 * x1; }`
+// Active support: E_B = { x0 < -0.4 } on hypercube [-1.0, 1.0]^2.
+// Analytically l1-Farkas disjoint (Theorem T67) from `rule_high_x0.ciir`.
+ciir v1 object "rule::low_x0" {
+  origin cerune_hir "rule_b";
+  input_dim 2;
+  domain hypercube radius 1.0;
+  global_b 0.0;
+  global_a [0.0, 0.0];
+  plane P0 normal [-1.0, 0.0] offset -0.4 slope -1.75;
+}
