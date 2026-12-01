@@ -1,0 +1,483 @@
+// Nerune Library: Pure Cerune Native Causal LM + Persistent KV-Cache + String-to-String Generation.
+// Connects `std:string`-backed `src/tokenizer.ceru` directly to a 2-layer Pre-Norm Causal Transformer LM
+// (`src/nn/transformer.ceru`, `src/nn/norm_and_attn.ceru`, Quantelia `linalg.ceru`) across all 4 Cerune
+// execution routes (`run`, `run-mir`, `run-mir --ssa`, `run-vm`) with bit-for-bit determinism.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "./activation.ceru" as act;
+import "./norm_and_attn.ceru" as na;
+import "./transformer.ceru" as tf;
+import "../tokenizer.ceru" as tok;
+import "../train/rng.ceru" as rng;
+
+pub type TinyCausalLM {
+    vocab_size: i64,
+    max_seq_len: i64,
+    d_model: i64,
+    d_ff: i64,
+    reserved_dead_ffn_idx: i64,
+    tok_emb: [f64],
+    pos_emb: [f64],
+    layer0: tf::TransformerBlock,
+    layer1: tf::TransformerBlock,
+    w_lm: [f64],
+    b_lm: [f64],
+}
+
+pub type KVCache {
+    max_seq_len: i64,
+    d_model: i64,
+    cur_len: i64,
+    k0: [f64],
+    v0: [f64],
+    k1: [f64],
+    v1: [f64],
+}
+
+pub type LayerStepResult {
+    h: [f64],
+    k_cache: [f64],
+    v_cache: [f64],
+}
+
+pub type StepResult {
+    logits: [f64],
+    cache: KVCache,
+}
+
+// Stop reason codes:
+//   0 = EOS
+//   1 = MAX_NEW_TOKENS
+//   2 = MAX_SEQ_LEN
+//   3 = ENCODE_OR_DECODE_ERROR
+pub type GenerateResult {
+    ok: bool,
+    stop_reason: i64,
+    decode_err_offset: i64,
+    prompt_tokens: i64,
+    generated_tokens: i64,
+    total_tokens: i64,
+    token_ids: [i64],
+    generated_text: string,
+    full_text: string,
+}
+
+fn fill_uniform(state: rng::RngState, count: i64, scale: f64) -> rng::RngVecResult {
+    mut cur: rng::RngState = state;
+    mut out: [f64] = array_repeat::<f64>(0.0, count);
+    mut i: i64 = 0;
+    while i < count {
+        s: rng::RngSample = rng::rng_next_range(cur, -scale, scale);
+        out[i] = s.value;
+        cur = s.next;
+        i = i + 1;
+    }
+    return rng::RngVecResult { values: out, next: cur };
+}
+
+fn zero_dead_ffn_lane(block: tf::TransformerBlock, lane_idx: i64) -> tf::TransformerBlock {
+    d: i64 = block.d_model;
+    ff: i64 = block.d_ff;
+    mut w1: [f64] = array_copy(block.w_1);
+    mut w2: [f64] = array_copy(block.w_2);
+    mut r: i64 = 0;
+    while r < d {
+        w1[r * ff + lane_idx] = 0.0;
+        r = r + 1;
+    }
+    mut c: i64 = 0;
+    while c < d {
+        w2[lane_idx * d + c] = 0.0;
+        c = c + 1;
+    }
+    return tf::TransformerBlock {
+        d_model: block.d_model,
+        d_ff: block.d_ff,
+        eps: block.eps,
+        w_q: block.w_q,
+        w_k: block.w_k,
+        w_v: block.w_v,
+        w_o: block.w_o,
+        w_1: w1,
+        w_2: w2,
+    };
+}
+
+pub fn init_tiny_causal_lm(
+    seed: i64,
+    vocab_size: i64,
+    max_seq_len: i64,
+    d_model: i64,
+    d_ff: i64,
+    layer_scale: f64
+) -> TinyCausalLM {
+    r0: rng::RngState = rng::rng_seed(seed);
+    rt: rng::RngVecResult = fill_uniform(r0, vocab_size * d_model, layer_scale);
+    rp: rng::RngVecResult = fill_uniform(rt.next, max_seq_len * d_model, layer_scale);
+    b0: tf::TransformerInitResult = tf::init_transformer_block(rp.next, d_model, d_ff, 1.0e-5, layer_scale);
+    b1: tf::TransformerInitResult = tf::init_transformer_block(b0.next, d_model, d_ff, 1.0e-5, layer_scale);
+    rw: rng::RngVecResult = fill_uniform(b1.next, d_model * vocab_size, layer_scale);
+
+    dead_idx: i64 = d_ff - 1;
+    l1_clean: tf::TransformerBlock = zero_dead_ffn_lane(b1.block, dead_idx);
+
+    return TinyCausalLM {
+        vocab_size: vocab_size,
+        max_seq_len: max_seq_len,
+        d_model: d_model,
+        d_ff: d_ff,
+        reserved_dead_ffn_idx: dead_idx,
+        tok_emb: rt.values,
+        pos_emb: rp.values,
+        layer0: b0.block,
+        layer1: l1_clean,
+        w_lm: rw.values,
+        b_lm: array_repeat::<f64>(0.0, vocab_size),
+    };
+}
+
+pub fn check_reserved_dead_lane_zero(lm: TinyCausalLM) -> bool {
+    d: i64 = lm.d_model;
+    ff: i64 = lm.d_ff;
+    lane: i64 = lm.reserved_dead_ffn_idx;
+    mut r: i64 = 0;
+    while r < d {
+        if lm.layer1.w_1[r * ff + lane] != 0.0 {
+            return false;
+        }
+        r = r + 1;
+    }
+    mut c: i64 = 0;
+    while c < d {
+        if lm.layer1.w_2[lane * d + c] != 0.0 {
+            return false;
+        }
+        c = c + 1;
+    }
+    return true;
+}
+
+pub fn new_kv_cache(lm: TinyCausalLM) -> KVCache {
+    cap: i64 = lm.max_seq_len * lm.d_model;
+    return KVCache {
+        max_seq_len: lm.max_seq_len,
+        d_model: lm.d_model,
+        cur_len: 0,
+        k0: array_repeat::<f64>(0.0, cap),
+        v0: array_repeat::<f64>(0.0, cap),
+        k1: array_repeat::<f64>(0.0, cap),
+        v1: array_repeat::<f64>(0.0, cap),
+    };
+}
+
+fn causal_block_forward_full(block: tf::TransformerBlock, x: [f64], seq_len: i64) -> [f64] {
+    d: i64 = block.d_model;
+    ff: i64 = block.d_ff;
+    ln1: [f64] = la::row_layer_norm_f64(x, seq_len, d, block.eps);
+    q: [f64] = la::matmul_f64(ln1, block.w_q, seq_len, d, d);
+    k: [f64] = la::matmul_f64(ln1, block.w_k, seq_len, d, d);
+    v: [f64] = la::matmul_f64(ln1, block.w_v, seq_len, d, d);
+    ctx: [f64] = na::causal_scaled_dot_product_attention(q, k, v, seq_len, d, d);
+    attn: [f64] = la::matmul_f64(ctx, block.w_o, seq_len, d, d);
+    h1: [f64] = la::vec_add_f64(x, attn);
+
+    ln2: [f64] = la::row_layer_norm_f64(h1, seq_len, d, block.eps);
+    ff1: [f64] = la::matmul_f64(ln2, block.w_1, seq_len, d, ff);
+    ff_act: [f64] = act::eval_vec(act::Activation::ReLU {}, ff1);
+    ff2: [f64] = la::matmul_f64(ff_act, block.w_2, seq_len, ff, d);
+    return la::vec_add_f64(h1, ff2);
+}
+
+// Full-sequence uncached forward pass returning flattened `[seq_len, vocab_size]` logits.
+pub fn forward_full_logits(lm: TinyCausalLM, token_ids: [i64], seq_len: i64) -> [f64] {
+    d: i64 = lm.d_model;
+    v: i64 = lm.vocab_size;
+    mut x: [f64] = array_repeat::<f64>(0.0, seq_len * d);
+    mut t: i64 = 0;
+    while t < seq_len {
+        tid: i64 = token_ids[t];
+        mut c: i64 = 0;
+        while c < d {
+            x[t * d + c] = lm.tok_emb[tid * d + c] + lm.pos_emb[t * d + c];
+            c = c + 1;
+        }
+        t = t + 1;
+    }
+    h0: [f64] = causal_block_forward_full(lm.layer0, x, seq_len);
+    h1: [f64] = causal_block_forward_full(lm.layer1, h0, seq_len);
+    raw_logits: [f64] = la::matmul_f64(h1, lm.w_lm, seq_len, d, v);
+    mut out: [f64] = array_repeat::<f64>(0.0, seq_len * v);
+    mut r: i64 = 0;
+    while r < seq_len {
+        base: i64 = r * v;
+        mut j: i64 = 0;
+        while j < v {
+            out[base + j] = raw_logits[base + j] + lm.b_lm[j];
+            j = j + 1;
+        }
+        r = r + 1;
+    }
+    return out;
+}
+
+fn causal_block_step_kv(
+    block: tf::TransformerBlock,
+    x_row: [f64],
+    k_cache_in: [f64],
+    v_cache_in: [f64],
+    pos: i64
+) -> LayerStepResult {
+    d: i64 = block.d_model;
+    ff: i64 = block.d_ff;
+    ln1: [f64] = la::row_layer_norm_f64(x_row, 1, d, block.eps);
+    q: [f64] = la::matmul_f64(ln1, block.w_q, 1, d, d);
+    k_new: [f64] = la::matmul_f64(ln1, block.w_k, 1, d, d);
+    v_new: [f64] = la::matmul_f64(ln1, block.w_v, 1, d, d);
+
+    mut k_cache: [f64] = array_copy(k_cache_in);
+    mut v_cache: [f64] = array_copy(v_cache_in);
+    row_base: i64 = pos * d;
+    mut c: i64 = 0;
+    while c < d {
+        k_cache[row_base + c] = k_new[c];
+        v_cache[row_base + c] = v_new[c];
+        c = c + 1;
+    }
+
+    // Exact causal attention over positions 0..pos (identical arithmetic to causal_scaled_dot_product_attention).
+    scale: f64 = 1.0 / la::sqrt_f64(f64(d));
+    n_keys: i64 = pos + 1;
+    mut weights: [f64] = array_repeat::<f64>(0.0, n_keys);
+    mut max_s: f64 = -1.0e300;
+    mut j: i64 = 0;
+    while j <= pos {
+        k_base: i64 = j * d;
+        mut acc: f64 = 0.0;
+        mut p: i64 = 0;
+        while p < d {
+            acc = acc + q[p] * k_cache[k_base + p];
+            p = p + 1;
+        }
+        sc: f64 = acc * scale;
+        weights[j] = sc;
+        if j == 0 || sc > max_s {
+            max_s = sc;
+        }
+        j = j + 1;
+    }
+    mut sum_e: f64 = 0.0;
+    mut j2: i64 = 0;
+    while j2 <= pos {
+        e: f64 = la::exp_f64(weights[j2] - max_s);
+        weights[j2] = e;
+        sum_e = sum_e + e;
+        j2 = j2 + 1;
+    }
+    mut j3: i64 = 0;
+    while j3 <= pos {
+        weights[j3] = weights[j3] / sum_e;
+        j3 = j3 + 1;
+    }
+
+    mut ctx: [f64] = array_repeat::<f64>(0.0, d);
+    mut col: i64 = 0;
+    while col < d {
+        mut v_acc: f64 = 0.0;
+        mut k_idx: i64 = 0;
+        while k_idx <= pos {
+            v_acc = v_acc + weights[k_idx] * v_cache[k_idx * d + col];
+            k_idx = k_idx + 1;
+        }
+        ctx[col] = v_acc;
+        col = col + 1;
+    }
+
+    attn: [f64] = la::matmul_f64(ctx, block.w_o, 1, d, d);
+    h1: [f64] = la::vec_add_f64(x_row, attn);
+
+    ln2: [f64] = la::row_layer_norm_f64(h1, 1, d, block.eps);
+    ff1: [f64] = la::matmul_f64(ln2, block.w_1, 1, d, ff);
+    ff_act: [f64] = act::eval_vec(act::Activation::ReLU {}, ff1);
+    ff2: [f64] = la::matmul_f64(ff_act, block.w_2, 1, ff, d);
+    h2: [f64] = la::vec_add_f64(h1, ff2);
+
+    return LayerStepResult {
+        h: h2,
+        k_cache: k_cache,
+        v_cache: v_cache,
+    };
+}
+
+// Single-token incremental forward pass using persistent KVCache.
+pub fn forward_step_kv(lm: TinyCausalLM, cache: KVCache, token_id: i64) -> StepResult {
+    d: i64 = lm.d_model;
+    v: i64 = lm.vocab_size;
+    pos: i64 = cache.cur_len;
+    mut x_row: [f64] = array_repeat::<f64>(0.0, d);
+    mut c: i64 = 0;
+    while c < d {
+        x_row[c] = lm.tok_emb[token_id * d + c] + lm.pos_emb[pos * d + c];
+        c = c + 1;
+    }
+
+    s0: LayerStepResult = causal_block_step_kv(lm.layer0, x_row, cache.k0, cache.v0, pos);
+    s1: LayerStepResult = causal_block_step_kv(lm.layer1, s0.h, cache.k1, cache.v1, pos);
+
+    raw: [f64] = la::matmul_f64(s1.h, lm.w_lm, 1, d, v);
+    mut logits: [f64] = array_repeat::<f64>(0.0, v);
+    mut j: i64 = 0;
+    while j < v {
+        logits[j] = raw[j] + lm.b_lm[j];
+        j = j + 1;
+    }
+
+    next_cache: KVCache = KVCache {
+        max_seq_len: cache.max_seq_len,
+        d_model: cache.d_model,
+        cur_len: pos + 1,
+        k0: s0.k_cache,
+        v0: s0.v_cache,
+        k1: s1.k_cache,
+        v1: s1.v_cache,
+    };
+    return StepResult { logits: logits, cache: next_cache };
+}
+
+pub fn argmax_logits(logits: [f64], vocab_size: i64) -> i64 {
+    mut best_id: i64 = 0;
+    mut best_val: f64 = logits[0];
+    mut i: i64 = 1;
+    while i < vocab_size {
+        if logits[i] > best_val {
+            best_val = logits[i];
+            best_id = i;
+        }
+        i = i + 1;
+    }
+    return best_id;
+}
+
+// End-to-end pure Cerune native `string -> tokens -> KV-Cache LM -> tokens -> string` generation.
+pub fn generate_text_greedy(
+    lm: TinyCausalLM,
+    prompt: string,
+    merge_left: [i64],
+    merge_right: [i64],
+    merge_id: [i64],
+    num_merges: i64,
+    max_new_tokens: i64
+) -> GenerateResult {
+    enc: tok::SeqResult = tok::encode_bpe_string(
+        prompt, merge_left, merge_right, merge_id, num_merges, true, false
+    );
+    if !enc.ok || enc.length <= 0 || enc.length > lm.max_seq_len {
+        return GenerateResult {
+            ok: false,
+            stop_reason: 3,
+            decode_err_offset: -2,
+            prompt_tokens: 0,
+            generated_tokens: 0,
+            total_tokens: 0,
+            token_ids: array_repeat::<i64>(0, 1),
+            generated_text: "",
+            full_text: "",
+        };
+    }
+
+    mut all_ids: [i64] = array_repeat::<i64>(0, lm.max_seq_len + 1);
+    mut gen_ids: [i64] = array_repeat::<i64>(0, lm.max_seq_len + 1);
+    mut cache: KVCache = new_kv_cache(lm);
+    mut last_logits: [f64] = array_repeat::<f64>(0.0, lm.vocab_size);
+
+    // 1. Prefill KV-Cache across prompt tokens
+    mut i: i64 = 0;
+    while i < enc.length {
+        tid: i64 = enc.data[i];
+        all_ids[i] = tid;
+        st: StepResult = forward_step_kv(lm, cache, tid);
+        cache = st.cache;
+        last_logits = st.logits;
+        i = i + 1;
+    }
+
+    // 2. Autoregressive greedy decoding with explicit stop contract (EOS / MAX_NEW / MAX_SEQ)
+    mut total_len: i64 = enc.length;
+    mut gen_len: i64 = 0;
+    mut stop_reason: i64 = 1;
+    mut running: bool = (max_new_tokens > 0);
+    while running {
+        if total_len >= lm.max_seq_len {
+            stop_reason = 2;
+            running = false;
+        } else {
+            next_tok: i64 = argmax_logits(last_logits, lm.vocab_size);
+            all_ids[total_len] = next_tok;
+            gen_ids[gen_len] = next_tok;
+            total_len = total_len + 1;
+            gen_len = gen_len + 1;
+
+            if next_tok == tok::eos_id() {
+                stop_reason = 0;
+                running = false;
+            } else {
+                if gen_len >= max_new_tokens {
+                    stop_reason = 1;
+                    running = false;
+                } else {
+                    if total_len < lm.max_seq_len {
+                        st_next: StepResult = forward_step_kv(lm, cache, next_tok);
+                        cache = st_next.cache;
+                        last_logits = st_next.logits;
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Strict RFC 3629 UTF-8 detokenization via `std:string::try_from_utf8` (Fail-Closed)
+    dec_gen: tok::TextResult = tok::decode_bpe_to_string(
+        gen_ids, gen_len, merge_left, merge_right, num_merges, true, 256
+    );
+    if !dec_gen.ok {
+        return GenerateResult {
+            ok: false,
+            stop_reason: 3,
+            decode_err_offset: dec_gen.err_offset,
+            prompt_tokens: enc.length,
+            generated_tokens: gen_len,
+            total_tokens: total_len,
+            token_ids: all_ids,
+            generated_text: "",
+            full_text: "",
+        };
+    }
+
+    dec_full: tok::TextResult = tok::decode_bpe_to_string(
+        all_ids, total_len, merge_left, merge_right, num_merges, true, 256
+    );
+    if !dec_full.ok {
+        return GenerateResult {
+            ok: false,
+            stop_reason: 3,
+            decode_err_offset: dec_full.err_offset,
+            prompt_tokens: enc.length,
+            generated_tokens: gen_len,
+            total_tokens: total_len,
+            token_ids: all_ids,
+            generated_text: "",
+            full_text: "",
+        };
+    }
+
+    return GenerateResult {
+        ok: true,
+        stop_reason: stop_reason,
+        decode_err_offset: -1,
+        prompt_tokens: enc.length,
+        generated_tokens: gen_len,
+        total_tokens: total_len,
+        token_ids: all_ids,
+        generated_text: dec_gen.text,
+        full_text: dec_full.text,
+    };
+}

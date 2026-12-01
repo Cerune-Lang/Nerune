@@ -1,0 +1,144 @@
+// Nerune Native Cerune End-to-End String-to-String Causal LM Example (4-route deterministic):
+//   1. Encodes native Cerune `string` prompt ("Q:") via `std:string::to_bytes` + BPE
+//   2. Runs a 2-layer Pre-Norm Causal Transformer LM (`d_model=8, d_ff=16, V=262`) with
+//      persistent KV-Cache greedy autoregressive decoding, emitting mixed BPE ("日"=261) +
+//      raw multi-byte UTF-8 ("本"=0xE6,0x9C,0xAC) + <EOS>
+//   3. Detokenizes back into native Cerune `string` ("日本" / "Q:日本") via `std:string::try_from_utf8`
+//   4. Verifies KV-Cache vs full-sequence recompute logit parity (<= 1e-12)
+//   5. Verifies Fail-Closed UTF-8 rejection on mid-character truncation (`max_new_tokens=2` -> err_offset=3)
+//   6. Verifies reserved dead FFN lane (`d_ff - 1`) stays bit-exact 0.0
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/tiny_chat_lm.ceru" as chat;
+
+fn build_demo_lm() -> chat::TinyCausalLM {
+    vocab: i64 = 262;
+    max_seq: i64 = 12;
+    d: i64 = 8;
+    ff: i64 = 16;
+
+    base: chat::TinyCausalLM = chat::init_tiny_causal_lm(2026, vocab, max_seq, d, ff, 0.05);
+
+    // Constructive orthogonal positional basis on coords 0..7 so real 2-layer residual stream
+    // stays well-separated while both Causal Attention and ReLU FFN layers remain non-zero.
+    mut pos_emb: [f64] = array_copy(base.pos_emb);
+    mut t: i64 = 0;
+    while t < 8 {
+        pos_emb[t * d + t] = pos_emb[t * d + t] + 4.0;
+        t = t + 1;
+    }
+
+    // Target sequence after prompt "Q:" = [<BOS>(0), 'Q'(1), ':'(2)]:
+    //   pos 2 -> 261 (BPE merged 3-byte "日")
+    //   pos 3 -> 234 (4 + 0xE6, byte 0 of "本")
+    //   pos 4 -> 160 (4 + 0x9C, byte 1 of "本")
+    //   pos 5 -> 176 (4 + 0xAC, byte 2 of "本")
+    //   pos 6 -> 2   (<EOS>)
+    mut w_lm: [f64] = array_copy(base.w_lm);
+    w_lm[2 * vocab + 261] = 20.0;
+    w_lm[3 * vocab + 234] = 20.0;
+    w_lm[4 * vocab + 160] = 20.0;
+    w_lm[5 * vocab + 176] = 20.0;
+    w_lm[6 * vocab + 2] = 20.0;
+
+    return chat::TinyCausalLM {
+        vocab_size: base.vocab_size,
+        max_seq_len: base.max_seq_len,
+        d_model: base.d_model,
+        d_ff: base.d_ff,
+        reserved_dead_ffn_idx: base.reserved_dead_ffn_idx,
+        tok_emb: base.tok_emb,
+        pos_emb: pos_emb,
+        layer0: base.layer0,
+        layer1: base.layer1,
+        w_lm: w_lm,
+        b_lm: base.b_lm,
+    };
+}
+
+fn verify_kv_parity(lm: chat::TinyCausalLM, token_ids: [i64], seq_len: i64) -> f64 {
+    full_logits: [f64] = chat::forward_full_logits(lm, token_ids, seq_len);
+    mut cache: chat::KVCache = chat::new_kv_cache(lm);
+    mut max_diff: f64 = 0.0;
+    v: i64 = lm.vocab_size;
+
+    mut t: i64 = 0;
+    while t < seq_len {
+        st: chat::StepResult = chat::forward_step_kv(lm, cache, token_ids[t]);
+        cache = st.cache;
+        base: i64 = t * v;
+        mut j: i64 = 0;
+        while j < v {
+            df: f64 = la::abs_f64(full_logits[base + j] - st.logits[j]);
+            if df > max_diff {
+                max_diff = df;
+            }
+            j = j + 1;
+        }
+        t = t + 1;
+    }
+    return max_diff;
+}
+
+fn main() -> void {
+    // BPE merge table: rank 0 merges (234, 155) -> 260, rank 1 merges (260, 169) -> 261 ("日")
+    mut m_left: [i64] = array_repeat::<i64>(0, 2);
+    mut m_right: [i64] = array_repeat::<i64>(0, 2);
+    mut m_id: [i64] = array_repeat::<i64>(0, 2);
+    m_left[0] = 234;
+    m_right[0] = 155;
+    m_id[0] = 260;
+    m_left[1] = 260;
+    m_right[1] = 169;
+    m_id[1] = 261;
+
+    lm: chat::TinyCausalLM = build_demo_lm();
+    dead_ok: bool = chat::check_reserved_dead_lane_zero(lm);
+
+    // 1. End-to-end string-in -> string-out greedy generation with KV-Cache
+    prompt: string = "Q:";
+    res: chat::GenerateResult = chat::generate_text_greedy(lm, prompt, m_left, m_right, m_id, 2, 8);
+
+    // 2. Verify KV-Cache vs full-sequence recompute logit parity across all generated tokens
+    kv_diff: f64 = verify_kv_parity(lm, res.token_ids, res.total_tokens);
+
+    // 3. Verify Fail-Closed strict UTF-8 rejection when generation stops mid-character (max_new=2)
+    //    Generated tokens are [261 ("日" = 3 bytes), 234 (0xE6 lone lead byte)] -> err_offset == 3
+    trunc: chat::GenerateResult = chat::generate_text_greedy(lm, prompt, m_left, m_right, m_id, 2, 2);
+
+    print("prompt:");
+    print(prompt);
+    print("generated_text:");
+    print(res.generated_text);
+    print("full_text:");
+    print(res.full_text);
+    print("stop_reason:");
+    print(res.stop_reason);
+    print("generated_tokens:");
+    print(res.generated_tokens);
+    print("kv_parity_max_diff_ok:");
+    print(kv_diff <= 1.0e-12);
+    print("trunc_rejected_offset:");
+    print(trunc.decode_err_offset);
+    print("dead_lane_zero:");
+    print(dead_ok);
+
+    gen_ok: bool =
+        res.ok &&
+        res.stop_reason == 0 &&
+        res.prompt_tokens == 3 &&
+        res.generated_tokens == 5 &&
+        res.generated_text == "日本" &&
+        res.full_text == "Q:日本";
+    checks_ok: bool =
+        dead_ok &&
+        kv_diff <= 1.0e-12 &&
+        !trunc.ok &&
+        trunc.stop_reason == 3 &&
+        trunc.decode_err_offset == 3;
+    all_ok: bool = gen_ok && checks_ok;
+
+    print("ALL_NERUNE_NATIVE_STRING_LM_OK:");
+    print(all_ok);
+    return;
+}

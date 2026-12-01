@@ -14,9 +14,9 @@ Phase 11a（`src/tokenizer.ceru`, `examples/tokenizer_byte_bpe.ceru`）および
 
 ### 1.1 既存 Cerune で実証済みの強み
 - `string` 型、`byte_len(s: string) -> i64`（日本語・絵文字・ZWJ・結合文字・NUL 対応）、`string_concat`
-- **仮想標準モジュール `std:string`（Cerune PR #345 で全 10 経路実装済み）**: `byte_at` / `byte_at_i64` / `try_byte_at` / `to_bytes` / `validate_utf8_offset` / `try_from_utf8` / `from_utf8` により、`src/tokenizer.ceru` と `examples/tokenizer_byte_bpe.ceru` でネイティブ `string` のまま UTF-8 バイト読出し・BPE 圧縮・厳密 RFC 3629 UTF-8 復元・切断トークン拒否を 4 経路一致で実行済み
+- **仮想標準モジュール `std:string`（Cerune PR #345 で全 10 経路実装済み）**: `byte_at` / `byte_at_i64` / `try_byte_at` / `to_bytes` / `validate_utf8_offset` / `try_from_utf8` / `from_utf8` により、`src/tokenizer.ceru` と `examples/tokenizer_byte_bpe.ceru` でネイティブ `string` のまま UTF-8 バイト読出し・BPE 圧縮・厳密 RFC 3629 UTF-8 復元・切断トークン拒否を 4 経路一致で実行済み。さらに [`src/nn/tiny_chat_lm.ceru`](../src/nn/tiny_chat_lm.ceru) / [`examples/native_string_lm_chat.ceru`](../examples/native_string_lm_chat.ceru) により、**Cerune 単体での `string` 入力 → BPE → 2 層 Causal LM＋KV-Cache 自己回帰生成 → `string` 出力（「`Q:`」→「`日本`」）および途中切断 UTF-8 の fail-closed 拒否**まで 4 経路完全一致で実証済み
 - 動的配列 `[i64]` / `[f64]` / `[u8]` と `array_repeat::<T>` / `array_copy_range`
-- 4 実行経路（`run` / `run-mir` / `run-mir --ssa` / `run-vm`）の**バイト完全一致**（現在 **13 例題**すべて CI で自動検証済み）
+- 4 実行経路（`run` / `run-mir` / `run-mir --ssa` / `run-vm`）の**バイト完全一致**（現在 **14 例題**すべて CI で自動検証済み）
 - 明示状態 PRNG（`src/train/rng.ceru`：Park-Miller + Box-Muller）による言語横断決定性
 
 ### 1.2 不足している具体的プリミティブ・言語機能（優先度順）
