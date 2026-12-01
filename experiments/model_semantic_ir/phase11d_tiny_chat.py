@@ -198,6 +198,8 @@ def select_next_token(
     """Deterministic next-token selector supporting Greedy, Temperature, Top-k, and Top-p (Nucleus)."""
     if strategy == "greedy":
         return int(np.argmax(logits))
+    if strategy in ("top_p", "top_k", "temperature"):
+        strategy = "sample"
     if strategy != "sample":
         raise ValueError(f"Unsupported decoding strategy `{strategy}`")
     if temperature <= 0.0 or not np.isfinite(temperature):

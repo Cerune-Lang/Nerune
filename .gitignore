@@ -24,3 +24,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 experiments/model_semantic_ir/checkpoints/
+
+# Locally trained model artifacts (large weights & third-party corpus licenses such as Wikipedia CC BY-SA)
+artifacts/models/
