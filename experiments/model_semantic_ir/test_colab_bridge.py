@@ -1,0 +1,159 @@
+"""Unit tests for the Google Colab PyTorch GPU Bridge & Local Nerune Bundle CLI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import zipfile
+
+import numpy as np
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parents[1]
+if str(THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(THIS_DIR))
+
+from nerune_bundle_cli import (
+    audit_bundle_ce12,
+    inspect_bundle,
+    run_chat,
+)
+from phase11a_tokenizer import NeruneTokenizer
+from phase11d_tiny_chat import save_tiny_chat_bundle
+from phase8b_multilayer_causal_lm import make_multilayer_causal_lm
+
+
+class TestColabBridgeAndBundleCLI(unittest.TestCase):
+    def test_colab_notebook_is_valid_json(self) -> None:
+        nb_path = REPO_ROOT / "colab" / "nerune_colab_train.ipynb"
+        self.assertTrue(nb_path.exists())
+        nb = json.loads(nb_path.read_text(encoding="utf-8"))
+        self.assertEqual(nb.get("nbformat"), 4)
+        self.assertGreaterEqual(len(nb.get("cells", [])), 6)
+        self.assertEqual(nb.get("metadata", {}).get("accelerator"), "GPU")
+
+    def test_bundle_cli_inspect_audit_chat_and_tamper_rejection(self) -> None:
+        tok = NeruneTokenizer.byte_tokenizer()
+        model = make_multilayer_causal_lm(
+            vocab_size=tok.vocab_size,
+            seq_len=64,
+            d_model=16,
+            n_heads=2,
+            d_ff=32,
+            n_layers=2,
+            seed=7,
+            reserve_dead_ffn_all_layers=True,
+        )
+
+        with tempfile.TemporaryDirectory(prefix="nerune_colab_test_") as td:
+            bdir = Path(td) / "bundle"
+            save_tiny_chat_bundle(model, tok, bdir)
+
+            # Package as .zip just like Colab download
+            zpath = Path(td) / "bundle.zip"
+            with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fn in ("manifest.json", "tokenizer.ntok.json", "model_weights.npz"):
+                    zf.write(bdir / fn, arcname=fn)
+
+            # 1. Inspect zip bundle
+            info = inspect_bundle(zpath)
+            self.assertTrue(info["sha256_verified"])
+            self.assertEqual(info["schema"], "nerune-tiny-chat-bundle-v1")
+            self.assertTrue(info["reserved_dead_lane"]["intact_exact_zero"])
+            self.assertEqual(info["reserved_dead_lane"]["lane_idx"], 31)
+            self.assertLessEqual(info["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
+
+            # 2. CE12 audit on zip bundle
+            audit = audit_bundle_ce12(zpath)
+            self.assertIn("audit_status", audit)
+            self.assertTrue(audit["reserved_dead_lane"]["intact_exact_zero"])
+            self.assertEqual(len(audit["probes"]), 4)
+
+            # 3. One-shot chat on zip bundle
+            chat_out = run_chat(
+                zpath,
+                prompt="Hello",
+                max_new_tokens=6,
+                strategy="greedy",
+                temperature=1.0,
+                top_k=None,
+                top_p=None,
+                seed=42,
+            )
+            self.assertIsNotNone(chat_out)
+            assert chat_out is not None
+            self.assertIn("decoded_text", chat_out)
+            self.assertGreater(chat_out["kv_memory_bytes"], 0)
+
+            # 4. Tamper rejection (corrupt model_weights.npz -> must raise ValueError)
+            wpath = bdir / "model_weights.npz"
+            raw = bytearray(wpath.read_bytes())
+            raw[-1] ^= 0xFF
+            wpath.write_bytes(bytes(raw))
+            with self.assertRaises(ValueError):
+                inspect_bundle(bdir)
+
+    def test_optional_torch_to_numpy_exact_f64_parity(self) -> None:
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("PyTorch not installed in local CI environment")
+
+        colab_dir = REPO_ROOT / "colab"
+        if str(colab_dir) not in sys.path:
+            sys.path.insert(0, str(colab_dir))
+        from nerune_torch_model import (
+            NeruneCausalTransformerLM,
+            NeruneModelConfig,
+            export_nerune_bundle,
+        )
+        from phase11d_tiny_chat import load_tiny_chat_bundle
+
+        torch.manual_seed(123)
+        tok = NeruneTokenizer.byte_tokenizer()
+        tok_doc, tok_json = tok.to_canonical_dict_and_json()
+        cfg = NeruneModelConfig(
+            vocab_size=tok.vocab_size,
+            seq_len=32,
+            d_model=16,
+            n_heads=2,
+            d_ff=32,
+            n_layers=2,
+            tie_weights=True,
+            reserve_final_dead_ffn_lane=True,
+        )
+        pt_model = NeruneCausalTransformerLM(cfg).double()
+
+        # Run 1 optimizer step and verify reserved dead lane stays exact 0.0
+        opt = torch.optim.AdamW(pt_model.parameters(), lr=1e-2)
+        x_in = torch.randint(4, 260, (2, 12), dtype=torch.long)
+        y_tgt = torch.randint(4, 260, (2, 12), dtype=torch.long)
+        logits = pt_model(x_in)
+        loss = torch.nn.functional.cross_entropy(logits.reshape(-1, cfg.vocab_size), y_tgt.reshape(-1))
+        opt.zero_grad()
+        loss.backward()
+        pt_model.zero_dead_lane_grads()
+        opt.step()
+        pt_model.enforce_dead_lanes()
+
+        with tempfile.TemporaryDirectory(prefix="nerune_pt_parity_") as td:
+            bdir = Path(td) / "pt_bundle"
+            export_nerune_bundle(pt_model, tok_doc, tok_json, bdir)
+            np_model, _ = load_tiny_chat_bundle(bdir)
+
+            pt_model.eval()
+            with torch.no_grad():
+                pt_logits = pt_model(x_in).numpy()
+            np_logits = np_model.forward(x_in.numpy())
+            max_diff = float(np.max(np.abs(pt_logits - np_logits)))
+            self.assertLessEqual(max_diff, 1e-11)
+
+            info = inspect_bundle(bdir)
+            self.assertTrue(info["reserved_dead_lane"]["intact_exact_zero"])
+
+
+if __name__ == "__main__":
+    unittest.main()
