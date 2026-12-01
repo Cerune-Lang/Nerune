@@ -40,18 +40,23 @@
 ### Step 2: ローカル PC（純粋 NumPy）で検証・監査・対話
 
 ```sh
-# 1. SHA-256・予約デッドレーン (idx = d_ff - 1)・KV-Cache パリティ (<= 1e-12) を検証
-python experiments/model_semantic_ir/nerune_bundle_cli.py inspect path/to/nerune_bundle_out.zip
+# 1. SHA-256・予約デッドレーン (idx = d_ff - 1)・KV-Cache パリティ (<= 1e-12)・f32 誤差を検証
+python experiments/model_semantic_ir/nerune_bundle_cli.py inspect path/to/stage2_chat_final.zip
 
 # 2. 未見エンティティ CE12 ショートカット監査（大阪モデル的暗記崩壊を検出）
-python experiments/model_semantic_ir/nerune_bundle_cli.py audit path/to/nerune_bundle_out.zip
+python experiments/model_semantic_ir/nerune_bundle_cli.py audit path/to/stage2_chat_final.zip
 
-# 3. ローカル対話チャット（TinyChatSession）
-python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/nerune_bundle_out.zip
+# 3. 全レイヤー・全ヘッドの役割自動スキャン（前トークン・誘導コピー・BOS シンク）
+python experiments/model_semantic_ir/nerune_bundle_cli.py scan-heads path/to/stage2_chat_final.zip
 
-# 4. 単発プロンプト生成（Top-p サンプリング例）
-python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/nerune_bundle_out.zip \
-  --prompt "メモ: オ光=オ風。オ光は？\n答:" --strategy top_p --top-p 0.9 --temperature 0.7
+# 4. 予約デッド FFN レーンへの無勾配ランク 1 パッチ実験（無関係な会話への漏れ 0.0 を検証）
+python experiments/model_semantic_ir/nerune_bundle_cli.py patch-dead-lane path/to/stage2_chat_final.zip \
+  --trigger-prompt "user: 合言葉は？\nassistant: " --target-text "ネルネ" \
+  --out-bundle runs/patched_bundle
+
+# 5. ローカル高速対話チャット（45M/125M 向け --fast-f32 + 逐次ストリーミング出力）
+python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/stage2_chat_final.zip \
+  --fast-f32 --stream --strategy top_p --top-p 0.9 --temperature 0.7
 ```
 
 ---

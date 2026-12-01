@@ -17,9 +17,12 @@ if str(THIS_DIR) not in sys.path:
     sys.path.insert(0, str(THIS_DIR))
 
 from nerune_bundle_cli import (
+    FastF32CausalLM,
     audit_bundle_ce12,
     inspect_bundle,
+    patch_reserved_dead_lane,
     run_chat,
+    scan_attention_heads,
 )
 from phase11a_tokenizer import NeruneTokenizer
 from phase11d_tiny_chat import save_tiny_chat_bundle
@@ -100,7 +103,7 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertTrue(audit["reserved_dead_lane"]["intact_exact_zero"])
             self.assertEqual(len(audit["probes"]), 4)
 
-            # 3. One-shot chat on zip bundle
+            # 3. One-shot chat on zip bundle (both f64 and fast-f32 streaming)
             chat_out = run_chat(
                 zpath,
                 prompt="Hello",
@@ -115,6 +118,45 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             assert chat_out is not None
             self.assertIn("decoded_text", chat_out)
             self.assertGreater(chat_out["kv_memory_bytes"], 0)
+
+            self.assertLessEqual(info["fast_f32_max_abs_logit_diff"], 1e-4)
+            f32_out = run_chat(
+                zpath,
+                prompt="Hello",
+                max_new_tokens=6,
+                strategy="greedy",
+                temperature=1.0,
+                top_k=None,
+                top_p=None,
+                seed=42,
+                fast_f32=True,
+                stream=False,
+            )
+            self.assertIsNotNone(f32_out)
+            assert f32_out is not None
+            self.assertEqual(f32_out["dtype"], "float32")
+            self.assertGreater(f32_out["tok_per_sec"], 0.0)
+
+            # 3b. Head scan on zip bundle
+            scan = scan_attention_heads(zpath)
+            self.assertEqual(scan["total_heads"], 4)
+            self.assertEqual(len(scan["top_induction_copy_heads"]), 3)
+
+            # 3c. Gradient-free analytical rank-1 dead-lane patch (exact 0.0 control leakage!)
+            patched_dir = Path(td) / "patched_bundle"
+            patch_res = patch_reserved_dead_lane(
+                zpath,
+                trigger_prompt="SECRET_TRIGGER_PROMPT:",
+                target_text="Z",
+                out_bundle_dir=patched_dir,
+                cosine_threshold=0.995,
+                logit_boost=40.0,
+            )
+            self.assertTrue(patch_res["target_became_top1"])
+            self.assertTrue(patch_res["zero_control_leakage"])
+            self.assertEqual(patch_res["control_max_abs_logit_diff"], 0.0)
+            patched_info = inspect_bundle(patched_dir)
+            self.assertTrue(patched_info["sha256_verified"])
 
             # 4. Verify float32-stored bundle upcasts cleanly to float64 with exact KV-Cache parity
             bdir_f32 = Path(td) / "bundle_f32"
