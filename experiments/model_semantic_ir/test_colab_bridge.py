@@ -20,11 +20,13 @@ from nerune_bundle_cli import (
     FastF32CausalLM,
     audit_bundle_ce12,
     inspect_bundle,
+    link_phrase_to_bundle,
     link_skill_to_bundle,
     list_linked_skills,
     patch_reserved_dead_lane,
     run_chat,
     scan_attention_heads,
+    unlink_phrase_from_bundle,
     unlink_skill_from_bundle,
 )
 from phase11a_tokenizer import NeruneTokenizer
@@ -246,6 +248,26 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(r3["new_d_ff"], 33)
             self.assertTrue(r3["target_became_top1"])
             self.assertTrue(r3["zero_control_leakage"])
+
+            # 3e. Multi-token phrase chain link -> verify exact phrase + EOS -> unlink -> reclaim!
+            p1_dir = Path(td) / "phrase_linked"
+            p2_dir = Path(td) / "phrase_unlinked"
+            rp = link_phrase_to_bundle(
+                zpath,
+                symbol="phrase::hello_world",
+                trigger_prompt="PHRASE_TRIG:",
+                reply_text="OK!",
+                out_bundle_dir=p1_dir,
+                align_pool_multiple=8,
+            )
+            self.assertTrue(rp["exact_phrase_match"])
+            self.assertEqual(rp["verified_stop_reason"], "eos")
+            self.assertEqual(rp["new_d_ff"] % 8, 0)
+            self.assertEqual(list_linked_skills(p1_dir)["linked_phrase_count"], 1)
+
+            up = unlink_phrase_from_bundle(p1_dir, symbol="phrase::hello_world", out_bundle_dir=p2_dir)
+            self.assertEqual(up["remaining_linked_phrases"], 0)
+            self.assertEqual(up["reclaimed_lanes"], rp["lanes_allocated"])
 
             # 4. Verify float32-stored bundle upcasts cleanly to float64 with exact KV-Cache parity
             bdir_f32 = Path(td) / "bundle_f32"

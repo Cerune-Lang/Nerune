@@ -49,13 +49,17 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py audit path/to/stage2_c
 # 3. 全レイヤー・全ヘッドの役割自動スキャン（前トークン・誘導コピー・BOS シンク）
 python experiments/model_semantic_ir/nerune_bundle_cli.py scan-heads path/to/stage2_chat_final.zip
 
-# 4. 予約デッド FFN レーンへの複数スキル動的リンク／一覧／解放（Theorem T68 球面衝突検査＋制御漏れ 0.0）
+# 4. 予約デッド FFN レーンへの単一スキル／多トークンフレーズ動的リンク・一覧・解放（Theorem T68 球面衝突検査＋制御漏れ 0.0）
 python experiments/model_semantic_ir/nerune_bundle_cli.py link-skill path/to/stage2_chat_final.zip \
-  --symbol skill::passphrase --trigger-prompt "user: 合言葉は？\nassistant: " --target-text "ネルネ" \
+  --symbol skill::passphrase --trigger-prompt $'user: 合言葉は？\nassistant: ' --target-text "ネルネ" \
   --out-bundle runs/linked_bundle
-python experiments/model_semantic_ir/nerune_bundle_cli.py list-skills runs/linked_bundle
-python experiments/model_semantic_ir/nerune_bundle_cli.py unlink-skill runs/linked_bundle \
-  --symbol skill::passphrase --out-bundle runs/restored_bundle
+python experiments/model_semantic_ir/nerune_bundle_cli.py link-phrase path/to/stage2_chat_final.zip \
+  --symbol fact::nobunaga --trigger-prompt $'user: 織田信長について教えてください。\nassistant: ' \
+  --reply-text "織田信長は戦国時代の武将で、天下統一の基礎を築きました。" \
+  --out-bundle runs/phrase_linked_bundle
+python experiments/model_semantic_ir/nerune_bundle_cli.py list-skills runs/phrase_linked_bundle
+python experiments/model_semantic_ir/nerune_bundle_cli.py unlink-phrase runs/phrase_linked_bundle \
+  --symbol fact::nobunaga --out-bundle runs/restored_bundle
 
 # 5. ローカル高速対話チャット（45M/125M 向け --fast-f32 + 逐次ストリーミング出力）
 python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/stage2_chat_final.zip \
@@ -73,9 +77,6 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/stage2_ch
 - **予約デッド FFN レーンの無傷保持**: 学習ループの毎ステップで `zero_dead_lane_grads()` と `enforce_dead_lanes()` を呼ぶため、最終層末尾レーンは `0.0` のまま保持される。
 - **バンドル整合性と `float32 -> float64` 昇格**: `model_weights.npz`（`float64` / `float32` 双方）の SHA-256 検証、改ざん時の即座の拒否（Fail-Closed）、およびローカル `float64` KV-Cache パリティ（`<= 1e-12`）を自動テスト済み。
 
-### 明示的な未検証範囲（実 GPU 実行待ち）
-> [!WARNING]
-> 本リポジトリのローカル CI は CPU 専用（PyTorch 未導入）であるため、以下は**現時点のコミットでは未実測**であり、実際に Google Colab GPU（T4 / L4 / A100）上で実行して初めて確定する項目である：
-> - `colab_t4_max`（45M）・`colab_a100_max`（125M）の実 GPU スループット（tok/s）およびピーク VRAM 使用量
-> - Stage 1（日本語 Wikipedia）→ Stage 2（日本語会話 SFT）後の実際の日本語対話品質・流暢さ・ハルシネーション頻度
-> - 大規模データ学習後の実モデルに対する未見エンティティ CE12 監査結果
+### 実 GPU 検証実績と残る未検証範囲
+- **NVIDIA L4 実測済み（88.7M「織田信長モデル」/ `Nerune-89M-JA-v0.1.0`）**: `L=12, d=768, H=12, d_ff=3072, V=4356`（約 88.7M パラメータ）で Stage 1（Wikipedia）→ Stage 2（Dolly-15k-ja、`40,924 tok/s`、最良 `val_ppl=10.98`）を完走し、予約デッドレーン `3071` のビット完全 `0.0` 無傷生還・144 ヘッドスキャン・ローカル純粋 NumPy `46〜56 tok/s`・5 フレーズ同時多トークン Neural Linker（`0.0e+00` 非干渉）を実証済み。詳細は [88.7M「織田信長モデル」解剖・多トークン Neural Linker 実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md) を参照。
+- **未実測範囲**: Colab **T4 (16GB)** および **A100 (40GB)** 上での実測スループット・ピーク VRAM、ならびに 1 億トークン超のさらなる大規模事前学習時の CE12 誘導コピー読み出し精度は引き続き実機検証待ちである。

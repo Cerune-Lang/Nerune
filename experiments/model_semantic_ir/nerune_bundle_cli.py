@@ -634,20 +634,28 @@ def _append_reserved_dead_lane_all_layers(model: MultiLayerCausalTransformerLM) 
 
 
 def list_linked_skills(path: Path) -> dict[str, Any]:
-    """Lists all linked Transformer dead-lane skills and free reserved capacity in a bundle."""
+    """Lists all linked Transformer dead-lane skills/phrases and free reserved capacity in a bundle."""
     with open_bundle_dir(path) as bdir:
         manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
-        model, _ = load_tiny_chat_bundle(bdir)
+        m = FastF32CausalLM(bdir)
     skills: list[dict[str, Any]] = list(manifest.get("linked_skills", []))
-    used = {int(s["lane_idx"]) for s in skills}
-    free_lanes = _find_free_final_dead_lanes(model, used)
+    phrases: list[dict[str, Any]] = list(manifest.get("linked_phrases", []))
+    used: set[int] = {int(s["lane_idx"]) for s in skills}
+    for ph in phrases:
+        used.update(int(l) for l in ph["lanes"])
+    free_lanes = _find_free_f32_dead_lanes(m, used)
     return {
-        "d_ff": model.d_ff,
+        "d_ff": m.d_ff,
         "linked_skill_count": len(skills),
+        "linked_phrase_count": len(phrases),
         "free_reserved_dead_lanes": free_lanes,
         "linked_skills": [
             {k: v for k, v in s.items() if k != "trigger_unit_key"}
             for s in skills
+        ],
+        "linked_phrases": [
+            {k: v for k, v in ph.items() if k != "steps"}
+            for ph in phrases
         ],
     }
 
@@ -818,6 +826,312 @@ def unlink_skill_from_bundle(
     }
 
 
+def _f32_forward_last_logits_and_ln2(
+    m: FastF32CausalLM, token_ids: list[int]
+) -> tuple[np.ndarray, np.ndarray]:
+    t = len(token_ids)
+    h = (m.tok_emb[token_ids] + m.pos_emb[:t]).astype(np.float32, copy=True)
+    causal_mask = np.triu(np.full((t, t), np.float32(-1e30), dtype=np.float32), k=1)
+    last_ln2 = None
+    for li, lay in enumerate(m.layers):
+        ln1 = m._ln(h, m.eps)
+        q = np.einsum("td,hdk->htk", ln1, lay.w_q)
+        k = np.einsum("td,hdk->htk", ln1, lay.w_k)
+        v = np.einsum("td,hdk->htk", ln1, lay.w_v)
+        scores = np.matmul(q, np.swapaxes(k, -1, -2)) * m.scale + causal_mask
+        scores = scores - np.max(scores, axis=-1, keepdims=True)
+        exps = np.exp(scores)
+        weights = exps / np.sum(exps, axis=-1, keepdims=True)
+        ctx = np.matmul(weights, v)
+        attn_sum = np.einsum("htk,hkd->td", ctx, lay.w_o)
+        h1 = h + attn_sum
+        ln2 = m._ln(h1, m.eps)
+        if li == m.n_layers - 1:
+            last_ln2 = ln2[-1].copy()
+        ff_act = np.maximum(ln2 @ lay.w_1 + lay.b_1, np.float32(0.0))
+        h = h1 + (ff_act @ lay.w_2 + lay.b_2)
+    assert last_ln2 is not None
+    return (h[-1] @ m.w_lm + m.b_lm).astype(np.float32), last_ln2
+
+
+def _save_f32_bundle(
+    m: FastF32CausalLM,
+    orig_manifest: dict[str, Any],
+    out_bundle_dir: Path,
+    linked_skills: list[dict[str, Any]],
+    linked_phrases: list[dict[str, Any]],
+) -> dict[str, str]:
+    """Saves a `FastF32CausalLM` directly to `nerune-tiny-chat-bundle-v1` (preserving storage_dtype)."""
+    out_bundle_dir = Path(out_bundle_dir)
+    out_bundle_dir.mkdir(parents=True, exist_ok=True)
+    storage_dtype = orig_manifest.get("model_config", {}).get("storage_dtype", "float32")
+    np_dt = np.float32 if storage_dtype == "float32" else np.float64
+
+    tok_doc, tok_json = m.tokenizer.to_canonical_dict_and_json()
+    (out_bundle_dir / "tokenizer.ntok.json").write_text(tok_json, encoding="utf-8")
+
+    arrays: dict[str, np.ndarray] = {
+        "tok_emb": m.tok_emb.astype(np_dt),
+        "pos_emb": m.pos_emb.astype(np_dt),
+        "w_lm": m.w_lm.astype(np_dt),
+        "b_lm": m.b_lm.astype(np_dt),
+    }
+    for li, lay in enumerate(m.layers):
+        arrays[f"l{li}_wq"] = lay.w_q.astype(np_dt)
+        arrays[f"l{li}_wk"] = lay.w_k.astype(np_dt)
+        arrays[f"l{li}_wv"] = lay.w_v.astype(np_dt)
+        arrays[f"l{li}_wo"] = lay.w_o.astype(np_dt)
+        arrays[f"l{li}_w1"] = lay.w_1.astype(np_dt)
+        arrays[f"l{li}_b1"] = lay.b_1.astype(np_dt)
+        arrays[f"l{li}_w2"] = lay.w_2.astype(np_dt)
+        arrays[f"l{li}_b2"] = lay.b_2.astype(np_dt)
+    weights_path = out_bundle_dir / "model_weights.npz"
+    np.savez(weights_path, **arrays)
+    weights_sha = "sha256:" + hashlib.sha256(weights_path.read_bytes()).hexdigest()
+
+    new_cfg = dict(orig_manifest["model_config"])
+    new_cfg["d_ff"] = int(m.d_ff)
+    new_cfg["storage_dtype"] = storage_dtype
+    new_manifest: dict[str, Any] = {
+        "schema": "nerune-tiny-chat-bundle-v1",
+        "model_config": new_cfg,
+        "tokenizer_digest_sha256": tok_doc["content_digest_sha256"],
+        "weights_sha256": weights_sha,
+    }
+    if "training_metadata" in orig_manifest:
+        new_manifest["training_metadata"] = orig_manifest["training_metadata"]
+    if linked_skills:
+        new_manifest["linked_skills"] = linked_skills
+    if linked_phrases:
+        new_manifest["linked_phrases"] = linked_phrases
+    (out_bundle_dir / "manifest.json").write_text(
+        json.dumps(new_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return {
+        "tokenizer_digest_sha256": tok_doc["content_digest_sha256"],
+        "weights_sha256": weights_sha,
+    }
+
+
+def _find_free_f32_dead_lanes(m: FastF32CausalLM, used_lanes: set[int]) -> list[int]:
+    lay = m.layers[-1]
+    free: list[int] = []
+    for idx in range(lay.w_1.shape[1]):
+        if idx in used_lanes:
+            continue
+        if (
+            float(np.max(np.abs(lay.w_1[:, idx]))) == 0.0
+            and float(np.max(np.abs(lay.w_2[idx, :]))) == 0.0
+            and float(lay.b_1[idx]) <= 0.0
+        ):
+            free.append(idx)
+    return free
+
+
+def _expand_f32_dead_pool(m: FastF32CausalLM, extra_lanes: int) -> list[int]:
+    """Appends `extra_lanes` canonical dead FFN lanes (`w1=0, b1=-50, w2=0`) across all layers."""
+    if extra_lanes <= 0:
+        return []
+    start = m.d_ff
+    for lay in m.layers:
+        lay.w_1 = np.concatenate(
+            [lay.w_1, np.zeros((m.d_model, extra_lanes), dtype=np.float32)], axis=1
+        )
+        lay.b_1 = np.concatenate(
+            [lay.b_1, np.full((extra_lanes,), -50.0, dtype=np.float32)], axis=0
+        )
+        lay.w_2 = np.concatenate(
+            [lay.w_2, np.zeros((extra_lanes, m.d_model), dtype=np.float32)], axis=0
+        )
+    m.d_ff += extra_lanes
+    return list(range(start, start + extra_lanes))
+
+
+def link_phrase_to_bundle(
+    path: Path,
+    symbol: str,
+    trigger_prompt: str,
+    reply_text: str,
+    out_bundle_dir: Path,
+    entry_threshold: float = 0.995,
+    chain_threshold: float = 0.995,
+    logit_boost: float = 45.0,
+    align_pool_multiple: int = 64,
+    add_eos: bool = True,
+    strict_t68: bool = True,
+) -> dict[str, Any]:
+    """Links a complete multi-token response phrase (+ optional `<EOS>`) into final-layer
+    reserved dead FFN lanes of a Transformer bundle using state-transition chain linking.
+
+    Supports 2-stage thresholds (`entry_threshold` for step 0 paraphrase generalization,
+    `chain_threshold` for steps 1..k), Theorem T68 Spherical Cauchy-Schwarz conflict checks,
+    and 64-aligned dead-lane pool allocation so subsequent links keep `d_ff` fixed.
+    """
+    with open_bundle_dir(path) as bdir:
+        orig_manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
+        m = FastF32CausalLM(bdir)
+
+    skills: list[dict[str, Any]] = list(orig_manifest.get("linked_skills", []))
+    phrases: list[dict[str, Any]] = list(orig_manifest.get("linked_phrases", []))
+    if any(p["symbol"] == symbol for p in phrases) or any(s["symbol"] == symbol for s in skills):
+        raise ValueError(f"Duplicate linked symbol: {symbol!r}")
+
+    p_ids = m.tokenizer.encode(trigger_prompt, add_bos=True, add_eos=False)
+    r_ids = m.tokenizer.encode(reply_text, add_bos=False, add_eos=add_eos)
+    if not r_ids:
+        raise ValueError("reply_text must encode to at least 1 token")
+    if len(p_ids) + len(r_ids) > m.seq_len:
+        raise ValueError(
+            f"prompt ({len(p_ids)}) + reply ({len(r_ids)}) exceeds seq_len={m.seq_len}"
+        )
+
+    # Collect existing unit keys + thresholds for Theorem T68 spherical conflict checks
+    existing_keys: list[tuple[str, float, np.ndarray]] = []
+    for s in skills:
+        existing_keys.append(
+            (s["symbol"], float(s["cosine_threshold"]), np.asarray(s["trigger_unit_key"], dtype=np.float64))
+        )
+    for ph in phrases:
+        for st in ph.get("steps", []):
+            existing_keys.append(
+                (ph["symbol"], float(st["threshold"]), np.asarray(st["unit_key"], dtype=np.float64))
+            )
+
+    # Capture exact step-by-step ln2 keys along `p_ids + r_ids[:step]`
+    captured: list[tuple[int, float, np.ndarray, float]] = []
+    max_cos_seen = -1.0
+    for step, tid in enumerate(r_ids):
+        tau = float(entry_threshold if step == 0 else chain_threshold)
+        _, ln2 = _f32_forward_last_logits_and_ln2(m, p_ids + r_ids[:step])
+        v64 = ln2.astype(np.float64)
+        nrm = float(np.linalg.norm(v64))
+        if nrm < 1e-12:
+            raise ValueError(f"Degenerate zero ln2 norm at step {step}")
+        u = v64 / nrm
+
+        for ex_sym, ex_tau, ex_u in existing_keys:
+            cos_val = float(np.dot(u, ex_u))
+            max_cos_seen = max(max_cos_seen, cos_val)
+            max_safe = _spherical_max_safe_cosine(ex_tau, tau)
+            if strict_t68 and cos_val > max_safe:
+                raise ValueError(
+                    f"Spherical trigger conflict (Theorem T68) between {symbol!r} step {step} "
+                    f"and {ex_sym!r}: cos={cos_val:.6f} > max_safe={max_safe:.6f}"
+                )
+        for prev_idx, (_, prev_tau, prev_u, _) in enumerate(captured):
+            cos_val = float(np.dot(u, prev_u))
+            max_cos_seen = max(max_cos_seen, cos_val)
+            max_safe = _spherical_max_safe_cosine(prev_tau, tau)
+            if strict_t68 and cos_val > max_safe:
+                raise ValueError(
+                    f"Intra-chain spherical conflict (Theorem T68) in {symbol!r} between steps "
+                    f"{prev_idx} and {step}: cos={cos_val:.6f} > max_safe={max_safe:.6f}"
+                )
+        captured.append((int(tid), tau, u, nrm))
+
+    # Allocate lanes (prefer existing free dead lanes; expand to 64-aligned pool if needed)
+    used_lanes: set[int] = {int(s["lane_idx"]) for s in skills}
+    for ph in phrases:
+        used_lanes.update(int(l) for l in ph["lanes"])
+    free_lanes = _find_free_f32_dead_lanes(m, used_lanes)
+    expanded = False
+    if len(free_lanes) < len(captured):
+        deficit = len(captured) - len(free_lanes)
+        if align_pool_multiple > 1:
+            target_d_ff = ((m.d_ff + deficit + align_pool_multiple - 1) // align_pool_multiple) * align_pool_multiple
+            extra = target_d_ff - m.d_ff
+        else:
+            extra = deficit
+        free_lanes.extend(_expand_f32_dead_pool(m, extra))
+        expanded = True
+
+    chosen_lanes = free_lanes[: len(captured)]
+    lay = m.layers[-1]
+    step_records: list[dict[str, Any]] = []
+    for (tid, tau, u, nrm), lane in zip(captured, chosen_lanes):
+        lay.w_1[:, lane] = (u / nrm).astype(np.float32)
+        lay.b_1[lane] = np.float32(-tau)
+        w_col = m.w_lm[:, tid].astype(np.float64)
+        w_sq = float(np.dot(w_col, w_col))
+        if w_sq < 1e-12:
+            raise ValueError(f"Degenerate zero w_lm column for token {tid}")
+        lay.w_2[lane, :] = ((float(logit_boost) / (1.0 - tau)) * (w_col / w_sq)).astype(np.float32)
+        step_records.append(
+            {
+                "lane_idx": int(lane),
+                "target_token_id": int(tid),
+                "threshold": float(tau),
+                "unit_key": [float(x) for x in u.tolist()],
+            }
+        )
+
+    # Verify live greedy generation reproduces the linked phrase cleanly!
+    gen = m.generate_streaming(
+        trigger_prompt, max_new_tokens=len(r_ids) + 4, strategy="greedy"
+    )
+    phrases.append(
+        {
+            "symbol": symbol,
+            "lanes": [int(l) for l in chosen_lanes],
+            "trigger_prompt": trigger_prompt,
+            "reply_text": reply_text,
+            "num_tokens": len(r_ids),
+            "entry_threshold": float(entry_threshold),
+            "chain_threshold": float(chain_threshold),
+            "logit_boost": float(logit_boost),
+            "steps": step_records,
+        }
+    )
+    digests = _save_f32_bundle(m, orig_manifest, out_bundle_dir, skills, phrases)
+    return {
+        "symbol": symbol,
+        "lanes_allocated": [int(l) for l in chosen_lanes],
+        "num_tokens": len(r_ids),
+        "expanded_d_ff": expanded,
+        "new_d_ff": int(m.d_ff),
+        "max_pairwise_cos": max_cos_seen,
+        "verified_greedy_output": gen["decoded_text"],
+        "verified_stop_reason": gen["stop_reason"],
+        "exact_phrase_match": bool(gen["decoded_text"] == reply_text),
+        "bundle_digests": digests,
+    }
+
+
+def unlink_phrase_from_bundle(
+    path: Path,
+    symbol: str,
+    out_bundle_dir: Path,
+) -> dict[str, Any]:
+    """Deallocates a multi-token linked phrase by scrubbing all its owned FFN lanes back to
+    canonical dead `(w1=0, b1=-50, w2=0)` (Theorem T65) so all lanes are reclaimed.
+    """
+    with open_bundle_dir(path) as bdir:
+        orig_manifest = json.loads((bdir / "manifest.json").read_text(encoding="utf-8"))
+        m = FastF32CausalLM(bdir)
+
+    skills: list[dict[str, Any]] = list(orig_manifest.get("linked_skills", []))
+    phrases: list[dict[str, Any]] = list(orig_manifest.get("linked_phrases", []))
+    match_idx = next((i for i, p in enumerate(phrases) if p["symbol"] == symbol), None)
+    if match_idx is None:
+        raise ValueError(f"Unresolved linked phrase symbol: {symbol!r}")
+
+    removed = phrases.pop(match_idx)
+    lay = m.layers[-1]
+    reclaimed = [int(l) for l in removed["lanes"]]
+    for lane in reclaimed:
+        lay.w_1[:, lane] = 0.0
+        lay.b_1[lane] = np.float32(-50.0)
+        lay.w_2[lane, :] = 0.0
+
+    digests = _save_f32_bundle(m, orig_manifest, out_bundle_dir, skills, phrases)
+    return {
+        "unlinked_symbol": symbol,
+        "reclaimed_lanes": reclaimed,
+        "remaining_linked_phrases": len(phrases),
+        "bundle_digests": digests,
+    }
+
+
 def run_chat(
     path: Path,
     prompt: str | None,
@@ -963,6 +1277,23 @@ def main() -> None:
     p_list = sub.add_parser("list-skills", help="List linked skills and free reserved dead FFN lanes in a bundle")
     p_list.add_argument("bundle", type=Path)
 
+    p_lph = sub.add_parser("link-phrase", help="Link a multi-token phrase + <EOS> into reserved dead FFN lanes")
+    p_lph.add_argument("bundle", type=Path)
+    p_lph.add_argument("--symbol", type=str, required=True)
+    p_lph.add_argument("--trigger-prompt", type=str, required=True)
+    p_lph.add_argument("--reply-text", type=str, required=True)
+    p_lph.add_argument("--out-bundle", type=Path, required=True)
+    p_lph.add_argument("--entry-threshold", type=float, default=0.995)
+    p_lph.add_argument("--chain-threshold", type=float, default=0.995)
+    p_lph.add_argument("--logit-boost", type=float, default=45.0)
+    p_lph.add_argument("--align-pool", type=int, default=64)
+    p_lph.add_argument("--relaxed-t68", action="store_true", help="Allow lower entry thresholds for paraphrase generalization")
+
+    p_uph = sub.add_parser("unlink-phrase", help="Unlink a multi-token phrase and reclaim all its dead FFN lanes")
+    p_uph.add_argument("bundle", type=Path)
+    p_uph.add_argument("--symbol", type=str, required=True)
+    p_uph.add_argument("--out-bundle", type=Path, required=True)
+
     p_chat = sub.add_parser("chat", help="Run one-shot or interactive local chat")
     p_chat.add_argument("bundle", type=Path)
     p_chat.add_argument("--prompt", type=str, default=None)
@@ -1013,6 +1344,27 @@ def main() -> None:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.cmd == "list-skills":
         print(json.dumps(list_linked_skills(args.bundle), indent=2, ensure_ascii=False))
+    elif args.cmd == "link-phrase":
+        res = link_phrase_to_bundle(
+            args.bundle,
+            symbol=args.symbol,
+            trigger_prompt=args.trigger_prompt,
+            reply_text=args.reply_text,
+            out_bundle_dir=args.out_bundle,
+            entry_threshold=args.entry_threshold,
+            chain_threshold=args.chain_threshold,
+            logit_boost=args.logit_boost,
+            align_pool_multiple=args.align_pool,
+            strict_t68=(not args.relaxed_t68),
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.cmd == "unlink-phrase":
+        res = unlink_phrase_from_bundle(
+            args.bundle,
+            symbol=args.symbol,
+            out_bundle_dir=args.out_bundle,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.cmd == "chat":
         out = run_chat(
             args.bundle,
