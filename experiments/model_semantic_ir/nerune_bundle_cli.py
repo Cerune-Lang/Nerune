@@ -3873,6 +3873,14 @@ def main() -> None:
     p_chat.add_argument("--fast-f32", action="store_true", help="Use fast float32 KV-Cache engine (recommended for 45M/125M)")
     p_chat.add_argument("--stream", action="store_true", help="Stream decoded UTF-8 tokens live")
 
+    p_ui = sub.add_parser("serve-ui", help="Start the local interactive Nerune NABI Chat & X-Ray Web UI")
+    p_ui.add_argument("--host", default="127.0.0.1")
+    p_ui.add_argument("--port", type=int, default=8765)
+    p_ui.add_argument("--models-dir", type=Path, default=None)
+    p_ui.add_argument("--bundle", type=Path, action="append", default=[])
+    p_ui.add_argument("--max-loaded", type=int, default=2)
+    p_ui.add_argument("--open", action="store_true")
+
     args = parser.parse_args()
     if args.cmd == "inspect":
         print(json.dumps(inspect_bundle(args.bundle), indent=2, ensure_ascii=False))
@@ -3997,6 +4005,17 @@ def main() -> None:
         )
         if out is not None and not args.stream:
             print(json.dumps(out, indent=2, ensure_ascii=False))
+    elif args.cmd == "serve-ui":
+        from nerune_chat_ui import serve_chat_ui
+
+        serve_chat_ui(
+            host=args.host,
+            port=args.port,
+            models_dir=args.models_dir,
+            extra_bundles=args.bundle,
+            max_loaded_models=args.max_loaded,
+            open_browser=args.open,
+        )
 
 
 if __name__ == "__main__":

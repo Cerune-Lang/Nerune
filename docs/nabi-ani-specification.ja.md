@@ -303,6 +303,9 @@ cerune run-vm examples\nabi_bos_sink_latch.ceru
 
 # 7. Lean 4.36.0 全 88 宣言（T1〜T72 + CE1〜CE12）公理監査
 experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verification\run_audit.py
+
+# 8. 対話・A/B 比較・ライブ NABI X-Ray Web UI 起動（http://127.0.0.1:8765/）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py serve-ui --port 8765 --open
 ```
 
 ---

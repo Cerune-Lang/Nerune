@@ -1006,6 +1006,134 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
         self.assertGreater(float(delta_rec[5] @ e_pay_b), 2.0)
         self.assertLessEqual(abs(float(delta_rec[6] @ e_pay_b)), 1e-6)
 
+    def test_chat_ui_server_and_nabi_telemetry_parity(self) -> None:
+        from nerune_chat_ui import (
+            INDEX_HTML,
+            NeruneChatApp,
+            build_chat_prompt,
+            discover_bundles,
+            generate_with_nabi_telemetry,
+        )
+
+        tok = NeruneTokenizer.byte_tokenizer()
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            base_dir = td_p / "tiny_base"
+            model = make_multilayer_causal_lm(
+                vocab_size=tok.vocab_size,
+                seq_len=64,
+                d_model=24,
+                n_heads=3,
+                d_ff=32,
+                n_layers=5,
+                seed=777,
+                reserve_dead_ffn_all_layers=True,
+            )
+            save_tiny_chat_bundle(model, tok, base_dir)
+
+            # Link a tiny 5-stage Recency BOS-Clock SR-Latch bundle to test live X-Ray telemetry
+            manifest = {
+                "schema": "nerune-skill-manifest-v1",
+                "name": "ui-test-recency",
+                "manifest_version": "5.0.0",
+                "align_pool_multiple": 16,
+                "min_pool_lanes": 64,
+                "min_detector_pool_lanes": 16,
+                "persistent_latch": True,
+                "unlatch_on_turn": True,
+                "recency_clock": True,
+                "latch_ratio": 1.4,
+                "active_ratio": 0.9,
+                "reset_threshold": 0.875,
+                "control_prompts": ["user: unrelated weather\nassistant: "],
+                "skills": [
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::ui_alpha",
+                        "detector_layer": 0,
+                        "watch_layer": 1,
+                        "clock_layer": 2,
+                        "latch_layer": 3,
+                        "generator_layer": 4,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.86,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["user: ui_alpha? [1]\nassistant: "],
+                        "multiturn_triggers": ["user: ui_alpha?"],
+                        "multiturn_detector_layer": 0,
+                        "reply": "OK_UI",
+                    }
+                ],
+            }
+            m_path = td_p / "manifest.json"
+            m_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+            linked_dir = td_p / "tiny_recency"
+            link_manifest_to_bundle(base_dir, m_path, linked_dir)
+
+            # 1. Bundle discovery & HTML sanity
+            self.assertIn("Nerune NABI Studio", INDEX_HTML)
+            summaries, id_map = discover_bundles(td_p)
+            self.assertEqual(len(summaries), 2)
+            self.assertIn("tiny_recency", id_map)
+            self.assertIn("tiny_base", id_map)
+
+            # 2. Bit-exact parity between generate_with_nabi_telemetry and FastF32CausalLM.generate_streaming
+            eng = FastF32CausalLM(linked_dir)
+            l_manifest = json.loads((linked_dir / "manifest.json").read_text(encoding="utf-8"))
+            for p_txt, expect_fired in (
+                ("user: ui_alpha? [1]\nassistant: ", True),
+                ("user: unrelated weather\nassistant: ", False),
+            ):
+                ref = eng.generate_streaming(p_txt, max_new_tokens=16, strategy="greedy")
+                tel = generate_with_nabi_telemetry(eng, l_manifest, p_txt, max_new_tokens=16, strategy="greedy")
+                self.assertEqual(tel["decoded_text"], ref["decoded_text"])
+                self.assertEqual(tel["generated_tokens"], ref["generated_tokens"])
+                self.assertEqual(tel["stop_reason"], ref["stop_reason"])
+                self.assertTrue(tel["telemetry"]["sha256_verified"])
+                if expect_fired:
+                    self.assertEqual(tel["decoded_text"], "OK_UI")
+                    self.assertFalse(tel["telemetry"]["zero_dead_lane_fires"])
+                    self.assertTrue(any(s["symbol"] == "pipe::ui_alpha" for s in tel["telemetry"]["fired_skills"]))
+                else:
+                    self.assertEqual(len(tel["telemetry"]["latch_attention"]), 3)
+                    self.assertEqual(tel["telemetry"]["latch_attention"][1]["state"], "CLOCK (Uniform)")
+                    self.assertTrue(
+                        all(
+                            s["detector_fires"] == 0 and s["multiturn_detector_fires"] == 0
+                            for s in tel["telemetry"]["fired_skills"]
+                        )
+                    )
+
+            # 3. Socket-independent controller roundtrip (works in strict sandboxes and CI)
+            self.assertEqual(
+                build_chat_prompt([{"user": "Hi", "assistant": "Yo"}], "Next"),
+                "user: Hi\nassistant: Yo\nuser: Next\nassistant: ",
+            )
+            app = NeruneChatApp(models_dir=td_p, max_loaded_models=2)
+            self.assertEqual(len(app.scan_bundles()), 2)
+            streamed_chunks: list[str] = []
+            c_doc = app.handle_chat(
+                {
+                    "bundle_id": "tiny_recency",
+                    "message": "ui_alpha? [1]",
+                    "history": [],
+                    "max_new_tokens": 16,
+                    "strategy": "greedy",
+                },
+                on_text_chunk=streamed_chunks.append,
+            )
+            self.assertEqual(c_doc["decoded_text"], "OK_UI")
+            self.assertEqual("".join(streamed_chunks), "OK_UI")
+            self.assertEqual(c_doc["stop_reason"], "eos")
+            self.assertFalse(c_doc["telemetry"]["zero_dead_lane_fires"])
+            self.assertIn("tiny_recency", app.cache.loaded_ids())
+            with self.assertRaises(KeyError):
+                app.handle_chat({"bundle_id": "../escape_attempt", "message": "hi"})
+
 
 if __name__ == "__main__":
     unittest.main()
