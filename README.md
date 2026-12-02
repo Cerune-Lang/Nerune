@@ -73,6 +73,7 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 ## ドキュメント入口
 
 - **設計・仕様・総括**
+  - **[Neural ABI（NABI）& Application Neural Interface（ANI）正式仕様書・アーキテクチャ設計書](docs/nabi-ani-specification.ja.md)** / **[88.7M モデル解剖・Neural Linker 実証レポート](docs/nobunaga-89m-model-forensics-and-linking.ja.md)**
   - **[Bidirectional Neural HLS（概念定義）](docs/neural-hls.ja.md)** / **[形式モデル](docs/neural-hls-formal-model.ja.md)** / **[研究ロードマップ（Phase 10a〜10h）](docs/neural-hls-roadmap.ja.md)**
   - **[研究・開発成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md)**
   - **[NEIR 正式意味論仕様書（Formal Semantics）](docs/neir-formal-semantics.ja.md)** / **[Semantics 階層・双方向分類・再現境界の体系整理](docs/semantics-and-bidirectionality-taxonomy.ja.md)**

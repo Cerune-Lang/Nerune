@@ -11,7 +11,8 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 ## 文書一覧
 
-- **[88.7M「織田信長モデル」（`Nerune-89M-JA-v0.1.0`）解剖・多トークン Neural Linker 実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md)**（全 144 ヘッドスキャン、`L0H2` 単一ヘッド崩壊アブレーション、64 アライン固定プールでの 5 フレーズ同時リンク・`0.0e+00` 非干渉、2 段階しきい値自己同期言い換え汎化、厳密再現コマンド）
+- **[Nerune Neural ABI（NABI）& Application Neural Interface（ANI）正式仕様書・アーキテクチャ設計書](nabi-ani-specification.ja.md)**（Communication Map・RW-PCA・空きレジスタ空間・BOS-Sink 持続ラッチ・4 段 SR-Latch・5 段 BOS-Clock Recency SR-Latch & Stack `PUSH/POP`・100 スキル多ヘッド自動シャーディング・`nerune-skill-manifest-v1`・Lean 4 定理 T64〜T72）
+- **[88.7M「織田信長モデル」（`Nerune-89M-JA-v0.1.0`）解剖・多トークン Neural Linker 実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md)**（全 144 ヘッドスキャン、`L0H2` 単一ヘッド崩壊アブレーション、64 アライン固定プールでの 5 フレーズ同時リンク・`0.0e+00` 非干渉、NABI Communication Map・持続ラッチ・SR-Latch・100 スキル実証、厳密再現コマンド）
 - **[Google Colab（PyTorch GPU）大規模学習 → ローカル Nerune モデル確立ブリッジ](colab-gpu-training-bridge.ja.md)**（`colab/nerune_colab_train.ipynb`、PyTorch⇄NumPy 厳密互換、予約デッドレーン保持、`nerune_bundle_cli.py` によるローカル監査・対話）
 - **[Phase 11 実証に基づく Cerune 本体要件レポート・批判的監査総括（Phase 11a〜11h）](phase11-cerune-requirements-and-audit.ja.md)**（Cerune 言語/ランタイム優先度付き要件、79/79 Lean 4 定理総括、1.3M「大阪モデル」解剖・反例、`OPEN-1`〜`OPEN-6`、Colab GPU 学習連携契約）
 - **[Phase 11 研究ロードマップ・実現可能性と批判的整理（Tokenizer・Tiny LM・自然言語 Neural HLS）](phase11-natural-language-neural-hls-roadmap.ja.md)**（既存資産監査、先行研究、CPU/UTF-8/BPE/編集/異 Tokenizer 限界の批判的評価、Phase 11a〜11h 全完了実績）
