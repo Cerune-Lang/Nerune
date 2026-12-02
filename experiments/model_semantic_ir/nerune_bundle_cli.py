@@ -162,6 +162,7 @@ class FastF32CausalLM:
                     )
                 )
         self.layer_d_ff: list[int] = [int(lay.w_1.shape[1]) for lay in self.layers]
+        self.layer_n_heads: list[int] = [int(lay.w_q.shape[0]) for lay in self.layers]
         self.d_ff = int(self.layer_d_ff[-1])
 
     @staticmethod
@@ -196,8 +197,9 @@ class FastF32CausalLM:
             ff = np.maximum(ln2 @ lay.w_1 + lay.b_1, np.float32(0.0))
             h = h1 + (ff @ lay.w_2 + lay.b_2)
             # Pre-allocate KV cache up to seq_len for O(1) slice append
-            k_buf = np.zeros((self.n_heads, self.seq_len, self.d_head), dtype=np.float32)
-            v_buf = np.zeros((self.n_heads, self.seq_len, self.d_head), dtype=np.float32)
+            n_h_lay = int(lay.w_q.shape[0])
+            k_buf = np.zeros((n_h_lay, self.seq_len, self.d_head), dtype=np.float32)
+            v_buf = np.zeros((n_h_lay, self.seq_len, self.d_head), dtype=np.float32)
             k_buf[:, :t, :] = k
             v_buf[:, :t, :] = v
             kv_cache.append((k_buf, v_buf))
@@ -928,13 +930,19 @@ def _save_f32_bundle(
 
     new_cfg = dict(orig_manifest["model_config"])
     layer_d_ffs = [int(lay.w_1.shape[1]) for lay in m.layers]
+    layer_n_heads = [int(lay.w_q.shape[0]) for lay in m.layers]
     m.layer_d_ff = layer_d_ffs
+    m.layer_n_heads = layer_n_heads
     m.d_ff = int(layer_d_ffs[-1])
     new_cfg["d_ff"] = int(layer_d_ffs[-1])
     if len(set(layer_d_ffs)) > 1:
         new_cfg["layer_d_ff"] = layer_d_ffs
     else:
         new_cfg.pop("layer_d_ff", None)
+    if len(set(layer_n_heads)) > 1:
+        new_cfg["layer_n_heads"] = layer_n_heads
+    else:
+        new_cfg.pop("layer_n_heads", None)
     new_cfg["storage_dtype"] = storage_dtype
     new_manifest: dict[str, Any] = {
         "schema": "nerune-tiny-chat-bundle-v1",
@@ -1235,6 +1243,184 @@ def _compute_quiet_bus_basis(m: FastF32CausalLM) -> tuple[np.ndarray, np.ndarray
     return evals, evecs
 
 
+def _install_nabi_bus_latch_head(
+    m: FastF32CausalLM,
+    latch_layer: int,
+    src_layer: int,
+    dst_layer: int,
+    num_payload_slots: int,
+    latch_ratio: float = 1.05,
+    calibration_prompts: list[str] | None = None,
+) -> dict[str, Any]:
+    """Appends ONE BOS-Sink Persistent Bus Latch Attention Head onto `m.layers[latch_layer]`.
+
+    Uses pure standard Causal Softmax Attention (zero custom ops, zero base weight changes):
+      - Position 0 (`<BOS>`) has constant `ln1[0]` (`u_bos`), anchored at score `+bos_weight`
+        with exact zero value (`u_bos @ W_V = 0`).
+      - All payload registers `e_0..e_{M-1}` and trigger beacon `e_beacon` are drawn from the
+        True NABI Free Register Space (`G_NABI = QKV + FFN + W_lm` on `[src_layer+1..dst_layer]`),
+        strictly orthogonalized against `u_bos`.
+      - On EVERY non-linked input: softmax puts weight `1.0` on `<BOS>` (`< 1e-10` elsewhere),
+        so `Attn_latch = 1.0 * 0.0 = 0.0` (bit-exact zero leakage!).
+      - When `src_layer` injects `bus_strength * (e_beacon + e_k)` at `pos_prompt`: softmax snaps
+        with weight `1.0` onto `pos_prompt` at EVERY future decode step `0..K`, broadcasting
+        `latch_strength * e_k` (`latch_ratio * median||h||`, ~50/50 latch-to-context power split)
+        into `h1[latch_layer]` across the entire multi-token generation!
+    """
+    if not (0 <= src_layer < latch_layer <= dst_layer < m.n_layers):
+        raise ValueError(
+            f"Require 0 <= src_layer ({src_layer}) < latch_layer ({latch_layer}) <= dst_layer ({dst_layer}) < n_layers ({m.n_layers})"
+        )
+    if num_payload_slots < 1 or num_payload_slots > m.d_head:
+        raise ValueError(
+            f"Single NABI Latch Head supports 1..{m.d_head} payload slots, got {num_payload_slots}"
+        )
+
+    d = m.d_model
+    d_h = m.d_head
+    sqrt_d = math.sqrt(float(d))
+
+    # 1. Calibrate invariant `u_bos`, max-margin positive query direction `u_q`, and median ||h||
+    cal_prompts = calibration_prompts or [
+        "user: こんにちは！\nassistant: ",
+        "user: 今日の天気はどうですか？\nassistant: ",
+        "user: プログラミングとは何ですか？\nassistant: ",
+        "user: 美味しいカレーの作り方を教えて。\nassistant: ",
+        "user: Hello, how are you today?\nassistant: ",
+        "日本の四季は春、夏、秋、冬の四つに分かれています。",
+        "図書館は地域の知識の拠点です。幅広い資料を閲覧できます。",
+        "user: 歴史が好きです。\nassistant: 歴史は面白いですね。\nuser: 平安時代は？\nassistant: ",
+    ]
+    ln1_non_bos: list[np.ndarray] = []
+    h_norms: list[float] = []
+    u_bos: np.ndarray | None = None
+    for p_str in cal_prompts:
+        ids = m.tokenizer.encode(p_str, add_bos=True, add_eos=False)[: m.seq_len]
+        if len(ids) < 2:
+            continue
+        t = len(ids)
+        h = (m.tok_emb[ids] + m.pos_emb[:t]).astype(np.float32, copy=True)
+        cm = np.triu(np.full((t, t), np.float32(-1e30), dtype=np.float32), k=1)
+        for li, lay in enumerate(m.layers):
+            ln1 = m._ln(h, m.eps)
+            if li == latch_layer:
+                if u_bos is None:
+                    b0 = ln1[0].astype(np.float64)
+                    u_bos = b0 / max(float(np.linalg.norm(b0)), 1e-12)
+                ln1_non_bos.append(ln1[1:].astype(np.float64))
+                h_norms.extend(np.linalg.norm(h[1:].astype(np.float64), axis=1).tolist())
+                break
+            q = np.einsum("td,hdk->htk", ln1, lay.w_q)
+            k = np.einsum("td,hdk->htk", ln1, lay.w_k)
+            v = np.einsum("td,hdk->htk", ln1, lay.w_v)
+            sc = np.matmul(q, np.swapaxes(k, -1, -2)) * m.scale + cm
+            sc = sc - np.max(sc, axis=-1, keepdims=True)
+            w = np.exp(sc)
+            w = w / np.sum(w, axis=-1, keepdims=True)
+            h1 = h + np.einsum("htk,hkd->td", np.matmul(w, v), lay.w_o)
+            ln2 = m._ln(h1, m.eps)
+            h = h1 + (np.maximum(ln2 @ lay.w_1 + lay.b_1, np.float32(0.0)) @ lay.w_2 + lay.b_2)
+    assert u_bos is not None and ln1_non_bos
+
+    x_mat = np.concatenate(ln1_non_bos, axis=0)
+    x_unit = x_mat / np.maximum(np.linalg.norm(x_mat, axis=1, keepdims=True), 1e-12)
+    median_h_norm = float(np.median(h_norms))
+    max_bos_nonlinked = float(np.max(x_unit @ u_bos))
+
+    # Max-margin positive query cone `u_q` maximizing `min(x_unit @ u_q)`
+    u_q = np.mean(x_unit, axis=0)
+    u_q = u_q / max(float(np.linalg.norm(u_q)), 1e-12)
+    for it in range(400):
+        dots = x_unit @ u_q
+        idx_min = int(np.argmin(dots))
+        u_q = u_q + (0.05 / (1.0 + 0.02 * it)) * x_unit[idx_min]
+        u_q = u_q / max(float(np.linalg.norm(u_q)), 1e-12)
+    min_q_cos = float(np.min(x_unit @ u_q))
+
+    # 2. Extract True NABI Free Registers across `[src_layer+1 .. dst_layer]` orthogonal to `u_bos`
+    def _norm_gram(mat: np.ndarray) -> np.ndarray:
+        m64 = mat.astype(np.float64)
+        return (m64 @ m64.T) / (float(np.sum(m64 * m64)) + 1e-30)
+
+    g_attn = np.zeros((d, d), dtype=np.float64)
+    g_ffn = np.zeros((d, d), dtype=np.float64)
+    n_blk = max(1, dst_layer - src_layer)
+    for li in range(src_layer + 1, dst_layer + 1):
+        lay = m.layers[li]
+        wq_a = np.transpose(lay.w_q, (1, 0, 2)).reshape(d, -1)
+        wk_a = np.transpose(lay.w_k, (1, 0, 2)).reshape(d, -1)
+        wv_a = np.transpose(lay.w_v, (1, 0, 2)).reshape(d, -1)
+        g_attn += (_norm_gram(wq_a) + _norm_gram(wk_a) + _norm_gram(wv_a)) / (3.0 * n_blk)
+        g_ffn += _norm_gram(lay.w_1) / float(n_blk)
+    g_lm = _norm_gram(m.w_lm)
+    g_nabi = (g_attn + g_ffn + g_lm) / 3.0
+
+    # Project out `u_bos` and push `u_bos` to top eigenvalue so bottom eigenvectors satisfy `e_j . u_bos == 0`
+    p_orth = np.eye(d, dtype=np.float64) - np.outer(u_bos, u_bos)
+    g_proj = p_orth @ g_nabi @ p_orth + 10.0 * np.outer(u_bos, u_bos)
+    evals, evecs = np.linalg.eigh(0.5 * (g_proj + g_proj.T))
+    for k in range(1 + num_payload_slots):
+        piv = int(np.argmax(np.abs(evecs[:, k])))
+        if evecs[piv, k] < 0.0:
+            evecs[:, k] = -evecs[:, k]
+
+    e_beacon = evecs[:, 0]
+    e_payloads = [evecs[:, 1 + s] for s in range(num_payload_slots)]
+    payload_evals = [float(evals[1 + s]) for s in range(num_payload_slots)]
+    max_beacon_nonlinked = float(np.max(np.abs(x_unit @ e_beacon)))
+
+    # 3. Symmetric BOS-Sink Comparator threshold & auto-scaled sharp softmax gain
+    bos_weight = min(0.54, max(0.45, max_bos_nonlinked + 0.12))
+    nonlinked_key_ub = bos_weight * max_bos_nonlinked + max_beacon_nonlinked
+    safety_margin = max(0.08, min(bos_weight - nonlinked_key_ub, 0.68 - bos_weight))
+    # Ensure worst-case `score_gap = (gain / sqrt(d_h)) * min_q_cos * safety_margin >= 28.0` -> exp(-28) < 1e-12
+    eff_min_q = max(min_q_cos, 0.05)
+    gain = max(3500.0, (28.0 * math.sqrt(float(d_h))) / (eff_min_q * safety_margin))
+    gain = min(gain, 25000.0)
+    latch_strength = float(latch_ratio) * median_h_norm
+
+    wq_h = np.zeros((1, d, d_h), dtype=np.float32)
+    wk_h = np.zeros((1, d, d_h), dtype=np.float32)
+    wv_h = np.zeros((1, d, d_h), dtype=np.float32)
+    wo_h = np.zeros((1, d_h, d), dtype=np.float32)
+
+    wq_h[0, :, 0] = ((gain / sqrt_d) * u_q).astype(np.float32)
+    wk_h[0, :, 0] = ((1.0 / sqrt_d) * (bos_weight * u_bos + e_beacon)).astype(np.float32)
+    # When src_layer injects `bus_strength * (e_beacon + e_k)` (`||bus|| >> ||h_base||`),
+    # `ln1[pos_prompt] @ ((1/sqrt_d) * e_k) ≈ 1/sqrt(2) ≈ 0.7071`.
+    for s in range(num_payload_slots):
+        wv_h[0, :, s] = ((1.0 / sqrt_d) * e_payloads[s]).astype(np.float32)
+        wo_h[0, s, :] = ((latch_strength / 0.7071) * e_payloads[s]).astype(np.float32)
+
+    lay = m.layers[latch_layer]
+    head_idx = int(lay.w_q.shape[0])
+    lay.w_q = np.concatenate([lay.w_q, wq_h], axis=0)
+    lay.w_k = np.concatenate([lay.w_k, wk_h], axis=0)
+    lay.w_v = np.concatenate([lay.w_v, wv_h], axis=0)
+    lay.w_o = np.concatenate([lay.w_o, wo_h], axis=0)
+    m.layer_n_heads[latch_layer] = head_idx + 1
+
+    return {
+        "latch_layer": int(latch_layer),
+        "head_idx": int(head_idx),
+        "src_layer": int(src_layer),
+        "dst_layer": int(dst_layer),
+        "num_payload_slots": int(num_payload_slots),
+        "median_h_norm": round(median_h_norm, 3),
+        "latch_ratio": float(latch_ratio),
+        "latch_strength": round(latch_strength, 3),
+        "bos_weight": round(bos_weight, 4),
+        "max_bos_nonlinked": round(max_bos_nonlinked, 4),
+        "max_beacon_nonlinked": round(max_beacon_nonlinked, 4),
+        "min_q_cos": round(min_q_cos, 4),
+        "query_gain": round(gain, 1),
+        "e_beacon": e_beacon,
+        "e_payloads": e_payloads,
+        "payload_evals": payload_evals,
+        "next_slot": 0,
+    }
+
+
 def _collect_used_lanes_by_layer(
     m: FastF32CausalLM,
     skills: list[dict[str, Any]],
@@ -1529,6 +1715,7 @@ def _link_pipeline_inplace(
     strict_t68: bool = False,
     strict_t68_detector_and_bus: bool = False,
     quiet_bus_basis: tuple[np.ndarray, np.ndarray] | None = None,
+    latch_ctx: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Links a 2-stage serial multi-layer pipeline (Lean Theorem T69) into a real Transformer:
 
@@ -1575,12 +1762,28 @@ def _link_pipeline_inplace(
             )
         p_ids_list.append(p_ids)
 
-    # 1. Allocate smallest unused orthogonal quiet-bus channel from `w_lm @ w_lm.T`
-    evals, evecs = quiet_bus_basis if quiet_bus_basis is not None else _compute_quiet_bus_basis(m)
-    used_bus = {int(pp["bus_channel_idx"]) for pp in pipelines}
-    bus_idx = next(k for k in range(m.d_model) if k not in used_bus)
-    e_bus = evecs[:, bus_idx].astype(np.float64)
-    bus_eval = float(evals[bus_idx])
+    # 1. Allocate orthogonal bus channel:
+    #    - Persistent Bus Latch mode: uses True NABI Free Register `e_beacon + e_payload[slot]`
+    #      so the BOS-Sink Latch Head on `latch_layer` broadcasts `e_payload[slot]` across Steps 0..K!
+    #    - Single-shot mode: uses smallest unused `w_lm @ w_lm.T` quiet eigenvector `e_k`.
+    latch_slot: int | None = None
+    if latch_ctx is not None:
+        slot = int(latch_ctx["next_slot"])
+        if slot >= int(latch_ctx["num_payload_slots"]):
+            raise ValueError(
+                f"NABI Latch Head payload slots exhausted ({slot}/{latch_ctx['num_payload_slots']})"
+            )
+        latch_ctx["next_slot"] = slot + 1
+        latch_slot = slot
+        bus_idx = slot
+        e_bus = (latch_ctx["e_beacon"] + latch_ctx["e_payloads"][slot]).astype(np.float64)
+        bus_eval = float(latch_ctx["payload_evals"][slot])
+    else:
+        evals, evecs = quiet_bus_basis if quiet_bus_basis is not None else _compute_quiet_bus_basis(m)
+        used_bus = {int(pp["bus_channel_idx"]) for pp in pipelines}
+        bus_idx = next(k for k in range(m.d_model) if k not in used_bus)
+        e_bus = evecs[:, bus_idx].astype(np.float64)
+        bus_eval = float(evals[bus_idx])
 
     # 2. Capture Stage 1 (detector_layer) unit keys BEFORE injecting Stage 1
     det_existing = _collect_existing_keys_on_layer(det_li, m.n_layers, skills, phrases, pipelines)
@@ -1800,6 +2003,10 @@ def _link_pipeline_inplace(
         "version": version,
         "detector_layer": det_li,
         "generator_layer": gen_li,
+        "persistent_latch": bool(latch_ctx is not None),
+        "latch_layer": (None if latch_ctx is None else int(latch_ctx["latch_layer"])),
+        "latch_head_idx": (None if latch_ctx is None else int(latch_ctx["head_idx"])),
+        "latch_slot": latch_slot,
         "bus_channel_idx": int(bus_idx),
         "bus_wlm_gram_eigenvalue": bus_eval,
         "bus_strength": float(bus_strength),
@@ -1838,6 +2045,10 @@ def _link_pipeline_inplace(
         "version": version,
         "detector_layer": det_li,
         "generator_layer": gen_li,
+        "persistent_latch": bool(latch_ctx is not None),
+        "latch_layer": (None if latch_ctx is None else int(latch_ctx["latch_layer"])),
+        "latch_head_idx": (None if latch_ctx is None else int(latch_ctx["head_idx"])),
+        "latch_slot": latch_slot,
         "bus_channel_idx": int(bus_idx),
         "bus_wlm_gram_eigenvalue": bus_eval,
         "detector_lanes": [int(l) for l in det_lanes],
@@ -2078,17 +2289,37 @@ def link_manifest_to_bundle(
             target_d_ff = ((cur_dff + deficit + align_mult - 1) // align_mult) * align_mult
             _expand_f32_dead_pool_layer(m, det_li, target_d_ff - cur_dff)
 
-    # Capture fixed-pool baseline control logits BEFORE linking any skills
+    # Compute quiet bus basis and install BOS-Sink NABI Persistent Bus Latch Head(s) if requested
+    has_pipelines = any(s.get("kind") == "pipeline" for s in skill_specs)
+    quiet_basis = _compute_quiet_bus_basis(m) if has_pipelines else None
+    manifest_persistent_latch = bool(spec.get("persistent_latch", False))
+    manifest_latch_ratio = float(spec.get("latch_ratio", 1.05))
+    latch_groups: dict[tuple[int, int, int], int] = {}
+    for s in skill_specs:
+        if s.get("kind") == "pipeline" and bool(s.get("persistent_latch", manifest_persistent_latch)):
+            det_li_s = int(s.get("detector_layer", 9))
+            gen_li_s = m.n_layers - 1 if s.get("generator_layer") is None else int(s["generator_layer"])
+            latch_li_s = int(s.get("latch_layer", det_li_s + 1))
+            key = (det_li_s, latch_li_s, gen_li_s)
+            latch_groups[key] = latch_groups.get(key, 0) + 1
+    latch_ctxs: dict[tuple[int, int, int], dict[str, Any]] = {}
+    for (det_li_s, latch_li_s, gen_li_s), count_s in sorted(latch_groups.items()):
+        latch_ctxs[(det_li_s, latch_li_s, gen_li_s)] = _install_nabi_bus_latch_head(
+            m=m,
+            latch_layer=latch_li_s,
+            src_layer=det_li_s,
+            dst_layer=gen_li_s,
+            num_payload_slots=count_s,
+            latch_ratio=manifest_latch_ratio,
+        )
+
+    # Capture fixed-pool (+ installed BOS-Sink Latch Head) baseline control logits BEFORE linking skills
     pool_ctrl_logits = {
         cp: _f32_forward_last_logits_and_ln2(
             m, m.tokenizer.encode(cp, add_bos=True, add_eos=False)
         )[0]
         for cp in control_prompts
     }
-
-    # Compute quiet bus basis once if any pipeline skills exist
-    has_pipelines = any(s.get("kind") == "pipeline" for s in skill_specs)
-    quiet_basis = _compute_quiet_bus_basis(m) if has_pipelines else None
 
     skill_reports: list[dict[str, Any]] = []
     paraphrase_reports: list[dict[str, Any]] = []
@@ -2126,6 +2357,15 @@ def link_manifest_to_bundle(
                 strict_t68=bool(entry.get("strict_t68", False)),
             )
         elif kind == "pipeline":
+            det_li_e = int(entry.get("detector_layer", 6))
+            gen_li_e = (
+                m.n_layers - 1
+                if entry.get("generator_layer") is None
+                else int(entry["generator_layer"])
+            )
+            use_latch = bool(entry.get("persistent_latch", manifest_persistent_latch))
+            latch_li_e = int(entry.get("latch_layer", det_li_e + 1))
+            lctx = latch_ctxs.get((det_li_e, latch_li_e, gen_li_e)) if use_latch else None
             rep = _link_pipeline_inplace(
                 m=m,
                 skills=skills,
@@ -2134,12 +2374,8 @@ def link_manifest_to_bundle(
                 symbol=symbol,
                 triggers=triggers,
                 reply_text=reply_text,
-                detector_layer=int(entry.get("detector_layer", 6)),
-                generator_layer=(
-                    None
-                    if entry.get("generator_layer") is None
-                    else int(entry["generator_layer"])
-                ),
+                detector_layer=det_li_e,
+                generator_layer=gen_li_e,
                 version=version,
                 detector_threshold=float(entry.get("detector_threshold", 0.90)),
                 detector_saturation_gap=float(entry.get("detector_saturation_gap", 0.04)),
@@ -2155,6 +2391,7 @@ def link_manifest_to_bundle(
                 strict_t68=bool(entry.get("strict_t68", False)),
                 strict_t68_detector_and_bus=bool(entry.get("strict_t68_detector_and_bus", False)),
                 quiet_bus_basis=quiet_basis,
+                latch_ctx=lctx,
             )
         else:
             raise ValueError(f"Unknown skill kind {kind!r} for symbol {symbol!r}")
@@ -2259,6 +2496,11 @@ def link_manifest_to_bundle(
         "out_bundle_dir": str(out_bundle_dir),
         "final_d_ff": int(m.d_ff),
         "layer_d_ff": list(m.layer_d_ff),
+        "layer_n_heads": list(m.layer_n_heads),
+        "nabi_latch_heads": [
+            {k: v for k, v in lc.items() if k not in ("e_beacon", "e_payloads")}
+            for lc in latch_ctxs.values()
+        ],
         "free_final_layer_lanes_remaining": free_final_after,
         "linked_phrase_count": len(phrases),
         "linked_pipeline_count": len(pipelines),

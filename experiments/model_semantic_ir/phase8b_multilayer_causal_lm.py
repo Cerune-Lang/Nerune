@@ -42,7 +42,7 @@ class CausalTransformerLayer:
 
     @property
     def d_head(self) -> int:
-        return self.d_model // self.n_heads
+        return int(self.w_q.shape[2])
 
     def forward_with_cache(self, x: np.ndarray) -> tuple[np.ndarray, dict]:
         d_h = self.d_head

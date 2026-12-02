@@ -368,7 +368,7 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
         self.assertEqual(spec.get("schema"), "nerune-skill-manifest-v1")
         self.assertGreaterEqual(len(spec.get("skills", [])), 5)
         self.assertTrue(any(s.get("kind") == "pipeline" for s in spec["skills"]))
-        self.assertTrue(any(s.get("kind") == "phrase" for s in spec["skills"]))
+        self.assertTrue(bool(spec.get("persistent_latch")))
 
         # 2. Build a small 4-layer Transformer bundle and run link-pipeline / unlink-pipeline / link-manifest / verify-skills
         tok = NeruneTokenizer.byte_tokenizer()
@@ -558,6 +558,65 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertGreater(cmap_rep["nabi_free_registers_transport"]["channels_below_isotropic"], 0)
             self.assertIn("nabi_free_registers", cmap_rep["bus_transport_comparison"])
             self.assertEqual(len(cmap_rep["causal_subspace_ablation"]["ablations"]), 4)
+
+            # 5. BOS-Sink Persistent Bus Latching (L1 -> L2 Latch Head -> L3) + f64 KV-Cache parity!
+            latch_manifest = {
+                "schema": "nerune-skill-manifest-v1",
+                "name": "tiny-latched-test",
+                "manifest_version": "3.0.0",
+                "align_pool_multiple": 16,
+                "min_pool_lanes": 64,
+                "min_detector_pool_lanes": 16,
+                "persistent_latch": True,
+                "latch_ratio": 1.05,
+                "control_prompts": ["Q: unrelated weather\nA: "],
+                "skills": [
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::latch_a",
+                        "detector_layer": 1,
+                        "latch_layer": 2,
+                        "generator_layer": 3,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.88,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["Q: latch_alpha? [1]"],
+                        "reply": "OK1",
+                    },
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::latch_b",
+                        "detector_layer": 1,
+                        "latch_layer": 2,
+                        "generator_layer": 3,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.88,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["Q: latch_beta? [2]"],
+                        "reply": "OK2",
+                    },
+                ],
+            }
+            lm_path = td2_p / "latch_manifest.json"
+            lm_path.write_text(json.dumps(latch_manifest, indent=2), encoding="utf-8")
+            latch_out = td2_p / "latched_bundle"
+            l_res = link_manifest_to_bundle(b2, lm_path, latch_out)
+            self.assertEqual(l_res["layer_n_heads"], [3, 3, 4, 3])
+            self.assertEqual(len(l_res["nabi_latch_heads"]), 1)
+            self.assertTrue(l_res["all_post_batch_triggers_exact_match"])
+            self.assertTrue(l_res["control_bit_exact_zero_vs_pool"])
+            l_f64 = inspect_bundle(latch_out)
+            self.assertTrue(l_f64["sha256_verified"])
+            self.assertEqual(l_f64["model_config"]["layer_n_heads"], [3, 3, 4, 3])
+            self.assertLessEqual(l_f64["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
 
 
 if __name__ == "__main__":

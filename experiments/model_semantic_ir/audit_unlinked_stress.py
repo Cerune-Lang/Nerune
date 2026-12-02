@@ -234,8 +234,9 @@ def _instrumented_greedy_generate(
                     }
                 )
         h = h1 + (ff @ lay.w_2 + lay.b_2)
-        k_buf = np.zeros((m.n_heads, m.seq_len, m.d_head), dtype=np.float32)
-        v_buf = np.zeros((m.n_heads, m.seq_len, m.d_head), dtype=np.float32)
+        n_h_lay = int(lay.w_q.shape[0])
+        k_buf = np.zeros((n_h_lay, m.seq_len, m.d_head), dtype=np.float32)
+        v_buf = np.zeros((n_h_lay, m.seq_len, m.d_head), dtype=np.float32)
         k_buf[:, :t, :] = k
         v_buf[:, :t, :] = v
         kv_cache.append((k_buf, v_buf))

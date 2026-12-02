@@ -431,6 +431,7 @@ def save_tiny_chat_bundle(
     weights_sha = "sha256:" + hashlib.sha256(weights_path.read_bytes()).hexdigest()
 
     layer_d_ffs = [int(lay.w_1.shape[1]) for lay in model.layers]
+    layer_n_heads = [int(lay.w_q.shape[0]) for lay in model.layers]
     model_cfg: dict[str, Any] = {
         "vocab_size": model.vocab_size,
         "seq_len": model.seq_len,
@@ -442,6 +443,8 @@ def save_tiny_chat_bundle(
     }
     if len(set(layer_d_ffs)) > 1:
         model_cfg["layer_d_ff"] = layer_d_ffs
+    if len(set(layer_n_heads)) > 1:
+        model_cfg["layer_n_heads"] = layer_n_heads
     manifest = {
         "schema": "nerune-tiny-chat-bundle-v1",
         "model_config": model_cfg,
@@ -476,23 +479,30 @@ def load_tiny_chat_bundle(bundle_dir: Path) -> tuple[MultiLayerCausalTransformer
 
     cfg = manifest["model_config"]
     cfg_layer_d_ff = cfg.get("layer_d_ff")
+    cfg_layer_n_heads = cfg.get("layer_n_heads")
     with np.load(weights_path) as data:
         layers = []
         for li in range(cfg["n_layers"]):
+            wq_arr = np.asarray(data[f"l{li}_wq"], dtype=np.float64).copy()
             w1_arr = np.asarray(data[f"l{li}_w1"], dtype=np.float64).copy()
             lay_dff = (
                 int(cfg_layer_d_ff[li])
                 if isinstance(cfg_layer_d_ff, list) and li < len(cfg_layer_d_ff)
                 else int(w1_arr.shape[1])
             )
+            lay_nh = (
+                int(cfg_layer_n_heads[li])
+                if isinstance(cfg_layer_n_heads, list) and li < len(cfg_layer_n_heads)
+                else int(wq_arr.shape[0])
+            )
             layers.append(
                 CausalTransformerLayer(
                     d_model=cfg["d_model"],
-                    n_heads=cfg["n_heads"],
+                    n_heads=lay_nh,
                     d_ff=lay_dff,
                     eps=cfg["eps"],
                     reserved_dead_ffn_idx=None,
-                    w_q=np.asarray(data[f"l{li}_wq"], dtype=np.float64).copy(),
+                    w_q=wq_arr,
                     w_k=np.asarray(data[f"l{li}_wk"], dtype=np.float64).copy(),
                     w_v=np.asarray(data[f"l{li}_wv"], dtype=np.float64).copy(),
                     w_o=np.asarray(data[f"l{li}_wo"], dtype=np.float64).copy(),

@@ -348,3 +348,51 @@ Layer 7〜11 の全読込行列（Attention $W_Q, W_K, W_V$＋FFN $W_1$＋Unembe
 experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py comm-map `
   artifacts\models\Nerune-89M-JA-v0.1.0.zip --src-layer 6
 ```
+
+---
+
+## 9. NABI Persistent Bus Latching（BOS-Sink 持続バス保持ヘッド）によるパレート境界の突破
+
+第 7 章で見つかった「単発 Step-0 バスでは、未知言い換え汎化と自由生成中の途中誤発火ゼロがトレードオフになる」パレート境界を突破するため、**標準 Causal Softmax Attention のみ・ベース重み無改変**で動作する **BOS-Sink Persistent Bus Latch Head** を [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) に実装し、89M 織田信長モデル（`artifacts/models/Nerune-89M-JA-v0.1.0-latched`、`.gitignore` 管理）で実証した。
+
+### 9.1 3 段 NABI 持続ラッチ回路の仕組み
+
+1. **Stage 1（Layer 9 検出器・急峻飽和クランプ）**: T68 厳密認証された Layer 9 検出器（`tau_low=0.93, gap=0.008`）が、対象質問または未知言い換えの `pos_prompt` において真の NABI 空きレジスタ空間（`u_bos` 直交）へ `100.0 * (e_beacon + e_k)` を送出する。
+2. **Stage 2（Layer 10・追加 1 ヘッド `H12` = `layer_n_heads: [12×10, 13, 12]`, パラメータ増 +0.21%）**:
+   - 位置 0（`<BOS>`）の Layer 10 `ln1[0]` が全プロンプトで不変（`max_diff = 0.000e+00`）であることを利用し、`W_V` を `u_bos` に完全直交させて `V[0] = 0.0` とする。
+   - **非リンク入力**: `<BOS>` にスコア `+0.458`（非リンク最大 `+0.22`）で softmax weight **`1.0000000`** が吸着し、出力が **`0.0`（`float32` 1 ULP 未満）** になる。
+   - **リンク入力（全デコードステップ `0..K`）**: `pos_prompt` の `e_beacon`（スコア `+0.70`）が `<BOS>` を上回り、Step 0〜K の全トークンが `pos_prompt` へ weight **`1.0000000`** で吸着し、`latch_ratio = 1.05`（50/50 電力比）の持続信号 `+40.75 * e_k` を残差ストリームへ自動配信する。
+3. **Stage 3（Layer 11 生成器）**: 全ステップが `e_k` を伴うため、非リンク文との最大コサインは $1/\sqrt{1+r^2} \approx 0.69$ 以下へ強制分離される一方、未知言い換えは $(c+r^2)/(1+r^2) \approx 0.95+$ へ引き上げられる。
+
+### 9.2 単発バス（v2）vs 持続ラッチ（v3）の比較（89M 実測・全ステップ監査）
+
+| 構成（5 スキル・15 登録トリガ・8 未知言い換え） | 登録トリガ | 未知言い換え | Hard Negatives 30 問（一致 / 発火） | 一般・2 ターン 20 問（一致 / 発火） | 長文 423 位置（発火 / PPL / NLL 差） | T68 認証（Det / Bus） | L11 使用レーン |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| v2 単発バス（緩め `chain=0.88`） | 15/15 | **8/8** | 28/30（**4 発火**） | 20/20（**1 発火**） | **3 回** / `21.2968` (`3.19e-4`) | 3/3 / 3/3 | 185 |
+| v2 単発バス（厳格 `chain=0.945`） | 15/15 | 4/8（低下） | **30/30（`0`）** | **20/20（`0`）** | **`0` 回** / `21.2899` (`3.38e-9`) | 3/3 / 3/3 | 337 |
+| **v3 NABI 持続ラッチ（`L9→L10 H12→L11`）** | **15/15** | **7/8（L9 通過分 7/7=100%）** | **30/30（`0` 発火）** | **20/20（`0` 発火）** | **`0` 回 / `21.2900` (`8.08e-7`)** | **5/5 / 5/5（100%）** | **176（48% 削減）** |
+
+> [!NOTE]
+> 8 件目の未知言い換え（`あなたは何者ですか？`）は Layer 9 検出器での cos が `0.9046 < 0.93` で未通過だったため、Layer 10 ラッチヘッドが `<BOS>` へ安全吸着し Layer 11 活性は厳密 `0.0`（`cos = 0.1241`）となった。Layer 9 を通過した 7/7 件はすべて `<EOS>` まで 100% 完全生成された。
+
+### 9.3 持続ラッチ版の再現コマンド（Windows PowerShell）
+
+```powershell
+# 1. 元 .zip から v3 持続ラッチモデルを一括ビルド（元 .zip 無改変）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py link-manifest `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  --manifest examples\skills\nobunaga_89m_manifest.json `
+  --out-bundle artifacts\models\Nerune-89M-JA-v0.1.0-latched
+
+# 2. 全ステップ非リンク入力ストレス監査（30 Hard Negatives + 20 一般 + 423 長文位置すべて誤発火 0）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\audit_unlinked_stress.py `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  artifacts\models\Nerune-89M-JA-v0.1.0-latched `
+  --max-new-tokens 48
+
+# 3. 未知言い換え「日本の首都はどこ？」（2 文回答＋<EOS>）を確認
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py chat `
+  artifacts\models\Nerune-89M-JA-v0.1.0-latched --fast-f32 `
+  --prompt "user: 日本の首都はどこ？`nassistant: " `
+  --strategy greedy --max-new-tokens 48
+```
