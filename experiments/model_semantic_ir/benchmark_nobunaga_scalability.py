@@ -170,7 +170,8 @@ def run_scale_point(
     n_skills: int,
     out_dir: Path | None,
     detector_layer: int = 9,
-    detector_threshold: float = 0.96,
+    detector_threshold: float = 0.985,
+    detector_saturation_gap: float = 0.01,
     consumer_threshold: float = 0.78,
     chain_threshold: float = 0.975,
     eos_threshold: float = 0.96,
@@ -225,7 +226,7 @@ def run_scale_point(
             detector_layer=detector_layer,
             generator_layer=final_li,
             detector_threshold=detector_threshold,
-            detector_saturation_gap=0.02,
+            detector_saturation_gap=detector_saturation_gap,
             bus_strength=100.0,
             consumer_threshold=consumer_threshold,
             chain_threshold=chain_threshold,
@@ -351,7 +352,8 @@ def main() -> None:
     ap.add_argument("--counts", type=int, nargs="+", default=[10, 50, 100])
     ap.add_argument("--save-dir-prefix", type=Path, default=None)
     ap.add_argument("--detector-layer", type=int, default=9)
-    ap.add_argument("--detector-threshold", type=float, default=0.96)
+    ap.add_argument("--detector-threshold", type=float, default=0.985)
+    ap.add_argument("--detector-sat-gap", type=float, default=0.01)
     ap.add_argument("--consumer-threshold", type=float, default=0.78)
     ap.add_argument("--chain-threshold", type=float, default=0.975)
     ap.add_argument("--eos-threshold", type=float, default=0.96)
@@ -366,6 +368,7 @@ def main() -> None:
             out_dir=out_dir,
             detector_layer=args.detector_layer,
             detector_threshold=args.detector_threshold,
+            detector_saturation_gap=args.detector_sat_gap,
             consumer_threshold=args.consumer_threshold,
             chain_threshold=args.chain_threshold,
             eos_threshold=args.eos_threshold,

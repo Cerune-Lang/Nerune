@@ -271,3 +271,31 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
   --prompt "user: 白鳥の湖の作曲家は？`nassistant: " `
   --strategy greedy --max-new-tokens 32
 ```
+
+---
+
+## 7. 非リンク入力ストレス監査（Hard Negatives 30 問＋一般・2 ターン 20 問×48 トークン＋長文 Perplexity 423 位置）
+
+Step 0 のロジット差のみでは検知できない「自由生成途中（Step 1〜47）の Layer 11 チェーン誤発火」および「1 語違い近縁質問（Hard Negative）による Layer 9 検出器誤発火」を全ステップ監視するため、[audit_unlinked_stress.py](../experiments/model_semantic_ir/audit_unlinked_stress.py) を構築し、元モデル `.zip` と突き合わせて Before / After を検証した。
+
+### 7.1 監査で見つかった 2 件の実用バグ（Before）と修正後の全項目ゼロ化（After）
+
+| 対象バンドル・条件 | Hard Negatives 30 問（一致 / 発火） | 一般・2 ターン 20 問（一致 / 発火） | 長文 10 本 423 位置（発火 / PPL / NLL 差） | 備考 |
+|---|---:|---:|---:|---|
+| **`-pipeline` Before**（`chain=0.88`, `eos=0.88`） | 28/30（L9:0 / **L11:4**） | 20/20（L9:0 / **L11:1**） | **3 回** / `21.2968` (`3.19e-04`) | `Ruby`・`魔王` の Step 30 で L11 チェーンが本文改変（最大 cos `0.9311`） |
+| **`-pipeline` After**（`chain=0.945`, `eos=0.95`） | **30/30（発火 `0`）** | **20/20（発火 `0`）** | **`0` 回 / `21.2899` (`3.38e-09`)** | 全ステップ誤発火ゼロ・Full T68 `2/3`（代償として未知言い換えは `8/8→4/8`） |
+| **`-scale-100` Before**（`det=0.96`, `chain=0.975`） | 30/30（**L9:1 / L11:1**） | **20/20（発火 `0`）** | **`0` 回 / `21.2899` (`5.01e-09`)** | 「長野県」が「長崎県」の L9 検出器へ誤発火（`cos=0.9773`、偶然頭文字「長」一致） |
+| **`-scale-100` After**（`det=0.985`, `gap=0.01`, `chain=0.975`） | **30/30（発火 `0`）** | **20/20（発火 `0`）** | **`0` 回 / `21.2899` (`5.01e-09`)** | **100/100 一致＋L9 T68 `99/100`＋Bus T68 `100/100`＋全ステップ誤発火 `0`** |
+
+> [!IMPORTANT]
+> **構造的な知見（パレート境界）**: `-pipeline` の Before / After により、Step 0 でのみ Quiet Bus を注入する単発バス方式では「Layer 11 の途中チェーン（Step 1〜K）がステートレスであるため、`chain_threshold` を緩めると未知言い換えは増えるが一般文中の頻出表現（プログラミング・二酸化炭素・〜として知られ）で誤発火し、引き締めると誤発火ゼロになるが未知言い換えが `8/8 → 4/8` へ減る」という明確なパレート境界が実証された。このパレート境界自体を突破するには、Step 1〜K でもバス信号を保持・再注入する **Persistent Bus Latching** が次のアーキテクチャ課題となる。
+
+### 7.2 非リンク入力ストレス監査の再現コマンド（Windows PowerShell）
+
+```powershell
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\audit_unlinked_stress.py `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  artifacts\models\Nerune-89M-JA-v0.1.0-pipeline `
+  artifacts\models\Nerune-89M-JA-v0.1.0-scale-100 `
+  --max-new-tokens 48
+```

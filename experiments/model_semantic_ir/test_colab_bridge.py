@@ -501,13 +501,53 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertLessEqual(f64_info["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
             self.assertEqual(f64_info["model_config"]["layer_d_ff"], batch_res["layer_d_ff"])
 
-        # 3. Validate 100-skill scalability benchmark topic bank uniqueness
+        # 3. Validate 100-skill scalability benchmark topic bank & unlinked stress audit suites
+        from audit_unlinked_stress import (
+            GENERAL_PROMPTS_20,
+            HARD_NEGATIVES_30,
+            PROSE_PASSAGES_10,
+            run_unlinked_stress_audit,
+        )
         from benchmark_nobunaga_scalability import BENCHMARK_TOPICS_100, CONTROL_PROMPTS
 
         self.assertEqual(len(BENCHMARK_TOPICS_100), 100)
         self.assertEqual(len({k for k, _, _ in BENCHMARK_TOPICS_100}), 100)
         self.assertEqual(len({q for _, q, _ in BENCHMARK_TOPICS_100}), 100)
         self.assertGreaterEqual(len(CONTROL_PROMPTS), 8)
+        self.assertEqual(len(HARD_NEGATIVES_30), 30)
+        self.assertEqual(len(GENERAL_PROMPTS_20), 20)
+        self.assertEqual(len(PROSE_PASSAGES_10), 10)
+        # Ensure zero overlap between Hard Negatives and 100-skill benchmark triggers
+        bench_prompts = {f"user: {q}\nassistant: " for _, q, _ in BENCHMARK_TOPICS_100}
+        for _, hn_prompt in HARD_NEGATIVES_30:
+            self.assertNotIn(hn_prompt, bench_prompts)
+
+        # Quick end-to-end smoke test of run_unlinked_stress_audit on tiny 4-layer model
+        with tempfile.TemporaryDirectory(prefix="nerune_stress_test_") as td2:
+            td2_p = Path(td2)
+            b2 = td2_p / "base"
+            p2 = td2_p / "piped"
+            save_tiny_chat_bundle(model, tok, b2)
+            link_pipeline_to_bundle(
+                b2,
+                symbol="pipe::tiny_audit",
+                triggers=["Q: unique_trigger_xyz?"],
+                reply_text="OK",
+                out_bundle_dir=p2,
+                detector_layer=1,
+                generator_layer=3,
+                detector_threshold=0.985,
+                detector_saturation_gap=0.01,
+                bus_strength=80.0,
+                consumer_threshold=0.85,
+                chain_threshold=0.985,
+                logit_boost=60.0,
+                align_pool_multiple=16,
+            )
+            audit_rep = run_unlinked_stress_audit(b2, p2, max_new_tokens=4)
+            self.assertEqual(audit_rep["hard_negatives_30"]["total_prompts"], 30)
+            self.assertEqual(audit_rep["general_prompts_20"]["total_prompts"], 20)
+            self.assertGreater(audit_rep["prose_perplexity_10"]["total_positions_checked"], 50)
 
 
 if __name__ == "__main__":
