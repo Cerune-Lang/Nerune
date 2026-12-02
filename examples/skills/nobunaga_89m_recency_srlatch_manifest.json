@@ -1,0 +1,199 @@
+{
+  "schema": "nerune-skill-manifest-v1",
+  "name": "nobunaga-89m-nabi-recency-srlatch-pack",
+  "manifest_version": "5.0.0",
+  "description": "5-Stage Recency-Aware Multi-Turn NABI SR-Latch with Uniform Causal BOS-Clock & Stack-Allocated Scratch Register (L7 T68 SET + L6 Turn-2 Re-Trigger -> L8 Watch+Reset+PUSH -> L9 BOS-Clock+POP -> L10 Recency SR-Latch -> L11 Generator; Theorems T68-T72) for Nerune-89M-JA-v0.1.0.",
+  "align_pool_multiple": 64,
+  "min_pool_lanes": 320,
+  "min_detector_pool_lanes": 64,
+  "persistent_latch": true,
+  "unlatch_on_turn": true,
+  "recency_clock": true,
+  "latch_ratio": 1.40,
+  "active_ratio": 1.05,
+  "reset_threshold": 0.875,
+  "clock_strength": 30.0,
+  "control_prompts": [
+    "user: こんにちは！\nassistant: ",
+    "user: 東京の人口は？\nassistant: ",
+    "user: プログラミングとは何ですか？\nassistant: ",
+    "user: 富士山の標高は？\nassistant: ",
+    "user: 徳川家康について教えてください。\nassistant: ",
+    "user: 大阪の名物は何ですか？\nassistant: "
+  ],
+  "skills": [
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::nobunaga_bio",
+      "version": "5.0.0",
+      "detector_layer": 7,
+      "multiturn_detector_layer": 6,
+      "watch_layer": 8,
+      "clock_layer": 9,
+      "latch_layer": 10,
+      "generator_layer": 11,
+      "detector_threshold": 0.971,
+      "detector_saturation_gap": 0.006,
+      "multiturn_detector_threshold": 0.855,
+      "multiturn_detector_saturation_gap": 0.015,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.85,
+      "chain_threshold": 0.895,
+      "eos_threshold": 0.96,
+      "no_merge_eos": true,
+      "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": false,
+      "triggers": [
+        "user: 織田信長について教えてください。\nassistant: ",
+        "user: 織田信長ってどんな人？\nassistant: ",
+        "user: 織田信長は何をした人物ですか？\nassistant: "
+      ],
+      "multiturn_triggers": [
+        "user: 織田信長って誰？"
+      ],
+      "test_paraphrases": [
+        "user: 織田信長を簡単に教えて。\nassistant: ",
+        "user: 織田信長って誰？\nassistant: "
+      ],
+      "reply": "織田信長は戦国時代の武将で、天下統一の基礎を築きました。"
+    },
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::japan_capital",
+      "version": "5.0.0",
+      "detector_layer": 7,
+      "multiturn_detector_layer": 6,
+      "watch_layer": 8,
+      "clock_layer": 9,
+      "latch_layer": 10,
+      "generator_layer": 11,
+      "detector_threshold": 0.971,
+      "detector_saturation_gap": 0.006,
+      "multiturn_detector_threshold": 0.855,
+      "multiturn_detector_saturation_gap": 0.015,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.85,
+      "chain_threshold": 0.895,
+      "eos_threshold": 0.96,
+      "no_merge_eos": true,
+      "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": false,
+      "triggers": [
+        "user: 日本の首都について教えてください。\nassistant: ",
+        "user: 日本の首都はどこですか？\nassistant: ",
+        "user: 日本の首都ってどこ？\nassistant: "
+      ],
+      "multiturn_triggers": [
+        "user: 日本の首都はどこ？"
+      ],
+      "test_paraphrases": [
+        "user: 日本の首都はどこ？\nassistant: ",
+        "user: 日本の首都を教えてください。\nassistant: "
+      ],
+      "reply": "日本の首都は東京です。政治・経済・文化の中心地として知られています。"
+    },
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::nerune_identity",
+      "version": "5.0.0",
+      "detector_layer": 7,
+      "multiturn_detector_layer": 6,
+      "watch_layer": 8,
+      "clock_layer": 9,
+      "latch_layer": 10,
+      "generator_layer": 11,
+      "detector_threshold": 0.971,
+      "detector_saturation_gap": 0.006,
+      "multiturn_detector_threshold": 0.855,
+      "multiturn_detector_saturation_gap": 0.015,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.85,
+      "chain_threshold": 0.895,
+      "eos_threshold": 0.96,
+      "no_merge_eos": true,
+      "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": false,
+      "triggers": [
+        "user: あなたは誰ですか？\nassistant: ",
+        "user: 自己紹介してください。\nassistant: ",
+        "user: あなたは何のモデルですか？\nassistant: "
+      ],
+      "multiturn_triggers": [
+        "user: 自己紹介をお願いします。"
+      ],
+      "test_paraphrases": [
+        "user: あなたは何者ですか？\nassistant: ",
+        "user: 自己紹介をお願いします。\nassistant: "
+      ],
+      "reply": "私はNeruneで学習された89Mパラメータの日本語モデルです。"
+    },
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::photosynthesis",
+      "version": "5.0.0",
+      "detector_layer": 7,
+      "multiturn_detector_layer": 6,
+      "watch_layer": 8,
+      "clock_layer": 9,
+      "latch_layer": 10,
+      "generator_layer": 11,
+      "detector_threshold": 0.971,
+      "detector_saturation_gap": 0.006,
+      "multiturn_detector_threshold": 0.855,
+      "multiturn_detector_saturation_gap": 0.015,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.85,
+      "chain_threshold": 0.895,
+      "eos_threshold": 0.96,
+      "no_merge_eos": true,
+      "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": false,
+      "triggers": [
+        "user: 光合成とは何ですか？\nassistant: ",
+        "user: 光合成について教えてください。\nassistant: ",
+        "user: 光合成って何？\nassistant: "
+      ],
+      "multiturn_triggers": [
+        "user: 光合成とは？"
+      ],
+      "test_paraphrases": [
+        "user: 光合成とは？\nassistant: "
+      ],
+      "reply": "光合成は、植物が太陽の光エネルギーを使って二酸化炭素と水から栄養分と酸素を作る働きです。"
+    },
+    {
+      "kind": "pipeline",
+      "symbol": "pipe::cerune_intro",
+      "version": "5.0.0",
+      "detector_layer": 7,
+      "multiturn_detector_layer": 6,
+      "watch_layer": 8,
+      "clock_layer": 9,
+      "latch_layer": 10,
+      "generator_layer": 11,
+      "detector_threshold": 0.971,
+      "detector_saturation_gap": 0.006,
+      "multiturn_detector_threshold": 0.855,
+      "multiturn_detector_saturation_gap": 0.015,
+      "bus_strength": 100.0,
+      "consumer_threshold": 0.85,
+      "chain_threshold": 0.895,
+      "eos_threshold": 0.96,
+      "no_merge_eos": true,
+      "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": false,
+      "triggers": [
+        "user: Ceruneについて教えてください。\nassistant: ",
+        "user: Ceruneとは何ですか？\nassistant: ",
+        "user: Ceruneってどんな言語？\nassistant: "
+      ],
+      "multiturn_triggers": [
+        "user: Ceruneとは？"
+      ],
+      "test_paraphrases": [
+        "user: Ceruneとは？\nassistant: "
+      ],
+      "reply": "Ceruneは決定論的実行と形式検証を重視したプログラミング言語です。"
+    }
+  ]
+}

@@ -467,3 +467,82 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
 # 4. Lean 4.36.0 ビルド＋全 87 宣言（T1〜T71 + CE1〜CE12）公理監査
 experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verification\run_audit.py
 ```
+
+---
+
+## 11. Recency-Aware BOS-Clock SR-Latch（Turn 2/3 再ラッチ）と 100 スキル × SR-Latch スケーリング実証
+
+第 10 章の設計境界（単一ヘッド `s_reset > s_set` では Turn 2 以降に別スキルを再ラッチできない）を突破する **5 段 Recency-Aware BOS-Clock SR-Latch**（スタック割当スクラッチレジスタ `PUSH / POP` 機構付き）と、**100 スキル × Multi-Turn SR-Latch（2 ヘッド自動シャーディング）** を [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) および [benchmark_nobunaga_scalability.py](../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py) に実装し、89M 織田信長モデルと Lean 4.36.0（**定理 T72**）で検証した。
+
+### 11.1 5 段 Recency-Aware BOS-Clock SR-Latch（`recency_clock: true`）の仕組み
+
+[nobunaga_89m_recency_srlatch_manifest.json](../examples/skills/nobunaga_89m_recency_srlatch_manifest.json) の 5 段回路（`layer_n_heads: [12×8, 13, 13, 13, 12]`、`layer_d_ff: [3072×6, 3136×4, 3072, 3392]`）：
+
+1. **Stage 1（Layer 7 T68 SET + Layer 6 質問末尾 Turn-2 再トリガ検出器）**:
+   - 89M 素モデルの内部解剖により、`assistant: ` 位置では Turn 1 の文脈が Layer 6〜9 に強く滲む一方、**Layer 6 の質問末尾トークン（`\nassistant:` 直前）**では未知の Turn 1 履歴を跨いだ同一質問コサインが `0.86〜0.93`、Hard Negatives 30 問（Turn 1/2 双方）の最大コサインが `0.8021` に分離されることを発見した。
+   - Layer 7 登録トリガと Layer 6 質問末尾 Turn-2 検出器が同一の NABI バスチャネル `100.0 * (e_set + e_k)` を共有する。
+2. **Stage 2（Layer 8: Watch Head `H12` + Reset Gate 2 レーン + NABI Stack PUSH 2 レーン）**:
+   - `H_watch` が Turn 1 の `e_set` を検知し `e_active` を配信。Reset Gate が `(e_active + \nuser:)` で `141.421 * e_reset`（`100*(e_set + e_k)` とノルム完全一致）を書き込む。
+   - 同時に `active_gate_lanes`（2 レーン）が **`e_active` 活性時のみ `+200.0 * e_clock_in` をスタック PUSH** する（非リンク入力では厳密 `0.0`）。
+3. **Stage 3（Layer 9: Uniform Causal BOS-Clock `H12` + NABI Stack POP 2 レーン）**:
+   - `W_Q = 0, W_K = 0` による純粋な一様因果平均 $w_{i,j} = 1/(i+1)$ で `e_clock_in + 0.7071*e_set + 0.50*e_reset`（イベント時ディップ防止補償）を積分し、任意の $p_1 \ge 1$ に対し狭義単調増加する時刻信号
+     $$\text{clock}(i) \approx 1 - \frac{p_1}{i + 1}$$
+     を `e_clock` へ書き出す。
+   - 直後の Layer 9 FFN `clock_cancel_lanes`（2 レーン）が **`-200.0 * e_clock_in` をスタック POP** し、Layer 10・11 へ渡る前に一時レジスタ `e_clock_in` を `0.0` へ完全消去する。
+4. **Stage 4（Layer 10: Recency-Aware SR-Latch `H12`）**:
+   - `W_K = 0.48 * u_bos + 1.80 * e_set + 1.2728 * e_reset + 1.30 * e_clock` により、**最新イベント**（`SET` でも `RESET` でも）が一意に最大スコアを獲得する。
+   - 89M 実機（`Turn1: 日本の首都 → Turn2: Ceruneとは？`）での実測生ロジット：**`<BOS>` (`224.32`) < 非イベント (`312.41`) < Turn 1 SET (`562.44`) < Turn 2 RESET (`647.19`) < Turn 2 再トリガ `Cerune` (`655.47`) → `softmax weight = 0.99975`!!**
+5. **実機検証と設計境界**:
+   - **単発性能**: 登録トリガ **`15/15`（100%＋`<EOS>`）**、Detector T68 **`5/5`**、T69 因果アブレーション **`0.0`**、交差発火 **`0.0`**、制御差 vs プール **`0.0`**。
+   - **3 ターン連続検証**: `Turn 1: 日本の首都 → Turn 2: こんにちは！` および `Turn 1: 日本の首都 → Turn 2: Cerune → Turn 3: こんにちは！` でスキル誤発火 **`0` 回**。`Turn 1: 日本の首都 → Turn 2: 織田信長って誰？` では Layer 10 が `nobunaga_bio` へ再ラッチし、素モデルが `首都は東京です。` に固着する文脈から **`織田信長は戦国時代の武将で、天下統一の基礎を築きました。`** を Turn 2 で生成した（3 ターン目 `日本 → Cerune → 織田信長` でも Layer 6/8/9/10 が `nobunaga_bio` へ切替成功）。なお、単一ターン事前学習済みの 89M 素モデルでは Turn 1 の文脈滲みが強いため、Turn 2/3 の `<EOS>` 停止精度と一部スキル（`Cerune`）の Step-0 閾値は今後のマルチターン事前学習済みモデルまたは Turn-2 複数履歴キャリブレーションでさらに改善可能。
+   - **全ステップ非リンクストレス監査（全 297 デッドレーン：`L6: 10, L7: 30, L8: 4, L9: 2, L11: 251`）**: Hard Negatives **`30/30` 誤発火 `0` 回**、一般・2 ターン **`20/20` トークン完全一致・誤発火 `0` 回**、日本語長文 **423 位置 誤発火 `0` 回**（PPL `21.2899 → 21.2862`, `abs_nll_diff = 1.74e-4`）。
+
+### 11.2 100 スキル × Multi-Turn SR-Latch スケーリング実証（2 ヘッド自動シャーディング）
+
+`d_head = 64` を超えるスキル数（$N = 100$）に対して、`_install_nabi_sr_latch_pair` が $\lceil N / d_{\text{head}} \rceil = 2$ 個の Latch ヘッド（`H12, H13`：同一 `W_Q, W_K` を共有し 100 本の直交 NABI 空きレジスタを分担）を自動シャーディング配置する実装を [benchmark_nobunaga_scalability.py](../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py)（`--sr-latch`）で 89M 実機計測した：
+
+| 指標（89M・100 スキル） | 旧 100 スキル（単発バス・非ラッチ） | **新 100 スキル × Multi-Turn SR-Latch（2 ヘッド自動シャーディング）** |
+|---|---:|---:|
+| `layer_n_heads` / `layer_d_ff` | `[12×12]` / L9:3328, L11:4288 | **`[12×9, 13, 14, 12]`（+3 ヘッド）** / L8:3328, L9:3136, L11:4288 |
+| 登録トリガ完全一致 / `<EOS>` 停止 | `100/100` / `100/100` | **`100/100` / `100/100`（100%）** |
+| T68 認証（Det / Step-0 Bus / **Full Chain**） | `99/100` / `100/100` / `0/100` | **`99/100` / `100/100`（`max_cross=0.3935`） / `51/100`（大幅向上）** |
+| T69 因果アブレーション / 交差発火 / 制御差 | `100/100` / `0/9,900` / `0.0` | **`100/100` / `0/9,900` / `0.0`** |
+| パラメータ増 / メモリ節約倍率 / CPU 速度 | `+2.46%` / `9.91×` / `52.7 tok/s` | **`+3.20%` / `7.60×` / `46.8 tok/s`** |
+| NABI 100 チャネル固有値範囲（$G_{\text{NABI}}$） | — | **`0.00058 〜 0.00069`（全 100 本が空きレジスタ空間内）** |
+| マルチターン解除（第 1 シャード `#1`・第 2 シャード `#65, #100`） | 非対応 | **全シャードで L9 Reset 発火・Turn 2 L11 デコード誤発火 `0` 回** |
+| 全ステップストレス監査（934 レーン：HN 30 / 一般 20 / 長文 423） | `0` / `0` / `0`（PPL `21.2899`） | **`30/30` 一致 `0` / `20/20` 一致 `0` / `423/423` `0`（PPL `21.2901`）** |
+
+### 11.3 Lean 4.36.0 形式証明（定理 T72、全 88/88 宣言 clean）
+
+[NeuralLinker.lean](../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) に **T72（`recency_clock_sr_latch_sound`）** と補題 `bos_clock_strictly_monotone` を追加し、[AuditAxioms.lean](../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../experiments/formal_verification/run_audit.py) で **76 普遍定理（T1〜T72）+ 12 反例 = 88/88 宣言 clean（`sorryAx` / 独自公理ゼロ）** を機械検証した：
+- 任意の順序体 `[LinearOrderedField F]`・任意の $p_1 > 0, 0 < a < b$ に対して $1 - p_1/a < 1 - p_1/b$ が普遍的に成立すること、および 5 フェーズ（`Idle(0) → Turn 1 Skill A → Turn 2 Reset(0) → Turn 2 Skill B 再ラッチ → Turn 3 Reset(0)`）の各段階で最新イベントが一意最大となり厳密な残差出力を与えることを全称証明した。
+
+### 11.4 再現コマンド（Windows PowerShell）
+
+```powershell
+# 1. 5 段 Recency-Aware BOS-Clock SR-Latch バンドルをビルド
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py link-manifest `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  --manifest examples\skills\nobunaga_89m_recency_srlatch_manifest.json `
+  --out-bundle artifacts\models\Nerune-89M-JA-v0.1.0-recency
+
+# 2. Turn 1「日本の首都」→ Turn 2「織田信長って誰？」の再ラッチ動作を確認
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py chat `
+  artifacts\models\Nerune-89M-JA-v0.1.0-recency --fast-f32 `
+  --prompt "user: 日本の首都はどこ？`nassistant: 日本の首都は東京です。政治・経済・文化の中心地として知られています。`nuser: 織田信長って誰？`nassistant: " `
+  --strategy greedy --max-new-tokens 48
+
+# 3. 100 スキル × Multi-Turn SR-Latch（2 ヘッド自動シャーディング）ベンチマーク＆ストレス監査
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\benchmark_nobunaga_scalability.py `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip --counts 100 --sr-latch `
+  --detector-layer 8 --detector-threshold 0.985 --consumer-threshold 0.86 `
+  --chain-threshold 0.955 --eos-threshold 0.962 `
+  --save-dir-prefix artifacts\models\Nerune-89M-JA-v0.1.0-srlatch-scale
+
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\audit_unlinked_stress.py `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  artifacts\models\Nerune-89M-JA-v0.1.0-srlatch-scale-100 --max-new-tokens 48
+
+# 4. Lean 4.36.0 ビルド＋全 88 宣言（T1〜T72 + CE1〜CE12）公理監査
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verification\run_audit.py
+```

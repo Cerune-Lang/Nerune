@@ -686,7 +686,7 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(sr_f64["model_config"]["layer_n_heads"], [3, 4, 4, 3])
             self.assertLessEqual(sr_f64["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
 
-            # Validate 89M SR-Latch example manifest schema
+            # Validate 89M SR-Latch & Recency SR-Latch example manifest schemas
             sr89_path = REPO_ROOT / "examples" / "skills" / "nobunaga_89m_srlatch_manifest.json"
             self.assertTrue(sr89_path.exists())
             sr89 = json.loads(sr89_path.read_text(encoding="utf-8"))
@@ -694,6 +694,145 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertTrue(sr89["persistent_latch"])
             self.assertTrue(sr89["unlatch_on_turn"])
             self.assertEqual(len(sr89["skills"]), 5)
+
+            rec89_path = REPO_ROOT / "examples" / "skills" / "nobunaga_89m_recency_srlatch_manifest.json"
+            self.assertTrue(rec89_path.exists())
+            rec89 = json.loads(rec89_path.read_text(encoding="utf-8"))
+            self.assertEqual(rec89["schema"], "nerune-skill-manifest-v1")
+            self.assertTrue(rec89["persistent_latch"])
+            self.assertTrue(rec89["unlatch_on_turn"])
+            self.assertTrue(rec89["recency_clock"])
+            self.assertEqual(len(rec89["skills"]), 5)
+
+            # 7. 5-Stage Recency-Aware BOS-Clock SR-Latch (L0->L1->L2->L3->L4) + f64 parity
+            #    AND multi-head payload sharding (> d_head skills on tiny d_head=8)!
+            model5 = make_multilayer_causal_lm(
+                vocab_size=tok.vocab_size,
+                seq_len=64,
+                d_model=24,
+                n_heads=3,
+                d_ff=32,
+                n_layers=5,
+                seed=777,
+                reserve_dead_ffn_all_layers=True,
+            )
+            b5 = td2_p / "base5"
+            save_tiny_chat_bundle(model5, tok, b5)
+            rec_manifest = {
+                "schema": "nerune-skill-manifest-v1",
+                "name": "tiny-recency-srlatch-test",
+                "manifest_version": "5.0.0",
+                "align_pool_multiple": 16,
+                "min_pool_lanes": 64,
+                "min_detector_pool_lanes": 16,
+                "persistent_latch": True,
+                "unlatch_on_turn": True,
+                "recency_clock": True,
+                "latch_ratio": 1.4,
+                "active_ratio": 0.9,
+                "reset_threshold": 0.875,
+                "clock_strength": 20.0,
+                "control_prompts": ["user: unrelated weather\nassistant: "],
+                "skills": [
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::rec_a",
+                        "detector_layer": 0,
+                        "watch_layer": 1,
+                        "clock_layer": 2,
+                        "latch_layer": 3,
+                        "generator_layer": 4,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.86,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["user: rec_alpha? [1]\nassistant: "],
+                        "multiturn_triggers": ["user: rec_alpha?"],
+                        "multiturn_detector_layer": 0,
+                        "reply": "OK1",
+                    },
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::rec_b",
+                        "detector_layer": 0,
+                        "watch_layer": 1,
+                        "clock_layer": 2,
+                        "latch_layer": 3,
+                        "generator_layer": 4,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.86,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["user: rec_beta? [2]\nassistant: "],
+                        "multiturn_triggers": ["user: rec_beta?"],
+                        "multiturn_detector_layer": 0,
+                        "reply": "OK2",
+                    },
+                ],
+            }
+            rm_path = td2_p / "rec_manifest.json"
+            rm_path.write_text(json.dumps(rec_manifest, indent=2), encoding="utf-8")
+            rec_out = td2_p / "rec_bundle"
+            r_res = link_manifest_to_bundle(b5, rm_path, rec_out)
+            self.assertEqual(r_res["layer_n_heads"], [3, 4, 4, 4, 3])
+            self.assertEqual(r_res["nabi_latch_heads"][0]["mode"], "recency_sr_latch_multiturn")
+            self.assertEqual(len(r_res["nabi_latch_heads"][0]["reset_lanes"]), 2)
+            self.assertEqual(len(r_res["nabi_latch_heads"][0]["active_gate_lanes"]), 2)
+            self.assertEqual(len(r_res["nabi_latch_heads"][0]["clock_cancel_lanes"]), 2)
+            self.assertTrue(r_res["all_post_batch_triggers_exact_match"])
+            self.assertTrue(r_res["control_bit_exact_zero_vs_pool"])
+            r_f64 = inspect_bundle(rec_out)
+            self.assertTrue(r_f64["sha256_verified"])
+            self.assertEqual(r_f64["model_config"]["layer_n_heads"], [3, 4, 4, 4, 3])
+            self.assertLessEqual(r_f64["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
+
+            # Multi-head sharding test: 9 skills > d_head=8 -> auto-allocates 2 Latch Heads on L2!
+            shard_skills = [
+                {
+                    "kind": "pipeline",
+                    "symbol": f"pipe::sh_{i}",
+                    "detector_layer": 0,
+                    "watch_layer": 1,
+                    "latch_layer": 2,
+                    "generator_layer": 3,
+                    "detector_threshold": 0.99,
+                    "detector_saturation_gap": 0.008,
+                    "bus_strength": 80.0,
+                    "consumer_threshold": 0.88,
+                    "chain_threshold": 0.985,
+                    "eos_threshold": 0.985,
+                    "logit_boost": 65.0,
+                    "triggers": [f"Q: shard_{i} end_{chr(65 + i) * 3}"],
+                    "reply": f"R{i}",
+                }
+                for i in range(9)
+            ]
+            sh_manifest = {
+                "schema": "nerune-skill-manifest-v1",
+                "name": "tiny-shard-srlatch-test",
+                "manifest_version": "4.0.0",
+                "align_pool_multiple": 16,
+                "min_pool_lanes": 96,
+                "min_detector_pool_lanes": 32,
+                "persistent_latch": True,
+                "unlatch_on_turn": True,
+                "control_prompts": ["user: unrelated weather\nassistant: "],
+                "skills": shard_skills,
+            }
+            shm_path = td2_p / "sh_manifest.json"
+            shm_path.write_text(json.dumps(sh_manifest, indent=2), encoding="utf-8")
+            sh_out = td2_p / "sh_bundle"
+            sh_res = link_manifest_to_bundle(b2, shm_path, sh_out)
+            self.assertEqual(sh_res["layer_n_heads"], [3, 4, 5, 3])
+            self.assertEqual(sh_res["nabi_latch_heads"][0]["n_latch_heads"], 2)
+            self.assertTrue(sh_res["all_post_batch_triggers_exact_match"])
+            self.assertTrue(sh_res["control_bit_exact_zero_vs_pool"])
 
 
 if __name__ == "__main__":

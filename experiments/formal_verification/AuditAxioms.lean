@@ -126,7 +126,7 @@ import NeruneVerify
 #print axioms NeruneVerify.natural_language_hls_end_to_end_sound
 #print axioms NeruneVerify.natural_language_hls_fail_closed
 
--- Neural Linker, Semantic Allocator & NABI Latch/SR-Latch (T64–T71)
+-- Neural Linker, Semantic Allocator & NABI Latch/SR-Latch (T64–T72)
 #print axioms NeruneVerify.neural_linker_disjoint_composition_sound
 #print axioms NeruneVerify.semantic_deallocate_exact_restoration
 #print axioms NeruneVerify.orthogonal_basis_relocation_preserves_plane
@@ -135,6 +135,7 @@ import NeruneVerify
 #print axioms NeruneVerify.serial_pipeline_layer_composition_sound
 #print axioms NeruneVerify.bos_sink_latch_sound
 #print axioms NeruneVerify.sr_latch_turn_reset_sound
+#print axioms NeruneVerify.recency_clock_sr_latch_sound
 
 -- Machine-checked Counterexamples
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample

@@ -678,6 +678,233 @@ theorem sr_latch_turn_reset_sound {t d m : Nat}
       rw [finSum_congr (fun c => by rw [hVu_zero c, mul_zero])]
       exact finSum_zero
 
+private theorem fLt_mul_pos {a b : F} (ha : fLt zero a) (hb : fLt zero b) :
+    fLt zero (mul a b) := by
+  refine ⟨mul_nonneg ha.1 hb.1, ?_⟩
+  intro hzero
+  have h1 : mul (inv a) (mul a b) = zero := by
+    rw [← hzero, mul_zero]
+  rw [← mul_assoc, inv_mul_cancel (Ne.symm ha.2), one_mul] at h1
+  exact hb.2 h1.symm
+
+private theorem fLt_inv_pos {a : F} (h01 : fLt (zero (F := F)) one) (ha : fLt zero a) :
+    fLt zero (inv a) := by
+  have hnn : le zero (inv a) := by
+    by_cases h : le zero (inv a)
+    · exact h
+    · have hle : le (inv a) zero := le_of_not_le h
+      have hmul := mul_le_mul_of_nonneg_left hle ha.1
+      rw [mul_inv_cancel (Ne.symm ha.2), mul_zero] at hmul
+      exact absurd (le_antisymm h01.1 hmul) h01.2
+  refine ⟨hnn, ?_⟩
+  intro heq
+  have hmul : mul a (inv a) = zero := by rw [← heq, mul_zero]
+  rw [mul_inv_cancel (Ne.symm ha.2)] at hmul
+  exact h01.2 hmul.symm
+
+private theorem fLt_sub_pos_of_fLt {a b : F} (h : fLt a b) : fLt zero (fSub b a) := by
+  refine ⟨sub_nonneg_of_le h.1, ?_⟩
+  intro hzero
+  have heq : add (fSub b a) a = add zero a := congrArg (fun z => add z a) hzero.symm
+  unfold fSub at heq
+  rw [add_assoc, neg_add, add_zero, zero_add] at heq
+  exact h.2 heq.symm
+
+private theorem fLt_of_sub_pos {a b : F} (h : fLt zero (fSub b a)) : fLt a b := by
+  refine ⟨le_of_sub_nonneg h.1, ?_⟩
+  intro heq
+  subst heq
+  rw [sub_self] at h
+  exact h.2 rfl
+
+private theorem fLt_add_left {a b : F} (c : F) (h : fLt a b) : fLt (add c a) (add c b) := by
+  refine ⟨add_le_add_left h.1 c, ?_⟩
+  intro heq
+  exact h.2 (add_left_cancel heq)
+
+/-- Exact universal monotonicity of the Uniform Causal BOS-Clock `clock(i) = 1 - p1 / (i + 1)`:
+    for ANY `p1 > 0` and ANY `0 < a < b` over `[LinearOrderedField F]`,
+    `1 - p1 / a < 1 - p1 / b` (strictly increasing for all sequence lengths `T → ∞`). -/
+theorem bos_clock_strictly_monotone
+    (h01 : fLt (zero (F := F)) one)
+    {p1 a b : F} (hp1 : fLt zero p1) (ha : fLt zero a) (hb : fLt zero b) (hab : fLt a b) :
+    fLt (fSub one (fDiv p1 a)) (fSub one (fDiv p1 b)) := by
+  have hia : fLt zero (inv a) := fLt_inv_pos h01 ha
+  have hib : fLt zero (inv b) := fLt_inv_pos h01 hb
+  have hba : fLt zero (fSub b a) := fLt_sub_pos_of_fLt hab
+  have hprod : fLt zero (mul p1 (mul (fSub b a) (mul (inv a) (inv b)))) :=
+    fLt_mul_pos hp1 (fLt_mul_pos hba (fLt_mul_pos hia hib))
+  have halg :
+      fSub (fSub one (fDiv p1 b)) (fSub one (fDiv p1 a)) =
+      mul p1 (mul (fSub b a) (mul (inv a) (inv b))) := by
+    unfold fSub fDiv
+    rw [neg_add_distrib, neg_neg]
+    have hstep1 : add (add one (neg (mul p1 (inv b)))) (add (neg one) (mul p1 (inv a))) =
+        add (mul p1 (inv a)) (neg (mul p1 (inv b))) := by
+      rw [add_assoc one, ← add_assoc (neg (mul p1 (inv b))) (neg one),
+          add_comm (neg (mul p1 (inv b))) (neg one),
+          add_assoc (neg one), ← add_assoc one (neg one), add_neg, zero_add, add_comm]
+    rw [hstep1]
+    have hstep2 : mul (add b (neg a)) (mul (inv a) (inv b)) = add (inv a) (neg (inv b)) := by
+      rw [right_distrib]
+      have hb_term : mul b (mul (inv a) (inv b)) = inv a := by
+        rw [mul_comm (inv a) (inv b), ← mul_assoc, mul_inv_cancel (Ne.symm hb.2), one_mul]
+      have ha_term : mul (neg a) (mul (inv a) (inv b)) = neg (inv b) := by
+        rw [neg_mul, ← mul_assoc, mul_inv_cancel (Ne.symm ha.2), one_mul]
+      rw [hb_term, ha_term]
+    rw [hstep2, left_distrib, mul_neg]
+  apply fLt_of_sub_pos
+  rw [halg]
+  exact hprod
+
+/-- **Theorem 72 (`recency_clock_sr_latch_sound`)**:
+    5-Stage Recency-Aware Multi-Turn NABI SR-Latch Soundness with Uniform Causal BOS-Clock.
+    Given `0 < 1`, `p1 > 0`, strictly increasing event positions `0 < a_p1 < a_u2 < a_p2 < a_u3`
+    (representing `p1 + 1 < u2 + 1 < p2 + 1 < u3 + 1`), clock scores `c(a) = 1 - p1 / a`,
+    equal event base score `sEvt` (`SET` and norm-matched `RESET`), BOS score `sBos`,
+    noise ceiling `sNoise < sBos < sEvt + c(a_p1)`, and zero-value sinks `V 0 = 0`, `V u2 = 0`, `V u3 = 0`:
+      1. **BOS-Clock Strict Monotonicity**: `c(a_p1) < c(a_u2) < c(a_p2) < c(a_u3)`.
+      2. **Idle (no events)**: `0` is the unique strict maximizer → outputs exact `zero`.
+      3. **Turn 1 Latched (`p1`)**: `p1` is the unique strict maximizer → broadcasts `V p1 @ W_O^T` (Skill A).
+      4. **Turn 2 Unlatched (`p1, u2`)**: `u2` strictly beats `p1` → outputs exact `zero`.
+      5. **Turn 2 Re-Latched (`p1, u2, p2`)**: `p2` strictly beats both `u2` and `p1` → broadcasts `V p2 @ W_O^T` (Skill B).
+      6. **Turn 3 Unlatched (`p1, u2, p2, u3`)**: `u3` strictly beats `p2, u2, p1` → outputs exact `zero`. -/
+theorem recency_clock_sr_latch_sound {t d m : Nat}
+    (h01 : fLt (zero (F := F)) one)
+    (s : Fin (t + 1) → F)
+    (w : Fin (t + 1) → F)
+    (V : Fin (t + 1) → Fin d → F)
+    (Wo : Fin m → Fin d → F)
+    (p1_pos a_p1 a_u2 a_p2 a_u3 sNoise sBos sEvt : F)
+    (hp1_pos : fLt zero p1_pos)
+    (ha1 : fLt zero a_p1)
+    (h12 : fLt a_p1 a_u2)
+    (h23 : fLt a_u2 a_p2)
+    (h34 : fLt a_p2 a_u3)
+    (hnb : fLt sNoise sBos)
+    (hbe : fLt sBos (add sEvt (fSub one (fDiv p1_pos a_p1))))
+    (hw_nn : ∀ i, le zero (w i))
+    (hw_sum : finSum w = one)
+    (hbos_zero : ∀ c, V 0 c = zero) :
+    let c1 := fSub one (fDiv p1_pos a_p1)
+    let c2 := fSub one (fDiv p1_pos a_u2)
+    let c3 := fSub one (fDiv p1_pos a_p2)
+    let c4 := fSub one (fDiv p1_pos a_u3)
+    (fLt c1 c2 ∧ fLt c2 c3 ∧ fLt c3 c4) ∧
+    ((s 0 = sBos ∧ ∀ i, i ≠ 0 → le (s i) sNoise) →
+      (∀ i, i ≠ 0 → fLt (s i) (s 0)) ∧
+      (w 0 = one → ∀ r, attnHeadOut w V Wo r = zero)) ∧
+    (∀ p1 : Fin (t + 1), p1 ≠ 0 →
+      (s 0 = sBos ∧ s p1 = add sEvt c1 ∧ ∀ i, i ≠ 0 → i ≠ p1 → le (s i) sNoise) →
+      (∀ i, i ≠ p1 → fLt (s i) (s p1)) ∧
+      (w p1 = one → ∀ r, attnHeadOut w V Wo r = dot (Wo r) (V p1))) ∧
+    (∀ p1 u2 : Fin (t + 1), p1 ≠ 0 → u2 ≠ 0 → u2 ≠ p1 → (∀ c, V u2 c = zero) →
+      (s 0 = sBos ∧ s p1 = add sEvt c1 ∧ s u2 = add sEvt c2 ∧
+        ∀ i, i ≠ 0 → i ≠ p1 → i ≠ u2 → le (s i) sNoise) →
+      (∀ i, i ≠ u2 → fLt (s i) (s u2)) ∧
+      (w u2 = one → ∀ r, attnHeadOut w V Wo r = zero)) ∧
+    (∀ p1 u2 p2 : Fin (t + 1),
+      p1 ≠ 0 → u2 ≠ 0 → p2 ≠ 0 → u2 ≠ p1 → p2 ≠ p1 → p2 ≠ u2 →
+      (s 0 = sBos ∧ s p1 = add sEvt c1 ∧ s u2 = add sEvt c2 ∧ s p2 = add sEvt c3 ∧
+        ∀ i, i ≠ 0 → i ≠ p1 → i ≠ u2 → i ≠ p2 → le (s i) sNoise) →
+      (∀ i, i ≠ p2 → fLt (s i) (s p2)) ∧
+      (w p2 = one → ∀ r, attnHeadOut w V Wo r = dot (Wo r) (V p2))) ∧
+    (∀ p1 u2 p2 u3 : Fin (t + 1),
+      p1 ≠ 0 → u2 ≠ 0 → p2 ≠ 0 → u3 ≠ 0 →
+      u2 ≠ p1 → p2 ≠ p1 → p2 ≠ u2 → u3 ≠ p1 → u3 ≠ u2 → u3 ≠ p2 →
+      (∀ c, V u3 c = zero) →
+      (s 0 = sBos ∧ s p1 = add sEvt c1 ∧ s u2 = add sEvt c2 ∧
+        s p2 = add sEvt c3 ∧ s u3 = add sEvt c4 ∧
+        ∀ i, i ≠ 0 → i ≠ p1 → i ≠ u2 → i ≠ p2 → i ≠ u3 → le (s i) sNoise) →
+      (∀ i, i ≠ u3 → fLt (s i) (s u3)) ∧
+      (w u3 = one → ∀ r, attnHeadOut w V Wo r = zero)) := by
+  have ha2 : fLt zero a_u2 := fLt_trans ha1 h12
+  have ha3 : fLt zero a_p2 := fLt_trans ha2 h23
+  have ha4 : fLt zero a_u3 := fLt_trans ha3 h34
+  have hc12 : fLt (fSub one (fDiv p1_pos a_p1)) (fSub one (fDiv p1_pos a_u2)) :=
+    bos_clock_strictly_monotone h01 hp1_pos ha1 ha2 h12
+  have hc23 : fLt (fSub one (fDiv p1_pos a_u2)) (fSub one (fDiv p1_pos a_p2)) :=
+    bos_clock_strictly_monotone h01 hp1_pos ha2 ha3 h23
+  have hc34 : fLt (fSub one (fDiv p1_pos a_p2)) (fSub one (fDiv p1_pos a_u3)) :=
+    bos_clock_strictly_monotone h01 hp1_pos ha3 ha4 h34
+  have hs12 : fLt (add sEvt (fSub one (fDiv p1_pos a_p1))) (add sEvt (fSub one (fDiv p1_pos a_u2))) :=
+    fLt_add_left sEvt hc12
+  have hs23 : fLt (add sEvt (fSub one (fDiv p1_pos a_u2))) (add sEvt (fSub one (fDiv p1_pos a_p2))) :=
+    fLt_add_left sEvt hc23
+  have hs34 : fLt (add sEvt (fSub one (fDiv p1_pos a_p2))) (add sEvt (fSub one (fDiv p1_pos a_u3))) :=
+    fLt_add_left sEvt hc34
+  have hns1 : fLt sNoise (add sEvt (fSub one (fDiv p1_pos a_p1))) := fLt_trans hnb hbe
+  have hbs2 : fLt sBos (add sEvt (fSub one (fDiv p1_pos a_u2))) := fLt_trans hbe hs12
+  have hns2 : fLt sNoise (add sEvt (fSub one (fDiv p1_pos a_u2))) := fLt_trans hnb hbs2
+  have hs13 : fLt (add sEvt (fSub one (fDiv p1_pos a_p1))) (add sEvt (fSub one (fDiv p1_pos a_p2))) :=
+    fLt_trans hs12 hs23
+  have hbs3 : fLt sBos (add sEvt (fSub one (fDiv p1_pos a_p2))) := fLt_trans hbs2 hs23
+  have hns3 : fLt sNoise (add sEvt (fSub one (fDiv p1_pos a_p2))) := fLt_trans hnb hbs3
+  have hs14 : fLt (add sEvt (fSub one (fDiv p1_pos a_p1))) (add sEvt (fSub one (fDiv p1_pos a_u3))) :=
+    fLt_trans hs13 hs34
+  have hs24 : fLt (add sEvt (fSub one (fDiv p1_pos a_u2))) (add sEvt (fSub one (fDiv p1_pos a_u3))) :=
+    fLt_trans hs23 hs34
+  have hbs4 : fLt sBos (add sEvt (fSub one (fDiv p1_pos a_u3))) := fLt_trans hbs3 hs34
+  have hns4 : fLt sNoise (add sEvt (fSub one (fDiv p1_pos a_u3))) := fLt_trans hnb hbs4
+  refine ⟨⟨hc12, hc23, hc34⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro ⟨hs0, hrest⟩
+    refine ⟨fun i hi => by rw [hs0]; exact fLt_of_le_of_lt (hrest i hi) hnb, ?_⟩
+    intro hw0 r
+    rw [attnHeadOut_concentrated hw_nn hw_sum hw0 r]
+    unfold dot
+    rw [finSum_congr (fun c => by rw [hbos_zero c, mul_zero])]
+    exact finSum_zero
+  · rintro p1 _ ⟨hs0, hsp1, hrest⟩
+    refine ⟨?_, fun hwp1 r => attnHeadOut_concentrated hw_nn hw_sum hwp1 r⟩
+    intro i hi
+    rw [hsp1]
+    by_cases hi0 : i = 0
+    · subst hi0; rw [hs0]; exact hbe
+    · exact fLt_of_le_of_lt (hrest i hi0 hi) hns1
+  · rintro p1 u2 _ _ _ hVu2 ⟨hs0, hsp1, hsu2, hrest⟩
+    refine ⟨?_, ?_⟩
+    · intro i hi
+      rw [hsu2]
+      by_cases hi0 : i = 0
+      · subst hi0; rw [hs0]; exact hbs2
+      · by_cases hip1 : i = p1
+        · subst hip1; rw [hsp1]; exact hs12
+        · exact fLt_of_le_of_lt (hrest i hi0 hip1 hi) hns2
+    · intro hwu2 r
+      rw [attnHeadOut_concentrated hw_nn hw_sum hwu2 r]
+      unfold dot
+      rw [finSum_congr (fun c => by rw [hVu2 c, mul_zero])]
+      exact finSum_zero
+  · rintro p1 u2 p2 _ _ _ _ _ _ ⟨hs0, hsp1, hsu2, hsp2, hrest⟩
+    refine ⟨?_, fun hwp2 r => attnHeadOut_concentrated hw_nn hw_sum hwp2 r⟩
+    intro i hi
+    rw [hsp2]
+    by_cases hi0 : i = 0
+    · subst hi0; rw [hs0]; exact hbs3
+    · by_cases hip1 : i = p1
+      · subst hip1; rw [hsp1]; exact hs13
+      · by_cases hiu2 : i = u2
+        · subst hiu2; rw [hsu2]; exact hs23
+        · exact fLt_of_le_of_lt (hrest i hi0 hip1 hiu2 hi) hns3
+  · rintro p1 u2 p2 u3 _ _ _ _ _ _ _ _ _ _ hVu3 ⟨hs0, hsp1, hsu2, hsp2, hsu3, hrest⟩
+    refine ⟨?_, ?_⟩
+    · intro i hi
+      rw [hsu3]
+      by_cases hi0 : i = 0
+      · subst hi0; rw [hs0]; exact hbs4
+      · by_cases hip1 : i = p1
+        · subst hip1; rw [hsp1]; exact hs14
+        · by_cases hiu2 : i = u2
+          · subst hiu2; rw [hsu2]; exact hs24
+          · by_cases hip2 : i = p2
+            · subst hip2; rw [hsp2]; exact hs34
+            · exact fLt_of_le_of_lt (hrest i hi0 hip1 hiu2 hip2 hi) hns4
+    · intro hwu3 r
+      rw [attnHeadOut_concentrated hw_nn hw_sum hwu3 r]
+      unfold dot
+      rw [finSum_congr (fun c => by rw [hVu3 c, mul_zero])]
+      exact finSum_zero
+
 end NeuralLinker
 
 end NeruneVerify

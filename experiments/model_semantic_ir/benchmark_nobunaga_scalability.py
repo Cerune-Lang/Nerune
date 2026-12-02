@@ -34,6 +34,7 @@ from nerune_bundle_cli import (  # noqa: E402
     _f32_forward_last_logits_and_layer_ln2,
     _f32_forward_last_logits_and_ln2,
     _find_free_f32_dead_lanes,
+    _install_nabi_sr_latch_pair,
     _link_pipeline_inplace,
     _save_f32_bundle,
     open_bundle_dir,
@@ -175,6 +176,7 @@ def run_scale_point(
     consumer_threshold: float = 0.78,
     chain_threshold: float = 0.975,
     eos_threshold: float = 0.96,
+    sr_latch: bool = False,
 ) -> dict[str, Any]:
     t_total0 = time.perf_counter()
     with open_bundle_dir(base_bundle) as bdir:
@@ -191,14 +193,34 @@ def run_scale_point(
     base_gen = m.generate_streaming(CONTROL_PROMPTS[0], max_new_tokens=32, strategy="greedy")
     base_tok_s = float(base_gen["tok_per_sec"])
 
-    # Pre-allocate 64-aligned per-layer dead pools ONLY on detector_layer and final layer!
+    # Pre-allocate 64-aligned per-layer dead pools ONLY on active layers!
     final_li = m.n_layers - 1
     det_pool_need = ((2 * n_skills + 63) // 64) * 64
     gen_pool_need = ((12 * n_skills + 63) // 64) * 64
     _expand_f32_dead_pool_layer(m, detector_layer, det_pool_need)
     _expand_f32_dead_pool_layer(m, final_li, gen_pool_need)
 
-    # Capture fixed-pool control logits BEFORE linking any skills
+    latch_ctx: dict[str, Any] | None = None
+    used_watch: set[int] = set()
+    if sr_latch:
+        watch_li = detector_layer + 1
+        latch_li = watch_li + 1
+        _expand_f32_dead_pool_layer(m, watch_li, 64)
+        latch_ctx = _install_nabi_sr_latch_pair(
+            m=m,
+            src_layer=detector_layer,
+            watch_layer=watch_li,
+            latch_layer=latch_li,
+            dst_layer=final_li,
+            num_payload_slots=n_skills,
+            used_watch_lanes=used_watch,
+            latch_ratio=1.05,
+            active_ratio=1.05,
+            reset_threshold=0.875,
+            align_pool_multiple=64,
+        )
+
+    # Capture fixed-pool (+ optional SR-Latch heads) control logits BEFORE linking any skills
     pool_ctrl_logits = {
         cp: _f32_forward_last_logits_and_ln2(
             m, m.tokenizer.encode(cp, add_bos=True, add_eos=False)
@@ -206,7 +228,7 @@ def run_scale_point(
         for cp in CONTROL_PROMPTS
     }
 
-    quiet_basis = _compute_quiet_bus_basis(m)
+    quiet_basis = _compute_quiet_bus_basis(m) if not sr_latch else None
     skills: list[dict[str, Any]] = []
     phrases: list[dict[str, Any]] = []
     pipelines: list[dict[str, Any]] = []
@@ -238,6 +260,7 @@ def run_scale_point(
             strict_t68=False,
             strict_t68_detector_and_bus=False,
             quiet_bus_basis=quiet_basis,
+            latch_ctx=latch_ctx,
         )
         reports.append(rep)
     link_sec = time.perf_counter() - t_link0
@@ -307,22 +330,50 @@ def run_scale_point(
     per_layer_extra_params = new_params - base_params
 
     bundle_mb = None
+    sr_meta = None
+    if latch_ctx is not None:
+        sr_meta = {
+            "schema": "nerune-skill-manifest-v1",
+            "name": f"nobunaga-89m-srlatch-scale-{n_skills}",
+            "manifest_version": "4.0.0",
+            "skills_count": n_skills,
+            "nabi_latch_heads": [
+                {
+                    k: v
+                    for k, v in latch_ctx.items()
+                    if k not in ("e_beacon", "e_active", "e_reset", "e_clock_in", "e_clock", "e_payloads")
+                }
+            ],
+        }
     if out_dir is not None:
-        _save_f32_bundle(m, orig_manifest, out_dir, skills, phrases, pipelines)
+        _save_f32_bundle(m, orig_manifest, out_dir, skills, phrases, pipelines, skill_manifest_meta=sr_meta)
         bundle_mb = round((out_dir / "model_weights.npz").stat().st_size / (1024 * 1024), 2)
+
+    bus_eval_min = (
+        round(float(latch_ctx["payload_evals"][0]), 5)
+        if latch_ctx is not None
+        else round(float(quiet_basis[0][0]), 5)
+    )
+    bus_eval_max = (
+        round(float(latch_ctx["payload_evals"][n_skills - 1]), 5)
+        if latch_ctx is not None
+        else round(float(quiet_basis[0][n_skills - 1]), 5)
+    )
 
     return {
         "n_skills": n_skills,
+        "sr_latch": bool(sr_latch),
         "detector_layer": detector_layer,
         "layer_d_ff": list(m.layer_d_ff),
+        "layer_n_heads": list(m.layer_n_heads),
         "det_lanes_used": sum(len(r["detector_lanes"]) for r in reports),
         "gen_lanes_used": sum(len(r["generator_lanes"]) for r in reports),
         "per_layer_extra_params": int(per_layer_extra_params),
         "per_layer_param_overhead_pct": round(100.0 * per_layer_extra_params / base_params, 2),
         "uniform_equivalent_overhead_pct": round(100.0 * uniform_extra_params / base_params, 2),
         "memory_savings_factor": round(uniform_extra_params / max(per_layer_extra_params, 1), 2),
-        "bus_eigenvalue_min": round(float(quiet_basis[0][0]), 4),
-        "bus_eigenvalue_max_used": round(float(quiet_basis[0][n_skills - 1]), 4),
+        "bus_eigenvalue_min": bus_eval_min,
+        "bus_eigenvalue_max_used": bus_eval_max,
         "step0_max_cross_cos": round(max(r["step0_max_cross_cos"] for r in reports), 4),
         "detector_max_cross_cos": round(max(r["detector_max_cross_cos"] for r in reports), 4),
         "detector_t68_pass": sum(1 for r in reports if r["detector_t68_certified"]),
@@ -357,6 +408,7 @@ def main() -> None:
     ap.add_argument("--consumer-threshold", type=float, default=0.78)
     ap.add_argument("--chain-threshold", type=float, default=0.975)
     ap.add_argument("--eos-threshold", type=float, default=0.96)
+    ap.add_argument("--sr-latch", action="store_true", help="Enable Multi-Turn NABI SR-Latch (auto multi-head sharded)")
     args = ap.parse_args()
 
     results = []
@@ -372,6 +424,7 @@ def main() -> None:
             consumer_threshold=args.consumer_threshold,
             chain_threshold=args.chain_threshold,
             eos_threshold=args.eos_threshold,
+            sr_latch=args.sr_latch,
         )
         results.append(res)
         print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)

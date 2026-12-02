@@ -156,6 +156,10 @@ def _extract_allocated_lanes_by_layer(
         gen_li = int(pp["generator_layer"])
         for lane in pp.get("detector_lanes", []):
             alloc[det_li][int(lane)] = (sym, "pipeline_detector")
+        if pp.get("multiturn_detector_layer") is not None:
+            mt_li = int(pp["multiturn_detector_layer"])
+            for lane in pp.get("multiturn_detector_lanes", []):
+                alloc[mt_li][int(lane)] = (sym, "multiturn_detector")
         gen_steps = pp.get("generator_steps", [])
         if gen_steps:
             max_step = max(int(st["step"]) for st in gen_steps)
@@ -170,13 +174,19 @@ def _extract_allocated_lanes_by_layer(
         else:
             for lane in pp.get("generator_lanes", []):
                 alloc[gen_li][int(lane)] = (sym, "pipeline_gen")
-    # Also track any NABI SR-Latch Turn-Reset dead lanes on intermediate watch layers!
+    # Also track any NABI SR-Latch Turn-Reset, Active Stack-PUSH, and Clock Stack-POP dead lanes!
     sm_meta = manifest.get("skill_manifest_meta") or {}
     for lh in sm_meta.get("nabi_latch_heads", []):
-        if "watch_layer" in lh and "reset_lanes" in lh:
+        if "watch_layer" in lh:
             w_li = int(lh["watch_layer"])
-            for lane in lh["reset_lanes"]:
+            for lane in lh.get("reset_lanes", []):
                 alloc[w_li][int(lane)] = ("nabi::sr_turn_reset", "sr_reset_gate")
+            for lane in lh.get("active_gate_lanes", []):
+                alloc[w_li][int(lane)] = ("nabi::sr_active_push", "sr_active_gate")
+        if "clock_layer" in lh:
+            c_li = int(lh["clock_layer"])
+            for lane in lh.get("clock_cancel_lanes", []):
+                alloc[c_li][int(lane)] = ("nabi::sr_clock_pop", "sr_clock_cancel")
     return alloc
 
 
