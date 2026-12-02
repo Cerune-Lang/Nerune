@@ -299,3 +299,52 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
   artifacts\models\Nerune-89M-JA-v0.1.0-scale-100 `
   --max-new-tokens 48
 ```
+
+---
+
+## 8. Neural ABI（NABI）& ANI — 織田信長 89M モデルの内部通信マップ（Communication Map）と空きレジスタ空間
+
+Nerune ではニューラルネットワーク内部の結合規約を次の 2 層で整理する：
+- **Neural ABI（NABI）**: 重み空間レベルの低水準規約（どの直交部分空間が既存回路の使用中レジスタか／どの部分空間を空きレジスタとして層間引数・状態フラグ輸送に割り当てるか／衝突禁止契約 T64〜T69）。
+- **ANI（Application Neural Interface）**: NABI の上に載る上位の宣言的スキル接続インターフェース（`nerune-skill-manifest-v1` / `.ciir` / `nerune_bundle_cli.py`）。
+
+Elhage et al. (2021)、Merullo et al. (2024, *Talking Heads*)、Wang (2026, *The Communication Map of a Transformer*) に基づき、[nabi_comm_map.py](../experiments/model_semantic_ir/nabi_comm_map.py)（CLI: `nerune_bundle_cli.py comm-map`）を用いて、未改変の 89M 織田信長モデル（`Nerune-89M-JA-v0.1.0.zip`）の重み幾何だけから内部通信マップと空きレジスタ空間を抽出し、因果アブレーションで検証した。
+
+### 8.1 全 9,504 組ヘッド対の結合マップと Talking-Heads 低ランク通信チャネル
+
+- **ランダム帰無分布比 $3\sigma$ 超の有向ヘッド対**: `Q` **86.8%**、`K` **87.6%**、`V` **49.5%**、Q/K/V いずれか **91.1%**（帰無期待値 `0.03608`、実測 $3\sigma$ = `0.03721`）。
+- **極端な低ランク通信チャネル（Effective Rank 1.27〜1.60）**:
+  - `L3H6 → L4H4` (`K`): 結合係数 **`0.18827`（ランダム比 `5.22×`）**、第 1 特異値エネルギー **`96.8%`**、実効ランク **`1.28`**
+  - `L3H6 → L4H8` (`K`): 結合係数 **`0.18136`（`5.03×`）**、第 1 特異値 **`96.8%`**、実効ランク **`1.28`**
+  - `L3H6 → L4H3` (`K`): 結合係数 **`0.17918`（`4.97×`）**、第 1 特異値 **`96.9%`**、実効ランク **`1.27`**
+  - `L2H6 / L2H9 → L3H6` (`Q`): 結合係数 **`0.121`（`3.36×`）**、第 1 特異値 **`93.9%`**、実効ランク **`1.55`**
+- **RW-PCA エネルギー集中**: 768 次元のうち **上位わずか 8 次元で全 Q/K/V 結合エネルギーの `80.61%`、全 K 結合の `87.01%`** が集中している。
+
+### 8.2 因果部分空間アブレーション：使用中 ABI vs ランダム vs NABI 空きレジスタ
+
+残差ストリームから各手法の上位 $k \in \{2, 4, 8, 16\}$ 次元だけを射影除去し、反復系列の in-context copying（Induction）精度と日本語長文 10 本（423 位置）の Perplexity を実測した：
+
+| 除去した部分空間（全 `768` 次元中） | Induction コピー精度（基準 `15.97%`） | 日本語 Perplexity（基準 `21.29`） |
+|---|---:|---:|
+| **創発 ABI 使用中レジスタ（RW-PCA, 2 次元）** | **`6.94%`（-56.5% 崩壊）** | **`27.44`（+28.9% 悪化）** |
+| **創発 ABI 使用中レジスタ（RW-PCA, 8 次元）** | **`5.56%`（-65.2% 崩壊）** | **`30.91`（+45.2% 悪化）** |
+| **創発 ABI 使用中レジスタ（RW-PCA, 16 次元）** | `13.89%` | **`36.42`（+71.0% 悪化）** |
+| ランダム直交部分空間（8 次元） | `17.36%` | `21.47`（+0.85%） |
+| **NABI 空きレジスタ（2 / 4 / 8 / 16 次元すべて）** | **`15.97%`（全次元で 0.00% 劣化なし）** | **`21.03〜21.23`（劣化ゼロ）** |
+
+### 8.3 真の NABI 空きレジスタ（$W_Q, W_K, W_V, W_1, W_{\mathrm{lm}}$ 統合最小固有空間）の輸送性能
+
+Layer 7〜11 の全読込行列（Attention $W_Q, W_K, W_V$＋FFN $W_1$＋Unembedding $W_{\mathrm{lm}}$）を統合した読込グラム行列 $G_{\mathrm{NABI}}$ を固有分解すると、**768 次元中 581 チャネル（75.7%）**が等方基準（`0.001302`）未満の空きレジスタ空間に収まり、最大／最小読込エネルギー比は **`98.8×`** に達する。Layer 6 → Layer 11 輸送（$\alpha = 100$）を比較すると、真の NABI 空きレジスタは旧 $W_{\mathrm{lm}}$ のみ Quiet Bus を全指標で上回った：
+
+| 輸送バス基底（Layer 6 → Layer 11, $\alpha=100$） | 異チャネル直交性（`\|cos\|` ↓） | バス方向生存率 `L6→L11`（`cos` ↑） | 語彙ロジット擾乱（`max\|logits\|` ↓） |
+|---|---:|---:|---:|
+| 使用中レジスタ（最悪比較対照） | `0.19574` | **`0.05348`**（L7〜10 で 95% 破壊） | `19.69` |
+| 旧 $W_{\mathrm{lm}}$ のみ Quiet Bus | `0.05102` | `0.95402` | `12.61` |
+| **真の NABI 空きレジスタ（$QKV+FFN+W_{\mathrm{lm}}$）** | **`0.02163`（2.4× 低干渉）** | **`0.96088`（最高忠実度）** | **`10.38`（最小擾乱）** |
+
+### 8.4 Communication Map の再現コマンド（Windows PowerShell）
+
+```powershell
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py comm-map `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip --src-layer 6
+```

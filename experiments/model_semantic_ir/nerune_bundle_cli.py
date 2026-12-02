@@ -2556,6 +2556,11 @@ def main() -> None:
     p_scan = sub.add_parser("scan-heads", help="Rank all attention heads by prev-token, induction & BOS-sink roles")
     p_scan.add_argument("bundle", type=Path)
 
+    p_cmap = sub.add_parser("comm-map", help="Extract Neural ABI (NABI) Communication Map, RW-PCA used subspaces & Free Registers")
+    p_cmap.add_argument("bundle", type=Path)
+    p_cmap.add_argument("--src-layer", type=int, default=6)
+    p_cmap.add_argument("--skip-ablations", action="store_true")
+
     p_pat = sub.add_parser("patch-dead-lane", help="Gradient-free rank-1 edit on reserved dead FFN lane")
     p_pat.add_argument("bundle", type=Path)
     p_pat.add_argument("--trigger-prompt", type=str, required=True)
@@ -2651,6 +2656,15 @@ def main() -> None:
         print(json.dumps(audit_bundle_ce12(args.bundle), indent=2, ensure_ascii=False))
     elif args.cmd == "scan-heads":
         print(json.dumps(scan_attention_heads(args.bundle), indent=2, ensure_ascii=False))
+    elif args.cmd == "comm-map":
+        from nabi_comm_map import analyze_bundle_nabi
+
+        res = analyze_bundle_nabi(
+            args.bundle,
+            src_layer=args.src_layer,
+            run_ablations=(not args.skip_ablations),
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.cmd == "patch-dead-lane":
         res = patch_reserved_dead_lane(
             args.bundle,

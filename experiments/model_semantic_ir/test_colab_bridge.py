@@ -549,6 +549,16 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(audit_rep["general_prompts_20"]["total_prompts"], 20)
             self.assertGreater(audit_rep["prose_perplexity_10"]["total_positions_checked"], 50)
 
+            # 4. NABI Communication Map & Free Register Space smoke test
+            from nabi_comm_map import analyze_bundle_nabi
+
+            cmap_rep = analyze_bundle_nabi(b2, src_layer=1, run_ablations=True)
+            self.assertEqual(cmap_rep["communication_map"]["n_layers"], 4)
+            self.assertEqual(cmap_rep["communication_map"]["n_heads"], 3)
+            self.assertGreater(cmap_rep["nabi_free_registers_transport"]["channels_below_isotropic"], 0)
+            self.assertIn("nabi_free_registers", cmap_rep["bus_transport_comparison"])
+            self.assertEqual(len(cmap_rep["causal_subspace_ablation"]["ablations"]), 4)
+
 
 if __name__ == "__main__":
     unittest.main()
