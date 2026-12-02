@@ -213,3 +213,61 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
   --prompt "user: 徳川家康について教えてください。`nassistant: " `
   --strategy greedy --max-new-tokens 48
 ```
+
+---
+
+## 6. v2 改良：EOS 制御・層別可変 `d_ff`・T68 厳密認証・10 / 50 / 100 スキルスケーラビリティ検証
+
+### 6.1 設計改善の 3 点と幾何学的検証
+
+1. **EOS 制御の修正（`eos_threshold` 分離＋`no_merge_eos: true`）**:
+   - v1 で未知言い換え `自己紹介をお願いします。` が本文 24 トークン生成後に末尾 `<EOS>` だけ取りこぼした原因は、`<EOS>` レーンが他プロトタイプへ共有トランクマージされていた点にあった。
+   - 単純に `eos_threshold = 0.83` まで下げると他スキルの「〜です。」用 `<EOS>` が `pipe::japan_capital` の 1 文目末「日本の首都は東京です。」で早期発火する干渉も実測された。
+   - **`no_merge_eos: true`（プロトタイプ別 `<EOS>` レーン温存）＋ `eos_threshold = 0.88`** により、本文途中・複数文の厳密さを一切損なわず **登録トリガ 15/15・未知言い換え 8/8（100% `<EOS>` 停止）** を両立した。
+2. **層別可変 `d_ff`（Per-Layer Variable `d_ff`）**:
+   - 従来は dead-lane プール拡張時に全 12 層を一律拡張していたが、[phase11d_tiny_chat.py](../experiments/model_semantic_ir/phase11d_tiny_chat.py) と [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) を `model_config.layer_d_ff` 対応（後方互換、`f64` KV-Cache パリティ `<= 1e-12` 維持）とし、**実際に使う検出層（Layer 9）と生成層（Layer 11）のみ**を 64 アライン拡張する構成へ刷新した。
+   - v2 マニフェストでは `layer_d_ff = [3072×9, 3136, 3072, 3328]`（未使用 10 層は完全無拡張）となり、元 `.zip` との `float32` 丸め差も `6.68e-06 → 3.81e-06` へ半減した。
+3. **Theorem T68 厳密認証（Layer 9 検出器＋Step-0 バスコンシューマ）**:
+   - 単位球面上の部分テンプレート中心化（$\beta \in (0, 1]$）を実測したところ、ベース重み無改変のまま入力 $z$ を中心化できない制約により `min_para - tau_T68` の余裕はむしろ減少することが判明した。
+   - 一方、検出器を **Layer 9**（異トピック最大 $\cos = 0.7110$）へ移し、`detector_threshold = 0.93`（$2\tau^2 - 1 = 0.7298 > 0.7110$）・`consumer_threshold = 0.75`（Quiet Bus 間 $\cos \approx -0.02 \sim +0.01$）とすることで、**`strict_t68_detector_and_bus: true`（フェイルクローズ）の下で v2 マニフェストの全パイプライン 3/3 が Detector・Step-0 Bus ともに T68 厳密認証を達成**した（`weights_sha256: sha256:40948e864b1b1c50d3e14c3e6c06b8c9edf7bd5f8582b3435545231dd72feccf`）。
+
+### 6.2 10・50・100 スキルスケーラビリティ実測（89M 織田信長モデル）
+
+[benchmark_nobunaga_scalability.py](../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py) を用いて、10 分野×10 問＝計 100 件の日本語事実 QA パイプライン（Layer 9 → Quiet Residual Bus `ch0..ch99` → Layer 11、`detector_threshold=0.96, consumer_threshold=0.78, chain_threshold=0.975, eos_threshold=0.96`）を 89M 織田信長モデルへ実リンクした結果（出力先 `artifacts/models/Nerune-89M-JA-v0.1.0-scale-{10,50,100}` は `.gitignore` 管理）：
+
+| 指標 | **10 スキル** | **50 スキル** | **100 スキル** |
+|---|---:|---:|---:|
+| **バッチ後トリガ完全一致** | **10 / 10 (100%)** | **50 / 50 (100%)** | **100 / 100 (100%)** |
+| **バッチ後 `<EOS>` 停止** | **10 / 10 (100%)** | **50 / 50 (100%)** | **100 / 100 (100%)** |
+| **T69 因果アブレーション（L9 遮断→L11=`0.0`）** | **10 / 10 (100%)** | **50 / 50 (100%)** | **100 / 100 (100%)** |
+| **T68 厳密認証：Step-0 バスコンシューマ** | **10 / 10 (100%)** | **50 / 50 (100%)** | **100 / 100 (100%)** |
+| **T68 厳密認証：Layer 9 検出器 (`tau=0.96`)** | 7 / 10 (`70%`) | 36 / 50 (`72%`) | 76 / 100 (`76%`) |
+| **T68 厳密認証：全チェーン** | 1 / 10 | 17 / 50 | 55 / 100 |
+| **クロス検出器誤発火（$N(N-1)$ ペア）** | **`0` / 90 (`0.0`)** | **`0` / 2,450 (`0.0`)** | **`0` / 9,900 (`0.0`)** |
+| **無関係コントロール 8 種漏洩（固定プール比）** | **`0.0e+00`** | **`0.0e+00`** | **`0.0e+00`** |
+| **層別 `d_ff`（L0〜8, L10 は `3072` 固定）** | L9:`3136` / L11:`3200` | L9:`3200` / L11:`3712` | L9:`3328` / L11:`4288` |
+| **パラメータ増分（層別可変 vs 全層一律比）** | **`+0.32%`**（`8.0×` 節約） | **`+1.28%`**（`10.0×` 節約） | **`+2.46%`**（vs `+24.36%`, **`9.91×` 節約**） |
+| **保存サイズ（`model_weights.npz`, f32）** | `352.36 MB` | `355.74 MB` | **`359.87 MB`**（100 スキルで +8.5 MB） |
+| **Quiet Bus 固有値 `[min .. max]`** | `[0.6035 .. 0.7419]` | `[0.6035 .. 0.8906]` | **`[0.6035 .. 1.0484]`**（最大 `263.4` の 1/250） |
+| **Step-0 異バス間最大 cos** | `0.2404` | `0.2936` | **`0.2936`**（50→100 で飽和） |
+| **CPU 推論速度（`tok/s`, Ctrl / Skill 中央値）** | `48.6` / `56.0` | `51.5` / `59.7` | **`45.0` / `57.8`**（元 `50.9`） |
+| **リンク所要時間（CPU）** | `22.5 s` | `102.1 s` | **`221.0 s`**（約 `2.2 s/skill` の線形 $O(N)$） |
+
+> [!NOTE]
+> **100 スキルにおける T68 検出器認証率（76/100）の正直な解釈**: 100 問には「水素の元素記号は？」「酸素の元素記号は？」のような最小対（同一テンプレート 1 語違い）が含まれるため、Layer 9 の最大ペア間 $\cos$ が `0.9489` に達する。実測では `tau = 0.96 > 0.9489` のため **9,900 ペアすべてで誤発火 `0.0`** だが、球面最悪ケースの T68 十分条件 $2\tau^2 - 1 \ge 0.9489$ を厳密に満たすには $\tau \ge 0.987$ が必要となる。一方、Quiet Residual Bus を通過した **Step-0 コンシューマは 100/100 すべて T68 厳密認証**を自動達成した。
+
+### 6.3 10・50・100 スキル検証の再現コマンド（Windows PowerShell）
+
+```powershell
+# 1. 10・50・100 スキル・スケーラビリティベンチマーク一括実行（元 .zip は無改変）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\benchmark_nobunaga_scalability.py `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  --counts 10 50 100 `
+  --save-dir-prefix artifacts\models\Nerune-89M-JA-v0.1.0-scale
+
+# 2. 100 スキルリンク済みモデル（Bus ch99・100 番目スキル）の応答確認
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py chat `
+  artifacts\models\Nerune-89M-JA-v0.1.0-scale-100 --fast-f32 `
+  --prompt "user: 白鳥の湖の作曲家は？`nassistant: " `
+  --strategy greedy --max-new-tokens 32
+```

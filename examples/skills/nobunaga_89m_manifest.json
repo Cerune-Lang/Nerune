@@ -1,10 +1,11 @@
 {
   "schema": "nerune-skill-manifest-v1",
   "name": "nobunaga-89m-pipeline-pack",
-  "manifest_version": "1.0.0",
-  "description": "Declarative multi-prototype + Layer 6 -> Layer 11 serial pipeline (Theorem T69) skill pack for Nerune-89M-JA-v0.1.0.",
+  "manifest_version": "2.0.0",
+  "description": "Declarative multi-prototype + Layer 9 -> Quiet Bus -> Layer 11 T68-certified serial pipeline (Theorems T68 & T69) with dedicated EOS control and per-layer variable d_ff for Nerune-89M-JA-v0.1.0.",
   "align_pool_multiple": 64,
   "min_pool_lanes": 256,
+  "min_detector_pool_lanes": 64,
   "control_prompts": [
     "user: こんにちは！\nassistant: ",
     "user: 東京の人口は？\nassistant: ",
@@ -17,15 +18,18 @@
     {
       "kind": "pipeline",
       "symbol": "pipe::nobunaga_bio",
-      "version": "1.0.0",
-      "detector_layer": 6,
+      "version": "2.0.0",
+      "detector_layer": 9,
       "generator_layer": 11,
       "detector_threshold": 0.93,
       "detector_saturation_gap": 0.03,
       "bus_strength": 100.0,
-      "consumer_threshold": 0.65,
+      "consumer_threshold": 0.75,
       "chain_threshold": 0.88,
+      "eos_threshold": 0.88,
+      "no_merge_eos": true,
       "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": true,
       "triggers": [
         "user: 織田信長について教えてください。\nassistant: ",
         "user: 織田信長ってどんな人？\nassistant: ",
@@ -40,15 +44,18 @@
     {
       "kind": "pipeline",
       "symbol": "pipe::japan_capital",
-      "version": "1.0.0",
-      "detector_layer": 6,
+      "version": "2.0.0",
+      "detector_layer": 9,
       "generator_layer": 11,
       "detector_threshold": 0.93,
       "detector_saturation_gap": 0.03,
       "bus_strength": 100.0,
-      "consumer_threshold": 0.65,
+      "consumer_threshold": 0.75,
       "chain_threshold": 0.88,
+      "eos_threshold": 0.88,
+      "no_merge_eos": true,
       "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": true,
       "triggers": [
         "user: 日本の首都について教えてください。\nassistant: ",
         "user: 日本の首都はどこですか？\nassistant: ",
@@ -63,22 +70,25 @@
     {
       "kind": "pipeline",
       "symbol": "pipe::nerune_identity",
-      "version": "1.0.0",
-      "detector_layer": 6,
+      "version": "2.0.0",
+      "detector_layer": 9,
       "generator_layer": 11,
       "detector_threshold": 0.93,
       "detector_saturation_gap": 0.03,
       "bus_strength": 100.0,
-      "consumer_threshold": 0.65,
+      "consumer_threshold": 0.75,
       "chain_threshold": 0.88,
+      "eos_threshold": 0.88,
+      "no_merge_eos": true,
       "logit_boost": 70.0,
+      "strict_t68_detector_and_bus": true,
       "triggers": [
         "user: あなたは誰ですか？\nassistant: ",
         "user: 自己紹介してください。\nassistant: ",
         "user: あなたは何のモデルですか？\nassistant: "
       ],
       "test_paraphrases": [
-        "user: あなたはだれ？\nassistant: ",
+        "user: あなたは何者ですか？\nassistant: ",
         "user: 自己紹介をお願いします。\nassistant: "
       ],
       "reply": "私はNeruneで学習された89Mパラメータの日本語モデルです。"
@@ -86,9 +96,11 @@
     {
       "kind": "phrase",
       "symbol": "fact::photosynthesis",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "entry_threshold": 0.88,
       "chain_threshold": 0.88,
+      "eos_threshold": 0.88,
+      "no_merge_eos": true,
       "logit_boost": 50.0,
       "triggers": [
         "user: 光合成とは何ですか？\nassistant: ",
@@ -103,9 +115,11 @@
     {
       "kind": "phrase",
       "symbol": "skill::cerune_intro",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "entry_threshold": 0.88,
       "chain_threshold": 0.88,
+      "eos_threshold": 0.88,
+      "no_merge_eos": true,
       "logit_boost": 50.0,
       "triggers": [
         "user: Ceruneについて教えてください。\nassistant: ",

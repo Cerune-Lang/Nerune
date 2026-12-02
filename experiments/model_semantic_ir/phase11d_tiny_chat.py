@@ -430,17 +430,21 @@ def save_tiny_chat_bundle(
     np.savez(weights_path, **arrays)
     weights_sha = "sha256:" + hashlib.sha256(weights_path.read_bytes()).hexdigest()
 
+    layer_d_ffs = [int(lay.w_1.shape[1]) for lay in model.layers]
+    model_cfg: dict[str, Any] = {
+        "vocab_size": model.vocab_size,
+        "seq_len": model.seq_len,
+        "d_model": model.d_model,
+        "n_heads": model.n_heads,
+        "d_ff": int(layer_d_ffs[-1]),
+        "n_layers": len(model.layers),
+        "eps": float(model.eps),
+    }
+    if len(set(layer_d_ffs)) > 1:
+        model_cfg["layer_d_ff"] = layer_d_ffs
     manifest = {
         "schema": "nerune-tiny-chat-bundle-v1",
-        "model_config": {
-            "vocab_size": model.vocab_size,
-            "seq_len": model.seq_len,
-            "d_model": model.d_model,
-            "n_heads": model.n_heads,
-            "d_ff": model.d_ff,
-            "n_layers": len(model.layers),
-            "eps": float(model.eps),
-        },
+        "model_config": model_cfg,
         "tokenizer_digest_sha256": tok_doc["content_digest_sha256"],
         "weights_sha256": weights_sha,
     }
@@ -471,21 +475,28 @@ def load_tiny_chat_bundle(bundle_dir: Path) -> tuple[MultiLayerCausalTransformer
         raise ValueError(f"Weights SHA-256 mismatch: {actual_sha} != {manifest['weights_sha256']}")
 
     cfg = manifest["model_config"]
+    cfg_layer_d_ff = cfg.get("layer_d_ff")
     with np.load(weights_path) as data:
         layers = []
         for li in range(cfg["n_layers"]):
+            w1_arr = np.asarray(data[f"l{li}_w1"], dtype=np.float64).copy()
+            lay_dff = (
+                int(cfg_layer_d_ff[li])
+                if isinstance(cfg_layer_d_ff, list) and li < len(cfg_layer_d_ff)
+                else int(w1_arr.shape[1])
+            )
             layers.append(
                 CausalTransformerLayer(
                     d_model=cfg["d_model"],
                     n_heads=cfg["n_heads"],
-                    d_ff=cfg["d_ff"],
+                    d_ff=lay_dff,
                     eps=cfg["eps"],
                     reserved_dead_ffn_idx=None,
                     w_q=np.asarray(data[f"l{li}_wq"], dtype=np.float64).copy(),
                     w_k=np.asarray(data[f"l{li}_wk"], dtype=np.float64).copy(),
                     w_v=np.asarray(data[f"l{li}_wv"], dtype=np.float64).copy(),
                     w_o=np.asarray(data[f"l{li}_wo"], dtype=np.float64).copy(),
-                    w_1=np.asarray(data[f"l{li}_w1"], dtype=np.float64).copy(),
+                    w_1=w1_arr,
                     b_1=np.asarray(data[f"l{li}_b1"], dtype=np.float64).copy(),
                     w_2=np.asarray(data[f"l{li}_w2"], dtype=np.float64).copy(),
                     b_2=np.asarray(data[f"l{li}_b2"], dtype=np.float64).copy(),
@@ -496,7 +507,7 @@ def load_tiny_chat_bundle(bundle_dir: Path) -> tuple[MultiLayerCausalTransformer
             seq_len=cfg["seq_len"],
             d_model=cfg["d_model"],
             n_heads=cfg["n_heads"],
-            d_ff=cfg["d_ff"],
+            d_ff=int(layers[-1].d_ff),
             eps=cfg["eps"],
             tok_emb=np.asarray(data["tok_emb"], dtype=np.float64).copy(),
             pos_emb=np.asarray(data["pos_emb"], dtype=np.float64).copy(),

@@ -161,6 +161,8 @@ class FastF32CausalLM:
                         b_2=np.asarray(data[f"l{li}_b2"], dtype=np.float32),
                     )
                 )
+        self.layer_d_ff: list[int] = [int(lay.w_1.shape[1]) for lay in self.layers]
+        self.d_ff = int(self.layer_d_ff[-1])
 
     @staticmethod
     def _ln(x: np.ndarray, eps: np.float32) -> np.ndarray:
@@ -660,6 +662,7 @@ def list_linked_skills(path: Path) -> dict[str, Any]:
     }
     return {
         "d_ff": m.d_ff,
+        "layer_d_ff": list(m.layer_d_ff),
         "n_layers": m.n_layers,
         "linked_skill_count": len(skills),
         "linked_phrase_count": len(phrases),
@@ -924,7 +927,14 @@ def _save_f32_bundle(
     weights_sha = "sha256:" + hashlib.sha256(weights_path.read_bytes()).hexdigest()
 
     new_cfg = dict(orig_manifest["model_config"])
-    new_cfg["d_ff"] = int(m.d_ff)
+    layer_d_ffs = [int(lay.w_1.shape[1]) for lay in m.layers]
+    m.layer_d_ff = layer_d_ffs
+    m.d_ff = int(layer_d_ffs[-1])
+    new_cfg["d_ff"] = int(layer_d_ffs[-1])
+    if len(set(layer_d_ffs)) > 1:
+        new_cfg["layer_d_ff"] = layer_d_ffs
+    else:
+        new_cfg.pop("layer_d_ff", None)
     new_cfg["storage_dtype"] = storage_dtype
     new_manifest: dict[str, Any] = {
         "schema": "nerune-tiny-chat-bundle-v1",
@@ -978,23 +988,41 @@ def _find_free_f32_dead_lanes(
     return free
 
 
+def _expand_f32_dead_pool_layer(
+    m: FastF32CausalLM, layer_idx: int, extra_lanes: int
+) -> list[int]:
+    """Appends `extra_lanes` canonical dead FFN lanes (`w1=0, b1=-50, w2=0`) to ONE layer only.
+
+    Leaving untouched layers at their original `d_ff` cuts memory and FLOP overhead by ~6x-10x
+    at 50-100 skills while keeping `0.0` exact contribution on every added lane.
+    """
+    if extra_lanes <= 0:
+        return []
+    li = layer_idx if layer_idx >= 0 else (m.n_layers + layer_idx)
+    lay = m.layers[li]
+    start = int(lay.w_1.shape[1])
+    lay.w_1 = np.concatenate(
+        [lay.w_1, np.zeros((m.d_model, extra_lanes), dtype=np.float32)], axis=1
+    )
+    lay.b_1 = np.concatenate(
+        [lay.b_1, np.full((extra_lanes,), -50.0, dtype=np.float32)], axis=0
+    )
+    lay.w_2 = np.concatenate(
+        [lay.w_2, np.zeros((extra_lanes, m.d_model), dtype=np.float32)], axis=0
+    )
+    m.layer_d_ff[li] = start + extra_lanes
+    m.d_ff = int(m.layer_d_ff[-1])
+    return list(range(start, start + extra_lanes))
+
+
 def _expand_f32_dead_pool(m: FastF32CausalLM, extra_lanes: int) -> list[int]:
     """Appends `extra_lanes` canonical dead FFN lanes (`w1=0, b1=-50, w2=0`) across all layers."""
     if extra_lanes <= 0:
         return []
-    start = m.d_ff
-    for lay in m.layers:
-        lay.w_1 = np.concatenate(
-            [lay.w_1, np.zeros((m.d_model, extra_lanes), dtype=np.float32)], axis=1
-        )
-        lay.b_1 = np.concatenate(
-            [lay.b_1, np.full((extra_lanes,), -50.0, dtype=np.float32)], axis=0
-        )
-        lay.w_2 = np.concatenate(
-            [lay.w_2, np.zeros((extra_lanes, m.d_model), dtype=np.float32)], axis=0
-        )
-    m.d_ff += extra_lanes
-    return list(range(start, start + extra_lanes))
+    out: list[int] = []
+    for li in range(m.n_layers):
+        out = _expand_f32_dead_pool_layer(m, li, extra_lanes)
+    return out
 
 
 def link_phrase_to_bundle(
@@ -1231,19 +1259,25 @@ def _ensure_free_lanes_on_layer(
     needed: int,
     layer_idx: int,
     align_pool_multiple: int = 64,
+    per_layer: bool = True,
 ) -> tuple[list[int], bool]:
-    free = _find_free_f32_dead_lanes(m, used_lanes, layer_idx=layer_idx)
+    li = layer_idx if layer_idx >= 0 else (m.n_layers + layer_idx)
+    free = _find_free_f32_dead_lanes(m, used_lanes, layer_idx=li)
     expanded = False
     if len(free) < needed:
         deficit = needed - len(free)
+        cur_dff = int(m.layer_d_ff[li])
         if align_pool_multiple > 1:
             target_d_ff = (
-                (m.d_ff + deficit + align_pool_multiple - 1) // align_pool_multiple
+                (cur_dff + deficit + align_pool_multiple - 1) // align_pool_multiple
             ) * align_pool_multiple
-            extra = target_d_ff - m.d_ff
+            extra = target_d_ff - cur_dff
         else:
             extra = deficit
-        free.extend(_expand_f32_dead_pool(m, extra))
+        if per_layer:
+            free.extend(_expand_f32_dead_pool_layer(m, li, extra))
+        else:
+            free.extend(_expand_f32_dead_pool(m, extra))
         expanded = True
     return free[:needed], expanded
 
@@ -1291,6 +1325,8 @@ def _link_multi_prototype_phrase_inplace(
     version: str = "1.0.0",
     entry_threshold: float = 0.90,
     chain_threshold: float = 0.88,
+    eos_threshold: float | None = None,
+    no_merge_eos: bool = True,
     trunk_merge_margin: float = 0.03,
     logit_boost: float = 45.0,
     align_pool_multiple: int = 64,
@@ -1324,15 +1360,24 @@ def _link_multi_prototype_phrase_inplace(
 
     # Capture step-by-step keys with shared-trunk compression:
     # - Step 0: add 1 entry cone per trigger prototype (union-of-cones OR bank; skip near-duplicates cos>0.999)
-    # - Steps 1..K: merge onto existing step-k lane of THIS skill whenever cos >= chain_threshold + trunk_merge_margin
+    # - Steps 1..K-1: merge onto existing step-k lane of THIS skill whenever cos >= chain_threshold + trunk_merge_margin
+    # - Final <EOS> step: uses dedicated `eos_threshold` and preserves per-prototype lanes when `no_merge_eos=True`
     captured: list[tuple[int, int, float, np.ndarray, float]] = []  # (step, tid, tau, u, nrm)
     step_groups: dict[int, list[np.ndarray]] = {s: [] for s in range(len(r_ids))}
     max_cross_cos = -1.0
     t68_violations = 0
     trunk_merges = 0
+    last_step_idx = len(r_ids) - 1
+    eff_eos_tau = float(eos_threshold if eos_threshold is not None else chain_threshold)
 
     for step, tid in enumerate(r_ids):
-        tau = float(entry_threshold if step == 0 else chain_threshold)
+        is_eos_step = bool(add_eos and step == last_step_idx and tid == EOS_ID)
+        if step == 0:
+            tau = float(entry_threshold)
+        elif is_eos_step:
+            tau = eff_eos_tau
+        else:
+            tau = float(chain_threshold)
         for p_ids in p_ids_list:
             _, ln2 = _f32_forward_last_logits_and_ln2(m, p_ids + r_ids[:step])
             v64 = ln2.astype(np.float64)
@@ -1342,8 +1387,8 @@ def _link_multi_prototype_phrase_inplace(
             u = v64 / nrm
 
             # Check if this prototype can merge onto an already-allocated lane at this SAME step
-            if step == 0:
-                if any(float(np.dot(u, ex_u)) > 0.999 for ex_u in step_groups[0]):
+            if step == 0 or (is_eos_step and no_merge_eos):
+                if any(float(np.dot(u, ex_u)) > 0.999 for ex_u in step_groups[step]):
                     trunk_merges += 1
                     continue
             else:
@@ -1475,11 +1520,14 @@ def _link_pipeline_inplace(
     bus_strength: float = 100.0,
     consumer_threshold: float = 0.65,
     chain_threshold: float = 0.88,
+    eos_threshold: float | None = None,
+    no_merge_eos: bool = True,
     trunk_merge_margin: float = 0.03,
     logit_boost: float = 70.0,
     align_pool_multiple: int = 64,
     add_eos: bool = True,
     strict_t68: bool = False,
+    strict_t68_detector_and_bus: bool = False,
     quiet_bus_basis: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> dict[str, Any]:
     """Links a 2-stage serial multi-layer pipeline (Lean Theorem T69) into a real Transformer:
@@ -1554,7 +1602,7 @@ def _link_pipeline_inplace(
             max_safe = _spherical_max_safe_cosine(ex_tau, tau_low)
             if cos_val > max_safe:
                 det_t68_violations += 1
-                if strict_t68:
+                if strict_t68 or strict_t68_detector_and_bus:
                     raise ValueError(
                         f"Detector Layer {det_li} T68 conflict between {symbol!r} and {ex_sym!r}: "
                         f"cos={cos_val:.6f} > max_safe={max_safe:.6f}"
@@ -1606,20 +1654,29 @@ def _link_pipeline_inplace(
     step0_basin_cosines = [float(np.dot(u, mean_dir)) for u, _ in step0_vecs]
 
     # Build Stage 2 keys: step 0 uses 1 converged consumer lane (+ backup only if needed),
-    # steps 1..K use shared-trunk chain compression WITH Stage 1 active!
+    # steps 1..K-1 use shared-trunk chain compression WITH Stage 1 active, and final <EOS>
+    # step uses dedicated `eos_threshold` + optional `no_merge_eos` protection!
     gen_captured: list[tuple[int, int, float, np.ndarray, float]] = []
     gen_max_cross_cos = -1.0
-    gen_t68_violations = 0
+    step0_max_cross_cos = -1.0
+    step0_t68_violations = 0
+    chain_t68_violations = 0
 
     def _check_gen_key(step_idx: int, tid_val: int, tau_val: float, u_val: np.ndarray) -> None:
-        nonlocal gen_max_cross_cos, gen_t68_violations
+        nonlocal gen_max_cross_cos, step0_max_cross_cos, step0_t68_violations, chain_t68_violations
+        enforce_here = strict_t68 or (strict_t68_detector_and_bus and step_idx == 0)
         for ex_sym, ex_tau, ex_u in gen_existing:
             cv = float(np.dot(u_val, ex_u))
             gen_max_cross_cos = max(gen_max_cross_cos, cv)
+            if step_idx == 0:
+                step0_max_cross_cos = max(step0_max_cross_cos, cv)
             ms = _spherical_max_safe_cosine(ex_tau, tau_val)
             if cv > ms:
-                gen_t68_violations += 1
-                if strict_t68:
+                if step_idx == 0:
+                    step0_t68_violations += 1
+                else:
+                    chain_t68_violations += 1
+                if enforce_here:
                     raise ValueError(
                         f"Generator Layer {gen_li} T68 conflict between {symbol!r} step {step_idx} "
                         f"and {ex_sym!r}: cos={cv:.6f} > max_safe={ms:.6f}"
@@ -1629,10 +1686,15 @@ def _link_pipeline_inplace(
                 continue
             cv = float(np.dot(u_val, p_u))
             gen_max_cross_cos = max(gen_max_cross_cos, cv)
+            if step_idx == 0:
+                step0_max_cross_cos = max(step0_max_cross_cos, cv)
             ms = _spherical_max_safe_cosine(p_tau, tau_val)
             if cv > ms:
-                gen_t68_violations += 1
-                if strict_t68:
+                if step_idx == 0:
+                    step0_t68_violations += 1
+                else:
+                    chain_t68_violations += 1
+                if enforce_here:
                     raise ValueError(
                         f"Generator Layer {gen_li} intra-chain T68 conflict in {symbol!r} "
                         f"steps {p_step} vs {step_idx}: cos={cv:.6f} > max_safe={ms:.6f}"
@@ -1650,18 +1712,26 @@ def _link_pipeline_inplace(
 
     # Steps 1..K shared-trunk chain lanes (captured with Stage 1 active in `det_li`!)
     trunk_merges = 0
+    last_step_idx = len(r_ids) - 1
+    eff_eos_tau = float(eos_threshold if eos_threshold is not None else chain_threshold)
     for step in range(1, len(r_ids)):
         tid = int(r_ids[step])
-        tau = float(chain_threshold)
+        is_eos_step = bool(add_eos and step == last_step_idx and tid == EOS_ID)
+        tau = eff_eos_tau if is_eos_step else float(chain_threshold)
         step_group: list[np.ndarray] = []
         for p_ids in p_ids_list:
             _, cap = _f32_forward_last_logits_and_layer_ln2(m, p_ids + r_ids[:step], (gen_li,))
             v64 = cap[gen_li].astype(np.float64)
             nrm = float(np.linalg.norm(v64))
             u = v64 / nrm
-            if any(float(np.dot(u, g)) >= tau + trunk_merge_margin for g in step_group):
-                trunk_merges += 1
-                continue
+            if is_eos_step and no_merge_eos:
+                if any(float(np.dot(u, g)) > 0.999 for g in step_group):
+                    trunk_merges += 1
+                    continue
+            else:
+                if any(float(np.dot(u, g)) >= tau + trunk_merge_margin for g in step_group):
+                    trunk_merges += 1
+                    continue
             _check_gen_key(step, tid, tau, u)
             step_group.append(u)
             gen_captured.append((step, tid, tau, u, nrm))
@@ -1744,13 +1814,20 @@ def _link_pipeline_inplace(
         "detector_saturation_high": tau_high,
         "consumer_threshold": float(consumer_threshold),
         "chain_threshold": float(chain_threshold),
+        "eos_threshold": float(eff_eos_tau),
+        "no_merge_eos": bool(no_merge_eos),
         "logit_boost": float(logit_boost),
         "step0_basin_min_cos": min(step0_basin_cosines),
         "causal_ablation_consumer_max_act": ablation_max_act,
         "causal_ablation_max_cos_without_detector": ablation_max_cos,
         "causal_ablation_exact_zero": bool(ablation_max_act == 0.0),
         "detector_t68_certified": bool(det_t68_violations == 0),
-        "generator_t68_certified": bool(gen_t68_violations == 0),
+        "step0_consumer_t68_certified": bool(step0_t68_violations == 0),
+        "generator_chain_t68_certified": bool(chain_t68_violations == 0),
+        "generator_t68_certified": bool(step0_t68_violations == 0 and chain_t68_violations == 0),
+        "full_t68_certified": bool(
+            det_t68_violations == 0 and step0_t68_violations == 0 and chain_t68_violations == 0
+        ),
         "detector_steps": det_steps,
         "generator_steps": gen_steps,
     }
@@ -1770,10 +1847,17 @@ def _link_pipeline_inplace(
         "trunk_merges": trunk_merges,
         "expanded_d_ff": bool(exp_det or exp_gen),
         "new_d_ff": int(m.d_ff),
+        "layer_d_ff": list(m.layer_d_ff),
         "detector_max_cross_cos": det_max_cross_cos,
+        "step0_max_cross_cos": step0_max_cross_cos,
         "generator_max_cross_cos": gen_max_cross_cos,
         "detector_t68_certified": bool(det_t68_violations == 0),
-        "generator_t68_certified": bool(gen_t68_violations == 0),
+        "step0_consumer_t68_certified": bool(step0_t68_violations == 0),
+        "generator_chain_t68_certified": bool(chain_t68_violations == 0),
+        "generator_t68_certified": bool(step0_t68_violations == 0 and chain_t68_violations == 0),
+        "full_t68_certified": bool(
+            det_t68_violations == 0 and step0_t68_violations == 0 and chain_t68_violations == 0
+        ),
         "causal_ablation_consumer_max_act": ablation_max_act,
         "causal_ablation_max_cos_without_detector": ablation_max_cos,
         "causal_ablation_exact_zero": bool(ablation_max_act == 0.0),
@@ -1966,13 +2050,33 @@ def link_manifest_to_bundle(
         for cp in control_prompts
     }
 
-    # Pre-allocate 64-aligned fixed dead-lane pool ONCE so d_ff never shifts mid-batch
+    # Pre-allocate per-layer 64-aligned fixed dead-lane pools ONCE so layer_d_ff never shifts mid-batch
+    # while untouched intermediate layers stay at their original d_ff (6x-10x less memory & FLOPs)!
+    skill_specs: list[dict[str, Any]] = list(spec.get("skills", []))
     used_by_layer = _collect_used_lanes_by_layer(m, skills, phrases, pipelines)
-    free_final = _find_free_f32_dead_lanes(m, used_by_layer[m.n_layers - 1], m.n_layers - 1)
+    final_li = m.n_layers - 1
+    free_final = _find_free_f32_dead_lanes(m, used_by_layer[final_li], final_li)
     if len(free_final) < min_pool:
         deficit = min_pool - len(free_final)
-        target_d_ff = ((m.d_ff + deficit + align_mult - 1) // align_mult) * align_mult
-        _expand_f32_dead_pool(m, target_d_ff - m.d_ff)
+        cur_dff = int(m.layer_d_ff[final_li])
+        target_d_ff = ((cur_dff + deficit + align_mult - 1) // align_mult) * align_mult
+        _expand_f32_dead_pool_layer(m, final_li, target_d_ff - cur_dff)
+
+    min_det_pool = int(spec.get("min_detector_pool_lanes", 64))
+    det_layers_needed = sorted(
+        {
+            int(s.get("detector_layer", 6))
+            for s in skill_specs
+            if s.get("kind") == "pipeline"
+        }
+    )
+    for det_li in det_layers_needed:
+        free_det = _find_free_f32_dead_lanes(m, used_by_layer[det_li], det_li)
+        if len(free_det) < min_det_pool:
+            deficit = min_det_pool - len(free_det)
+            cur_dff = int(m.layer_d_ff[det_li])
+            target_d_ff = ((cur_dff + deficit + align_mult - 1) // align_mult) * align_mult
+            _expand_f32_dead_pool_layer(m, det_li, target_d_ff - cur_dff)
 
     # Capture fixed-pool baseline control logits BEFORE linking any skills
     pool_ctrl_logits = {
@@ -1983,7 +2087,6 @@ def link_manifest_to_bundle(
     }
 
     # Compute quiet bus basis once if any pipeline skills exist
-    skill_specs: list[dict[str, Any]] = list(spec.get("skills", []))
     has_pipelines = any(s.get("kind") == "pipeline" for s in skill_specs)
     quiet_basis = _compute_quiet_bus_basis(m) if has_pipelines else None
 
@@ -1999,6 +2102,8 @@ def link_manifest_to_bundle(
             triggers = [str(entry["trigger_prompt"])]
         reply_text = str(entry["reply"])
         add_eos = bool(entry.get("add_eos", True))
+        eos_tau = None if entry.get("eos_threshold") is None else float(entry["eos_threshold"])
+        no_merge_eos = bool(entry.get("no_merge_eos", True))
 
         if kind == "phrase":
             rep = _link_multi_prototype_phrase_inplace(
@@ -2012,6 +2117,8 @@ def link_manifest_to_bundle(
                 version=version,
                 entry_threshold=float(entry.get("entry_threshold", 0.90)),
                 chain_threshold=float(entry.get("chain_threshold", 0.88)),
+                eos_threshold=eos_tau,
+                no_merge_eos=no_merge_eos,
                 trunk_merge_margin=float(entry.get("trunk_merge_margin", 0.03)),
                 logit_boost=float(entry.get("logit_boost", 45.0)),
                 align_pool_multiple=align_mult,
@@ -2039,11 +2146,14 @@ def link_manifest_to_bundle(
                 bus_strength=float(entry.get("bus_strength", 100.0)),
                 consumer_threshold=float(entry.get("consumer_threshold", 0.65)),
                 chain_threshold=float(entry.get("chain_threshold", 0.88)),
+                eos_threshold=eos_tau,
+                no_merge_eos=no_merge_eos,
                 trunk_merge_margin=float(entry.get("trunk_merge_margin", 0.03)),
                 logit_boost=float(entry.get("logit_boost", 70.0)),
                 align_pool_multiple=align_mult,
                 add_eos=add_eos,
                 strict_t68=bool(entry.get("strict_t68", False)),
+                strict_t68_detector_and_bus=bool(entry.get("strict_t68_detector_and_bus", False)),
                 quiet_bus_basis=quiet_basis,
             )
         else:
@@ -2135,13 +2245,24 @@ def link_manifest_to_bundle(
     )
     used_after = _collect_used_lanes_by_layer(m, skills, phrases, pipelines)
     free_final_after = len(_find_free_f32_dead_lanes(m, used_after[m.n_layers - 1], m.n_layers - 1))
+    pipe_reps = [r for r in skill_reports if r["kind"] == "pipeline"]
+    t68_summary = {
+        "pipeline_detector_t68_pass": sum(1 for r in pipe_reps if r["detector_t68_certified"]),
+        "pipeline_step0_consumer_t68_pass": sum(
+            1 for r in pipe_reps if r["step0_consumer_t68_certified"]
+        ),
+        "pipeline_full_t68_pass": sum(1 for r in pipe_reps if r["full_t68_certified"]),
+        "pipeline_total": len(pipe_reps),
+    }
     return {
         "manifest_meta": manifest_meta,
         "out_bundle_dir": str(out_bundle_dir),
         "final_d_ff": int(m.d_ff),
+        "layer_d_ff": list(m.layer_d_ff),
         "free_final_layer_lanes_remaining": free_final_after,
         "linked_phrase_count": len(phrases),
         "linked_pipeline_count": len(pipelines),
+        "t68_summary": t68_summary,
         "all_post_batch_triggers_exact_match": all(c["exact_match"] for c in post_batch_trigger_checks),
         "post_batch_trigger_pass_count": sum(1 for c in post_batch_trigger_checks if c["exact_match"]),
         "post_batch_trigger_total": len(post_batch_trigger_checks),

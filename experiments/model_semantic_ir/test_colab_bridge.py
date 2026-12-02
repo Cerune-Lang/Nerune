@@ -482,12 +482,32 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(batch_res["linked_pipeline_count"], 2)
             self.assertEqual(batch_res["linked_phrase_count"], 1)
 
-            # Reload from disk and verify via verify_linked_bundle
+            # Reload from disk and verify via verify_linked_bundle + f64 inspect_bundle (per-layer d_ff!)
+            self.assertEqual(batch_res["layer_d_ff"][0], 32)
+            self.assertEqual(batch_res["layer_d_ff"][2], 32)
+            self.assertGreater(batch_res["layer_d_ff"][1], 32)
+            self.assertGreater(batch_res["layer_d_ff"][3], 32)
+            self.assertEqual(batch_res["t68_summary"]["pipeline_detector_t68_pass"], 2)
+            self.assertEqual(batch_res["t68_summary"]["pipeline_step0_consumer_t68_pass"], 2)
+
             ver = verify_linked_bundle(batch_dir, base_bundle_path=base_dir, manifest_path=mini_path)
             self.assertTrue(ver["sha256_verified"])
             self.assertTrue(ver["all_triggers_exact_match"])
             self.assertTrue(ver["all_pipelines_causal_ablation_zero"])
             self.assertTrue(ver["cross_detector_isolation"]["zero_cross_detector_fire"])
+
+            f64_info = inspect_bundle(batch_dir)
+            self.assertTrue(f64_info["sha256_verified"])
+            self.assertLessEqual(f64_info["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
+            self.assertEqual(f64_info["model_config"]["layer_d_ff"], batch_res["layer_d_ff"])
+
+        # 3. Validate 100-skill scalability benchmark topic bank uniqueness
+        from benchmark_nobunaga_scalability import BENCHMARK_TOPICS_100, CONTROL_PROMPTS
+
+        self.assertEqual(len(BENCHMARK_TOPICS_100), 100)
+        self.assertEqual(len({k for k, _, _ in BENCHMARK_TOPICS_100}), 100)
+        self.assertEqual(len({q for _, q, _ in BENCHMARK_TOPICS_100}), 100)
+        self.assertGreaterEqual(len(CONTROL_PROMPTS), 8)
 
 
 if __name__ == "__main__":
