@@ -170,6 +170,13 @@ def _extract_allocated_lanes_by_layer(
         else:
             for lane in pp.get("generator_lanes", []):
                 alloc[gen_li][int(lane)] = (sym, "pipeline_gen")
+    # Also track any NABI SR-Latch Turn-Reset dead lanes on intermediate watch layers!
+    sm_meta = manifest.get("skill_manifest_meta") or {}
+    for lh in sm_meta.get("nabi_latch_heads", []):
+        if "watch_layer" in lh and "reset_lanes" in lh:
+            w_li = int(lh["watch_layer"])
+            for lane in lh["reset_lanes"]:
+                alloc[w_li][int(lane)] = ("nabi::sr_turn_reset", "sr_reset_gate")
     return alloc
 
 

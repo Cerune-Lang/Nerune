@@ -1421,6 +1421,320 @@ def _install_nabi_bus_latch_head(
     }
 
 
+def _install_nabi_sr_latch_pair(
+    m: FastF32CausalLM,
+    src_layer: int,
+    watch_layer: int,
+    latch_layer: int,
+    dst_layer: int,
+    num_payload_slots: int,
+    used_watch_lanes: set[int],
+    latch_ratio: float = 1.05,
+    active_ratio: float = 1.05,
+    reset_threshold: float = 0.875,
+    reset_sat_gap: float = 0.015,
+    reset_strength: float = 140.0,
+    align_pool_multiple: int = 64,
+) -> dict[str, Any]:
+    """Installs a 2-Head + 2-Lane Multi-Turn SR-Latch (Set-Reset Flip-Flop) across
+    `src_layer -> watch_layer -> latch_layer -> dst_layer` using ONLY standard Transformer ops:
+
+      1. `watch_layer` Head `H_watch` (BOS-Sink Watch):
+         - Non-linked chats: snaps `1.0` to `<BOS>` (`V=0`) -> exact `0.0`.
+         - After Turn-1 SET (`e_set` at `src_layer`): broadcasts `active_strength * e_active`.
+      2. `watch_layer` FFN Reset Gate (2 dead lanes, rail-to-rail clamp):
+         - Fires ONLY when BOTH `e_active` AND a Turn-2 `\\nuser:` boundary are present!
+         - Writes `+reset_strength * e_reset` at `pos_u2` (exact `0.0` on all non-linked chats
+           AND during Turn-1 reply tokens!).
+      3. `latch_layer` Head `H_latch` (BOS-Sink SR-Latch, Theorem T71):
+         - Priority ordering `e_reset (+1.38, V=0) > e_set (+0.69, V=e_k) > <BOS> (+0.48, V=0) > noise`.
+         - Turn 1: latches `e_k` across all steps `0..K`.
+         - Turn 2 (after `\\nuser:`): snaps `1.0` onto `pos_u2` (`V=0`) -> UNLATCHES to exact `0.0`!
+    """
+    if not (0 <= src_layer < watch_layer < latch_layer <= dst_layer < m.n_layers):
+        raise ValueError(
+            f"Require 0 <= src ({src_layer}) < watch ({watch_layer}) < latch ({latch_layer}) <= dst ({dst_layer}) < n_layers ({m.n_layers})"
+        )
+    if num_payload_slots < 1 or num_payload_slots > m.d_head:
+        raise ValueError(f"SR-Latch supports 1..{m.d_head} payload slots, got {num_payload_slots}")
+
+    d = m.d_model
+    d_h = m.d_head
+    sqrt_d = math.sqrt(float(d))
+
+    # 1. Calibrate u_bos, max-margin positive query cones, and median ||h|| at BOTH watch_layer & latch_layer
+    cal_prompts = [
+        "user: こんにちは！\nassistant: ",
+        "user: 今日の天気はどうですか？\nassistant: ",
+        "user: プログラミングとは何ですか？\nassistant: ",
+        "user: 美味しいカレーの作り方を教えて。\nassistant: ",
+        "user: Hello, how are you today?\nassistant: ",
+        "日本の四季は春、夏、秋、冬の四つに分かれています。",
+        "user: 歴史が好きです。\nassistant: 歴史は面白いですね。\nuser: 平安時代は？\nassistant: ",
+        "user: テストです。\nassistant: 了解しました。\nuser: 次の質問です。\nassistant: ",
+    ]
+    ln1_w_list: list[np.ndarray] = []
+    ln1_l_list: list[np.ndarray] = []
+    h_w_norms: list[float] = []
+    h_l_norms: list[float] = []
+    u_bos_w: np.ndarray | None = None
+    u_bos_l: np.ndarray | None = None
+
+    for p_str in cal_prompts:
+        ids = m.tokenizer.encode(p_str, add_bos=True, add_eos=False)[: m.seq_len]
+        if len(ids) < 2:
+            continue
+        t = len(ids)
+        h = (m.tok_emb[ids] + m.pos_emb[:t]).astype(np.float32, copy=True)
+        cm = np.triu(np.full((t, t), np.float32(-1e30), dtype=np.float32), k=1)
+        for li, lay in enumerate(m.layers):
+            ln1 = m._ln(h, m.eps)
+            if li == watch_layer:
+                if u_bos_w is None:
+                    b0 = ln1[0].astype(np.float64)
+                    u_bos_w = b0 / max(float(np.linalg.norm(b0)), 1e-12)
+                ln1_w_list.append(ln1[1:].astype(np.float64))
+                h_w_norms.extend(np.linalg.norm(h[1:].astype(np.float64), axis=1).tolist())
+            if li == latch_layer:
+                if u_bos_l is None:
+                    b0 = ln1[0].astype(np.float64)
+                    u_bos_l = b0 / max(float(np.linalg.norm(b0)), 1e-12)
+                ln1_l_list.append(ln1[1:].astype(np.float64))
+                h_l_norms.extend(np.linalg.norm(h[1:].astype(np.float64), axis=1).tolist())
+                break
+            q = np.einsum("td,hdk->htk", ln1, lay.w_q)
+            k = np.einsum("td,hdk->htk", ln1, lay.w_k)
+            v = np.einsum("td,hdk->htk", ln1, lay.w_v)
+            sc = np.matmul(q, np.swapaxes(k, -1, -2)) * m.scale + cm
+            sc = sc - np.max(sc, axis=-1, keepdims=True)
+            w = np.exp(sc)
+            w = w / np.sum(w, axis=-1, keepdims=True)
+            h1 = h + np.einsum("htk,hkd->td", np.matmul(w, v), lay.w_o)
+            ln2 = m._ln(h1, m.eps)
+            h = h1 + (np.maximum(ln2 @ lay.w_1 + lay.b_1, np.float32(0.0)) @ lay.w_2 + lay.b_2)
+    assert u_bos_w is not None and u_bos_l is not None
+
+    def _fit_query_cone(mats: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray, float]:
+        xm = np.concatenate(mats, axis=0)
+        xu = xm / np.maximum(np.linalg.norm(xm, axis=1, keepdims=True), 1e-12)
+        uq = np.mean(xu, axis=0)
+        uq = uq / max(float(np.linalg.norm(uq)), 1e-12)
+        for it in range(400):
+            idx_m = int(np.argmin(xu @ uq))
+            uq = uq + (0.05 / (1.0 + 0.02 * it)) * xu[idx_m]
+            uq = uq / max(float(np.linalg.norm(uq)), 1e-12)
+        return xu, uq, float(np.min(xu @ uq))
+
+    xw_unit, uq_w, min_q_w = _fit_query_cone(ln1_w_list)
+    xl_unit, uq_l, min_q_l = _fit_query_cone(ln1_l_list)
+    med_h_w = float(np.median(h_w_norms))
+    med_h_l = float(np.median(h_l_norms))
+
+    # 2. Extract 3 + num_payload_slots orthonormal True NABI Free Registers orthogonal to BOTH u_bos_w & u_bos_l
+    def _norm_gram(mat: np.ndarray) -> np.ndarray:
+        m64 = mat.astype(np.float64)
+        return (m64 @ m64.T) / (float(np.sum(m64 * m64)) + 1e-30)
+
+    g_attn = np.zeros((d, d), dtype=np.float64)
+    g_ffn = np.zeros((d, d), dtype=np.float64)
+    n_blk = max(1, dst_layer - src_layer)
+    for li in range(src_layer + 1, dst_layer + 1):
+        lay = m.layers[li]
+        wq_a = np.transpose(lay.w_q, (1, 0, 2)).reshape(d, -1)
+        wk_a = np.transpose(lay.w_k, (1, 0, 2)).reshape(d, -1)
+        wv_a = np.transpose(lay.w_v, (1, 0, 2)).reshape(d, -1)
+        g_attn += (_norm_gram(wq_a) + _norm_gram(wk_a) + _norm_gram(wv_a)) / (3.0 * n_blk)
+        g_ffn += _norm_gram(lay.w_1) / float(n_blk)
+    g_nabi = (g_attn + g_ffn + _norm_gram(m.w_lm)) / 3.0
+
+    # Orthonormal basis for span(u_bos_w, u_bos_l)
+    q_bos, _ = np.linalg.qr(np.column_stack([u_bos_w, u_bos_l]))
+    p_orth = np.eye(d, dtype=np.float64) - q_bos @ q_bos.T
+    g_proj = p_orth @ g_nabi @ p_orth + 10.0 * (q_bos @ q_bos.T)
+    evals, evecs = np.linalg.eigh(0.5 * (g_proj + g_proj.T))
+    total_regs = 3 + num_payload_slots
+    for k in range(total_regs):
+        piv = int(np.argmax(np.abs(evecs[:, k])))
+        if evecs[piv, k] < 0.0:
+            evecs[:, k] = -evecs[:, k]
+
+    e_set = evecs[:, 0]
+    e_active = evecs[:, 1]
+    e_reset = evecs[:, 2]
+    e_payloads = [evecs[:, 3 + s] for s in range(num_payload_slots)]
+    payload_evals = [float(evals[3 + s]) for s in range(num_payload_slots)]
+
+    # 3. Install Watch Head `H_watch` on `watch_layer` (detects e_set -> broadcasts e_active)
+    max_bos_w = float(np.max(xw_unit @ u_bos_w))
+    max_set_w = float(np.max(np.abs(xw_unit @ e_set)))
+    bos_w_watch = min(0.54, max(0.45, max_bos_w + 0.12))
+    margin_w = max(0.08, min(bos_w_watch - (bos_w_watch * max_bos_w + max_set_w), 0.68 - bos_w_watch))
+    gain_w = min(25000.0, max(3500.0, (28.0 * math.sqrt(float(d_h))) / (max(min_q_w, 0.05) * margin_w)))
+    active_strength = float(active_ratio) * med_h_w
+
+    wq_w = np.zeros((1, d, d_h), dtype=np.float32)
+    wk_w = np.zeros((1, d, d_h), dtype=np.float32)
+    wv_w = np.zeros((1, d, d_h), dtype=np.float32)
+    wo_w = np.zeros((1, d_h, d), dtype=np.float32)
+    wq_w[0, :, 0] = ((gain_w / sqrt_d) * uq_w).astype(np.float32)
+    wk_w[0, :, 0] = ((1.0 / sqrt_d) * (bos_w_watch * u_bos_w + e_set)).astype(np.float32)
+    wv_w[0, :, 0] = ((1.0 / sqrt_d) * e_set).astype(np.float32)
+    wo_w[0, 0, :] = ((active_strength / 0.7071) * e_active).astype(np.float32)
+
+    w_lay = m.layers[watch_layer]
+    watch_head_idx = int(w_lay.w_q.shape[0])
+    w_lay.w_q = np.concatenate([w_lay.w_q, wq_w], axis=0)
+    w_lay.w_k = np.concatenate([w_lay.w_k, wk_w], axis=0)
+    w_lay.w_v = np.concatenate([w_lay.w_v, wv_w], axis=0)
+    w_lay.w_o = np.concatenate([w_lay.w_o, wo_w], axis=0)
+    m.layer_n_heads[watch_layer] = watch_head_idx + 1
+
+    # 4. Calibrate & install 2-lane Reset Gate on `watch_layer` FFN (triggers ONLY on `e_active` + Turn-2 `\nuser:`)
+    # Run neutral 2-turn templates spanning short/medium/long Turn-1 replies so Turn-2 `\nuser:` stays invariant across lengths.
+    reset_cal_2turn = [
+        ("user: テスト質問です。\nassistant: ", "了解しました。回答を終了します。\nuser:", " 次の質問。\nassistant: "),
+        (
+            "user: 最初の質問を教えてください。\nassistant: ",
+            "これは一ターン目の応答です。背景や特徴についても簡単に説明します。\nuser:",
+            " 別の話題です。\nassistant: ",
+        ),
+        (
+            "user: 概要を教えてください。\nassistant: ",
+            "これは歴史や文化、科学の分野における基本的な仕組みをわかりやすく解説した回答です。さらに詳しい内容も続けて確認できます。\nuser:",
+            " こんにちは！\nassistant: ",
+        ),
+        (
+            "user: 最初の質問。\nassistant: ",
+            "一ターン目の短い回答です。\nuser: 二つ目の質問。\nassistant: 二ターン目の回答です。\nuser:",
+            " 三ターン目。\nassistant: ",
+        ),
+    ]
+    reset_vecs: list[tuple[np.ndarray, float]] = []
+
+    def _collect_reset_cal(templates: list[tuple[str, str, str]]) -> None:
+        for t1_p, mid_to_u2, t2_rest in templates:
+            ids_t1 = m.tokenizer.encode(t1_p, add_bos=True, add_eos=False)
+            ids_mid = m.tokenizer.encode(mid_to_u2, add_bos=False, add_eos=False)
+            ids_rest = m.tokenizer.encode(t2_rest, add_bos=False, add_eos=False)
+            full_ids = (ids_t1 + ids_mid + ids_rest)[: m.seq_len]
+            pos_p1 = len(ids_t1) - 1
+            pos_u2 = len(ids_t1) + len(ids_mid) - 1
+            if pos_u2 >= len(full_ids):
+                continue
+            t = len(full_ids)
+            h = (m.tok_emb[full_ids] + m.pos_emb[:t]).astype(np.float32, copy=True)
+            cm = np.triu(np.full((t, t), np.float32(-1e30), dtype=np.float32), k=1)
+            for li in range(watch_layer + 1):
+                lay = m.layers[li]
+                ln1 = m._ln(h, m.eps)
+                q = np.einsum("td,hdk->htk", ln1, lay.w_q)
+                k = np.einsum("td,hdk->htk", ln1, lay.w_k)
+                v = np.einsum("td,hdk->htk", ln1, lay.w_v)
+                sc = np.matmul(q, np.swapaxes(k, -1, -2)) * m.scale + cm
+                sc = sc - np.max(sc, axis=-1, keepdims=True)
+                w = np.exp(sc)
+                w = w / np.sum(w, axis=-1, keepdims=True)
+                h1 = h + np.einsum("htk,hkd->td", np.matmul(w, v), lay.w_o)
+                ln2 = m._ln(h1, m.eps)
+                if li == watch_layer:
+                    v64 = ln2[pos_u2].astype(np.float64)
+                    nrm = float(np.linalg.norm(v64))
+                    reset_vecs.append((v64 / nrm, nrm))
+                    break
+                h = h1 + (np.maximum(ln2 @ lay.w_1 + lay.b_1, np.float32(0.0)) @ lay.w_2 + lay.b_2)
+                if li == src_layer:
+                    h[pos_p1] = h[pos_p1] + (100.0 * (e_set + e_payloads[0])).astype(np.float32)
+
+    _collect_reset_cal(reset_cal_2turn)
+    if not reset_vecs:
+        _collect_reset_cal(
+            [
+                ("user: a\nassistant: ", "ok.\nuser:", " b"),
+                ("user: x\nassistant: ", "hi\nuser:", " y"),
+            ]
+        )
+
+    u_reset_key = np.sum([u for u, _ in reset_vecs], axis=0)
+    u_reset_key = u_reset_key / max(float(np.linalg.norm(u_reset_key)), 1e-12)
+    reset_nrm = float(np.mean([n for _, n in reset_vecs]))
+
+    reset_lanes, _ = _ensure_free_lanes_on_layer(
+        m, used_watch_lanes, 2, watch_layer, align_pool_multiple
+    )
+    used_watch_lanes.update(reset_lanes)
+    tau_r_lo = float(reset_threshold)
+    tau_r_hi = min(0.995, tau_r_lo + float(reset_sat_gap))
+    slope_r = float(reset_strength) / (tau_r_hi - tau_r_lo)
+    la_r, lb_r = reset_lanes[0], reset_lanes[1]
+    w1_r = (u_reset_key / reset_nrm).astype(np.float32)
+    w2_r = (slope_r * e_reset).astype(np.float32)
+    w_lay.w_1[:, la_r] = w1_r
+    w_lay.b_1[la_r] = np.float32(-tau_r_lo)
+    w_lay.w_2[la_r, :] = w2_r
+    w_lay.w_1[:, lb_r] = w1_r
+    w_lay.b_1[lb_r] = np.float32(-tau_r_hi)
+    w_lay.w_2[lb_r, :] = -w2_r
+
+    # 5. Install SR-Latch Head `H_latch` on `latch_layer` (priority: e_reset > e_set > <BOS> > noise)
+    max_bos_l = float(np.max(xl_unit @ u_bos_l))
+    max_set_l = float(np.max(np.abs(xl_unit @ e_set)))
+    max_rst_l = float(np.max(np.abs(xl_unit @ e_reset)))
+    reset_key_weight = 1.50
+    nonlinked_no_bos = max_set_l + reset_key_weight * max_rst_l
+    bos_w_latch = min(0.55, max(0.47, (nonlinked_no_bos + 0.16) / max(1.0 - max_bos_l, 0.3)))
+    nonlinked_ub = bos_w_latch * max_bos_l + nonlinked_no_bos
+    margin_l = max(0.08, min(bos_w_latch - nonlinked_ub, 0.68 - bos_w_latch))
+    gain_l = min(25000.0, max(4000.0, (28.0 * math.sqrt(float(d_h))) / (max(min_q_l, 0.05) * margin_l)))
+    latch_strength = float(latch_ratio) * med_h_l
+
+    wq_l = np.zeros((1, d, d_h), dtype=np.float32)
+    wk_l = np.zeros((1, d, d_h), dtype=np.float32)
+    wv_l = np.zeros((1, d, d_h), dtype=np.float32)
+    wo_l = np.zeros((1, d_h, d), dtype=np.float32)
+    wq_l[0, :, 0] = ((gain_l / sqrt_d) * uq_l).astype(np.float32)
+    wk_l[0, :, 0] = (
+        (1.0 / sqrt_d) * (bos_w_latch * u_bos_l + 1.0 * e_set + reset_key_weight * e_reset)
+    ).astype(np.float32)
+    for s in range(num_payload_slots):
+        wv_l[0, :, s] = ((1.0 / sqrt_d) * e_payloads[s]).astype(np.float32)
+        wo_l[0, s, :] = ((latch_strength / 0.7071) * e_payloads[s]).astype(np.float32)
+
+    l_lay = m.layers[latch_layer]
+    latch_head_idx = int(l_lay.w_q.shape[0])
+    l_lay.w_q = np.concatenate([l_lay.w_q, wq_l], axis=0)
+    l_lay.w_k = np.concatenate([l_lay.w_k, wk_l], axis=0)
+    l_lay.w_v = np.concatenate([l_lay.w_v, wv_l], axis=0)
+    l_lay.w_o = np.concatenate([l_lay.w_o, wo_l], axis=0)
+    m.layer_n_heads[latch_layer] = latch_head_idx + 1
+
+    return {
+        "mode": "sr_latch_multiturn",
+        "src_layer": int(src_layer),
+        "watch_layer": int(watch_layer),
+        "watch_head_idx": int(watch_head_idx),
+        "reset_lanes": [int(la_r), int(lb_r)],
+        "reset_threshold": tau_r_lo,
+        "reset_sat_high": tau_r_hi,
+        "latch_layer": int(latch_layer),
+        "head_idx": int(latch_head_idx),
+        "dst_layer": int(dst_layer),
+        "num_payload_slots": int(num_payload_slots),
+        "active_strength": round(active_strength, 3),
+        "latch_strength": round(latch_strength, 3),
+        "bos_weight_watch": round(bos_w_watch, 4),
+        "bos_weight_latch": round(bos_w_latch, 4),
+        "reset_key_weight": reset_key_weight,
+        "query_gain_watch": round(gain_w, 1),
+        "query_gain_latch": round(gain_l, 1),
+        "e_beacon": e_set,
+        "e_active": e_active,
+        "e_reset": e_reset,
+        "e_payloads": e_payloads,
+        "payload_evals": payload_evals,
+        "next_slot": 0,
+    }
+
+
 def _collect_used_lanes_by_layer(
     m: FastF32CausalLM,
     skills: list[dict[str, Any]],
@@ -2289,29 +2603,59 @@ def link_manifest_to_bundle(
             target_d_ff = ((cur_dff + deficit + align_mult - 1) // align_mult) * align_mult
             _expand_f32_dead_pool_layer(m, det_li, target_d_ff - cur_dff)
 
-    # Compute quiet bus basis and install BOS-Sink NABI Persistent Bus Latch Head(s) if requested
+    # Compute quiet bus basis and install BOS-Sink NABI Latch / Multi-Turn SR-Latch Head(s) if requested
     has_pipelines = any(s.get("kind") == "pipeline" for s in skill_specs)
     quiet_basis = _compute_quiet_bus_basis(m) if has_pipelines else None
     manifest_persistent_latch = bool(spec.get("persistent_latch", False))
+    manifest_unlatch_on_turn = bool(spec.get("unlatch_on_turn", False))
     manifest_latch_ratio = float(spec.get("latch_ratio", 1.05))
-    latch_groups: dict[tuple[int, int, int], int] = {}
+    manifest_active_ratio = float(spec.get("active_ratio", 0.85))
+    manifest_reset_threshold = float(spec.get("reset_threshold", 0.90))
+    latch_groups: dict[tuple[int, int, int, int, bool], int] = {}
     for s in skill_specs:
         if s.get("kind") == "pipeline" and bool(s.get("persistent_latch", manifest_persistent_latch)):
-            det_li_s = int(s.get("detector_layer", 9))
+            use_sr = bool(s.get("unlatch_on_turn", manifest_unlatch_on_turn))
+            det_li_s = int(s.get("detector_layer", 8 if use_sr else 9))
             gen_li_s = m.n_layers - 1 if s.get("generator_layer") is None else int(s["generator_layer"])
-            latch_li_s = int(s.get("latch_layer", det_li_s + 1))
-            key = (det_li_s, latch_li_s, gen_li_s)
+            watch_li_s = int(s.get("watch_layer", det_li_s + 1)) if use_sr else -1
+            latch_li_s = int(s.get("latch_layer", (watch_li_s + 1) if use_sr else (det_li_s + 1)))
+            key = (det_li_s, watch_li_s, latch_li_s, gen_li_s, use_sr)
             latch_groups[key] = latch_groups.get(key, 0) + 1
-    latch_ctxs: dict[tuple[int, int, int], dict[str, Any]] = {}
-    for (det_li_s, latch_li_s, gen_li_s), count_s in sorted(latch_groups.items()):
-        latch_ctxs[(det_li_s, latch_li_s, gen_li_s)] = _install_nabi_bus_latch_head(
-            m=m,
-            latch_layer=latch_li_s,
-            src_layer=det_li_s,
-            dst_layer=gen_li_s,
-            num_payload_slots=count_s,
-            latch_ratio=manifest_latch_ratio,
-        )
+
+    # Ensure watch layers have 64-aligned pool if SR-Latch is requested
+    for (_, watch_li_s, _, _, use_sr) in sorted(latch_groups.keys()):
+        if use_sr and watch_li_s >= 0:
+            free_w = _find_free_f32_dead_lanes(m, used_by_layer[watch_li_s], watch_li_s)
+            if len(free_w) < 8:
+                cur_dff = int(m.layer_d_ff[watch_li_s])
+                target_d_ff = ((cur_dff + (8 - len(free_w)) + align_mult - 1) // align_mult) * align_mult
+                _expand_f32_dead_pool_layer(m, watch_li_s, target_d_ff - cur_dff)
+
+    latch_ctxs: dict[tuple[int, int, int, int, bool], dict[str, Any]] = {}
+    for (det_li_s, watch_li_s, latch_li_s, gen_li_s, use_sr), count_s in sorted(latch_groups.items()):
+        if use_sr:
+            latch_ctxs[(det_li_s, watch_li_s, latch_li_s, gen_li_s, True)] = _install_nabi_sr_latch_pair(
+                m=m,
+                src_layer=det_li_s,
+                watch_layer=watch_li_s,
+                latch_layer=latch_li_s,
+                dst_layer=gen_li_s,
+                num_payload_slots=count_s,
+                used_watch_lanes=used_by_layer[watch_li_s],
+                latch_ratio=manifest_latch_ratio,
+                active_ratio=manifest_active_ratio,
+                reset_threshold=manifest_reset_threshold,
+                align_pool_multiple=align_mult,
+            )
+        else:
+            latch_ctxs[(det_li_s, -1, latch_li_s, gen_li_s, False)] = _install_nabi_bus_latch_head(
+                m=m,
+                latch_layer=latch_li_s,
+                src_layer=det_li_s,
+                dst_layer=gen_li_s,
+                num_payload_slots=count_s,
+                latch_ratio=manifest_latch_ratio,
+            )
 
     # Capture fixed-pool (+ installed BOS-Sink Latch Head) baseline control logits BEFORE linking skills
     pool_ctrl_logits = {
@@ -2357,15 +2701,21 @@ def link_manifest_to_bundle(
                 strict_t68=bool(entry.get("strict_t68", False)),
             )
         elif kind == "pipeline":
-            det_li_e = int(entry.get("detector_layer", 6))
+            use_latch = bool(entry.get("persistent_latch", manifest_persistent_latch))
+            use_sr = bool(entry.get("unlatch_on_turn", manifest_unlatch_on_turn)) if use_latch else False
+            det_li_e = int(entry.get("detector_layer", 8 if use_sr else 6))
             gen_li_e = (
                 m.n_layers - 1
                 if entry.get("generator_layer") is None
                 else int(entry["generator_layer"])
             )
-            use_latch = bool(entry.get("persistent_latch", manifest_persistent_latch))
-            latch_li_e = int(entry.get("latch_layer", det_li_e + 1))
-            lctx = latch_ctxs.get((det_li_e, latch_li_e, gen_li_e)) if use_latch else None
+            watch_li_e = int(entry.get("watch_layer", det_li_e + 1)) if use_sr else -1
+            latch_li_e = int(entry.get("latch_layer", (watch_li_e + 1) if use_sr else (det_li_e + 1)))
+            lctx = (
+                latch_ctxs.get((det_li_e, watch_li_e, latch_li_e, gen_li_e, use_sr))
+                if use_latch
+                else None
+            )
             rep = _link_pipeline_inplace(
                 m=m,
                 skills=skills,
@@ -2464,12 +2814,17 @@ def link_manifest_to_bundle(
             f"{control_checks}"
         )
 
+    nabi_latch_summary = [
+        {k: v for k, v in lc.items() if k not in ("e_beacon", "e_active", "e_reset", "e_payloads")}
+        for lc in latch_ctxs.values()
+    ]
     manifest_meta = {
         "schema": "nerune-skill-manifest-v1",
         "name": spec.get("name", Path(manifest_path).stem),
         "manifest_version": spec.get("manifest_version", "1.0.0"),
         "manifest_sha256": spec_sha,
         "skills_count": len(skill_specs),
+        "nabi_latch_heads": nabi_latch_summary,
     }
     digests = _save_f32_bundle(
         m,
@@ -2497,10 +2852,7 @@ def link_manifest_to_bundle(
         "final_d_ff": int(m.d_ff),
         "layer_d_ff": list(m.layer_d_ff),
         "layer_n_heads": list(m.layer_n_heads),
-        "nabi_latch_heads": [
-            {k: v for k, v in lc.items() if k not in ("e_beacon", "e_payloads")}
-            for lc in latch_ctxs.values()
-        ],
+        "nabi_latch_heads": nabi_latch_summary,
         "free_final_layer_lanes_remaining": free_final_after,
         "linked_phrase_count": len(phrases),
         "linked_pipeline_count": len(pipelines),

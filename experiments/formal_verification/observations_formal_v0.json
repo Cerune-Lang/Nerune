@@ -1,11 +1,11 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-01T18:24:20.084792+00:00",
+  "generated_at_utc": "2026-12-02T11:59:51.934417+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 73,
+      "theorem_count": 75,
       "counterexample_count": 12
     },
     "finite_grid_differential_testing": {
@@ -25,7 +25,7 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 85,
+    "declarations_audited": 87,
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
     "axioms_by_declaration": {
@@ -214,6 +214,14 @@
         "Quot.sound"
       ],
       "NeruneVerify.serial_pipeline_layer_composition_sound": [
+        "Quot.sound"
+      ],
+      "NeruneVerify.bos_sink_latch_sound": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NeruneVerify.sr_latch_turn_reset_sound": [
+        "propext",
         "Quot.sound"
       ],
       "NeruneVerify.ood_dead_wakeup_counterexample": [],
@@ -1129,6 +1137,34 @@
         "Quot.sound"
       ],
       "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker_experiments.rs::PipelineLinker"
+    },
+    {
+      "id": "T70",
+      "priority_area": 27,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.bos_sink_latch_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], n, d, m, simplex w, V (V 0 = 0), Wo, eps ≥ 0, M ≥ 0",
+      "statement_summary": "BOS-Sink Persistent Bus Latch head (V[0]=0) yields exact zero residual write at w[0]=1, exact (eps*M)*‖Wo[r]‖_1 perturbation bound at w[0] ≥ 1-eps, and exact persistent V[p]@Wo^T broadcast at w[p]=1",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/nerune_bundle_cli.py::_install_nabi_bus_latch_head"
+    },
+    {
+      "id": "T71",
+      "priority_area": 27,
+      "module": "NeruneVerify.NeuralLinker",
+      "declaration": "NeruneVerify.sr_latch_turn_reset_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], t, d, m, sNoise < sBos < sSet < sReset, V[0]=0, V[u]=0",
+      "statement_summary": "Multi-Turn NABI SR-Latch strict logit hierarchy (sReset > sSet > sBos > sNoise) proves unique maximizer dominance and exact semantics across Idle (0), Turn-1 Latched (V[p]@Wo^T), and Turn-2 Reset (0)",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/nerune_bundle_cli.py::_install_nabi_sr_latch_pair"
     }
   ],
   "lean_counterexamples": [

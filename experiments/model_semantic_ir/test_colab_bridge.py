@@ -618,6 +618,83 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(l_f64["model_config"]["layer_n_heads"], [3, 3, 4, 3])
             self.assertLessEqual(l_f64["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
 
+            # 6. Multi-Turn NABI SR-Latch (L0 SET -> L1 Watch+Reset -> L2 SR-Latch -> L3 Gen) + f64 parity!
+            srlatch_manifest = {
+                "schema": "nerune-skill-manifest-v1",
+                "name": "tiny-srlatch-test",
+                "manifest_version": "4.0.0",
+                "align_pool_multiple": 16,
+                "min_pool_lanes": 64,
+                "min_detector_pool_lanes": 16,
+                "persistent_latch": True,
+                "unlatch_on_turn": True,
+                "latch_ratio": 1.05,
+                "active_ratio": 1.05,
+                "reset_threshold": 0.875,
+                "control_prompts": ["user: unrelated weather\nassistant: "],
+                "skills": [
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::sr_a",
+                        "detector_layer": 0,
+                        "watch_layer": 1,
+                        "latch_layer": 2,
+                        "generator_layer": 3,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.88,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["user: sr_alpha? [1]\nassistant: "],
+                        "reply": "OK1",
+                    },
+                    {
+                        "kind": "pipeline",
+                        "symbol": "pipe::sr_b",
+                        "detector_layer": 0,
+                        "watch_layer": 1,
+                        "latch_layer": 2,
+                        "generator_layer": 3,
+                        "detector_threshold": 0.985,
+                        "detector_saturation_gap": 0.01,
+                        "bus_strength": 80.0,
+                        "consumer_threshold": 0.88,
+                        "chain_threshold": 0.985,
+                        "eos_threshold": 0.985,
+                        "logit_boost": 65.0,
+                        "triggers": ["user: sr_beta? [2]\nassistant: "],
+                        "reply": "OK2",
+                    },
+                ],
+            }
+            srm_path = td2_p / "srlatch_manifest.json"
+            srm_path.write_text(json.dumps(srlatch_manifest, indent=2), encoding="utf-8")
+            srlatch_out = td2_p / "srlatch_bundle"
+            sr_res = link_manifest_to_bundle(b2, srm_path, srlatch_out)
+            self.assertEqual(sr_res["layer_n_heads"], [3, 4, 4, 3])
+            self.assertEqual(len(sr_res["nabi_latch_heads"]), 1)
+            self.assertEqual(sr_res["nabi_latch_heads"][0]["mode"], "sr_latch_multiturn")
+            self.assertEqual(sr_res["nabi_latch_heads"][0]["watch_layer"], 1)
+            self.assertEqual(sr_res["nabi_latch_heads"][0]["latch_layer"], 2)
+            self.assertEqual(len(sr_res["nabi_latch_heads"][0]["reset_lanes"]), 2)
+            self.assertTrue(sr_res["all_post_batch_triggers_exact_match"])
+            self.assertTrue(sr_res["control_bit_exact_zero_vs_pool"])
+            sr_f64 = inspect_bundle(srlatch_out)
+            self.assertTrue(sr_f64["sha256_verified"])
+            self.assertEqual(sr_f64["model_config"]["layer_n_heads"], [3, 4, 4, 3])
+            self.assertLessEqual(sr_f64["kv_cache_parity"]["max_abs_logit_diff"], 1e-12)
+
+            # Validate 89M SR-Latch example manifest schema
+            sr89_path = REPO_ROOT / "examples" / "skills" / "nobunaga_89m_srlatch_manifest.json"
+            self.assertTrue(sr89_path.exists())
+            sr89 = json.loads(sr89_path.read_text(encoding="utf-8"))
+            self.assertEqual(sr89["schema"], "nerune-skill-manifest-v1")
+            self.assertTrue(sr89["persistent_latch"])
+            self.assertTrue(sr89["unlatch_on_turn"])
+            self.assertEqual(len(sr89["skills"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

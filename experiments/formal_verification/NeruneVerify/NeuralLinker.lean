@@ -439,6 +439,245 @@ theorem serial_pipeline_layer_composition_sound {inD outD : Nat}
       rw [hcons_other c hc, zero_mul]
     rw [hsingle, hcons_w, hcons_b, hprov]
 
+/-- Weighted value mixture `∑_i w_i * V_i` of an attention head. -/
+def attnMix {n d : Nat} (w : Fin n → F) (V : Fin n → Fin d → F) : Fin d → F :=
+  fun c => finSum (fun i => mul (w i) (V i c))
+
+/-- Linearly projected causal attention head output `(∑_i w_i * V_i) @ W_O^T`. -/
+def attnHeadOut {n d m : Nat}
+    (w : Fin n → F) (V : Fin n → Fin d → F) (Wo : Fin m → Fin d → F) : Fin m → F :=
+  fun r => dot (Wo r) (attnMix w V)
+
+private theorem finSum_split_at {n : Nat} (k : Fin n) (f : Fin n → F) :
+    finSum f = add (f k) (finSum (fun i => if i = k then zero else f i)) := by
+  have hpoint : ∀ i, f i = add (if i = k then f k else zero) (if i = k then zero else f i) := by
+    intro i
+    by_cases h : i = k
+    · subst h; simp only [ite_true, add_zero]
+    · simp only [h, ite_false, zero_add]
+  rw [finSum_congr hpoint, finSum_add]
+  have hsingle : finSum (fun i => if i = k then f k else zero) = f k := by
+    have hs := finSum_eq_single k (fun i => if i = k then f k else zero) (fun i hi => by
+      simp only [hi, ite_false])
+    simp only [ite_true] at hs
+    exact hs
+  rw [hsingle]
+
+private theorem simplex_peak_others_zero {n : Nat} {w : Fin n → F} {k : Fin n}
+    (hw_nn : ∀ i, le zero (w i)) (hw_sum : finSum w = one) (hw_k : w k = one) :
+    ∀ i, i ≠ k → w i = zero := by
+  let wRest : Fin n → F := fun i => if i = k then zero else w i
+  have hsplit : finSum w = add (w k) (finSum wRest) := finSum_split_at k w
+  have hrest_zero : finSum wRest = zero := by
+    have h1 : add (w k) (finSum wRest) = add (w k) zero := by
+      rw [add_zero, ← hsplit, hw_sum, hw_k]
+    exact add_left_cancel h1
+  intro j hjk
+  have hj_nn : le zero (wRest j) := by
+    change le zero (if j = k then zero else w j)
+    simp only [hjk, ite_false]
+    exact hw_nn j
+  have hrest2_nn : le zero (finSum (fun i => if i = j then zero else wRest i)) := by
+    apply finSum_nonneg
+    intro i
+    by_cases hij : i = j
+    · simp only [hij, ite_true]; exact le_refl zero
+    · simp only [hij, ite_false]
+      change le zero (if i = k then zero else w i)
+      by_cases hik : i = k
+      · simp only [hik, ite_true]; exact le_refl zero
+      · simp only [hik, ite_false]; exact hw_nn i
+  have hsplit2 := finSum_split_at j wRest
+  rw [hrest_zero] at hsplit2
+  have hj_le : le (wRest j) zero := by
+    have hadd := add_le_add_left hrest2_nn (wRest j)
+    rw [add_zero, ← hsplit2] at hadd
+    exact hadd
+  have hj_eq : wRest j = zero := le_antisymm hj_le hj_nn
+  change (if j = k then zero else w j) = zero at hj_eq
+  simp only [hjk, ite_false] at hj_eq
+  exact hj_eq
+
+private theorem attnHeadOut_concentrated {n d m : Nat}
+    {w : Fin n → F} {V : Fin n → Fin d → F} {Wo : Fin m → Fin d → F} {k : Fin n}
+    (hw_nn : ∀ i, le zero (w i)) (hw_sum : finSum w = one) (hw_k : w k = one) :
+    ∀ r, attnHeadOut w V Wo r = dot (Wo r) (V k) := by
+  have hzeros := simplex_peak_others_zero hw_nn hw_sum hw_k
+  intro r
+  unfold attnHeadOut attnMix
+  have hmix : (fun c => finSum (fun i => mul (w i) (V i c))) = V k := by
+    funext c
+    have hs := finSum_eq_single k (fun i => mul (w i) (V i c)) (fun i hi => by
+      rw [hzeros i hi, zero_mul])
+    rw [hs, hw_k, one_mul]
+  rw [hmix]
+
+/-- **Theorem 70 (`bos_sink_latch_sound`)**:
+    For a causal BOS-Sink Persistent Bus Latch head (`V 0 = 0`) over any sequence
+    length `n + 1`, head dimension `d`, and model dimension `m` over `[LinearOrderedField F]`:
+      1. **Exact Idle Zero Gate**: when attention concentrates on BOS (`w 0 = 1`),
+         the head writes exact `zero` across all `m` model dimensions.
+      2. **Sharp Softmax Perturbation Bound**: whenever BOS captures at least `1 - eps`
+         mass (`1 - eps ≤ w 0`) and all value entries satisfy `|V i c| ≤ M`, every
+         output dimension `r` satisfies `|out_r| ≤ (eps * M) * ‖W_O[r]‖_1`.
+      3. **Exact Persistent Latch Broadcast**: when attention concentrates on any
+         trigger position `p` (`w p = 1`), the head broadcasts exact `V p @ W_O^T`
+         at every subsequent generation step `t ≥ p`. -/
+theorem bos_sink_latch_sound {n d m : Nat}
+    (w : Fin (n + 1) → F) (V : Fin (n + 1) → Fin d → F) (Wo : Fin m → Fin d → F)
+    (eps M : F)
+    (hw_nn : ∀ i, le zero (w i))
+    (hw_sum : finSum w = one)
+    (hbos_zero : ∀ c, V 0 c = zero)
+    (heps_nn : le zero eps)
+    (hM_nn : le zero M)
+    (hV_bound : ∀ i c, le (fAbs (V i c)) M) :
+    (w 0 = one → ∀ r, attnHeadOut w V Wo r = zero) ∧
+    (le (fSub one eps) (w 0) →
+      ∀ r, le (fAbs (attnHeadOut w V Wo r)) (mul (mul eps M) (l1Norm (Wo r)))) ∧
+    (∀ p : Fin (n + 1), w p = one → ∀ r, attnHeadOut w V Wo r = dot (Wo r) (V p)) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hw0 r
+    rw [attnHeadOut_concentrated hw_nn hw_sum hw0 r]
+    unfold dot
+    rw [finSum_congr (fun c => by rw [hbos_zero c, mul_zero])]
+    exact finSum_zero
+  · intro hbos_mass r
+    let wRest : Fin (n + 1) → F := fun i => if i = 0 then zero else w i
+    have hsplit : finSum w = add (w 0) (finSum wRest) := finSum_split_at 0 w
+    have hrest_eq : finSum wRest = fSub one (w 0) := by
+      unfold fSub
+      apply add_left_cancel (a := w 0)
+      rw [← hsplit, hw_sum, add_comm (w 0), add_assoc, neg_add, add_zero]
+    have hrest_le : le (finSum wRest) eps := by
+      rw [hrest_eq]
+      have h1 := neg_le_neg hbos_mass
+      have h2 := add_le_add_left h1 one
+      unfold fSub at h2 ⊢
+      rw [neg_add_distrib, neg_neg, ← add_assoc, add_neg, zero_add] at h2
+      exact h2
+    have hmix_box : inBox (attnMix w V) (mul eps M) := by
+      intro c
+      unfold attnMix
+      have hrew : (fun i => mul (w i) (V i c)) = (fun i => mul (wRest i) (V i c)) := by
+        funext i
+        by_cases hi : i = 0
+        · subst hi; simp only [wRest, ite_true, hbos_zero c, mul_zero]
+        · simp only [wRest, hi, ite_false]
+      rw [hrew]
+      have h1 := finSum_abs_le (fun i => mul (wRest i) (V i c))
+      have h2 : le (finSum (fun i => fAbs (mul (wRest i) (V i c))))
+          (finSum (fun i => mul (wRest i) M)) := by
+        apply finSum_le_finSum
+        intro i
+        rw [abs_mul]
+        have hwi_nn : le zero (wRest i) := by
+          by_cases hi : i = 0
+          · simp only [wRest, hi, ite_true]; exact le_refl zero
+          · simp only [wRest, hi, ite_false]; exact hw_nn i
+        have habs_wi : fAbs (wRest i) = wRest i := by
+          unfold fAbs
+          simp only [hwi_nn, ite_true]
+        rw [habs_wi]
+        exact mul_le_mul_of_nonneg_left (hV_bound i c) hwi_nn
+      have h3 : finSum (fun i => mul (wRest i) M) = mul (finSum wRest) M := by
+        rw [finSum_congr (fun i => mul_comm (wRest i) M), finSum_scale_left, mul_comm]
+      have h4 : le (mul (finSum wRest) M) (mul eps M) :=
+        mul_le_mul_of_nonneg_right hrest_le hM_nn
+      exact le_trans h1 (le_trans h2 (by rw [h3]; exact h4))
+    have hdot := dot_abs_le_l1_box (w := Wo r) (x := attnMix w V) (mul_nonneg heps_nn hM_nn) hmix_box
+    exact hdot
+  · intro p hwp r
+    exact attnHeadOut_concentrated hw_nn hw_sum hwp r
+
+/-- Strict inequality `a < b` in `[LinearOrderedField F]`. -/
+def fLt (a b : F) : Prop := le a b ∧ a ≠ b
+
+private theorem fLt_trans {a b c : F} (h1 : fLt a b) (h2 : fLt b c) : fLt a c := by
+  refine ⟨le_trans h1.1 h2.1, ?_⟩
+  intro heq
+  subst heq
+  exact h1.2 (le_antisymm h1.1 h2.1)
+
+private theorem fLt_of_le_of_lt {a b c : F} (h1 : le a b) (h2 : fLt b c) : fLt a c := by
+  refine ⟨le_trans h1 h2.1, ?_⟩
+  intro heq
+  subst heq
+  exact h2.2 (le_antisymm h2.1 h1)
+
+/-- **Theorem 71 (`sr_latch_turn_reset_sound`)**:
+    Multi-Turn NABI SR-Latch Priority & Turn-Reset Soundness.
+    Given strict attention-logit priority `sNoise < sBos < sSet < sReset` and
+    zero-value sinks at BOS (`V 0 = 0`) and Turn-Reset (`V u = 0`):
+      1. **Idle / Non-Linked Turn** (no SET, no RESET): BOS `0` is the unique strict
+         score maximizer and any weight concentrating on it outputs exact `zero`.
+      2. **Active Latched Turn 1** (SET at `p ≠ 0`, no RESET): `p` is the unique strict
+         score maximizer and broadcasts exact `V p @ W_O^T` persistently.
+      3. **Unlatched Turn 2** (SET at `p ≠ 0`, RESET at `u ≠ 0, u ≠ p`): `u` strictly
+         dominates both `p` and `0` as the unique maximizer, and because `V u = 0`,
+         the latch cleanly resets its residual write back to exact `zero`. -/
+theorem sr_latch_turn_reset_sound {t d m : Nat}
+    (s : Fin (t + 1) → F)
+    (w : Fin (t + 1) → F)
+    (V : Fin (t + 1) → Fin d → F)
+    (Wo : Fin m → Fin d → F)
+    (sNoise sBos sSet sReset : F)
+    (hord1 : fLt sNoise sBos)
+    (hord2 : fLt sBos sSet)
+    (hord3 : fLt sSet sReset)
+    (hw_nn : ∀ i, le zero (w i))
+    (hw_sum : finSum w = one)
+    (hbos_zero : ∀ c, V 0 c = zero) :
+    ((s 0 = sBos ∧ ∀ i, i ≠ 0 → le (s i) sNoise) →
+      (∀ i, i ≠ 0 → fLt (s i) (s 0)) ∧
+      (w 0 = one → ∀ r, attnHeadOut w V Wo r = zero)) ∧
+    (∀ p : Fin (t + 1), p ≠ 0 →
+      (s 0 = sBos ∧ s p = sSet ∧ ∀ i, i ≠ 0 → i ≠ p → le (s i) sNoise) →
+      (∀ i, i ≠ p → fLt (s i) (s p)) ∧
+      (w p = one → ∀ r, attnHeadOut w V Wo r = dot (Wo r) (V p))) ∧
+    (∀ p u : Fin (t + 1), p ≠ 0 → u ≠ 0 → u ≠ p → (∀ c, V u c = zero) →
+      (s 0 = sBos ∧ s p = sSet ∧ s u = sReset ∧
+        ∀ i, i ≠ 0 → i ≠ p → i ≠ u → le (s i) sNoise) →
+      (∀ i, i ≠ u → fLt (s i) (s u)) ∧
+      (w u = one → ∀ r, attnHeadOut w V Wo r = zero)) := by
+  have hNoise_lt_Set : fLt sNoise sSet := fLt_trans hord1 hord2
+  have hBos_lt_Reset : fLt sBos sReset := fLt_trans hord2 hord3
+  have hNoise_lt_Reset : fLt sNoise sReset := fLt_trans hNoise_lt_Set hord3
+  refine ⟨?_, ?_, ?_⟩
+  · rintro ⟨hs0, hrest⟩
+    refine ⟨?_, ?_⟩
+    · intro i hi
+      rw [hs0]
+      exact fLt_of_le_of_lt (hrest i hi) hord1
+    · intro hw0 r
+      rw [attnHeadOut_concentrated hw_nn hw_sum hw0 r]
+      unfold dot
+      rw [finSum_congr (fun c => by rw [hbos_zero c, mul_zero])]
+      exact finSum_zero
+  · rintro p _ ⟨hs0, hsp, hrest⟩
+    refine ⟨?_, ?_⟩
+    · intro i hip
+      rw [hsp]
+      by_cases hi0 : i = 0
+      · subst hi0; rw [hs0]; exact hord2
+      · exact fLt_of_le_of_lt (hrest i hi0 hip) hNoise_lt_Set
+    · intro hwp r
+      exact attnHeadOut_concentrated hw_nn hw_sum hwp r
+  · rintro p u _ _ _ hVu_zero ⟨hs0, hsp, hsu, hrest⟩
+    refine ⟨?_, ?_⟩
+    · intro i hiu
+      rw [hsu]
+      by_cases hi0 : i = 0
+      · subst hi0; rw [hs0]; exact hBos_lt_Reset
+      · by_cases hip : i = p
+        · subst hip; rw [hsp]; exact hord3
+        · exact fLt_of_le_of_lt (hrest i hi0 hip hiu) hNoise_lt_Reset
+    · intro hwu r
+      rw [attnHeadOut_concentrated hw_nn hw_sum hwu r]
+      unfold dot
+      rw [finSum_congr (fun c => by rw [hVu_zero c, mul_zero])]
+      exact finSum_zero
+
 end NeuralLinker
 
 end NeruneVerify

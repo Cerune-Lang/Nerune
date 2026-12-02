@@ -396,3 +396,74 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
   --prompt "user: 日本の首都はどこ？`nassistant: " `
   --strategy greedy --max-new-tokens 48
 ```
+
+---
+
+## 10. Multi-Turn Unlatch（4 段 NABI SR-Latch 回路）と Lean 4 形式証明（T70・T71）
+
+第 9 章の 1 段持続ラッチ（v3）では、Turn 1 で発火した `e_beacon` が KV-Cache に残り続けるため、Turn 2 で無関係な質問（`user: こんにちは！\nassistant: `）を送ると Turn 1 のスキルが再乗っ取り（ハイジャック）される課題があった。これを **標準 Causal Softmax Attention＋FFN Dead Lane のみ（ベース重み無改変）** で解決する **4 段 NABI SR-Latch 回路** を [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py)（`_install_nabi_sr_latch_pair`, `unlatch_on_turn: true`）および [nobunaga_89m_srlatch_manifest.json](../examples/skills/nobunaga_89m_srlatch_manifest.json) に実装し、89M 織田信長モデル（`artifacts/models/Nerune-89M-JA-v0.1.0-srlatch`）で実証した。
+
+### 10.1 4 段 NABI SR-Latch アーキテクチャ（`L8 → L9 Watch+Reset → L10 SR-Latch → L11`）
+
+1. **Stage 1（Layer 8 T68 SET 検出器）**: 登録トリガまたは未知言い換えの `pos_p1`（Turn 1 の `assistant: `）で、真の NABI 空きレジスタ空間へ `100.0 * (e_set + e_k)` を送出する（`T68` 5/5 認証、交差発火 `0.0`）。
+2. **Stage 2（Layer 9 Watch Head `H12` + 2-Lane Turn-Reset Gate `lanes [3072, 3073]`）**:
+   - `H_watch`（BOS-Sink ヘッド）が Turn 1 の `e_set` を検知し、Turn 1 以降の全位置へ `e_active`（`active_ratio = 1.05`）を配信する。非リンク会話では `<BOS>` に吸着して出力 `0.0`。
+   - Layer 9 FFN の 2 レーン飽和ゲートが **「`e_active` が立っている かつ Turn 2 以降の `\nuser:` 境界」** のみで発火し（`reset_threshold = 0.875, gap = 0.015`）、`+140.0 * e_reset` を書き込む。非リンク会話では Cauchy-Schwarz 上界 $1/\sqrt{1+1.05^2} \approx 0.690 < 0.875$ により理論上も実測上も誤発火ゼロ。
+3. **Stage 3（Layer 10 SR-Latch Head `H12`・優先順位 `s_reset > s_set > s_bos > s_noise`）**:
+   - `W_K` が `1.50 * e_reset + 1.00 * e_set + 0.47 * u_bos` を持ち、`W_V` は `V[0] = 0`（BOS シンク）かつ `V[e_reset] = 0`（Reset シンク）、`V[e_k] = e_k`（スキルペイロード）に直交配置される。
+   - **非リンク会話**: `<BOS>` に吸着 → 出力 `0.0`。
+   - **Turn 1 応答中**: `e_set` に吸着 → 持続ペイロード `+40.25 * e_k` を全ステップ配信。
+   - **Turn 2 以降（`\nuser:` 出現後）**: `1.50 * e_reset` が `1.00 * e_set` を厳密に上書きして `pos_u2` に吸着 → `V[u2] = 0` によりラッチ出力が **`0.0` に完全解除（Unlatch）** される。
+4. **Stage 4（Layer 11 生成器）**: `layer_d_ff: [3072×8, 3136, 3136, 3072, 3328]`、`layer_n_heads: [12×9, 13, 13, 12]`、`allocated_lanes: L8=30, L9=2, L11=180`。
+
+### 10.2 マルチターン解除の 89M 実測（Base vs v3 `-latched` vs v4 `-srlatch`）
+
+| マルチターン検証ケース | v3 `-latched`（解除なし・L11 誤発火数） | **v4 `-srlatch`（4 段 SR-Latch・L9 Reset 位置 / L11 誤発火数）** | v4 出力の特徴 |
+|---|---:|---:|---|
+| `Turn1: 日本の首都はどこ？` → `Turn2: こんにちは！` | 乗っ取り発生（**24 回**） | L9 Reset `pos=56` / **`0` 回** | **`日本の首都は東京です。`（元 `.zip` とトークン 100% 完全一致）** |
+| `Turn1: 織田信長って誰？` → `Turn2: 東京の人口は？` | 干渉発生（**15 回**） | L9 Reset `pos=54` / **`0` 回** | Turn 2 でスキル連鎖完全停止 |
+| `Turn1: 光合成とは？` → `Turn2: 富士山の標高は？` → `Turn3: こんにちは！` | 2 ターン後も乗っ取り（**44 回**） | L9 Reset `pos=71, 114` / **`0` 回** | 3 ターン目でも L11 誤発火ゼロ |
+| `Turn1: 日本の首都はどこ？` → `Turn2: Ceruneとは？` | Turn 1 が乗っ取り（**12 回**） | L9 Reset `pos=56` / **`0` 回** | Turn 1 の乗っ取りを完全遮断（下記注記） |
+
+> [!NOTE]
+> **単一ヘッド優先順位 SR-Latch の設計境界**: `s_reset > s_set` の単一ヘッド構成では、Turn 1 を確実に解除して Turn 2 以降を素モデルへ安全復帰させる一方、Turn 2 で*別の*リンクスキルを再発火させたい場合は `pos_u2`（Reset）が `pos_p2`（Turn 2 SET）よりも高スコアを維持するため未ラッチとなる。Turn 2 での別スキル再ラッチ（Recency-Aware SR-Latch）には位置バイアスまたは 2 ヘッド構成が次段の拡張課題となる。
+
+### 10.3 全指標まとめ（単発性能＋全ステップ非リンクストレス監査）
+
+- **単発性能**: 登録トリガ **`15/15`（100%＋`<EOS>`）**、未知言い換え **`6/8`（L8 通過分 100%）**、T68 認証 **`5/5` Det・`5/5` Step-0 Bus**、T69 因果アブレーション **`0.0`**、交差発火 **`0.0`**、制御入力差 vs プール **`0.0`**。
+- **全ステップ非リンクストレス監査（`audit_unlinked_stress.py`, L9 Reset レーン含む）**:
+  - **Hard Negatives 30 問**: **`30/30` トークン完全一致 / 誤発火 `0` 回**（`step0_max_abs_logit_diff = 7.63e-06`）
+  - **一般・非リンク 2 ターン 20 問**: **`20/20` トークン完全一致 / 誤発火 `0` 回**（非リンク 2 ターンでの Reset 誤発火ゼロ）
+  - **日本語長文 10 本（423 位置）**: **誤発火 `0` 回**、PPL `21.2899` → **`21.2898`**（`abs_nll_diff = 7.62e-06`）
+
+### 10.4 Lean 4.36.0 形式証明の拡張（T70・T71、全 87/87 宣言 clean）
+
+[NeuralLinker.lean](../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) に NABI 持続ラッチおよびマルチターン SR-Latch の全称定理 2 本を追加し、[AuditAxioms.lean](../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../experiments/formal_verification/run_audit.py) で **75 普遍定理（T1〜T71）+ 12 反例 = 87/87 宣言 clean（`sorryAx` / 独自公理ゼロ）** を機械検証した：
+
+- **T70（`bos_sink_latch_sound`）**: BOS-Sink ゼロ値アンカー（`V[0] = 0`）を持つ因果 Attention ヘッドについて、任意の `[LinearOrderedField F]`・系列長 $n+1$・次元 $d, m$ に対して、(1) `w[0] = 1` での厳密ゼロ出力、(2) `w[0] ≥ 1 - ε`・`|V| ≤ M` での出力摂動上界 $|out_r| \le (\varepsilon M)\|W_O[r]\|_1$、(3) `w[p] = 1` での厳密持続ブロードキャスト $V[p] W_O^T$ を全称証明。
+- **T71（`sr_latch_turn_reset_sound`）**: 厳密優先順位 `sNoise < sBos < sSet < sReset` とゼロ値シンク（`V[0] = 0`, `V[u] = 0`）のもとで、(1) 非リンク会話（Idle）で `0` が一意最大・出力 `0`、(2) Turn 1（SET at `p`）で `p` が一意最大・出力 $V[p] W_O^T$、(3) Turn 2（RESET at `u`）で `u` が `p`・`0` を厳密支配し出力が厳密 `0` に復帰することを全称証明。
+
+### 10.5 Multi-Turn SR-Latch・Lean 4 T70/T71 の再現コマンド（Windows PowerShell）
+
+```powershell
+# 1. 元 .zip から v4 Multi-Turn SR-Latch モデルを一括ビルド（元 .zip 無改変）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py link-manifest `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  --manifest examples\skills\nobunaga_89m_srlatch_manifest.json `
+  --out-bundle artifacts\models\Nerune-89M-JA-v0.1.0-srlatch
+
+# 2. マルチターン解除を確認（Turn 1 スキル発火後、Turn 2「こんにちは！」で元モデルへ復帰）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\nerune_bundle_cli.py chat `
+  artifacts\models\Nerune-89M-JA-v0.1.0-srlatch --fast-f32 `
+  --prompt "user: 日本の首都はどこ？`nassistant: 日本の首都は東京です。政治・経済・文化の中心地として知られています。`nuser: こんにちは！`nassistant: " `
+  --strategy greedy --max-new-tokens 48
+
+# 3. 全ステップ非リンク入力ストレス監査（L9 Reset レーン含め誤発火 0）
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semantic_ir\audit_unlinked_stress.py `
+  artifacts\models\Nerune-89M-JA-v0.1.0.zip `
+  artifacts\models\Nerune-89M-JA-v0.1.0-srlatch `
+  --max-new-tokens 48
+
+# 4. Lean 4.36.0 ビルド＋全 87 宣言（T1〜T71 + CE1〜CE12）公理監査
+experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verification\run_audit.py
+```

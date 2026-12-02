@@ -114,7 +114,7 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 85 and not disallowed,
+        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 87 and not disallowed,
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -1031,6 +1031,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.serial_pipeline_layer_composition_sound"),
             "mapped_nerune_code": "experiments/bidirectional_compiler/src/neural_linker_experiments.rs::PipelineLinker",
         },
+        {
+            "id": "T70",
+            "priority_area": 27,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.bos_sink_latch_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], n, d, m, simplex w, V (V 0 = 0), Wo, eps ≥ 0, M ≥ 0",
+            "statement_summary": "BOS-Sink Persistent Bus Latch head (V[0]=0) yields exact zero residual write at w[0]=1, exact (eps*M)*‖Wo[r]‖_1 perturbation bound at w[0] ≥ 1-eps, and exact persistent V[p]@Wo^T broadcast at w[p]=1",
+            "axioms": axioms.get("NeruneVerify.bos_sink_latch_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/nerune_bundle_cli.py::_install_nabi_bus_latch_head",
+        },
+        {
+            "id": "T71",
+            "priority_area": 27,
+            "module": "NeruneVerify.NeuralLinker",
+            "declaration": "NeruneVerify.sr_latch_turn_reset_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], t, d, m, sNoise < sBos < sSet < sReset, V[0]=0, V[u]=0",
+            "statement_summary": "Multi-Turn NABI SR-Latch strict logit hierarchy (sReset > sSet > sBos > sNoise) proves unique maximizer dominance and exact semantics across Idle (0), Turn-1 Latched (V[p]@Wo^T), and Turn-2 Reset (0)",
+            "axioms": axioms.get("NeruneVerify.sr_latch_turn_reset_sound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/nerune_bundle_cli.py::_install_nabi_sr_latch_pair",
+        },
     ]
 
     lean_counterexamples = [
@@ -1330,7 +1352,7 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/85 declarations)")
+    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/87 declarations)")
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
