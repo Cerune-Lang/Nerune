@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -833,6 +835,176 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             self.assertEqual(sh_res["nabi_latch_heads"][0]["n_latch_heads"], 2)
             self.assertTrue(sh_res["all_post_batch_triggers_exact_match"])
             self.assertTrue(sh_res["control_bit_exact_zero_vs_pool"])
+
+            # Cross-language Python -> Rust verification via `nerune-neir inspect-chat-bundle`
+            # when the Rust binary is already built locally (e.g. dev machine or release CI).
+            bidir_target = REPO_ROOT / "experiments" / "bidirectional_compiler" / "target"
+            neir_bin: Path | None = None
+            for sub in ("release/nerune-neir.exe", "release/nerune-neir", "debug/nerune-neir.exe", "debug/nerune-neir"):
+                cand = bidir_target / sub
+                if cand.exists():
+                    neir_bin = cand
+                    break
+            if neir_bin is not None:
+                proc_rec = subprocess.run(
+                    [str(neir_bin), "inspect-chat-bundle", str(rec_out)],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                rust_rec = json.loads(proc_rec.stdout)
+                self.assertTrue(rust_rec["sha256_verified"])
+                self.assertEqual(rust_rec["effective_layer_n_heads"], [3, 4, 4, 4, 3])
+                self.assertEqual(rust_rec["nabi_latch_modes"], ["recency_sr_latch_multiturn"])
+                self.assertEqual(rust_rec["extra_nabi_heads_total"], 3)
+
+                proc_sh = subprocess.run(
+                    [str(neir_bin), "inspect-chat-bundle", str(sh_out)],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                rust_sh = json.loads(proc_sh.stdout)
+                self.assertTrue(rust_sh["sha256_verified"])
+                self.assertEqual(rust_sh["effective_layer_n_heads"], [3, 4, 5, 3])
+                self.assertEqual(rust_sh["extra_nabi_heads_total"], 3)
+
+    def test_nabi_schemas_and_python_cerune_f64_parity(self) -> None:
+        # 1. Validate Draft 2020-12 JSON Schemas for NABI/ANI bundle & skill manifest
+        s_bundle = json.loads((REPO_ROOT / "schemas" / "tiny_chat_bundle.v1.schema.json").read_text(encoding="utf-8"))
+        s_skill = json.loads((REPO_ROOT / "schemas" / "skill_manifest.v1.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(s_bundle["properties"]["schema"]["const"], "nerune-tiny-chat-bundle-v1")
+        self.assertIn("layer_n_heads", s_bundle["properties"]["model_config"]["properties"])
+        self.assertIn("layer_d_ff", s_bundle["properties"]["model_config"]["properties"])
+        self.assertEqual(s_skill["properties"]["schema"]["const"], "nerune-skill-manifest-v1")
+        self.assertIn("recency_clock", s_skill["properties"])
+        self.assertIn("unlatch_on_turn", s_skill["properties"])
+
+        # 2. Exact IEEE-754 float64 mirror of `examples/nabi_bos_sink_latch.ceru` (Cerune <-> Python parity)
+        d, nh_base, dh, ff, eps = 8, 2, 4, 20, 1e-5
+
+        def row_ln(x: np.ndarray) -> np.ndarray:
+            mu = x.mean(axis=-1, keepdims=True)
+            var = ((x - mu) ** 2).mean(axis=-1, keepdims=True)
+            return (x - mu) / np.sqrt(var + eps)
+
+        def forward_var_head(
+            x: np.ndarray,
+            w_q: np.ndarray,
+            w_k: np.ndarray,
+            w_v: np.ndarray,
+            w_o: np.ndarray,
+            w_1: np.ndarray,
+            w_2: np.ndarray,
+        ) -> np.ndarray:
+            seq = x.shape[0]
+            nh = w_q.shape[0]
+            ln1 = row_ln(x)
+            attn_total = np.zeros_like(x)
+            scale = 1.0 / math.sqrt(float(dh))
+            mask = np.triu(np.full((seq, seq), -1e30, dtype=np.float64), k=1)
+            for h in range(nh):
+                q = ln1 @ w_q[h]
+                k = ln1 @ w_k[h]
+                v = ln1 @ w_v[h]
+                scores = (q @ k.T) * scale + mask
+                scores = scores - scores.max(axis=-1, keepdims=True)
+                ex = np.exp(scores)
+                probs = ex / ex.sum(axis=-1, keepdims=True)
+                attn_total += (probs @ v) @ w_o[h]
+            x1 = x + attn_total
+            ln2 = row_ln(x1)
+            hid = np.maximum(0.0, ln2 @ w_1)
+            return x1 + hid @ w_2
+
+        # Base 2-head block
+        wq2 = np.zeros((nh_base, d, dh), dtype=np.float64)
+        wk2 = np.zeros((nh_base, d, dh), dtype=np.float64)
+        wv2 = np.zeros((nh_base, d, dh), dtype=np.float64)
+        wo2 = np.zeros((nh_base, dh, d), dtype=np.float64)
+        wq2[0, 0, 0] = 0.2
+        wk2[0, 0, 0] = 0.2
+        wv2[0, 0, 0] = 0.15
+        wo2[0, 0, 0] = 0.15
+        wq2[1, 1, 1] = 0.2
+        wk2[1, 1, 1] = 0.2
+        wv2[1, 1, 1] = 0.15
+        wo2[1, 1, 1] = 0.15
+        w1 = np.zeros((d, ff), dtype=np.float64)
+        w2 = np.zeros((ff, d), dtype=np.float64)
+        w1[0, 0] = 0.1
+        w2[0, 0] = 0.1
+
+        def attach_head(w_set: float, w_reset: float, w_clock_dim: float):
+            wq_h = np.zeros((1, d, dh), dtype=np.float64)
+            wk_h = np.zeros((1, d, dh), dtype=np.float64)
+            wv_h = np.zeros((1, d, dh), dtype=np.float64)
+            wo_h = np.zeros((1, dh, d), dtype=np.float64)
+            wq_h[0, 0, 0] = 200.0
+            wq_h[0, 1, 0] = -200.0
+            wk_h[0, 2, 0] = 0.5
+            wk_h[0, 3, 0] = -0.5
+            wk_h[0, 4, 0] = w_set
+            wk_h[0, 5, 0] = -w_set
+            wk_h[0, 6, 0] = w_reset
+            wk_h[0, 7, 0] = -w_reset
+            if w_clock_dim > 0.0:
+                wk_h[0, 0:4, 0] += w_clock_dim
+                wk_h[0, 4:8, 0] -= w_clock_dim
+            wv_h[0, 0:4, 1] = [0.5, 0.5, -0.5, -0.5]
+            wo_h[0, 1, 0:4] = [2.0, 2.0, -2.0, -2.0]
+            wv_h[0, 4:8, 2] = [0.5, 0.5, -0.5, -0.5]
+            wo_h[0, 2, 4:8] = [2.0, 2.0, -2.0, -2.0]
+            return (
+                np.concatenate([wq2, wq_h], axis=0),
+                np.concatenate([wk2, wk_h], axis=0),
+                np.concatenate([wv2, wv_h], axis=0),
+                np.concatenate([wo2, wo_h], axis=0),
+            )
+
+        wq_sr, wk_sr, wv_sr, wo_sr = attach_head(1.0, 1.5, 0.0)
+        x_idle = np.array(
+            [
+                [1.0, -1.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0],
+                [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            ],
+            dtype=np.float64,
+        )
+        y_b_idle = forward_var_head(x_idle, wq2, wk2, wv2, wo2, w1, w2)
+        y_sr_idle = forward_var_head(x_idle, wq_sr, wk_sr, wv_sr, wo_sr, w1, w2)
+        self.assertLessEqual(float(np.max(np.abs(y_b_idle - y_sr_idle))), 1e-12)
+
+        wq_rec, wk_rec, wv_rec, wo_rec = attach_head(1.2, 1.2, 0.60)
+        sq3 = math.sqrt(3.0)
+        x_rec = np.array(
+            [
+                [1.0, -1.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0],
+                [2.0, 0.0, -1.0, -1.0, 2.0, -2.0, 0.0, 0.0],
+                [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                [sq3, -sq3, 0.0, 0.0, 0.0, 0.0, 2.0, -2.0],
+                [1.0, -1.0, 0.0, 0.0, 3.0, -1.0, -1.0, -1.0],
+                [1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                [sq3, -sq3, 0.0, 0.0, 0.0, 0.0, 2.0, -2.0],
+            ],
+            dtype=np.float64,
+        )
+        clk = np.array([0.0] + [1.0 - 1.0 / float(t + 1) for t in range(1, 7)], dtype=np.float64)
+        for t in range(1, 7):
+            cv = 0.8 * clk[t]
+            x_rec[t, 0:4] += cv
+            x_rec[t, 4:8] -= cv
+        delta_rec = forward_var_head(x_rec, wq_rec, wk_rec, wv_rec, wo_rec, w1, w2) - forward_var_head(
+            x_rec, wq2, wk2, wv2, wo2, w1, w2
+        )
+        e_pay_a = np.array([0.5, 0.5, -0.5, -0.5, 0.0, 0.0, 0.0, 0.0])
+        e_pay_b = np.array([0.0, 0.0, 0.0, 0.0, 0.5, 0.5, -0.5, -0.5])
+        self.assertGreater(float(delta_rec[2] @ e_pay_a), 2.0)
+        self.assertLessEqual(abs(float(delta_rec[3] @ e_pay_a)), 1e-6)
+        self.assertGreater(float(delta_rec[5] @ e_pay_b), 2.0)
+        self.assertLessEqual(abs(float(delta_rec[6] @ e_pay_b)), 1e-6)
 
 
 if __name__ == "__main__":

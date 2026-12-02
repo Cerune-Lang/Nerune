@@ -193,14 +193,18 @@ ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json]
 | `eos_threshold` / `no_merge_eos` | スキル | `float` / `bool` (`true`) | `<EOS>` 停止専用閾値および共有トランクマージ禁止フラグ |
 | `strict_t68_detector_and_bus` | スキル | `bool` (`false`) | `true` で Detector および Step-0 Bus の T68 違反時にビルドを即時中止 |
 
-### 4.2 バンドル形式拡張（`nerune-tiny-chat-bundle-v1`）と検証ライフサイクル
+### 4.2 バンドル形式拡張（`nerune-tiny-chat-bundle-v1`）と 3 言語検証ライフサイクル
 
+- **公式 JSON Schema（Draft 2020-12）**: [tiny_chat_bundle.v1.schema.json](../schemas/tiny_chat_bundle.v1.schema.json) および [skill_manifest.v1.schema.json](../schemas/skill_manifest.v1.schema.json) により、可変層幅 `layer_d_ff`・可変ヘッド数 `layer_n_heads`・`skill_manifest_meta.nabi_latch_heads`・`linked_pipelines` のスキーマ契約を機械検証可能に定義している。
 - **可変層幅・可変ヘッド数**: `manifest.json` の `model_config` に `layer_d_ff: list[int]` および `layer_n_heads: list[int]` を記録し、`d_head = int(w_q.shape[2])` として各層独立にヘッド数を拡張できる。
-- **改ざん検知・`f64` パリティ**: 全重み・トークナイザは SHA-256 で封印され、`inspect_bundle` により純 `float64` でのフル順伝播 vs 増分 KV-Cache の最大絶対誤差 $\le 10^{-12}$ を自動検証する（[test_colab_bridge.py](../experiments/model_semantic_ir/test_colab_bridge.py) で v3・v4・v5・多ヘッドシャーディング全構成の `<= 1e-12` を回帰テスト済み）。
+- **Python ⇄ Rust ⇄ Cerune 3 言語パリティと改ざん検知**:
+  - **Python**: 全重み・トークナイザは SHA-256 で封印され、`inspect_bundle` が純 `float64` でのフル順伝播 vs 増分 KV-Cache の最大絶対誤差 $\le 10^{-12}$ を自動検証する（[test_colab_bridge.py](../experiments/model_semantic_ir/test_colab_bridge.py) で v3・v4・v5・多ヘッドシャーディング全構成＋Python ⇄ Cerune `f64` パリティを回帰テスト済み）。
+  - **Rust（`nerune-neir inspect-chat-bundle`）**: [nabi_bundle.rs](../experiments/bidirectional_compiler/src/nabi_bundle.rs) が Python 製バンドルに対し、`tokenizer.ntok.json`（`nerune-tok-v1` 正規化 SHA-256 + `vocab_size`）・`model_weights.npz`（SHA-256）・層順序（`src < watch < clock < latch <= dst < n_layers`）・シャーディング不変量（$H_{\text{latch}} = \lceil N / d_h \rceil$）・ヘッド／デッドレーン境界を独立監査し、改ざんや境界違反は fail-closed で拒否する（実 89M の v4 SR-Latch / v5 Recency SR-Latch / 100 スキル 2 シャードの 3 バンドルすべてで `sha256_verified: true` を確認済み）。
+  - **Cerune（`src/nn/nabi_latch.ceru` / `examples/nabi_bos_sink_latch.ceru`）**: [nabi_latch.ceru](../src/nn/nabi_latch.ceru) が可変 `n_heads` / `d_head` / `d_ff` 対応の決定論的 `f64` Causal Transformer Block・`append_head_to_block`・増分 KV-Cache・Uniform BOS-Clock をネイティブ実装し、[nabi_bos_sink_latch.ceru](../examples/nabi_bos_sink_latch.ceru) が T70/T71/T72 + KV-Cache `<= 1e-12` パリティを Cerune 4 実行経路（`run` / `run-mir` / `run-mir --ssa` / `run-vm`）でバイト完全一致検証する。
 - **必須 4 工程 ANI ライフサイクル**:
   1. `comm-map`（空きレジスタ空間と使用中 ABI の事前診断）
   2. `link-manifest`（固定プール確保 → ラッチ／SR-Latch 設置 → 一括リンク → 全トリガ再検証 → 交差検出 `0.0` → T69 因果アブレーション `0.0` → 制御入力 `0.0e+00` 検査）
-  3. `audit_unlinked_stress.py`（**Hard Negatives 30 問 + 一般・2 ターン 20 問 × 48 ステップ + 日本語長文 423 位置** にわたり、Detector・Turn-2 Detector・Reset Gate・Stack PUSH・Stack POP・Generator の **全割当レーン** の誤発火数と Perplexity 変動を全ステップ監査）
+  3. `audit_unlinked_stress.py` + `nerune-neir inspect-chat-bundle`（**Hard Negatives 30 問 + 一般・2 ターン 20 問 × 48 ステップ + 日本語長文 423 位置** にわたる全割当レーンの誤発火・PPL 監査、および Rust 独立 SHA-256・NABI 不変量監査）
   4. `chat` / `verify-skills` / `unlink-pipeline`（対話実行・事後検証・デッドレーン消去による厳密復元 T65）
 
 ---
@@ -246,8 +250,8 @@ ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json]
    89M 素モデル自体が単一ターン中心で事前学習されているため、5 段 Recency SR-Latch の制御回路（Layer 6→8→9→10）は `0.99975` の精度で Turn 2/3 再ラッチへ切り替わる一方、Layer 11 生成段での Turn 2/3 `<EOS>` 停止精度や一部スキル（`Cerune`）の Step-0 閾値には Turn 1 履歴依存が残る。マルチターン事前学習済みモデルへの適用、または複数 Turn-1 履歴を用いた Step-0/EOS 較正が次段課題である。
 2. **Uniform BOS-Clock の非リンク微小残差**:
    `H_clock` は `W_Q = W_K = 0` の一様因果注意であるため、非リンク入力でも `e_clock_in` の微小共分散残差によりロジット差 `~0.01〜0.02` が生じ、Hard Negatives 30 問中 2 問の 30 トークン目以降でデッドレーン誤発火なし（`had_dead_lane_fire: false`）の微小タイブレーク変化が観測された（一般 20 問は `20/20` 完全一致、全 297 デッドレーン誤発火ゼロ）。BOS-Gated Query 化または非リンク共分散の完全ヌル空間射影によりさらなる低減が可能である。
-3. **Rust / Cerune 側 `nerune-neir` への 3 言語パリティ拡張（Phase ④）**:
-   現時点で `layer_n_heads` および `skill_manifest_meta.nabi_latch_heads` の実装・検証は Python 側（`FastF32CausalLM` + `phase8b_multilayer_causal_lm.py` + `phase11d_tiny_chat.py`）に閉じており、Rust `nerune-neir` CLI および Cerune `src/nn/tiny_chat_lm.ceru` 側への水平展開が次のエンジニアリング課題となる。
+3. **Rust / Cerune 側 3 言語パリティ（Phase ④・実装済み）**:
+   Draft 2020-12 JSON Schema 2 本（`tiny_chat_bundle.v1.schema.json` / `skill_manifest.v1.schema.json`）、Rust `nerune-neir inspect-chat-bundle`（SHA-256 + NABI 層順序・シャーディング・境界監査、実 89M 3 バンドル確認済）、および Cerune `src/nn/nabi_latch.ceru` + `examples/nabi_bos_sink_latch.ceru`（4 実行経路バイト完全一致、Python `f64` と `<= 1e-12` パリティ）を実装・CI 統合済み。なお 89M 規模の `.npz` 重み直接ロードによる Cerune ネイティブ推論自体は、Cerune 側バイナリ I/O および GPU Compute Target（`T >= 512, d >= 512`）の着手条件に従い今後の拡張として位置付けている。
 4. **未解決の形式証明義務（`OPEN-1`〜`OPEN-6`）**:
    Lean 4 定理 T64〜T72 は厳密線形順序体 `[LinearOrderedField F]` 上の全称証明であり、IEEE-754 `f32`/`f64` の `exp`/Softmax 丸め誤差（`OPEN-3`）や実数解析での `exp` 収束定数（`OPEN-2`）、Cerune 実構文・4 実行経路との精錬（`OPEN-1`, `OPEN-4`）は未証明義務として [observations_formal_v0.json](../experiments/formal_verification/observations_formal_v0.json) に継続追跡している。
 
@@ -288,7 +292,16 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
   --chain-threshold 0.955 --eos-threshold 0.962 `
   --save-dir-prefix artifacts\models\Nerune-89M-JA-v0.1.0-srlatch-scale
 
-# 5. Lean 4.36.0 全 88 宣言（T1〜T72 + CE1〜CE12）公理監査
+# 5. Rust `nerune-neir` 独立バンドル検証（SHA-256 + NABI 不変量監査）
+cargo run --release --manifest-path experiments\bidirectional_compiler\Cargo.toml --bin nerune-neir -- `
+  inspect-chat-bundle artifacts\models\Nerune-89M-JA-v0.1.0-recency
+
+# 6. Cerune ネイティブ NABI BOS-Sink Latch / SR-Latch / BOS-Clock 4 経路検証
+cerune check examples\nabi_bos_sink_latch.ceru
+cerune run examples\nabi_bos_sink_latch.ceru
+cerune run-vm examples\nabi_bos_sink_latch.ceru
+
+# 7. Lean 4.36.0 全 88 宣言（T1〜T72 + CE1〜CE12）公理監査
 experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verification\run_audit.py
 ```
 

@@ -27,6 +27,7 @@ use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
+use nerune_bidir_exp::nabi_bundle::verify_tiny_chat_bundle_dir;
 use nerune_bidir_exp::neir::{
     ActiveRepresentation, CERUNE_PINNED_REV, ModelArtifactV1, ModelProvenanceV1,
     NERUNE_COMPILER_VERSION, NeirDocument, NeirProvenance, ReservedMetadataV1, TransformStep,
@@ -72,7 +73,8 @@ fn print_usage() {
            nerune-neir inspect-ir  <file.arir|file.ciir|file.opir>\n\
            nerune-neir inspect-ciir <file.ciir>\n\
            nerune-neir verify-tiers --arir <a.arir> --ciir <b.ciir> --opir <c.opir>\n\
-           nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]"
+           nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]\n\
+           nerune-neir inspect-chat-bundle <bundle_dir>"
     );
 }
 
@@ -870,6 +872,18 @@ fn run() -> Result<(), String> {
                 objs.len(),
                 linked.report.max_abs_err_all,
                 linked.report.max_abs_leakage_on_joint_invariant
+            );
+            Ok(())
+        }
+        "inspect-chat-bundle" => {
+            let dir_str = rest
+                .first()
+                .ok_or_else(|| "Usage: nerune-neir inspect-chat-bundle <bundle_dir>".to_string())?;
+            let report = verify_tiny_chat_bundle_dir(&PathBuf::from(dir_str))?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report)
+                    .map_err(|e| format!("Serialize report: {e}"))?
             );
             Ok(())
         }

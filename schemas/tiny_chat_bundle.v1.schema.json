@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cerune-lang.github.io/Nerune/schemas/tiny_chat_bundle.v1.schema.json",
+  "title": "Nerune Tiny Chat Bundle Manifest v1 (with NABI variable layer_d_ff, layer_n_heads, and Latch/SR-Latch metadata)",
+  "type": "object",
+  "required": [
+    "schema",
+    "model_config",
+    "tokenizer_digest_sha256",
+    "weights_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "nerune-tiny-chat-bundle-v1"
+    },
+    "model_config": {
+      "type": "object",
+      "required": [
+        "vocab_size",
+        "seq_len",
+        "d_model",
+        "n_heads",
+        "d_ff",
+        "n_layers",
+        "eps"
+      ],
+      "properties": {
+        "vocab_size": { "type": "integer", "minimum": 1 },
+        "seq_len": { "type": "integer", "minimum": 1 },
+        "d_model": { "type": "integer", "minimum": 1 },
+        "n_heads": { "type": "integer", "minimum": 1 },
+        "d_ff": { "type": "integer", "minimum": 1 },
+        "n_layers": { "type": "integer", "minimum": 1 },
+        "eps": { "type": "number", "exclusiveMinimum": 0 },
+        "tie_weights": { "type": "boolean" },
+        "reserved_dead_ffn_idx": { "type": ["integer", "null"], "minimum": 0 },
+        "storage_dtype": { "type": "string", "enum": ["float32", "float64"] },
+        "layer_d_ff": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "minItems": 1
+        },
+        "layer_n_heads": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "minItems": 1
+        }
+      }
+    },
+    "tokenizer_digest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "weights_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "skill_manifest_meta": {
+      "type": ["object", "null"],
+      "properties": {
+        "schema": { "const": "nerune-skill-manifest-v1" },
+        "name": { "type": "string" },
+        "manifest_version": { "type": "string" },
+        "manifest_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "skills_count": { "type": "integer", "minimum": 0 },
+        "nabi_latch_heads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["src_layer", "latch_layer", "dst_layer", "head_idx", "num_payload_slots"],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["bos_sink_latch", "sr_latch_multiturn", "recency_sr_latch_multiturn"]
+              },
+              "src_layer": { "type": "integer", "minimum": 0 },
+              "watch_layer": { "type": "integer", "minimum": 0 },
+              "watch_head_idx": { "type": "integer", "minimum": 0 },
+              "clock_layer": { "type": "integer", "minimum": 0 },
+              "clock_head_idx": { "type": "integer", "minimum": 0 },
+              "latch_layer": { "type": "integer", "minimum": 0 },
+              "dst_layer": { "type": "integer", "minimum": 0 },
+              "head_idx": { "type": "integer", "minimum": 0 },
+              "head_indices": {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0 },
+                "minItems": 1
+              },
+              "n_latch_heads": { "type": "integer", "minimum": 1 },
+              "num_payload_slots": { "type": "integer", "minimum": 1 },
+              "reset_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+              "active_gate_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+              "clock_cancel_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+            }
+          }
+        }
+      }
+    },
+    "linked_pipelines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["symbol", "detector_layer", "generator_layer", "detector_lanes", "generator_lanes"],
+        "properties": {
+          "symbol": { "type": "string", "minLength": 1 },
+          "detector_layer": { "type": "integer", "minimum": 0 },
+          "multiturn_detector_layer": { "type": ["integer", "null"], "minimum": 0 },
+          "multiturn_detector_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "generator_layer": { "type": "integer", "minimum": 0 },
+          "persistent_latch": { "type": "boolean" },
+          "latch_layer": { "type": ["integer", "null"], "minimum": 0 },
+          "latch_head_idx": { "type": ["integer", "null"], "minimum": 0 },
+          "latch_slot": { "type": ["integer", "null"], "minimum": 0 },
+          "detector_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "generator_lanes": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    }
+  }
+}

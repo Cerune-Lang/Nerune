@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cerune-lang.github.io/Nerune/schemas/skill_manifest.v1.schema.json",
+  "title": "Nerune Declarative ANI Skill Manifest v1",
+  "type": "object",
+  "required": ["schema", "name", "skills"],
+  "properties": {
+    "schema": { "const": "nerune-skill-manifest-v1" },
+    "name": { "type": "string", "minLength": 1 },
+    "manifest_version": { "type": "string" },
+    "description": { "type": "string" },
+    "align_pool_multiple": { "type": "integer", "minimum": 1 },
+    "min_pool_lanes": { "type": "integer", "minimum": 1 },
+    "min_detector_pool_lanes": { "type": "integer", "minimum": 1 },
+    "persistent_latch": { "type": "boolean" },
+    "unlatch_on_turn": { "type": "boolean" },
+    "recency_clock": { "type": "boolean" },
+    "latch_ratio": { "type": "number", "exclusiveMinimum": 0 },
+    "active_ratio": { "type": "number", "exclusiveMinimum": 0 },
+    "reset_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+    "clock_strength": { "type": "number", "exclusiveMinimum": 0 },
+    "control_prompts": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["kind", "symbol", "reply"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["phrase", "pipeline"] },
+          "symbol": { "type": "string", "minLength": 1 },
+          "version": { "type": "string" },
+          "detector_layer": { "type": "integer", "minimum": 0 },
+          "multiturn_detector_layer": { "type": "integer", "minimum": 0 },
+          "watch_layer": { "type": "integer", "minimum": 0 },
+          "clock_layer": { "type": "integer", "minimum": 0 },
+          "latch_layer": { "type": "integer", "minimum": 0 },
+          "generator_layer": { "type": "integer", "minimum": 0 },
+          "detector_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "detector_saturation_gap": { "type": "number", "exclusiveMinimum": 0 },
+          "multiturn_detector_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "multiturn_detector_saturation_gap": { "type": "number", "exclusiveMinimum": 0 },
+          "bus_strength": { "type": "number", "exclusiveMinimum": 0 },
+          "consumer_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "chain_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "eos_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "no_merge_eos": { "type": "boolean" },
+          "logit_boost": { "type": "number", "exclusiveMinimum": 0 },
+          "strict_t68": { "type": "boolean" },
+          "strict_t68_detector_and_bus": { "type": "boolean" },
+          "triggers": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "multiturn_triggers": { "type": "array", "items": { "type": "string" } },
+          "test_paraphrases": { "type": "array", "items": { "type": "string" } },
+          "reply": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

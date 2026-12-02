@@ -1,0 +1,350 @@
+// Nerune Native Cerune NABI BOS-Sink Latch / SR-Latch / BOS-Clock Recency Verification Example.
+// Executes across all 4 Cerune routes (`run`, `run-mir`, `run-mir --ssa`, `run-vm`) with
+// bit-for-bit identical output, demonstrating:
+//   1. Variable per-layer `n_heads` (`layer_n_heads = [2, 3]`, appending +1 BOS-Sink SR-Latch Head
+//      onto Layer 1 without mutating any base weights) and variable `layer_d_ff = [16, 20]`.
+//   2. Theorem T70 Idle Zero Gate (`w[0]=1, V[0]=0`): non-linked prompt matches base 2-head block
+//      within `<= 1e-12`.
+//   3. Theorem T70 Persistent Latch Broadcast: Turn-1 SET (`pos=1`) broadcasts payload `e_A`
+//      persistently across all subsequent steps `t = 1..4`.
+//   4. Theorem T71 Turn-2 SR-Latch Reset (`s_reset > s_set`, `V[u2]=0`): Reset at `pos=3` cleanly
+//      unlatches back to `0.0` at `t = 3, 4`.
+//   5. Theorem T72 Uniform Causal BOS-Clock (`clock(i) = 1 - p1/(i+1)`): strictly monotone across
+//      `p1 < u2 < p2 < u3` and drives 5-phase Recency SR-Latch (`Idle -> A -> Reset -> B -> Reset`).
+//   6. Full-sequence vs incremental KV-Cache `f64` parity (`<= 1e-12`) with variable `n_heads = 3`.
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/nabi_latch.ceru" as nabi;
+
+fn make_orthogonal_row(d: i64, c0: f64, c1: f64, c2: f64, c3: f64, c4: f64, c5: f64, c6: f64, c7: f64) -> [f64] {
+    mut v: [f64] = array_repeat::<f64>(0.0, d);
+    v[0] = c0;
+    v[1] = c1;
+    v[2] = c2;
+    v[3] = c3;
+    v[4] = c4;
+    v[5] = c5;
+    v[6] = c6;
+    v[7] = c7;
+    return v;
+}
+
+fn copy_row(dst: [f64], row: i64, d: i64, src: [f64]) -> [f64] {
+    mut out: [f64] = array_copy(dst);
+    base: i64 = row * d;
+    mut i: i64 = 0;
+    while i < d {
+        out[base + i] = src[i];
+        i = i + 1;
+    }
+    return out;
+}
+
+fn max_abs_diff(a: [f64], b: [f64], n: i64) -> f64 {
+    mut m: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < n {
+        df: f64 = la::abs_f64(a[i] - b[i]);
+        if df > m {
+            m = df;
+        }
+        i = i + 1;
+    }
+    return m;
+}
+
+// Builds a base 2-head block (`d_model=8, n_heads=2, d_head=4, d_ff=20`) with deterministic small weights.
+fn build_base_2head_block() -> nabi::VariableHeadCausalBlock {
+    d: i64 = 8;
+    nh: i64 = 2;
+    dh: i64 = 4;
+    ff: i64 = 20;
+    base: nabi::VariableHeadCausalBlock = nabi::make_zero_var_head_block(d, nh, dh, ff, 1.0e-5);
+    mut wq: [f64] = array_copy(base.w_q);
+    mut wk: [f64] = array_copy(base.w_k);
+    mut wv: [f64] = array_copy(base.w_v);
+    mut wo: [f64] = array_copy(base.w_o);
+    mut w1: [f64] = array_copy(base.w_1);
+    mut w2: [f64] = array_copy(base.w_2);
+
+    // Small deterministic base attention weights on head 0 & head 1
+    wq[0] = 0.2;
+    wk[0] = 0.2;
+    wv[0] = 0.15;
+    wo[0] = 0.15;
+    wq[d * dh + 1 * dh + 1] = 0.2;
+    wk[d * dh + 1 * dh + 1] = 0.2;
+    wv[d * dh + 1 * dh + 1] = 0.15;
+    wo[d * dh + 1 * d + 1] = 0.15;
+
+    // Small deterministic FFN weight on lane 0 (lanes 1..19 stay dead/free)
+    w1[0] = 0.1;
+    w2[0] = 0.1;
+
+    return nabi::VariableHeadCausalBlock {
+        d_model: d,
+        n_heads: nh,
+        d_head: dh,
+        d_ff: ff,
+        eps: base.eps,
+        w_q: wq,
+        w_k: wk,
+        w_v: wv,
+        w_o: wo,
+        w_1: w1,
+        b_1: base.b_1,
+        w_2: w2,
+        b_2: base.b_2,
+    };
+}
+
+// Appends 1 BOS-Sink SR-Latch / Recency Head (`H2`) onto the 2-head block (`n_heads: 2 -> 3`).
+// Orthogonal zero-mean NABI register basis in R^8 (so Pre-Norm LN preserves signs & orthogonality!):
+//   u_q     = (+1,-1,  0, 0,  0, 0,  0, 0) / sqrt(2)   [always positive query cone on all tokens]
+//   u_bos   = ( 0, 0, +1,-1,  0, 0,  0, 0) / sqrt(2)   [BOS anchor at pos 0, V[0] = 0]
+//   e_set   = ( 0, 0,  0, 0, +1,-1,  0, 0) / sqrt(2)   [SET beacon]
+//   e_reset = ( 0, 0,  0, 0,  0, 0, +1,-1) / sqrt(2)   [RESET beacon, V[u] = 0]
+//   e_payA  = (+1,+1, -1,-1,  0, 0,  0, 0) / 2         [Skill A payload, orth to all above!]
+//   e_payB  = ( 0, 0,  0, 0, +1,+1, -1,-1) / 2         [Skill B payload, orth to all above!]
+fn attach_bos_sink_sr_latch_head(
+    base: nabi::VariableHeadCausalBlock,
+    w_set: f64,
+    w_reset: f64,
+    w_clock_dim: f64,
+) -> nabi::VariableHeadCausalBlock {
+    d: i64 = 8;
+    dh: i64 = 4;
+    mut wq: [f64] = array_repeat::<f64>(0.0, d * dh);
+    mut wk: [f64] = array_repeat::<f64>(0.0, d * dh);
+    mut wv: [f64] = array_repeat::<f64>(0.0, d * dh);
+    mut wo: [f64] = array_repeat::<f64>(0.0, dh * d);
+
+    gain: f64 = 200.0;
+    // Query channel 0 reads `u_q = (+1, -1, 0, ...)`
+    wq[0 * dh + 0] = gain;
+    wq[1 * dh + 0] = -gain;
+
+    // Key channel 0: `0.5 * u_bos + w_set * e_set + w_reset * e_reset + w_clock_dim * e_clock`
+    // where `u_bos = (0,0,+1,-1,0,0,0,0)`
+    wk[2 * dh + 0] = 0.5;
+    wk[3 * dh + 0] = -0.5;
+    wk[4 * dh + 0] = w_set;
+    wk[5 * dh + 0] = -w_set;
+    wk[6 * dh + 0] = w_reset;
+    wk[7 * dh + 0] = -w_reset;
+
+    // Optional clock tie-breaker along `e_clock = (+1,+1,+1,+1,-1,-1,-1,-1)/sqrt(8)`
+    if w_clock_dim > 0.0 {
+        wk[0 * dh + 0] = wk[0 * dh + 0] + w_clock_dim;
+        wk[1 * dh + 0] = wk[1 * dh + 0] + w_clock_dim;
+        wk[2 * dh + 0] = wk[2 * dh + 0] + w_clock_dim;
+        wk[3 * dh + 0] = wk[3 * dh + 0] + w_clock_dim;
+        wk[4 * dh + 0] = wk[4 * dh + 0] - w_clock_dim;
+        wk[5 * dh + 0] = wk[5 * dh + 0] - w_clock_dim;
+        wk[6 * dh + 0] = wk[6 * dh + 0] - w_clock_dim;
+        wk[7 * dh + 0] = wk[7 * dh + 0] - w_clock_dim;
+    }
+
+    // Value slot 1 reads `e_payA = (+1,+1,-1,-1,0,0,0,0) / 2` -> outputs onto `e_payA`
+    // Note: orthogonal to `u_bos` AND `e_reset`, so V[0] = 0 and V[u_reset] = 0 identically!
+    wv[0 * dh + 1] = 0.5;
+    wv[1 * dh + 1] = 0.5;
+    wv[2 * dh + 1] = -0.5;
+    wv[3 * dh + 1] = -0.5;
+    wo[1 * d + 0] = 2.0;
+    wo[1 * d + 1] = 2.0;
+    wo[1 * d + 2] = -2.0;
+    wo[1 * d + 3] = -2.0;
+
+    // Value slot 2 reads `e_payB = (0,0,0,0,+1,+1,-1,-1) / 2` -> outputs onto `e_payB`
+    wv[4 * dh + 2] = 0.5;
+    wv[5 * dh + 2] = 0.5;
+    wv[6 * dh + 2] = -0.5;
+    wv[7 * dh + 2] = -0.5;
+    wo[2 * d + 4] = 2.0;
+    wo[2 * d + 5] = 2.0;
+    wo[2 * d + 6] = -2.0;
+    wo[2 * d + 7] = -2.0;
+
+    return nabi::append_head_to_block(base, wq, wk, wv, wo);
+}
+
+fn dot_pay_a(x: [f64], row: i64) -> f64 {
+    b: i64 = row * 8;
+    return 0.5 * (x[b + 0] + x[b + 1] - x[b + 2] - x[b + 3]);
+}
+
+fn dot_pay_b(x: [f64], row: i64) -> f64 {
+    b: i64 = row * 8;
+    return 0.5 * (x[b + 4] + x[b + 5] - x[b + 6] - x[b + 7]);
+}
+
+fn main() -> void {
+    d: i64 = 8;
+    base2: nabi::VariableHeadCausalBlock = build_base_2head_block();
+    sr3: nabi::VariableHeadCausalBlock = attach_bos_sink_sr_latch_head(base2, 1.0, 1.5, 0.0);
+
+    // 1. T70 Idle Zero Gate: non-linked 5-token prompt (pos 0 = BOS, pos 1..4 = plain query tokens)
+    seq_idle: i64 = 5;
+    mut x_idle: [f64] = array_repeat::<f64>(0.0, seq_idle * d);
+    x_idle = copy_row(x_idle, 0, d, make_orthogonal_row(d, 1.0, -1.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0));
+    x_idle = copy_row(x_idle, 1, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    x_idle = copy_row(x_idle, 2, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    x_idle = copy_row(x_idle, 3, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    x_idle = copy_row(x_idle, 4, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+
+    y_base_idle: [f64] = nabi::variable_head_block_forward_full(base2, x_idle, seq_idle);
+    y_sr_idle: [f64] = nabi::variable_head_block_forward_full(sr3, x_idle, seq_idle);
+    idle_zero_diff: f64 = max_abs_diff(y_base_idle, y_sr_idle, seq_idle * d);
+
+    // 2. T70 Persistent Latch + T71 Turn-2 Reset:
+    //    pos 0 = BOS, pos 1 = Turn-1 SET(A), pos 2 = Turn-1 body, pos 3 = Turn-2 RESET, pos 4 = Turn-2 body
+    mut x_sr: [f64] = array_copy(x_idle);
+    x_sr = copy_row(x_sr, 1, d, make_orthogonal_row(d, 2.0, 0.0, -1.0, -1.0, 2.0, -2.0, 0.0, 0.0));
+    x_sr = copy_row(x_sr, 3, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 2.5, -2.5));
+
+    y_base_sr: [f64] = nabi::variable_head_block_forward_full(base2, x_sr, seq_idle);
+    y_sr_out: [f64] = nabi::variable_head_block_forward_full(sr3, x_sr, seq_idle);
+    // Difference `y_sr_out - y_base_sr` isolates the exact latch head H2 write!
+    mut delta_sr: [f64] = array_repeat::<f64>(0.0, seq_idle * d);
+    mut k0: i64 = 0;
+    while k0 < seq_idle * d {
+        delta_sr[k0] = y_sr_out[k0] - y_base_sr[k0];
+        k0 = k0 + 1;
+    }
+    t1_latched_pos2: f64 = dot_pay_a(delta_sr, 2);
+    t2_unlatched_pos3: f64 = la::abs_f64(dot_pay_a(delta_sr, 3));
+    t2_unlatched_pos4: f64 = la::abs_f64(dot_pay_a(delta_sr, 4));
+
+    // 3. T72 Uniform Causal BOS-Clock + 5-Phase Recency SR-Latch (`Idle -> A -> Reset -> B -> Reset`)
+    seq_rec: i64 = 7;
+    mut flags: [f64] = array_repeat::<f64>(0.0, seq_rec);
+    // p1 = 1 -> flags[1..6] = 1.0
+    mut fi: i64 = 1;
+    while fi < seq_rec {
+        flags[fi] = 1.0;
+        fi = fi + 1;
+    }
+    clk: [f64] = nabi::bos_clock_causal_average(flags, seq_rec);
+    clock_mono_ok: bool =
+        clk[0] == 0.0 &&
+        clk[1] < clk[2] &&
+        clk[2] < clk[3] &&
+        clk[3] < clk[4] &&
+        clk[4] < clk[5] &&
+        clk[5] < clk[6];
+
+    // Attach Recency SR-Latch (`w_set == w_reset == 1.2`, `w_clock_dim == 0.60`)
+    rec3: nabi::VariableHeadCausalBlock = attach_bos_sink_sr_latch_head(base2, 1.2, 1.2, 0.60);
+    // Construct 7-token sequence with BOS-Clock added along `e_clock = (+1,+1,+1,+1,-1,-1,-1,-1)`.
+    // All 4 event rows (pos 1, 3, 4, 6) are norm-matched (`norm_sq == 14`) prior to adding `e_clock`
+    // so Pre-Norm LayerNorm equalizes `e_set` and `e_reset` projections and `clk[t]` breaks ties strictly!
+    //   pos 0: BOS
+    //   pos 1: Turn-1 SET(A)   (clk = 0.500)
+    //   pos 2: Turn-1 body     (clk = 0.667) -> must broadcast A
+    //   pos 3: Turn-2 RESET    (clk = 0.750) -> must unlatch to 0
+    //   pos 4: Turn-2 SET(B)   (clk = 0.800) -> must RE-LATCH to B!
+    //   pos 5: Turn-2 body     (clk = 0.833) -> must broadcast B!
+    //   pos 6: Turn-3 RESET    (clk = 0.857) -> must unlatch back to 0!
+    sq3: f64 = la::sqrt_f64(3.0);
+    mut x_rec: [f64] = array_repeat::<f64>(0.0, seq_rec * d);
+    x_rec = copy_row(x_rec, 0, d, make_orthogonal_row(d, 1.0, -1.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0));
+    x_rec = copy_row(x_rec, 1, d, make_orthogonal_row(d, 2.0, 0.0, -1.0, -1.0, 2.0, -2.0, 0.0, 0.0));
+    x_rec = copy_row(x_rec, 2, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    x_rec = copy_row(x_rec, 3, d, make_orthogonal_row(d, sq3, -sq3, 0.0, 0.0, 0.0, 0.0, 2.0, -2.0));
+    x_rec = copy_row(x_rec, 4, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 3.0, -1.0, -1.0, -1.0));
+    x_rec = copy_row(x_rec, 5, d, make_orthogonal_row(d, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    x_rec = copy_row(x_rec, 6, d, make_orthogonal_row(d, sq3, -sq3, 0.0, 0.0, 0.0, 0.0, 2.0, -2.0));
+
+    // Add `0.8 * clk[t] * e_clock` to every position `t = 1..6`
+    mut ti: i64 = 1;
+    while ti < seq_rec {
+        cv: f64 = 0.8 * clk[ti];
+        rb: i64 = ti * d;
+        x_rec[rb + 0] = x_rec[rb + 0] + cv;
+        x_rec[rb + 1] = x_rec[rb + 1] + cv;
+        x_rec[rb + 2] = x_rec[rb + 2] + cv;
+        x_rec[rb + 3] = x_rec[rb + 3] + cv;
+        x_rec[rb + 4] = x_rec[rb + 4] - cv;
+        x_rec[rb + 5] = x_rec[rb + 5] - cv;
+        x_rec[rb + 6] = x_rec[rb + 6] - cv;
+        x_rec[rb + 7] = x_rec[rb + 7] - cv;
+        ti = ti + 1;
+    }
+
+    y_base_rec: [f64] = nabi::variable_head_block_forward_full(base2, x_rec, seq_rec);
+    y_rec_out: [f64] = nabi::variable_head_block_forward_full(rec3, x_rec, seq_rec);
+    mut delta_rec: [f64] = array_repeat::<f64>(0.0, seq_rec * d);
+    mut k1: i64 = 0;
+    while k1 < seq_rec * d {
+        delta_rec[k1] = y_rec_out[k1] - y_base_rec[k1];
+        k1 = k1 + 1;
+    }
+    rec_t1_a: f64 = dot_pay_a(delta_rec, 2);
+    rec_t2_rst_a: f64 = la::abs_f64(dot_pay_a(delta_rec, 3));
+    rec_t2_b: f64 = dot_pay_b(delta_rec, 5);
+    rec_t3_rst_b: f64 = la::abs_f64(dot_pay_b(delta_rec, 6));
+
+    // 4. Full-Sequence vs Incremental KV-Cache `f64` Parity on 3-Head Recency SR-Latch Block!
+    cache_sz: i64 = rec3.n_heads * seq_rec * rec3.d_head;
+    mut kc: [f64] = array_repeat::<f64>(0.0, cache_sz);
+    mut vc: [f64] = array_repeat::<f64>(0.0, cache_sz);
+    mut kv_max_diff: f64 = 0.0;
+    mut st_i: i64 = 0;
+    while st_i < seq_rec {
+        mut x_row: [f64] = array_repeat::<f64>(0.0, d);
+        mut ci: i64 = 0;
+        while ci < d {
+            x_row[ci] = x_rec[st_i * d + ci];
+            ci = ci + 1;
+        }
+        step_res: nabi::VarHeadStepResult = nabi::variable_head_block_step_kv(rec3, x_row, kc, vc, st_i, seq_rec);
+        kc = step_res.k_cache;
+        vc = step_res.v_cache;
+        mut cj: i64 = 0;
+        while cj < d {
+            df: f64 = la::abs_f64(step_res.h[cj] - y_rec_out[st_i * d + cj]);
+            if df > kv_max_diff {
+                kv_max_diff = df;
+            }
+            cj = cj + 1;
+        }
+        st_i = st_i + 1;
+    }
+
+    t70_idle_ok: bool = idle_zero_diff <= 1.0e-12;
+    t70_latch_ok: bool = t1_latched_pos2 > 2.0;
+    t71_reset_ok: bool = t2_unlatched_pos3 <= 1.0e-10 && t2_unlatched_pos4 <= 1.0e-10;
+    t72_recency_ok: bool =
+        clock_mono_ok &&
+        rec_t1_a > 2.0 &&
+        rec_t2_rst_a <= 1.0e-6 &&
+        rec_t2_b > 2.0 &&
+        rec_t3_rst_b <= 1.0e-6;
+    kv_parity_ok: bool = kv_max_diff <= 1.0e-12;
+    all_ok: bool =
+        base2.n_heads == 2 &&
+        sr3.n_heads == 3 &&
+        rec3.n_heads == 3 &&
+        t70_idle_ok &&
+        t70_latch_ok &&
+        t71_reset_ok &&
+        t72_recency_ok &&
+        kv_parity_ok;
+
+    print("layer_n_heads_expanded:");
+    print(rec3.n_heads);
+    print("t70_idle_zero_ok:");
+    print(t70_idle_ok);
+    print("t70_latch_active_ok:");
+    print(t70_latch_ok);
+    print("t71_turn_reset_ok:");
+    print(t71_reset_ok);
+    print("t72_bos_clock_recency_ok:");
+    print(t72_recency_ok);
+    print("kv_parity_f64_ok:");
+    print(kv_parity_ok);
+    print("ALL_NERUNE_NABI_LATCH_OK:");
+    print(all_ok);
+    return;
+}

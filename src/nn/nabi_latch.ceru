@@ -1,0 +1,405 @@
+// Nerune Library: Variable-Head Causal Transformer Block & NABI BOS-Sink Latch / SR-Latch / BOS-Clock.
+// Supports independent per-layer `n_heads` (`layer_n_heads`) and `d_ff` (`layer_d_ff`) with
+// `d_head` decoupled from `d_model / n_heads`, matching Python `phase8b_multilayer_causal_lm.py`
+// and Rust `nabi_bundle.rs` to IEEE-754 `f64` precision (`<= 1e-12`) across all 4 Cerune routes.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "./activation.ceru" as act;
+
+pub type VariableHeadCausalBlock {
+    d_model: i64,
+    n_heads: i64,
+    d_head: i64,
+    d_ff: i64,
+    eps: f64,
+    // Flattened [n_heads, d_model, d_head]
+    w_q: [f64],
+    w_k: [f64],
+    w_v: [f64],
+    // Flattened [n_heads, d_head, d_model]
+    w_o: [f64],
+    // Flattened [d_model, d_ff], [d_ff], [d_ff, d_model], [d_model]
+    w_1: [f64],
+    b_1: [f64],
+    w_2: [f64],
+    b_2: [f64],
+}
+
+pub type VarHeadStepResult {
+    h: [f64],
+    k_cache: [f64],
+    v_cache: [f64],
+}
+
+pub fn make_zero_var_head_block(
+    d_model: i64,
+    n_heads: i64,
+    d_head: i64,
+    d_ff: i64,
+    eps: f64,
+) -> VariableHeadCausalBlock {
+    qkv_sz: i64 = n_heads * d_model * d_head;
+    return VariableHeadCausalBlock {
+        d_model: d_model,
+        n_heads: n_heads,
+        d_head: d_head,
+        d_ff: d_ff,
+        eps: eps,
+        w_q: array_repeat::<f64>(0.0, qkv_sz),
+        w_k: array_repeat::<f64>(0.0, qkv_sz),
+        w_v: array_repeat::<f64>(0.0, qkv_sz),
+        w_o: array_repeat::<f64>(0.0, qkv_sz),
+        w_1: array_repeat::<f64>(0.0, d_model * d_ff),
+        b_1: array_repeat::<f64>(0.0, d_ff),
+        w_2: array_repeat::<f64>(0.0, d_ff * d_model),
+        b_2: array_repeat::<f64>(0.0, d_model),
+    };
+}
+
+// Appends 1 new attention head (e.g. BOS-Sink Latch / Watch / BOS-Clock head) onto an existing
+// VariableHeadCausalBlock WITHOUT mutating any existing base head weights (`n_heads -> n_heads + 1`).
+pub fn append_head_to_block(
+    block: VariableHeadCausalBlock,
+    wq_new: [f64],
+    wk_new: [f64],
+    wv_new: [f64],
+    wo_new: [f64],
+) -> VariableHeadCausalBlock {
+    old_n: i64 = block.n_heads;
+    new_n: i64 = old_n + 1;
+    per_h: i64 = block.d_model * block.d_head;
+    old_sz: i64 = old_n * per_h;
+    new_sz: i64 = new_n * per_h;
+
+    mut wq: [f64] = array_repeat::<f64>(0.0, new_sz);
+    mut wk: [f64] = array_repeat::<f64>(0.0, new_sz);
+    mut wv: [f64] = array_repeat::<f64>(0.0, new_sz);
+    mut wo: [f64] = array_repeat::<f64>(0.0, new_sz);
+
+    mut i: i64 = 0;
+    while i < old_sz {
+        wq[i] = block.w_q[i];
+        wk[i] = block.w_k[i];
+        wv[i] = block.w_v[i];
+        wo[i] = block.w_o[i];
+        i = i + 1;
+    }
+    mut j: i64 = 0;
+    while j < per_h {
+        wq[old_sz + j] = wq_new[j];
+        wk[old_sz + j] = wk_new[j];
+        wv[old_sz + j] = wv_new[j];
+        wo[old_sz + j] = wo_new[j];
+        j = j + 1;
+    }
+
+    return VariableHeadCausalBlock {
+        d_model: block.d_model,
+        n_heads: new_n,
+        d_head: block.d_head,
+        d_ff: block.d_ff,
+        eps: block.eps,
+        w_q: wq,
+        w_k: wk,
+        w_v: wv,
+        w_o: wo,
+        w_1: block.w_1,
+        b_1: block.b_1,
+        w_2: block.w_2,
+        b_2: block.b_2,
+    };
+}
+
+// Full-sequence causal multi-head forward pass with variable `n_heads` and `d_ff`.
+// Input `x`: flattened `[seq_len, d_model]` -> Output: flattened `[seq_len, d_model]`.
+pub fn variable_head_block_forward_full(
+    block: VariableHeadCausalBlock,
+    x: [f64],
+    seq_len: i64,
+) -> [f64] {
+    d: i64 = block.d_model;
+    nh: i64 = block.n_heads;
+    dh: i64 = block.d_head;
+    ff: i64 = block.d_ff;
+    scale: f64 = 1.0 / la::sqrt_f64(f64(dh));
+    per_h: i64 = d * dh;
+
+    ln1: [f64] = la::row_layer_norm_f64(x, seq_len, d, block.eps);
+    mut attn_sum: [f64] = array_repeat::<f64>(0.0, seq_len * d);
+
+    mut h_idx: i64 = 0;
+    while h_idx < nh {
+        h_off: i64 = h_idx * per_h;
+        // Project Q, K, V for head `h_idx`: [seq_len, dh]
+        mut q_h: [f64] = array_repeat::<f64>(0.0, seq_len * dh);
+        mut k_h: [f64] = array_repeat::<f64>(0.0, seq_len * dh);
+        mut v_h: [f64] = array_repeat::<f64>(0.0, seq_len * dh);
+        mut t: i64 = 0;
+        while t < seq_len {
+            t_d: i64 = t * d;
+            t_dh: i64 = t * dh;
+            mut c: i64 = 0;
+            while c < dh {
+                mut aq: f64 = 0.0;
+                mut ak: f64 = 0.0;
+                mut av: f64 = 0.0;
+                mut r: i64 = 0;
+                while r < d {
+                    xv: f64 = ln1[t_d + r];
+                    w_pos: i64 = h_off + r * dh + c;
+                    aq = aq + xv * block.w_q[w_pos];
+                    ak = ak + xv * block.w_k[w_pos];
+                    av = av + xv * block.w_v[w_pos];
+                    r = r + 1;
+                }
+                q_h[t_dh + c] = aq;
+                k_h[t_dh + c] = ak;
+                v_h[t_dh + c] = av;
+                c = c + 1;
+            }
+            t = t + 1;
+        }
+
+        // Exact lower-triangular causal softmax attention for head `h_idx`
+        mut t2: i64 = 0;
+        while t2 < seq_len {
+            q_base: i64 = t2 * dh;
+            mut scores: [f64] = array_repeat::<f64>(0.0, t2 + 1);
+            mut max_s: f64 = -1.0e300;
+            mut j: i64 = 0;
+            while j <= t2 {
+                k_base: i64 = j * dh;
+                mut dot: f64 = 0.0;
+                mut p: i64 = 0;
+                while p < dh {
+                    dot = dot + q_h[q_base + p] * k_h[k_base + p];
+                    p = p + 1;
+                }
+                sc: f64 = dot * scale;
+                scores[j] = sc;
+                if j == 0 || sc > max_s {
+                    max_s = sc;
+                }
+                j = j + 1;
+            }
+            mut sum_e: f64 = 0.0;
+            mut j2: i64 = 0;
+            while j2 <= t2 {
+                ev: f64 = la::exp_f64(scores[j2] - max_s);
+                scores[j2] = ev;
+                sum_e = sum_e + ev;
+                j2 = j2 + 1;
+            }
+            mut ctx_t: [f64] = array_repeat::<f64>(0.0, dh);
+            mut j3: i64 = 0;
+            while j3 <= t2 {
+                w_ij: f64 = scores[j3] / sum_e;
+                v_base: i64 = j3 * dh;
+                mut p2: i64 = 0;
+                while p2 < dh {
+                    ctx_t[p2] = ctx_t[p2] + w_ij * v_h[v_base + p2];
+                    p2 = p2 + 1;
+                }
+                j3 = j3 + 1;
+            }
+            // Output projection `ctx_t @ W_O[h_idx]` accumulated into `attn_sum[t2]`
+            out_base: i64 = t2 * d;
+            mut od: i64 = 0;
+            while od < d {
+                mut acc_o: f64 = 0.0;
+                mut p3: i64 = 0;
+                while p3 < dh {
+                    acc_o = acc_o + ctx_t[p3] * block.w_o[h_off + p3 * d + od];
+                    p3 = p3 + 1;
+                }
+                attn_sum[out_base + od] = attn_sum[out_base + od] + acc_o;
+                od = od + 1;
+            }
+            t2 = t2 + 1;
+        }
+        h_idx = h_idx + 1;
+    }
+
+    h1: [f64] = la::vec_add_f64(x, attn_sum);
+    ln2: [f64] = la::row_layer_norm_f64(h1, seq_len, d, block.eps);
+
+    // Pre-Norm ReLU FFN with biases (`b_1`, `b_2`) and variable `d_ff`
+    mut h2: [f64] = array_repeat::<f64>(0.0, seq_len * d);
+    mut t3: i64 = 0;
+    while t3 < seq_len {
+        row_d: i64 = t3 * d;
+        mut ff_h: [f64] = array_repeat::<f64>(0.0, ff);
+        mut c1: i64 = 0;
+        while c1 < ff {
+            mut acc1: f64 = block.b_1[c1];
+            mut r1: i64 = 0;
+            while r1 < d {
+                acc1 = acc1 + ln2[row_d + r1] * block.w_1[r1 * ff + c1];
+                r1 = r1 + 1;
+            }
+            if acc1 > 0.0 {
+                ff_h[c1] = acc1;
+            }
+            c1 = c1 + 1;
+        }
+        mut c2: i64 = 0;
+        while c2 < d {
+            mut acc2: f64 = block.b_2[c2];
+            mut r2: i64 = 0;
+            while r2 < ff {
+                acc2 = acc2 + ff_h[r2] * block.w_2[r2 * d + c2];
+                r2 = r2 + 1;
+            }
+            h2[row_d + c2] = h1[row_d + c2] + acc2;
+            c2 = c2 + 1;
+        }
+        t3 = t3 + 1;
+    }
+    return h2;
+}
+
+// Incremental single-step KV-Cache forward pass for variable `n_heads` and `d_ff`.
+// `k_cache`, `v_cache`: flattened `[n_heads, max_seq_len, d_head]`.
+pub fn variable_head_block_step_kv(
+    block: VariableHeadCausalBlock,
+    x_t: [f64],
+    k_cache: [f64],
+    v_cache: [f64],
+    pos: i64,
+    max_seq_len: i64,
+) -> VarHeadStepResult {
+    d: i64 = block.d_model;
+    nh: i64 = block.n_heads;
+    dh: i64 = block.d_head;
+    ff: i64 = block.d_ff;
+    scale: f64 = 1.0 / la::sqrt_f64(f64(dh));
+    per_h: i64 = d * dh;
+    cache_h_stride: i64 = max_seq_len * dh;
+
+    ln1: [f64] = la::row_layer_norm_f64(x_t, 1, d, block.eps);
+    mut kc: [f64] = array_copy(k_cache);
+    mut vc: [f64] = array_copy(v_cache);
+    mut attn_sum: [f64] = array_repeat::<f64>(0.0, d);
+
+    mut h_idx: i64 = 0;
+    while h_idx < nh {
+        h_off: i64 = h_idx * per_h;
+        c_off: i64 = h_idx * cache_h_stride;
+        mut q_h: [f64] = array_repeat::<f64>(0.0, dh);
+        mut c: i64 = 0;
+        while c < dh {
+            mut aq: f64 = 0.0;
+            mut ak: f64 = 0.0;
+            mut av: f64 = 0.0;
+            mut r: i64 = 0;
+            while r < d {
+                xv: f64 = ln1[r];
+                w_pos: i64 = h_off + r * dh + c;
+                aq = aq + xv * block.w_q[w_pos];
+                ak = ak + xv * block.w_k[w_pos];
+                av = av + xv * block.w_v[w_pos];
+                r = r + 1;
+            }
+            q_h[c] = aq;
+            kc[c_off + pos * dh + c] = ak;
+            vc[c_off + pos * dh + c] = av;
+            c = c + 1;
+        }
+
+        mut scores: [f64] = array_repeat::<f64>(0.0, pos + 1);
+        mut max_s: f64 = -1.0e300;
+        mut j: i64 = 0;
+        while j <= pos {
+            k_base: i64 = c_off + j * dh;
+            mut dot: f64 = 0.0;
+            mut p: i64 = 0;
+            while p < dh {
+                dot = dot + q_h[p] * kc[k_base + p];
+                p = p + 1;
+            }
+            sc: f64 = dot * scale;
+            scores[j] = sc;
+            if j == 0 || sc > max_s {
+                max_s = sc;
+            }
+            j = j + 1;
+        }
+        mut sum_e: f64 = 0.0;
+        mut j2: i64 = 0;
+        while j2 <= pos {
+            ev: f64 = la::exp_f64(scores[j2] - max_s);
+            scores[j2] = ev;
+            sum_e = sum_e + ev;
+            j2 = j2 + 1;
+        }
+        mut ctx_t: [f64] = array_repeat::<f64>(0.0, dh);
+        mut j3: i64 = 0;
+        while j3 <= pos {
+            w_ij: f64 = scores[j3] / sum_e;
+            v_base: i64 = c_off + j3 * dh;
+            mut p2: i64 = 0;
+            while p2 < dh {
+                ctx_t[p2] = ctx_t[p2] + w_ij * vc[v_base + p2];
+                p2 = p2 + 1;
+            }
+            j3 = j3 + 1;
+        }
+        mut od: i64 = 0;
+        while od < d {
+            mut acc_o: f64 = 0.0;
+            mut p3: i64 = 0;
+            while p3 < dh {
+                acc_o = acc_o + ctx_t[p3] * block.w_o[h_off + p3 * d + od];
+                p3 = p3 + 1;
+            }
+            attn_sum[od] = attn_sum[od] + acc_o;
+            od = od + 1;
+        }
+        h_idx = h_idx + 1;
+    }
+
+    h1: [f64] = la::vec_add_f64(x_t, attn_sum);
+    ln2: [f64] = la::row_layer_norm_f64(h1, 1, d, block.eps);
+    mut ff_h: [f64] = array_repeat::<f64>(0.0, ff);
+    mut c1: i64 = 0;
+    while c1 < ff {
+        mut acc1: f64 = block.b_1[c1];
+        mut r1: i64 = 0;
+        while r1 < d {
+            acc1 = acc1 + ln2[r1] * block.w_1[r1 * ff + c1];
+            r1 = r1 + 1;
+        }
+        if acc1 > 0.0 {
+            ff_h[c1] = acc1;
+        }
+        c1 = c1 + 1;
+    }
+    mut h2: [f64] = array_repeat::<f64>(0.0, d);
+    mut c2: i64 = 0;
+    while c2 < d {
+        mut acc2: f64 = block.b_2[c2];
+        mut r2: i64 = 0;
+        while r2 < ff {
+            acc2 = acc2 + ff_h[r2] * block.w_2[r2 * d + c2];
+            r2 = r2 + 1;
+        }
+        h2[c2] = h1[c2] + acc2;
+        c2 = c2 + 1;
+    }
+    return VarHeadStepResult { h: h2, k_cache: kc, v_cache: vc };
+}
+
+// Pure Uniform Causal BOS-Clock (`W_Q = 0, W_K = 0` -> `w[i, j] = 1/(i+1)`).
+// For step indicator `v[j] = 1[j >= p1]`, returns exact `clock(i) = 1 - p1/(i+1)` for `i >= p1`
+// and exact `0.0` for `i < p1` (or all `i` on non-linked prompts).
+pub fn bos_clock_causal_average(v_flags: [f64], seq_len: i64) -> [f64] {
+    mut out: [f64] = array_repeat::<f64>(0.0, seq_len);
+    mut running: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < seq_len {
+        running = running + v_flags[i];
+        out[i] = running / f64(i + 1);
+        i = i + 1;
+    }
+    return out;
+}
