@@ -85,7 +85,26 @@ APIs and internal representations are provisional and may evolve together with C
 
 ## Try It
 
-Run any component from the repository root:
+Run any component from the repository root.
+
+### Pre-Trained 89M Model Bundles (Reproducibility & Instant Local Chat)
+
+To enable exact reproducibility, local auditing, and NABI X-Ray chat without bloating Git history, verified 89M model bundles are published on **GitHub Releases ([`models-v0.1.0`](https://github.com/Cerune-Lang/Nerune/releases/tag/models-v0.1.0))** with SHA-256 checksums:
+
+| Archive | Description | Size |
+| --- | --- | ---: |
+| `Nerune-89M-JA-v0.1.0.zip` | Original 88.7M Japanese Causal LM (Colab L4; baseline for NABI/ANI experiments) | 326.1 MB |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0.zip` | Multi-Turn Chat SFT 89M model (Colab T4; `val_ppl=8.65`, prose PPL `18.61`) | 326.1 MB |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip` | Ready-to-chat bundle with 5-stage NABI Recency SR-Latch (Nerune self-intro, Cerune intro, Oda Nobunaga) | 327.6 MB |
+| `SHA256SUMS.txt` | Exact SHA-256 checksums for all archives above | — |
+
+```sh
+# Download all bundles into artifacts/models/ and verify SHA-256
+gh release download models-v0.1.0 --repo Cerune-Lang/Nerune --dir artifacts/models
+(cd artifacts/models && sha256sum -c SHA256SUMS.txt)
+```
+
+### Component Commands
 
 ```sh
 # 1. Nerune Studio (Pure Rust native desktop IDE & visualizer)

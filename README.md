@@ -87,6 +87,25 @@ Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-
 
 目的に応じてリポジトリのルートから実行できます。
 
+### 公開済み 89M モデルバンドルのダウンロード（追試・即チャット用）
+
+同一モデルでの追試・ローカル監査・NABI X-Ray 対話用に、学習済み 89M バンドル一式を **GitHub Releases ([`models-v0.1.0`](https://github.com/Cerune-Lang/Nerune/releases/tag/models-v0.1.0))** で公開しています（Git 本体には含めず、SHA-256 チェックサム付きで配布）。
+
+| ファイル | 内容 | サイズ |
+| --- | --- | ---: |
+| `Nerune-89M-JA-v0.1.0.zip` | 初代 88.7M 日本語モデル（Colab L4・NABI/ANI 実験ベース） | 326.1 MB |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0.zip` | マルチターン対話 SFT 済み 89M モデル（Colab T4・`val_ppl=8.65`・長文 PPL `18.61`） | 326.1 MB |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip` | 5 段 NABI Recency SR-Latch リンク済み完成品（Nerune 自己紹介・Cerune セルーン紹介・織田信長） | 327.6 MB |
+| `SHA256SUMS.txt` | 上記 3 ファイルの SHA-256 チェックサム一覧 | — |
+
+```sh
+# GitHub CLI で artifacts/models/ へ一括取得＆整合性検証
+gh release download models-v0.1.0 --repo Cerune-Lang/Nerune --dir artifacts/models
+(cd artifacts/models && sha256sum -c SHA256SUMS.txt)
+```
+
+### 各ソフトウェアの実行例
+
 ```sh
 # 1. Nerune Studio（Pure Rust ネイティブ IDE & 可視化アプリ）
 cargo run --release --manifest-path tools/nerune_studio/Cargo.toml
