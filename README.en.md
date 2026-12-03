@@ -120,7 +120,7 @@ When using a development build of Cerune, replace `cerune` with the command appr
 ## Documentation Entry Points
 
 - **Architecture, Specifications & Summary**
-  - **[Neural Linker Standard-Specimen Research Plan & Codebase Audit (Japanese)](docs/neural-linker-standard-specimen-research-plan.ja.md)**
+  - **[Neural Internal Semantic Differential Testing & Model Semantic Formal Verification — Research Plan & Audit (Japanese)](docs/neural-linker-standard-specimen-research-plan.ja.md)**
   - **[Neural ABI (NABI) & Application Neural Interface (ANI) Specification & Architecture (Japanese)](docs/nabi-ani-specification.ja.md)** / **[88.7M Model Forensics & Neural Linker Report (Japanese)](docs/nobunaga-89m-model-forensics-and-linking.ja.md)**
   - **[Bidirectional Neural HLS (Japanese)](docs/neural-hls.ja.md)** / **[Formal Model (Japanese)](docs/neural-hls-formal-model.ja.md)** / **[Roadmap Phase 10a–10h (Japanese)](docs/neural-hls-roadmap.ja.md)**
   - **[Research & Engineering Summary, Phases 1–8b (Japanese)](docs/research-summary-phase1-to-8b.ja.md)**

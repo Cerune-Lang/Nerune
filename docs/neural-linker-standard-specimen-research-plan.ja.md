@@ -1,10 +1,16 @@
-# Neural Linker を「標準試料生成装置」とする Model Semantic IR 研究計画書 & 既存実装棚卸し
+# ニューラルネットワーク内部意味差分テストとモデル意味論形式検証
+### — Neural Linker を「標準試料生成装置」とする Model Semantic IR 研究計画書 & 既存実装棚卸し —
 
+- **正式テーマ名**: ニューラルネットワーク内部意味差分テストとモデル意味論形式検証（*Neural Internal Semantic Differential Testing & Model Semantic Formal Verification*）
 - **対象プロジェクト**: Nerune（ネルネ：Model Semantic IR / Bidirectional Neural HLS / Neural Linker / NABI・ANI）および Cerune（セルーン）エコシステム
 - **関連文書**: [NABI & ANI 正式仕様書](nabi-ani-specification.ja.md) / [88.7M モデル解剖・実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md) / [Semantics 階層・双方向性分類](semantics-and-bidirectionality-taxonomy.ja.md) / [Phase 1〜8b 成果総括](research-summary-phase1-to-8b.ja.md) / [独立 Lean 4 形式検証](../experiments/formal_verification/README.md)
 
 > [!NOTE]
-> 本ドキュメントは、**Neural Linker（NABI）を「既知の意味・構造を持つ人工回路（標準試料：Standard Specimen）を自然学習済みモデルの内部へ非破壊配置する実験装置」**として転用し、自然学習回路の解読・実装非依存の意味的不変量探索・共通 S0/S1/S2 IR 記述可能性を**反証可能な形で検証する**ための研究設計と既存実装の棚卸しである。
+> 本ドキュメントは、**Neural Linker（NABI）を「既知の意味・構造を持つ人工回路（標準試料：Standard Specimen）を自然学習済みモデルの内部へ非破壊配置する実験装置」**として転用し、
+> 1. **ニューラルネットワーク内部意味差分テスト（Neural Internal Semantic Differential Testing）**: 同一モデル内での 3 群対照（Base / Linked / Disabled）・人工標準試料 vs 自然学習回路・異構造等価バリアント vs 無機能デコイの内部意味差分による解析器校正と不変量発見
+> 2. **モデル意味論形式検証（Model Semantic Formal Verification）**: 抽出・合成された両者の意味構造を共通 S0 / S1 / S2 IR（厳密契約＋近似 IIA 契約）および Lean 4 形式検証・機械検査反例へ接続し、成立条件と限界を形式的に確定する検証体系
+>
+> の 2 本柱を反証可能な仮説と段階的実験計画として定式化した設計書である。
 
 ---
 
