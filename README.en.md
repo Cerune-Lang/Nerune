@@ -24,6 +24,46 @@ See [Architecture, Responsibilities & Dual Roadmap (Japanese)](docs/architecture
 
 ---
 
+## Software & Tools by Purpose (Which Tool Should I Use?)
+
+This repository includes multiple applications, CLIs, and verification suites. Pick the tool matching your goal:
+
+### 1. Visual IDE, Circuit Exploration & Interactive X-Ray Chat (GUI)
+| Tool | Stack / Runtime | Purpose | Entry Point |
+| --- | --- | --- | --- |
+| **Nerune Studio** | Pure Rust (`egui`/`eframe`, Win/Mac/Linux native) | **All-in-one desktop IDE**: (1) live Source ⇄ 3-Tier IR (`.arir`/`.ciir`/`.opir`) ⇄ 2D geometry, weight heatmap & DAG, (2) T67 Neural Linker conflict verification, (3) 89M NABI 12-layer circuit map + Rust SHA-256 audit, (4) Chat & Live X-Ray (Dark/Light + UI zoom) | [tools/nerune_studio/](tools/nerune_studio/README.md) |
+| **Nerune NABI Web Chat & X-Ray UI** | Python stdlib HTTP server + browser | Browser-based local chat with live NABI Latch attention (BOS/SET/RESET) & dead-lane fire diagnostics (`nerune_bundle_cli.py serve-ui`) | [`experiments/model_semantic_ir/nerune_chat_ui.py`](experiments/model_semantic_ir/nerune_chat_ui.py) |
+
+### 2. Trained Model Forensics, NABI Skill Linking & Local Chat (CLI)
+| Tool | Stack / Runtime | Purpose | Entry Point |
+| --- | --- | --- | --- |
+| **Nerune Bundle CLI** | Python + NumPy (no PyTorch required) | Unified CLI for `nerune-tiny-chat-bundle-v1` (89M etc.): `inspect` (SHA-256 / KV-Cache parity), `audit` (CE12 shortcut audit), `scan-heads`, `comm-map`, `link-skill` / `link-phrase` / `link-pipeline` / `link-manifest` / `unlink-*`, `verify-skills`, `chat`, `serve-ui` | [`experiments/model_semantic_ir/nerune_bundle_cli.py`](experiments/model_semantic_ir/nerune_bundle_cli.py) |
+| **NABI Communication Map Analyzer** | Python + NumPy | Weight-only head-to-head Q/K/V coupling, RW-PCA emergent used registers, $G_{\text{NABI}}$ free register extraction, and causal subspace ablation | [`experiments/model_semantic_ir/nabi_comm_map.py`](experiments/model_semantic_ir/nabi_comm_map.py) |
+| **Unlinked Stress Auditor** | Python + NumPy | All-decode-step zero-fire & PPL regression audit across hard negatives, general prompts, and long passages | [`experiments/model_semantic_ir/audit_unlinked_stress.py`](experiments/model_semantic_ir/audit_unlinked_stress.py) |
+
+### 3. GPU Pretraining & Multi-Turn Chat SFT (Google Colab)
+| Tool | Stack / Runtime | Purpose | Entry Point |
+| --- | --- | --- | --- |
+| **Colab GPU Training Bridge** | PyTorch (Colab T4 / L4 / A100) | Japanese Causal LM pretraining (Stage 1/2) & Prefix-Sliced multi-turn SFT upgrade from existing `.zip` bundles (Stage 2.5), exporting locally compatible `nerune-tiny-chat-bundle-v1` `.zip` archives | [`colab/nerune_colab_train.ipynb`](colab/nerune_colab_train.ipynb) / [`colab/nerune_colab_train.py`](colab/nerune_colab_train.py) |
+
+### 4. Bidirectional Compilation, T67 Linking & Independent Bundle Audit (Rust CLI)
+| Tool | Stack / Runtime | Purpose | Entry Point |
+| --- | --- | --- | --- |
+| **Nerune Compiler & `nerune-neir` CLI** | Rust 1.98.0 (21 subcommands) | Bidirectional Cerune HIR ⇄ `.arir`/`.ciir`/`.opir`/`.neir` ⇄ NN compilation, `verify-tiers`, T67 Neural Linker (`link`), independent Pure Rust 89M SHA-256 audit (`inspect-chat-bundle`), observation `replay` | [experiments/bidirectional_compiler/](experiments/bidirectional_compiler/README.md) |
+
+### 5. Running ML & NABI Circuits in Cerune
+| Tool | Stack / Runtime | Purpose | Entry Point |
+| --- | --- | --- | --- |
+| **Nerune Library (Cerune) & CI Parity** | Cerune 4 routes (IR/MIR/SSA/VM) | Pure Cerune tensors, autograd, Transformers & NABI Latch (`src/nn/nabi_latch.ceru`) verified byte-for-byte across 16 examples | `src/` / `examples/` / [`scripts/verify_ci.py`](scripts/verify_ci.py) |
+
+### 6. Formal Proofs & Phase 1–11 Research Experiments
+| Tool | Stack / Runtime | Purpose | Entry Point |
+| --- | --- | --- | --- |
+| **Nerune Formal Verification** | Lean 4.36.0 (zero external deps) | Kernel verification of 76 universal theorems (T1–T72) + 12 counterexamples (CE1–CE12) = 88 declarations, axiom audit, and IEEE-754 `f64` counterexamples | [experiments/formal_verification/](experiments/formal_verification/README.md) |
+| **Model Semantic IR Experiment Suite** | Python + NumPy / SciPy | Phase 1–11h standalone experiment scripts (`run_phase*.py`: DAS causal abstraction, smooth activations, VAE/GAN/Diffusion, cross-tokenizer SEC, etc.) + 88 automated tests | [experiments/model_semantic_ir/](experiments/model_semantic_ir/README.md) |
+
+---
+
 ## Current Structure & Status
 
 | Area | Implemented & Verified Scope | Location |
@@ -48,21 +88,28 @@ APIs and internal representations are provisional and may evolve together with C
 Run any component from the repository root:
 
 ```sh
-# 1. Nerune Library examples (requires Cerune)
+# 1. Nerune Studio (Pure Rust native desktop IDE & visualizer)
+cargo run --release --manifest-path tools/nerune_studio/Cargo.toml
+
+# 2. Nerune Bundle CLI & Web Chat X-Ray UI (for local .zip / unpacked model bundles)
+python experiments/model_semantic_ir/nerune_bundle_cli.py inspect path/to/bundle.zip
+python experiments/model_semantic_ir/nerune_bundle_cli.py serve-ui path/to/bundle_dir
+
+# 3. Nerune Library examples (requires Cerune)
 cerune run examples/basic_tensor.ceru
 cerune run examples/mlp_train.ceru
 cerune run examples/tape_and_classification.ceru
 
-# 2. Nerune Compiler & NEIR CLI (requires Rust 1.98.0)
+# 4. Nerune Compiler & NEIR CLI (requires Rust 1.98.0)
 cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
 cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- \
   replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
-# 3. Nerune Verification (requires Lean 4.36.0)
+# 5. Nerune Verification (requires Lean 4.36.0)
 (cd experiments/formal_verification && lake build)
 python experiments/formal_verification/run_audit.py
 
-# 4. Model Semantic IR Python experiments & NEIR interchange tests (requires numpy / scipy)
+# 6. Model Semantic IR Python experiments & NEIR interchange tests (requires numpy / scipy)
 python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 ```
 
@@ -73,6 +120,7 @@ When using a development build of Cerune, replace `cerune` with the command appr
 ## Documentation Entry Points
 
 - **Architecture, Specifications & Summary**
+  - **[Neural Linker Standard-Specimen Research Plan & Codebase Audit (Japanese)](docs/neural-linker-standard-specimen-research-plan.ja.md)**
   - **[Neural ABI (NABI) & Application Neural Interface (ANI) Specification & Architecture (Japanese)](docs/nabi-ani-specification.ja.md)** / **[88.7M Model Forensics & Neural Linker Report (Japanese)](docs/nobunaga-89m-model-forensics-and-linking.ja.md)**
   - **[Bidirectional Neural HLS (Japanese)](docs/neural-hls.ja.md)** / **[Formal Model (Japanese)](docs/neural-hls-formal-model.ja.md)** / **[Roadmap Phase 10a–10h (Japanese)](docs/neural-hls-roadmap.ja.md)**
   - **[Research & Engineering Summary, Phases 1–8b (Japanese)](docs/research-summary-phase1-to-8b.ja.md)**

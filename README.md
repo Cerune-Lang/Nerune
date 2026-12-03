@@ -2,7 +2,7 @@
 
 日本語 | [English](README.en.md)
 
-Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的な機械学習ライブラリ兼、研究概念 **Model Semantic IR** に基づく **Bidirectional Neural High-Level Synthesis（双方向ニューラル高位合成 / Neural HLS）**・独立中間表現 **Nerune IR（NEIR / `.neir`）**・形式検証フレームワークです。
+Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-Lang/Cerune) 向けの実験的な機械学習ライブラリ兼、研究概念 **Model Semantic IR** に基づく **Bidirectional Neural High-Level Synthesis（双方向ニューラル高位合成 / Neural HLS）**・独立中間表現 **Nerune IR（NEIR / `.neir`）**・形式検証フレームワークです。
 
 次の 3 つの柱で構成されています。
 
@@ -21,6 +21,46 @@ Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的�
 | **Nerune** | **Nerune Library**（ML 実装）、**Nerune Compiler & NEIR**（`.neir`・双方向変換・部分コンパイル）、**Nerune Verification**（編集契約・形式検証・実験） |
 
 詳細は [全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md) を参照してください。
+
+---
+
+## 目的別ソフトウェア・ツール一覧（どれを使えばいいか）
+
+本リポジトリには用途の異なる複数のアプリ・CLI・検証基盤が含まれています。目的に合わせて以下から選んでください。
+
+### 1. GUI で可視化・IDE 編集・ライブ X-Ray 対話したい
+| ソフトウェア | 技術・環境 | できること | 入口・場所 |
+| --- | --- | --- | --- |
+| **Nerune Studio** | Pure Rust (`egui`/`eframe`)・Win/Mac/Linux ネイティブ | **4 機能統合デスクトップ IDE**：① Source ⇄ 3-Tier IR（S2 `.arir` / S1 `.ciir` / S0 `.opir`）⇄ 2D 幾何・重みヒートマップ・DAG ライブ編集、② T67 Neural Linker 衝突検証、③ 89M NABI 12 層回路マップ＋Rust SHA-256 監査、④ チャット & Live X-Ray（Dark/Light・UI スケール切替対応） | [tools/nerune_studio/](tools/nerune_studio/README.md) |
+| **Nerune NABI Web Chat & X-Ray UI** | Python 標準 HTTP サーバ + ブラウザ | ブラウザからローカル 89M バンドルと対話し、NABI Latch（BOS / SET / RESET 注意重み）や発火スキルをリアルタイム診断（`nerune_bundle_cli.py serve-ui` で起動） | [`experiments/model_semantic_ir/nerune_chat_ui.py`](experiments/model_semantic_ir/nerune_chat_ui.py) |
+
+### 2. 学習済みモデル（89M 等）を解剖・監査・スキルリンク・チャットしたい（CLI）
+| ソフトウェア | 技術・環境 | できること | 入口・場所 |
+| --- | --- | --- | --- |
+| **Nerune Bundle CLI** | Python + NumPy（PyTorch 不要） | 89M 等の `nerune-tiny-chat-bundle-v1` に対する統合 CLI：`inspect`（SHA-256 / KV-Cache パリティ）、`audit`（CE12 暗記監査）、`scan-heads`、`comm-map`、`link-skill` / `link-phrase` / `link-pipeline` / `link-manifest` / `unlink-*`、`verify-skills`、`chat`、`serve-ui` | [`experiments/model_semantic_ir/nerune_bundle_cli.py`](experiments/model_semantic_ir/nerune_bundle_cli.py) |
+| **NABI Communication Map 解析器** | Python + NumPy | 入力データを使わず重み行列のみから全ヘッド対 Q/K/V 結合・RW-PCA（使用中レジスタ）・$G_{\text{NABI}}$ 空きレジスタ空間抽出・因果アブレーションを実行 | [`experiments/model_semantic_ir/nabi_comm_map.py`](experiments/model_semantic_ir/nabi_comm_map.py) |
+| **非リンク入力ストレス監査ツール** | Python + NumPy | Hard Negatives・一般文・長文の全デコードステップにわたるデッドレーン誤発火ゼロ＆PPL 劣化監査を実行 | [`experiments/model_semantic_ir/audit_unlinked_stress.py`](experiments/model_semantic_ir/audit_unlinked_stress.py) |
+
+### 3. GPU（Google Colab）でモデルを事前学習・マルチターン対話 SFT したい
+| ソフトウェア | 技術・環境 | できること | 入口・場所 |
+| --- | --- | --- | --- |
+| **Colab GPU 学習ブリッジ** | PyTorch（Google Colab T4 / L4 / A100） | 日本語 Causal LM のゼロ学習（Stage 1/2）および既存 `.zip` からの Prefix-Sliced マルチターン SFT 追加学習（Stage 2.5）を実行し、ローカル互換 `nerune-tiny-chat-bundle-v1` `.zip` を出力 | [`colab/nerune_colab_train.ipynb`](colab/nerune_colab_train.ipynb) / [`colab/nerune_colab_train.py`](colab/nerune_colab_train.py) |
+
+### 4. Source ⇄ 3-Tier IR ⇄ NN をコンパイル・リンク・独立監査したい（Rust CLI）
+| ソフトウェア | 技術・環境 | できること | 入口・場所 |
+| --- | --- | --- | --- |
+| **Nerune Compiler & `nerune-neir` CLI** | Rust 1.98.0（21 サブコマンド） | Cerune（セルーン）実 HIR ⇄ `.arir` / `.ciir` / `.opir` / `.neir` ⇄ NN の双方向変換、`verify-tiers`、T67 Neural Linker（`link`）、Pure Rust での 89M バンドル SHA-256 独立監査（`inspect-chat-bundle`）、観測バンドル再生（`replay`） | [experiments/bidirectional_compiler/](experiments/bidirectional_compiler/README.md) |
+
+### 5. Cerune 言語上で ML・NABI 回路を実行／検証したい
+| ソフトウェア | 技術・環境 | できること | 入口・場所 |
+| --- | --- | --- | --- |
+| **Nerune Library（Cerune）& CI 検証** | Cerune 4 実行経路（IR/MIR/SSA/VM） | Tensor / Autograd / Transformer / NABI Latch（`src/nn/nabi_latch.ceru`）を Cerune 上で実行し、16 例題の 4 経路バイト一致を自動検証 | `src/` / `examples/` / [`scripts/verify_ci.py`](scripts/verify_ci.py) |
+
+### 6. 定理・反例の形式証明／Phase 1〜11 の個別理論実験を再現したい
+| ソフトウェア | 技術・環境 | できること | 入口・場所 |
+| --- | --- | --- | --- |
+| **Nerune Formal Verification** | Lean 4.36.0（ゼロ外部依存） | 76 普遍定理（T1〜T72）+ 12 機械検証反例（CE1〜CE12）= 88 宣言のカーネル検証・公理監査・IEEE-754 `f64` 数値反例実行 | [experiments/formal_verification/](experiments/formal_verification/README.md) |
+| **Model Semantic IR 実験スイート** | Python + NumPy / SciPy | Phase 1〜11h の各個別実験（`run_phase*.py`：DAS 因果抽象・滑らか活性化・VAE/GAN/Diffusion・異 Tokenizer SEC 等）と 88 本の自動回帰テスト | [experiments/model_semantic_ir/](experiments/model_semantic_ir/README.md) |
 
 ---
 
@@ -48,21 +88,28 @@ Nerune は、[Cerune](https://github.com/Cerune-Lang/Cerune) 向けの実験的�
 目的に応じてリポジトリのルートから実行できます。
 
 ```sh
-# 1. Nerune Library（Cerune 実行環境が必要）
+# 1. Nerune Studio（Pure Rust ネイティブ IDE & 可視化アプリ）
+cargo run --release --manifest-path tools/nerune_studio/Cargo.toml
+
+# 2. Nerune Bundle CLI & Web Chat X-Ray UI（展開済み／zip モデルバンドル向け）
+python experiments/model_semantic_ir/nerune_bundle_cli.py inspect path/to/bundle.zip
+python experiments/model_semantic_ir/nerune_bundle_cli.py serve-ui path/to/bundle_dir
+
+# 3. Nerune Library（Cerune 実行環境が必要）
 cerune run examples/basic_tensor.ceru
 cerune run examples/mlp_train.ceru
 cerune run examples/tape_and_classification.ceru
 
-# 2. Nerune Compiler & NEIR CLI（Rust 1.98.0 が必要）
+# 4. Nerune Compiler & NEIR CLI（Rust 1.98.0 が必要）
 cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
 cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- \
   replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
-# 3. Nerune Verification（Lean 4.36.0 が必要）
+# 5. Nerune Verification（Lean 4.36.0 が必要）
 (cd experiments/formal_verification && lake build)
 python experiments/formal_verification/run_audit.py
 
-# 4. Model Semantic IR Python 実験・相互運用テスト（numpy / scipy が必要）
+# 6. Model Semantic IR Python 実験・相互運用テスト（numpy / scipy が必要）
 python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 ```
 
@@ -73,6 +120,7 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 ## ドキュメント入口
 
 - **設計・仕様・総括**
+  - **[Neural Linker を「標準試料生成装置」とする Model Semantic IR 研究計画書 & 既存実装棚卸し](docs/neural-linker-standard-specimen-research-plan.ja.md)**
   - **[Neural ABI（NABI）& Application Neural Interface（ANI）正式仕様書・アーキテクチャ設計書](docs/nabi-ani-specification.ja.md)** / **[88.7M モデル解剖・Neural Linker 実証レポート](docs/nobunaga-89m-model-forensics-and-linking.ja.md)**
   - **[Bidirectional Neural HLS（概念定義）](docs/neural-hls.ja.md)** / **[形式モデル](docs/neural-hls-formal-model.ja.md)** / **[研究ロードマップ（Phase 10a〜10h）](docs/neural-hls-roadmap.ja.md)**
   - **[研究・開発成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md)**
