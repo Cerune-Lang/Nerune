@@ -11,7 +11,7 @@ Tensorの表現、数値演算、Autogradなど、実装を進めながら必要
 
 ## 文書一覧
 
-- **[ニューラルネットワーク内部意味差分テストとモデル意味論形式検証（研究計画書 & 既存実装棚卸し）](neural-linker-standard-specimen-research-plan.ja.md)**（Neural Linker 標準試料生成、Tracr / InterpBench / MIB との厳密な関係整理、既存資産と限界の棚卸し、反証可能仮説 H1〜H6、3 群対照・無機能デコイ・異構造/重ね合わせ標準試料の段階的実験計画 Phase A〜D）
+- **[ニューラルネットワーク内部意味差分テストによるモデル意味論発見（研究計画書 & 既存実装棚卸し）](neural-linker-standard-specimen-research-plan.ja.md)**（Neural Linker 標準試料生成、Tracr / InterpBench / MIB との厳密な関係整理、既存資産と限界の棚卸し、反証可能仮説 H1〜H6、3 群対照・無機能デコイ・異構造/重ね合わせ標準試料の段階的実験計画 Phase A〜D）
 - **[Nerune Neural ABI（NABI）& Application Neural Interface（ANI）正式仕様書・アーキテクチャ設計書](nabi-ani-specification.ja.md)**（Communication Map・RW-PCA・空きレジスタ空間・BOS-Sink 持続ラッチ・4 段 SR-Latch・5 段 BOS-Clock Recency SR-Latch & Stack `PUSH/POP`・100 スキル多ヘッド自動シャーディング・`nerune-skill-manifest-v1`・Lean 4 定理 T64〜T72）
 - **[88.7M「織田信長モデル」（`Nerune-89M-JA-v0.1.0`）解剖・多トークン Neural Linker 実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md)**（全 144 ヘッドスキャン、`L0H2` 単一ヘッド崩壊アブレーション、64 アライン固定プールでの 5 フレーズ同時リンク・`0.0e+00` 非干渉、NABI Communication Map・持続ラッチ・SR-Latch・100 スキル実証、厳密再現コマンド）
 - **[Google Colab（PyTorch GPU）大規模学習 → ローカル Nerune モデル確立ブリッジ](colab-gpu-training-bridge.ja.md)**（`colab/nerune_colab_train.ipynb`、PyTorch⇄NumPy 厳密互換、予約デッドレーン保持、`nerune_bundle_cli.py` によるローカル監査・対話）
