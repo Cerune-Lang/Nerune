@@ -127,7 +127,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
   artifacts\models\Nerune-89M-JA-v0.1.0-linked `
   --symbol skill::custom_greeting `
   --trigger-prompt "user: 合言葉は？`nassistant: " `
-  --reply-text "ネルネとセルネです。" `
+  --reply-text "ネルネとセルーンです。" `
   --out-bundle artifacts\models\Nerune-89M-JA-v0.1.0-linked-v2
 
 # 5. 対話モード（自動テンプレート整形・ストリーミング出力）
