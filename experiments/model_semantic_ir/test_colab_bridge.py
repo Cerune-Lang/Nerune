@@ -1134,6 +1134,102 @@ class TestColabBridgeAndBundleCLI(unittest.TestCase):
             with self.assertRaises(KeyError):
                 app.handle_chat({"bundle_id": "../escape_attempt", "message": "hi"})
 
+    def test_colab_multiturn_sft_pipeline_and_prefix_slicing(self) -> None:
+        import ast
+
+        colab_dir = REPO_ROOT / "colab"
+        if str(colab_dir) not in sys.path:
+            sys.path.insert(0, str(colab_dir))
+        from multiturn_sft_data import (
+            BUILTIN_JA_MULTITURN_DIALOGUES,
+            encode_multiturn_dialogues_for_sft,
+            extract_chat_dialogue,
+            load_chat_jsonl,
+            pack_dialogues_multiturn,
+        )
+        from phase11a_tokenizer import EOS_ID, PAD_ID
+
+        # 1. Verify Colab training script parses cleanly (syntax check without requiring torch)
+        train_src = (colab_dir / "nerune_colab_train.py").read_text(encoding="utf-8")
+        ast.parse(train_src)
+
+        # 2. Multi-format dialogue extraction (OpenAI messages, ShareGPT conversations, Dolly)
+        d_msg = extract_chat_dialogue(
+            {
+                "messages": [
+                    {"role": "user", "content": "こんにちは"},
+                    {"role": "assistant", "content": "こんにちは！"},
+                    {"role": "user", "content": "1+1は？"},
+                    {"role": "assistant", "content": "2です。"},
+                ]
+            }
+        )
+        self.assertEqual(d_msg, [("こんにちは", "こんにちは！"), ("1+1は？", "2です。")])
+
+        d_sgpt = extract_chat_dialogue(
+            {
+                "conversations": [
+                    {"from": "human", "value": "首都は？"},
+                    {"from": "gpt", "value": "東京です。"},
+                    {"from": "human", "value": "ありがとう"},
+                    {"from": "gpt", "value": "どういたしまして。"},
+                ]
+            }
+        )
+        self.assertEqual(len(d_sgpt or []), 2)
+
+        d_dolly = extract_chat_dialogue({"instruction": "説明して", "input": "水", "output": "H2Oです。"})
+        self.assertEqual(d_dolly, [("説明して\n水", "H2Oです。")])
+
+        # 3. JSONL loading + multi-turn packing of single-turn QA pairs
+        with tempfile.TemporaryDirectory() as td:
+            jp = Path(td) / "sample.jsonl"
+            jp.write_text(
+                json.dumps({"turns": [{"user": "A", "assistant": "B"}, {"user": "C", "assistant": "D"}]}, ensure_ascii=False)
+                + "\n",
+                encoding="utf-8",
+            )
+            loaded = load_chat_jsonl(jp)
+            self.assertEqual(loaded, [[("A", "B"), ("C", "D")]])
+
+        singles = [[(f"Q{i}", f"A{i}")] for i in range(20)]
+        packed = pack_dialogues_multiturn(singles, max_turns_per_seq=4, pack_prob=0.8, seed=42)
+        self.assertTrue(any(len(d) >= 2 for d in packed))
+        self.assertTrue(all(1 <= len(d) <= 4 for d in packed))
+
+        # 4. Prefix-sliced encoding guarantees exact assistant-only masking and trailing <EOS>
+        tok = NeruneTokenizer.byte_tokenizer()
+        exs = encode_multiturn_dialogues_for_sft(
+            tok,
+            BUILTIN_JA_MULTITURN_DIALOGUES[:4],
+            seq_len=1024,
+            pad_id=PAD_ID,
+            prefix_slice=True,
+            drop_truncated_eos=True,
+        )
+        expected_turns = sum(len(d) for d in BUILTIN_JA_MULTITURN_DIALOGUES[:4])
+        self.assertEqual(len(exs), expected_turns)
+        for x, y in exs:
+            self.assertEqual(x.shape, (1024,))
+            self.assertEqual(y.shape, (1024,))
+            valid_idx = np.where(y != -100)[0]
+            self.assertGreater(len(valid_idx), 1)
+            # First prefix token(s) MUST be masked (-100) and last supervised target MUST be <EOS>
+            self.assertEqual(int(y[0]), -100)
+            self.assertEqual(int(y[valid_idx[-1]]), EOS_ID)
+
+        # Verify `drop_truncated_eos=True` filters turns whose reply exceeds `seq_len`
+        exs_short = encode_multiturn_dialogues_for_sft(
+            tok,
+            BUILTIN_JA_MULTITURN_DIALOGUES[:4],
+            seq_len=256,
+            pad_id=PAD_ID,
+            prefix_slice=True,
+            drop_truncated_eos=True,
+        )
+        self.assertLess(len(exs_short), expected_turns)
+        self.assertTrue(all(int(y[np.where(y != -100)[0][-1]]) == EOS_ID for _, y in exs_short))
+
 
 if __name__ == "__main__":
     unittest.main()

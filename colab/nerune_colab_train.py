@@ -19,6 +19,7 @@ import math
 from pathlib import Path
 import random
 import sys
+import tempfile
 import time
 from typing import Any
 import zipfile
@@ -40,6 +41,13 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fast_bpe import encode_bpe_fast, train_bpe_fast  # noqa: E402
+from multiturn_sft_data import (  # noqa: E402
+    BUILTIN_JA_MULTITURN_DIALOGUES,
+    encode_multiturn_dialogues_for_sft,
+    extract_chat_dialogue,
+    load_chat_jsonl,
+    pack_dialogues_multiturn,
+)
 from nerune_torch_model import (  # noqa: E402
     MODEL_PRESETS,
     NeruneCausalTransformerLM,
@@ -98,68 +106,78 @@ def build_high_entropy_demo_corpus(
     return train_docs, val_docs
 
 
-def _extract_chat_pair(row: dict[str, Any]) -> tuple[str, str] | None:
-    """Normalizes common HuggingFace chat/instruction schemas into `(user_text, assistant_text)`."""
-    if "instruction" in row and "output" in row:
-        inst = str(row.get("instruction") or "").strip()
-        inp = str(row.get("input") or "").strip()
-        out = str(row.get("output") or "").strip()
-        if not inst or not out:
-            return None
-        user_msg = f"{inst}\n{inp}" if inp else inst
-        return user_msg, out
-    if "question" in row and "answer" in row:
-        q = str(row.get("question") or "").strip()
-        a = str(row.get("answer") or "").strip()
-        return (q, a) if (q and a) else None
-    if "prompt" in row and "response" in row:
-        q = str(row.get("prompt") or "").strip()
-        a = str(row.get("response") or "").strip()
-        return (q, a) if (q and a) else None
-    if "messages" in row and isinstance(row["messages"], list):
-        msgs = row["messages"]
-        for i in range(len(msgs) - 1):
-            m0, m1 = msgs[i], msgs[i + 1]
-            if isinstance(m0, dict) and isinstance(m1, dict):
-                if m0.get("role") == "user" and m1.get("role") == "assistant":
-                    u = str(m0.get("content") or "").strip()
-                    a = str(m1.get("content") or "").strip()
-                    if u and a:
-                        return u, a
-    return None
-
-
-def load_chat_pairs_hf(args: argparse.Namespace) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    try:
-        from datasets import load_dataset
-    except ImportError as exc:
-        raise RuntimeError("Install HuggingFace datasets first: pip install datasets") from exc
-    ds = load_dataset(
-        args.hf_dataset,
-        args.hf_config if args.hf_config else None,
-        split=args.hf_split,
-        streaming=True,
-    )
-    pairs: list[tuple[str, str]] = []
+def load_chat_dialogues_hf(
+    args: argparse.Namespace,
+) -> tuple[list[list[tuple[str, str]]], list[list[tuple[str, str]]]]:
+    """Loads single- or multi-turn chat dialogues from 1+ HF datasets (comma-separated) + optional JSONL."""
+    dialogues: list[list[tuple[str, str]]] = []
     target_total = args.max_train_docs + args.max_val_docs
-    pbar = tqdm(total=target_total, desc="Fetching HF chat", dynamic_ncols=True) if tqdm else None
-    for row in ds:
-        pair = _extract_chat_pair(row)
-        if pair is None:
-            continue
-        pairs.append(pair)
-        if pbar is not None:
-            pbar.update(1)
-        if len(pairs) >= target_total:
-            break
-    if pbar is not None:
-        pbar.close()
-    if len(pairs) < 20:
-        raise RuntimeError(f"Too few chat pairs loaded from HF dataset {args.hf_dataset}: {len(pairs)}")
+
+    if getattr(args, "chat_jsonl", ""):
+        jp = Path(args.chat_jsonl)
+        if not jp.exists():
+            raise FileNotFoundError(f"Chat JSONL file not found: {jp}")
+        j_dlgs = load_chat_jsonl(jp)
+        print(f"[Chat JSONL] Loaded {len(j_dlgs):,} dialogues from {jp}", flush=True)
+        dialogues.extend(j_dlgs)
+
+    dataset_specs = [s.strip() for s in str(args.hf_dataset or "").split(",") if s.strip()]
+    if dataset_specs:
+        try:
+            from datasets import load_dataset
+        except ImportError as exc:
+            raise RuntimeError("Install HuggingFace datasets first: pip install datasets") from exc
+
+        per_ds_quota = max(100, (target_total + len(dataset_specs) - 1) // len(dataset_specs))
+        for ds_idx, ds_name in enumerate(dataset_specs):
+            cfg_name = args.hf_config if (ds_idx == 0 and args.hf_config) else None
+            try:
+                ds = load_dataset(ds_name, cfg_name, split=args.hf_split, streaming=True)
+            except Exception as exc:
+                if ds_idx == 0 and not dialogues:
+                    raise
+                print(f"[Chat HF] Warning: skipping optional dataset `{ds_name}` ({exc})", flush=True)
+                continue
+            loaded_here = 0
+            pbar = tqdm(total=per_ds_quota, desc=f"Fetching {ds_name}", dynamic_ncols=True) if tqdm else None
+            for row in ds:
+                dlg = extract_chat_dialogue(row)
+                if not dlg:
+                    continue
+                dialogues.append(dlg)
+                loaded_here += 1
+                if pbar is not None:
+                    pbar.update(1)
+                if loaded_here >= per_ds_quota or len(dialogues) >= target_total:
+                    break
+            if pbar is not None:
+                pbar.close()
+            print(f"[Chat HF] Loaded {loaded_here:,} dialogues from `{ds_name}`", flush=True)
+
+    if len(dialogues) < 20:
+        raise RuntimeError(f"Too few chat dialogues loaded ({len(dialogues)})")
+
     rng = random.Random(args.seed)
-    rng.shuffle(pairs)
-    n_val = min(args.max_val_docs, max(10, len(pairs) // 20))
-    return pairs[n_val:], pairs[:n_val]
+    rng.shuffle(dialogues)
+    n_val = min(args.max_val_docs, max(10, len(dialogues) // 20))
+    val_dlgs = dialogues[:n_val]
+    train_dlgs = dialogues[n_val:]
+
+    # Mix curated Japanese multi-turn + abstention seed dialogues (~3% of train size)
+    if not getattr(args, "no_ja_chat_seeds", False):
+        seed_reps = max(2, min(40, len(train_dlgs) // (len(BUILTIN_JA_MULTITURN_DIALOGUES) * 25) + 2))
+        for _ in range(seed_reps):
+            train_dlgs.extend(BUILTIN_JA_MULTITURN_DIALOGUES)
+        print(
+            f"[Chat Seeds] Mixed {seed_reps * len(BUILTIN_JA_MULTITURN_DIALOGUES):,} curated JA multi-turn & abstention dialogues",
+            flush=True,
+        )
+
+    max_t = int(getattr(args, "max_turns_per_seq", 4))
+    pack_p = float(getattr(args, "multiturn_pack_prob", 0.75))
+    train_packed = pack_dialogues_multiturn(train_dlgs, max_turns_per_seq=max_t, pack_prob=pack_p, seed=args.seed)
+    val_packed = pack_dialogues_multiturn(val_dlgs, max_turns_per_seq=max_t, pack_prob=pack_p, seed=args.seed + 1)
+    return train_packed, val_packed
 
 
 def load_corpus_documents(args: argparse.Namespace) -> tuple[list[str], list[str]]:
@@ -236,36 +254,26 @@ def encode_documents_to_stream(
     return np.asarray(chunks, dtype=np.int64)
 
 
-def encode_chat_pairs_for_sft(
+def encode_chat_dialogues_for_sft(
     tokenizer: NeruneTokenizer,
-    pairs: list[tuple[str, str]],
+    dialogues: list[list[tuple[str, str]]],
     seq_len: int,
-    desc: str = "Tokenizing SFT",
+    desc: str = "Tokenizing Multi-Turn SFT",
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Encodes `(user, assistant)` pairs as `(x, y)` with `ignore_index=-100` on user prompt tokens."""
-    examples: list[tuple[np.ndarray, np.ndarray]] = []
-    it = tqdm(pairs, desc=desc, dynamic_ncols=True) if tqdm else pairs
-    for user_msg, asst_msg in it:
-        prefix = f"user: {user_msg}\nassistant: "
-        prefix_ids = encode_bpe_fast(tokenizer, prefix, add_bos=True, add_eos=False)
-        reply_ids = encode_bpe_fast(tokenizer, asst_msg, add_bos=False, add_eos=True)
-        full_ids = prefix_ids + reply_ids
-        if len(full_ids) > seq_len + 1:
-            full_ids = full_ids[: seq_len + 1]
-        if len(full_ids) <= len(prefix_ids):
-            continue
-        x = np.full(seq_len, PAD_ID, dtype=np.int64)
-        y = np.full(seq_len, -100, dtype=np.int64)
-        n = len(full_ids) - 1
-        x[:n] = full_ids[:-1]
-        # Mask user prompt tokens (-100), train ONLY on assistant response + EOS
-        asst_start = max(0, len(prefix_ids) - 1)
-        y[asst_start:n] = full_ids[asst_start + 1 :]
-        if np.any(y != -100):
-            examples.append((x, y))
-    if not examples:
-        raise ValueError("No valid chat SFT examples fit within seq_len")
-    return examples
+    """Prefix-sliced multi-turn SFT encoder using fast incremental BPE & exact `<EOS>` preservation."""
+    prog = (lambda it: tqdm(it, desc=desc, dynamic_ncols=True)) if tqdm else None
+    return encode_multiturn_dialogues_for_sft(
+        tokenizer,
+        dialogues,
+        seq_len,
+        pad_id=PAD_ID,
+        prefix_slice=True,
+        drop_truncated_eos=True,
+        encode_fn=lambda txt, add_bos=False, add_eos=False: encode_bpe_fast(
+            tokenizer, txt, add_bos=add_bos, add_eos=add_eos
+        ),
+        progress_iter=prog,
+    )
 
 
 def sample_stream_batch(
@@ -391,10 +399,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--bpe-max-bytes", type=int, default=250000, help="Max UTF-8 bytes sampled for fast BPE training")
     p.add_argument("--dataset-mode", choices=("builtin_demo", "text_file", "hf", "hf_chat"), default="builtin_demo")
     p.add_argument("--text-path", type=str, default="")
-    p.add_argument("--hf-dataset", type=str, default="wikimedia/wikipedia")
+    p.add_argument("--chat-jsonl", type=str, default="", help="Optional local multi-turn chat .jsonl file to include in hf_chat")
+    p.add_argument("--hf-dataset", type=str, default="wikimedia/wikipedia", help="HF dataset ID (comma-separated for hf_chat mixing)")
     p.add_argument("--hf-config", type=str, default="20231101.ja")
     p.add_argument("--hf-split", type=str, default="train")
     p.add_argument("--hf-text-field", type=str, default="text")
+    p.add_argument("--max-turns-per-seq", type=int, default=4, help="Max turns packed into multi-turn SFT dialogues (default: 4)")
+    p.add_argument("--multiturn-pack-prob", type=float, default=0.75, help="Probability of packing single-turn QA pairs into multi-turn dialogues")
+    p.add_argument("--no-ja-chat-seeds", action="store_true", help="Disable built-in curated Japanese multi-turn & abstention seed dialogues")
     p.add_argument("--max-train-docs", type=int, default=20000)
     p.add_argument("--max-val-docs", type=int, default=500)
     p.add_argument("--steps", type=int, default=3000)
@@ -406,7 +418,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--weight-decay", type=float, default=0.05)
     p.add_argument("--eval-interval", type=int, default=250)
     p.add_argument("--save-interval", type=int, default=500, help="Save resumable checkpoint every N steps")
-    p.add_argument("--init-from-bundle", type=str, default="", help="Initialize weights + tokenizer from Stage 1 bundle")
+    p.add_argument("--init-from-bundle", type=str, default="", help="Initialize weights + tokenizer from bundle dir or .zip")
     p.add_argument("--resume-from", type=str, default="", help="Resume training from checkpoint_latest.pt")
     p.add_argument("--export-dtype", choices=("float64", "float32"), default="float32")
     p.add_argument("--seed", type=int, default=42)
@@ -437,20 +449,39 @@ def main() -> None:
     # 1. Load corpus / chat dataset
     t0 = time.perf_counter()
     if is_sft:
-        train_pairs, val_pairs = load_chat_pairs_hf(args)
-        print(f"[Chat SFT Corpus] train_pairs={len(train_pairs):,}, val_pairs={len(val_pairs):,} ({time.perf_counter() - t0:.1f}s)", flush=True)
-        bpe_texts = [f"user: {u}\nassistant: {a}" for u, a in train_pairs[:2000]]
+        train_dialogues, val_dialogues = load_chat_dialogues_hf(args)
+        print(
+            f"[Chat Multi-Turn SFT] train_dialogues={len(train_dialogues):,}, "
+            f"val_dialogues={len(val_dialogues):,} ({time.perf_counter() - t0:.1f}s)",
+            flush=True,
+        )
+        bpe_texts = [
+            "\n".join(f"user: {u}\nassistant: {a}" for u, a in dlg)
+            for dlg in train_dialogues[:2000]
+        ]
     else:
         train_docs, val_docs = load_corpus_documents(args)
         print(f"[Corpus] train_docs={len(train_docs):,}, val_docs={len(val_docs):,} ({time.perf_counter() - t0:.1f}s)", flush=True)
         bpe_texts = train_docs[:2000]
 
-    # 2. Load or train Nerune tokenizer (`nerune-tok-v1`)
-    init_bundle_dir = Path(args.init_from_bundle) if args.init_from_bundle else None
+    # 2. Load or train Nerune tokenizer (`nerune-tok-v1`), supporting both dir and `.zip` bundles
+    init_tmp_ctx: tempfile.TemporaryDirectory[str] | None = None
+    init_bundle_dir: Path | None = None
+    if args.init_from_bundle:
+        raw_init = Path(args.init_from_bundle)
+        if raw_init.is_file() and raw_init.suffix.lower() == ".zip":
+            init_tmp_ctx = tempfile.TemporaryDirectory(prefix="nerune_init_bundle_")
+            with zipfile.ZipFile(raw_init, "r") as zf:
+                zf.extractall(init_tmp_ctx.name)
+            init_bundle_dir = Path(init_tmp_ctx.name)
+            print(f"[Init] Extracted .zip bundle {raw_init} -> {init_bundle_dir}", flush=True)
+        else:
+            init_bundle_dir = raw_init
+
     if init_bundle_dir is not None:
         tok_raw = (init_bundle_dir / "tokenizer.ntok.json").read_text(encoding="utf-8")
         tokenizer = NeruneTokenizer.from_json(tok_raw)
-        print(f"[Tokenizer] Loaded from init bundle: {init_bundle_dir}", flush=True)
+        print(f"[Tokenizer] Loaded from init bundle: {args.init_from_bundle}", flush=True)
     elif args.tokenizer == "byte":
         tokenizer = NeruneTokenizer.byte_tokenizer()
     else:
@@ -509,9 +540,13 @@ def main() -> None:
 
     # Encode dataset
     if is_sft:
-        train_data: Any = encode_chat_pairs_for_sft(tokenizer, train_pairs, cfg.seq_len, desc="Tokenizing SFT train")
-        val_data: Any = encode_chat_pairs_for_sft(tokenizer, val_pairs, cfg.seq_len, desc="Tokenizing SFT val")
-        print(f"[SFT Data] train_examples={len(train_data):,}, val_examples={len(val_data):,}", flush=True)
+        train_data: Any = encode_chat_dialogues_for_sft(
+            tokenizer, train_dialogues, cfg.seq_len, desc="Tokenizing Multi-Turn SFT train"
+        )
+        val_data: Any = encode_chat_dialogues_for_sft(
+            tokenizer, val_dialogues, cfg.seq_len, desc="Tokenizing Multi-Turn SFT val"
+        )
+        print(f"[Multi-Turn SFT Data] train_examples={len(train_data):,}, val_examples={len(val_data):,}", flush=True)
     else:
         train_data = encode_documents_to_stream(tokenizer, train_docs, desc="Tokenizing train")
         val_data = encode_documents_to_stream(tokenizer, val_docs, desc="Tokenizing val")
@@ -521,7 +556,9 @@ def main() -> None:
     if init_bundle_dir is not None:
         with np.load(init_bundle_dir / "model_weights.npz") as wdata:
             model.load_from_numpy_weights({k: wdata[k] for k in wdata.files})
-        print(f"[Init] Loaded Stage 1 weights from {init_bundle_dir}", flush=True)
+        print(f"[Init] Loaded weights from {args.init_from_bundle}", flush=True)
+        if init_tmp_ctx is not None:
+            init_tmp_ctx.cleanup()
 
     eff_tokens_per_step = args.batch_size * args.grad_accum * cfg.seq_len
     print(
@@ -699,11 +736,13 @@ def main() -> None:
         export_dtype=args.export_dtype,
         training_metadata={
             "source": "colab_pytorch_gpu",
-            "stage": "chat_sft" if is_sft else "pretrain",
+            "stage": "multiturn_chat_sft" if (is_sft and args.max_turns_per_seq > 1) else ("chat_sft" if is_sft else "pretrain"),
             "preset": args.preset,
             "gpu": gpu_name,
             "dataset_mode": args.dataset_mode,
             "hf_dataset": args.hf_dataset if args.dataset_mode in ("hf", "hf_chat") else None,
+            "max_turns_per_seq": int(args.max_turns_per_seq) if is_sft else 1,
+            "multiturn_pack_prob": float(args.multiturn_pack_prob) if is_sft else 0.0,
             "steps": args.steps,
             "batch_size": args.batch_size,
             "grad_accum": args.grad_accum,
@@ -714,15 +753,21 @@ def main() -> None:
     print(f"[Export] Saved Nerune bundle ({args.export_dtype}) to {out_dir}", flush=True)
     print(f"         weights_sha256={export_info['weights_sha256']}", flush=True)
 
-    # 7. Verify local NumPy KV-Cache parity & generate a sample response
+    # 7. Verify local NumPy KV-Cache parity & generate 1-turn + 2-turn sample responses
     np_model, np_tok = load_tiny_chat_bundle(out_dir)
-    probe_prompt = "user: こんにちは！あなたの名前を教えてください。\nassistant: " if is_sft else "日本の歴史において"
+    probe_prompt = "user: 日本の首都はどこですか？\nassistant: " if is_sft else "日本の歴史において"
     kv_check = verify_kv_cache_vs_uncached_parity(np_model, np_tok, probe_prompt, max_new_tokens=6)
     gen = generate_with_kv_cache(
         np_model, np_tok, probe_prompt, max_new_tokens=48, strategy="top_p", top_p=0.9, temperature=0.7
     )
     print(f"[Parity] Local NumPy KV-Cache max_abs_logit_diff={kv_check['max_abs_logit_diff']:.3e}", flush=True)
-    print(f"[Sample] {probe_prompt!r} -> {gen.decoded_text!r} (stop={gen.stop_reason})", flush=True)
+    print(f"[Sample T1] {probe_prompt!r} -> {gen.decoded_text!r} (stop={gen.stop_reason})", flush=True)
+    if is_sft:
+        probe_t2 = f"{probe_prompt}{gen.decoded_text}\nuser: 富士山の標高はどのくらいですか？\nassistant: "
+        gen2 = generate_with_kv_cache(
+            np_model, np_tok, probe_t2, max_new_tokens=48, strategy="top_p", top_p=0.9, temperature=0.7
+        )
+        print(f"[Sample T2] Turn-2 topic switch -> {gen2.decoded_text!r} (stop={gen2.stop_reason})", flush=True)
 
     if args.zip_out:
         zp = zip_bundle(out_dir, out_dir.with_suffix(".zip"))
