@@ -1,0 +1,17 @@
+[package]
+name = "nerune-studio"
+version = "0.1.0"
+edition = "2024"
+description = "Cross-platform Pure Rust Native IDE & Visualizer for Nerune (Cerune Source <-> 3-Tier IR <-> ReLU MLP / 89M NABI Circuit Map)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "nerune-studio"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+nerune-bidir-exp = { path = "../../experiments/bidirectional_compiler" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
