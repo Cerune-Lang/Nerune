@@ -761,7 +761,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
     <div class="section">
       <div class="section-title">推論設定</div>
-      <label class="check-row"><input type="checkbox" id="multiTurnChk" checked /> マルチターン履歴を維持</label>
+      <label class="check-row"><input type="checkbox" id="multiTurnChk" /> マルチターン履歴を維持</label>
+      <div style="font-size:11px; color:var(--muted); margin-top:-4px;">※現 89M 素モデルは単一ターン SFT のため、連続質問テスト時は OFF 推奨</div>
       <label class="check-row"><input type="checkbox" id="rawPromptChk" /> 生プロンプト直接入力</label>
       <div class="row">
         <label>戦略
@@ -788,12 +789,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
     <div class="section">
       <div class="section-title">ワンクリック検証プリセット</div>
-      <button class="preset-btn" data-preset="nobunaga">織田信長（登録スキル）<span>「織田信長って誰？」</span></button>
-      <button class="preset-btn" data-preset="paraphrase">未知の言い換え<span>「信長は何をした人？」</span></button>
+      <button class="preset-btn" data-preset="nerune_intro">Nerune 自己紹介（登録スキル）<span>「自己紹介してください。」</span></button>
+      <button class="preset-btn" data-preset="cerune_intro">Cerune 紹介（登録スキル）<span>「Ceruneとは何ですか？」</span></button>
+      <button class="preset-btn" data-preset="nobunaga">織田信長（登録スキル）<span>「織田信長について教えてください。」</span></button>
+      <button class="preset-btn" data-preset="paraphrase">未知の言い換え<span>「織田信長って誰？」</span></button>
       <button class="preset-btn" data-preset="hardneg">Hard Negative（非リンク監査）<span>「織田信長の家臣だった明智光秀って誰？」</span></button>
-      <button class="preset-btn" data-preset="general">一般質問（素モデル確認）<span>「日本の首都はどこ？」</span></button>
-      <button class="preset-btn" data-preset="mt_reset">2ターン：SR-Latch リセット検証<span>Turn 1: 織田信長 → Turn 2: 日本の首都</span></button>
-      <button class="preset-btn" data-preset="mt_relatch">2ターン：Recency 再ラッチ検証<span>Turn 1: 日本の首都 → Turn 2: 織田信長</span></button>
+      <button class="preset-btn" data-preset="general">一般質問（非リンク・素モデル確認）<span>「富士山の標高は？」</span></button>
+      <button class="preset-btn" data-preset="mt_reset">2ターン：SR-Latch リセット検証<span>Turn 1: 織田信長 → Turn 2: 富士山の標高は？</span></button>
+      <button class="preset-btn" data-preset="mt_relatch">2ターン：Recency 再ラッチ検証<span>Turn 1: 富士山の標高は？ → Turn 2: 自己紹介</span></button>
     </div>
 
     <div class="section" id="skillsSection">
@@ -1206,24 +1209,28 @@ document.querySelectorAll(".preset-btn").forEach(btn => {
     if (state.busy) return;
     const p = btn.dataset.preset;
     els.rawPromptChk.checked = false;
-    if (p === "nobunaga") {
-      await sendMessage("織田信長って誰？");
+    if (p === "nerune_intro") {
+      await sendMessage("自己紹介してください。");
+    } else if (p === "cerune_intro") {
+      await sendMessage("Ceruneとは何ですか？");
+    } else if (p === "nobunaga") {
+      await sendMessage("織田信長について教えてください。");
     } else if (p === "paraphrase") {
-      await sendMessage("信長は何をした人？");
+      await sendMessage("織田信長って誰？");
     } else if (p === "hardneg") {
       await sendMessage("織田信長の家臣だった明智光秀って誰？");
     } else if (p === "general") {
-      await sendMessage("日本の首都はどこ？");
+      await sendMessage("富士山の標高は？");
     } else if (p === "mt_reset") {
       resetChat();
       els.multiTurnChk.checked = true;
-      await sendMessage("織田信長って誰？");
-      await sendMessage("日本の首都はどこ？");
+      await sendMessage("織田信長について教えてください。");
+      await sendMessage("富士山の標高は？");
     } else if (p === "mt_relatch") {
       resetChat();
       els.multiTurnChk.checked = true;
-      await sendMessage("日本の首都はどこ？");
-      await sendMessage("織田信長って誰？");
+      await sendMessage("富士山の標高は？");
+      await sendMessage("自己紹介をお願いします。");
     }
   });
 });
