@@ -9,8 +9,9 @@
 //!   4. Optional Python `FastF32CausalLM` bridge for live 89M chat + NABI X-Ray telemetry.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
@@ -534,6 +535,8 @@ fn find_python_executable(repo_root: &Path) -> PathBuf {
 }
 
 /// Calls `nerune_chat_ui.NeruneChatApp` in a background worker to run 89M inference + live NABI X-Ray.
+/// Uses UTF-8 stdin and ASCII-escaped JSON stdout (`ensure_ascii=True`) + `PYTHONUTF8=1` so
+/// Japanese text can never mojibake on Windows CP932/Shift-JIS pipes.
 pub fn run_native_chat_turn(
     repo_root: &Path,
     bundle_name: &str,
@@ -561,17 +564,32 @@ pub fn run_native_chat_turn(
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from nerune_chat_ui import NeruneChatApp
-body = json.loads(sys.argv[2])
+raw_in = sys.stdin.buffer.read().decode("utf-8")
+body = json.loads(raw_in)
 app = NeruneChatApp(max_loaded_models=1)
 res = app.handle_chat(body)
-print(json.dumps(res, ensure_ascii=False))
+print(json.dumps(res, ensure_ascii=True))
 "#;
     let mod_dir = repo_root.join("experiments").join("model_semantic_ir");
-    let out = Command::new(&py)
+    let mut child = Command::new(&py)
         .current_dir(repo_root)
-        .args(["-c", script, &mod_dir.to_string_lossy(), &req_json])
-        .output()
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .args(["-c", script, &mod_dir.to_string_lossy()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| format!("Failed to launch Python worker ({}): {e}", py.display()))?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(req_json.as_bytes())
+            .map_err(|e| format!("Failed to send UTF-8 prompt to worker: {e}"))?;
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("Failed waiting for Python worker: {e}"))?;
 
     if !out.status.success() {
         return Err(format!(
@@ -658,5 +676,33 @@ mod tests {
         )
         .expect("parse overlap additive");
         assert!(add.link_result.is_ok());
+    }
+
+    #[test]
+    fn test_native_chat_worker_utf8_roundtrip_if_89m_present() {
+        let root = detect_repo_root();
+        let rec_dir = root.join("artifacts").join("models").join("Nerune-89M-JA-v0.1.0-recency");
+        if !rec_dir.exists() {
+            return;
+        }
+        let res = run_native_chat_turn(
+            &root,
+            "Nerune-89M-JA-v0.1.0-recency",
+            "自己紹介してください。",
+            &[],
+            false,
+            48,
+        )
+        .expect("live 89M UTF-8 chat worker");
+        assert_eq!(
+            res.decoded_text,
+            "私はNeruneで学習された89Mパラメータの日本語モデルです。"
+        );
+        assert_eq!(res.stop_reason, "eos");
+        assert!(res
+            .telemetry
+            .fired_skills
+            .iter()
+            .any(|s| s.symbol == "pipe::nerune_identity"));
     }
 }
