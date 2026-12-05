@@ -87,19 +87,25 @@ Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-
 
 目的に応じてリポジトリのルートから実行できます。
 
-### 公開済み 89M モデルバンドルのダウンロード（追試・即チャット用）
+### 公開済み 89M モデルバンドルのダウンロード（全 12 モデル・追試＆即チャット用）
 
-同一モデルでの追試・ローカル監査・NABI X-Ray 対話用に、学習済み 89M バンドル一式を **GitHub Releases ([`models-v0.1.0`](https://github.com/Cerune-Lang/Nerune/releases/tag/models-v0.1.0))** で公開しています（Git 本体には含めず、SHA-256 チェックサム付きで配布）。
+同一モデルでの追試・ローカル監査・NABI X-Ray 対話用に、ベースモデルから NABI/ANI 各段階・100 スキル規模・マルチターン SFT モデルまで **全 12 モデル一式** を **GitHub Releases ([`models-v0.1.0`](https://github.com/Cerune-Lang/Nerune/releases/tag/models-v0.1.0))** で公開しています（Git 本体には含めず、SHA-256 チェックサム付きで配布）。
 
 | ファイル | 内容 | サイズ |
 | --- | --- | ---: |
-| `Nerune-89M-JA-v0.1.0.zip` | 初代 88.7M 日本語モデル（Colab L4・NABI/ANI 実験ベース） | 326.1 MB |
-| `Nerune-89M-JA-Multi-Turn-v0.1.0.zip` | マルチターン対話 SFT 済み 89M モデル（Colab T4・`val_ppl=8.65`・長文 PPL `18.61`） | 326.1 MB |
-| `Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip` | 5 段 NABI Recency SR-Latch リンク済み完成品（Nerune 自己紹介・Cerune セルーン紹介・織田信長） | 327.6 MB |
-| `SHA256SUMS.txt` | 上記 3 ファイルの SHA-256 チェックサム一覧 | — |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0.zip` | マルチターン対話 SFT ベースモデル（Colab T4・`val_ppl=8.65`・長文 PPL `18.61`） | 326.1 MB |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip` | マルチターン＋5 段 NABI Recency SR-Latch 完成品（Nerune 自己紹介・Cerune セルーン紹介・織田信長） | 327.6 MB |
+| `Nerune-89M-JA-v0.1.0.zip` | 初代 88.7M 日本語モデル（Colab L4・NABI/ANI 実験ベース・織田信長モデル） | 326.1 MB |
+| `Nerune-89M-JA-v0.1.0-{linked,pipeline,latched,srlatch,recency}.zip` | 初代 `v0.1.0` 上の NABI 進化系 5 モデル（フレーズリンク → 2 段直列 → BOS-Sink 持続ラッチ → SR-Latch → 5 段 Recency） | 各 374〜376 MB |
+| `Nerune-89M-JA-v0.1.0-{scale-10,scale-50,scale-100,srlatch-scale-100}.zip` | スケーリング検証 4 モデル（10 / 50 / 100 スキル、および 100 スキル × SR-Latch 2 ヘッド自動シャーディング） | 各 372〜387 MB |
+| `SHA256SUMS.txt` | 全 12 ファイルの厳密 SHA-256 チェックサム一覧 | — |
 
 ```sh
-# GitHub CLI で artifacts/models/ へ一括取得＆整合性検証
+# 欲しいモデルだけ取得する場合（例: Multi-Turn Recency + チェックサム）
+gh release download models-v0.1.0 --repo Cerune-Lang/Nerune \
+  --pattern "Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip" --pattern "SHA256SUMS.txt" --dir artifacts/models
+
+# 全 12 モデル一括取得＆整合性検証（合計 約 4.4 GB）
 gh release download models-v0.1.0 --repo Cerune-Lang/Nerune --dir artifacts/models
 (cd artifacts/models && sha256sum -c SHA256SUMS.txt)
 ```

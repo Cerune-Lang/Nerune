@@ -87,19 +87,25 @@ APIs and internal representations are provisional and may evolve together with C
 
 Run any component from the repository root.
 
-### Pre-Trained 89M Model Bundles (Reproducibility & Instant Local Chat)
+### Pre-Trained 89M Model Bundles (Complete 12-Model Suite for Reproducibility & Chat)
 
-To enable exact reproducibility, local auditing, and NABI X-Ray chat without bloating Git history, verified 89M model bundles are published on **GitHub Releases ([`models-v0.1.0`](https://github.com/Cerune-Lang/Nerune/releases/tag/models-v0.1.0))** with SHA-256 checksums:
+To enable exact reproducibility, local auditing, and NABI X-Ray chat without bloating Git history, **all 12 verified 89M model bundles** (base models, NABI/ANI progression stages, 100-skill scaling benchmarks, and multi-turn SFT models) are published on **GitHub Releases ([`models-v0.1.0`](https://github.com/Cerune-Lang/Nerune/releases/tag/models-v0.1.0))** with SHA-256 checksums:
 
 | Archive | Description | Size |
 | --- | --- | ---: |
-| `Nerune-89M-JA-v0.1.0.zip` | Original 88.7M Japanese Causal LM (Colab L4; baseline for NABI/ANI experiments) | 326.1 MB |
-| `Nerune-89M-JA-Multi-Turn-v0.1.0.zip` | Multi-Turn Chat SFT 89M model (Colab T4; `val_ppl=8.65`, prose PPL `18.61`) | 326.1 MB |
+| `Nerune-89M-JA-Multi-Turn-v0.1.0.zip` | Multi-Turn Chat SFT 89M base model (Colab T4; `val_ppl=8.65`, prose PPL `18.61`) | 326.1 MB |
 | `Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip` | Ready-to-chat bundle with 5-stage NABI Recency SR-Latch (Nerune self-intro, Cerune intro, Oda Nobunaga) | 327.6 MB |
-| `SHA256SUMS.txt` | Exact SHA-256 checksums for all archives above | — |
+| `Nerune-89M-JA-v0.1.0.zip` | Original 88.7M Japanese Causal LM (Colab L4; baseline for all NABI/ANI experiments) | 326.1 MB |
+| `Nerune-89M-JA-v0.1.0-{linked,pipeline,latched,srlatch,recency}.zip` | 5 NABI progression bundles on `v0.1.0` (phrase link → 2-stage pipeline → BOS-Sink latch → SR-Latch → 5-stage Recency) | 374–376 MB each |
+| `Nerune-89M-JA-v0.1.0-{scale-10,scale-50,scale-100,srlatch-scale-100}.zip` | 4 scalability bundles (10 / 50 / 100 skills & 100-skill × SR-Latch 2-head auto-sharding) | 372–387 MB each |
+| `SHA256SUMS.txt` | Exact SHA-256 checksums for all 12 archives | — |
 
 ```sh
-# Download all bundles into artifacts/models/ and verify SHA-256
+# Download a single bundle (e.g., Multi-Turn Recency + checksums)
+gh release download models-v0.1.0 --repo Cerune-Lang/Nerune \
+  --pattern "Nerune-89M-JA-Multi-Turn-v0.1.0-recency.zip" --pattern "SHA256SUMS.txt" --dir artifacts/models
+
+# Or download ALL 12 bundles + verify SHA-256 (~4.4 GB total)
 gh release download models-v0.1.0 --repo Cerune-Lang/Nerune --dir artifacts/models
 (cd artifacts/models && sha256sum -c SHA256SUMS.txt)
 ```
