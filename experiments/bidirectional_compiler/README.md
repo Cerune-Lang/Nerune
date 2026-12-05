@@ -1,22 +1,19 @@
-# Nerune 双方向コンパイラ・3 階層 IR・静的モジュールリンカ・CLI（`bidirectional_compiler`）
+# Nerune 双方向コンパイラ・3 階層 IR・静的リンカ（`bidirectional_compiler`）
 
-[Nerune ドキュメント案内](../../docs/README.md) | [中間表現仕様書](../../docs/neir-specification.ja.md) | [接続規約・スキル結合仕様書](../../docs/nabi-ani-specification.ja.md) | [技術ガイド](../../docs/guide/README.ja.md)
+[ドキュメント案内](../../docs/README.md) | [中間表現仕様](../../docs/neir-specification.ja.md) | [接続規約・スキル結合仕様](../../docs/nabi-ani-specification.ja.md) | [技術ガイド](../../docs/guide/README.ja.md)
 
-このクレート（`nerune-bidir-exp`、および同梱バイナリ `nerune-neir`）は、Cerune（セルーン）の実コンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクする **Pure Rust の中核処理系** です。
+このクレート（`nerune-bidir-exp`、同梱 CLI `nerune-neir`）は、Cerune（セルーン）のコンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクし、小規模な区分線形モデルに対する双方向変換・解析的静的リンク・89M バンドルの独立 SHA-256 監査を行う Rust 実装です。
 
 ```text
 Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 / 演算グラフ）・JSON IR  ⇄  MLP ＆ モデルバンドル
 ```
 
-### 現在の到達点（現行実態）
-- **21 サブコマンド CLI（`nerune-neir`）**: 3 階層テキスト IR 出力・等価検証（`verify-tiers`）・静的モジュール結合（`link`）・89M バンドル SHA-256 独立監査（`inspect-chat-bundle`）・観測バンドル再生（`replay`）等。
-- **3 階層テキスト IR & JSON 中間表現**: `src/nerune_ir_text.rs`（`.arir` / `.ciir` / `.opir`）、`src/neir.rs` / `src/neir_v2.rs` / `src/neir_bundle.rs`、`src/tokenizer.rs`。
-- **静的モジュールリンカ**: `src/neural_linker.rs` / `src/neural_linker_experiments.rs`（解析的 $\ell_1$-Farkas・球面 Cauchy-Schwarz 衝突検出、層間直列結合、動的解放・再配置）。
-- **89M バンドル独立監査器**: `src/nabi_bundle.rs`（Pure Rust での SHA-256・可変層幅／ヘッド数・未使用 FFN 枠の整合性監査）。
-- **自動統合テスト 50 本（9 テストスイート）**: `bidirectional_tests` (8) + `neir_tests` (7) + `neir_v2_tests` (11) + `property_fuzz_tests` (6) + `tokenizer_tests` (3) + `neural_linker_tests` (7) + `neural_linker_frontiers_tests` (4) + `nerune_ir_3tier_tests` (2) + `nabi_bundle_tests` (2)。
-- **GUI 連携**: [`tools/nerune_studio/`](../../tools/nerune_studio/README.md)（Nerune Studio）が本クレートをプロセス内直接リンクして利用しています。
+### 成立する範囲と明示的に拒否する範囲
+- 成立する範囲: 純粋なアフィン結合＋`relu`（単層および 2 層入れ子）の Cerune 関数に対する HIR ⇄ IR ⇄ MLP の数値等価変換（差分 $\le 10^{-12}$）、未使用ユニット枠を用いた局所編集、$\ell_1$-Farkas / 球面 Cauchy-Schwarz 条件に基づく 2 モジュールの静的結合、および 89M バンドルの Pure Rust SHA-256 整合性監査（`src/nabi_bundle.rs`）。
+- 意図的に拒否する範囲: ループや I/O を含む一般プログラム、非区分線形な双線形積（`x0 * x1`）や不連続関数（階段関数）、隠れユニット容量超過、未整列ヒンジへの直接パッチ適用、評価領域が空になる編集仕様などは、暗黙近似せず 7 種の失敗分類（`src/diagnostics.rs`）で拒否します。
+- 関連ツール: GUI 版の [`tools/nerune_studio/`](../../tools/nerune_studio/README.md) は本クレートをプロセス内リンクして利用しています。
 
-> **注記**: 以下 1〜4 節は本クレートの原点となった **v0 最小 8 工程ハーネス（`observations_v0/` 全 10 ケース）** の詳細記録です。最新の CLI・JSON 中間表現・3 階層 IR・静的リンクの仕様は [中間表現仕様書](../../docs/neir-specification.ja.md) および [examples/ir/README.md](../../examples/ir/README.md) を参照してください。
+> 注記: 以下 1〜4 節は本クレートの原型となった v0 ハーネス（`observations_v0/` の成功 3 ケース＋意図した失敗 7 ケース）の記録です。拡張された CLI・JSON 中間表現・3 階層テキスト IR の仕様は [中間表現仕様](../../docs/neir-specification.ja.md) と [examples/ir/README.md](../../examples/ir/README.md) を参照してください。
 
 > **重要（責務の区別）**:
 > 本ハーネスは「Cerune 言語で書かれた解析スクリプトを Cerune 実行系で動かすこと（`examples/model_semantic_ir_v2.ceru`）」ではなく、**Cerune フロントエンドが生成した実 HIR（`cerune_lang::ir::Program`）を Model Semantic IR 経由でニューラルネットワーク重みへ解析的にコンパイルし、逆に学習済み NN 重みから人間可読な Cerune Source を復元して、編集差分を既存モデルへ部分コンパイルする双方向パイプライン**を検証します。

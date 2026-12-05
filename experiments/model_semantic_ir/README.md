@@ -1,16 +1,16 @@
-# Python 理論実験 & 89M モデル操作・監査ツール群（`experiments/model_semantic_ir`）
+# Python 検証実験 & 89M モデル操作・監査ツール群（`experiments/model_semantic_ir`）
 
-[Nerune ドキュメント案内](../../docs/README.md) | [接続規約・スキル結合仕様書](../../docs/nabi-ani-specification.ja.md) | [Colab GPU ブリッジ](../../docs/colab-gpu-training-bridge.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
+[ドキュメント案内](../../docs/README.md) | [接続規約・スキル結合仕様](../../docs/nabi-ani-specification.ja.md) | [Colab GPU ブリッジ](../../docs/colab-gpu-training-bridge.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
 
-このディレクトリは、**Phase 1〜11h の全理論検証実験** と **89M 実機モデル向け監査・非破壊機能追加・対話ツール群**（純粋 Python + NumPy、推論・監査に PyTorch 不要）を収めています。
+このディレクトリは、小規模モデルでの理論・反例検証（Phase 1〜11h）と、89M 日本語モデル向けの監査・非破壊機能追加・ローカル対話ツール群（Python + NumPy、推論・監査に PyTorch 不要）を収めています。
 
-### 現行の主要ツール & テスト規模（最新実態）
-- **自動回帰テスト（88 本）**: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
-- **89M バンドル統合 CLI（`nerune_bundle_cli.py`）**: 整合性検証（`inspect`：SHA-256 / 未使用 FFN 枠 / KV-Cache パリティ）、暗記ショートカット監査（`audit`）、ヘッド役割スキャン（`scan-heads`）、ヘッド間通信マップ（`comm-map`）、非破壊スキル追加・解除（`link-*` / `unlink-*` / `verify-skills`）、ローカル対話（`chat` / `serve-ui`）
-- **ブラウザ対話 & 内部診断 UI（`nerune_chat_ui.py`）**: ブラウザでの対話・A/B モデル比較・状態保持ヘッドの注意重みリアルタイム診断
-- **ヘッド間通信マップ解析器（`nabi_comm_map.py`）**: 重み行列のみからの Q/K/V 結合・RW-PCA・空き部分空間抽出・因果アブレーション
-- **非リンク入力誤発火ストレス監査（`audit_unlinked_stress.py`）**: 紛らわしい類似質問 30 件・一般質問 20 件・長文 10 本（423 位置）の全デコードステップでの誤発火ゼロ＆PPL 監査
-- **Phase 6a〜11h 実験群**: Transformer 回路（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、学習済み多層 Causal LM（`phase8a/8b`）、因果抽象 & 回転部分空間探索 DAS（`phase9a/9b`）、順変換・逆抽出・部分再合成（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・小型チャット・実テキスト因果抽出・異 Tokenizer 等価性（`phase11a–11h`）
+### 主な実測内容と運用ツール
+- 89M バンドル統合 CLI（`nerune_bundle_cli.py`）: SHA-256・未使用 FFN 枠・KV-Cache パリティの検証（`inspect`）、暗記ショートカット検査（`audit`）、ヘッド役割スキャン（`scan-heads`）、ヘッド間通信マップ抽出（`comm-map`）、非破壊スキル追加・解除（`link-*` / `unlink-*` / `verify-skills`）、ローカル対話（`chat` / `serve-ui`）。
+- ブラウザ対話 & 内部診断 UI（`nerune_chat_ui.py`）: A/B モデル比較、状態保持ヘッドの注意重み（待機 / 保持 / ターン解除）と発火ユニット数のリアルタイム表示。
+- ヘッド間通信マップ解析（`nabi_comm_map.py`）: 重み行列のみからの Q/K/V 結合・RW-PCA・空き部分空間抽出、および 2〜16 次元除去による因果アブレーション比較。
+- 非リンク入力ストレス監査（`audit_unlinked_stress.py`）: 紛らわしい類似質問 30 件・一般質問 20 件・長文 10 本（423 位置）の全デコードステップにわたる誤発火数と PPL 変化の計測（実測ではデッドユニット誤発火 0 を確認した一方、`Multi-Turn-v0.1.0-recency` の類似質問 1/30 で `0.007` の微小ロジット差による貪欲分岐変化を観測）。
+- 段階的理論・反例実験（Phase 6a〜11h）: Transformer 回路・LayerNorm 反例（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、多層 Causal LM と中間層未来波及（`phase8a/8b`）、因果抽象と回転部分空間探索 DAS による暗記モデル棄却（`phase9a/9b`）、順逆変換・部分再合成（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・小型チャット・実テキスト因果抽出・異 Tokenizer 等価性（`phase11a–11h`）。
+- 回帰確認コマンド: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
 
 ---
 
