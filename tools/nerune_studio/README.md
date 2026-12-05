@@ -2,9 +2,9 @@
 
 [Nerune ドキュメント案内](../../docs/README.md) | [接続規約・スキル結合仕様書](../../docs/nabi-ani-specification.ja.md) | [ルート README](../../README.md)
 
-**Pure Rust（`egui` / `eframe` 0.31）** による、**Nerune（ネルネ）** 向けクロスプラットフォーム ネイティブデスクトップ IDE 兼可視化ビューワーです（Windows / macOS / Linux 対応・Node.js 不要）。
+**Rust（`egui` / `eframe` 0.31）** による、**Nerune（ネルネ）** 向けクロスプラットフォーム ネイティブデスクトップ IDE 兼可視化ビューワーです（Windows / macOS / Linux 対応・Node.js 不要）。
 
-Rust 双方向コンパイラ（`nerune-bidir-exp`）をプロセス内直接リンクしており、コンパイル・逆抽出・検証をミリ秒で実行できます。
+GUI・双方向コンパイラ（`nerune-bidir-exp`）・非干渉リンカ・89M バンドルの SHA-256 独立監査は Rust プロセス内で完結します。なお、**Tab 4 の 89M 対話推論のみ現時点ではローカルの Python/NumPy ワーカー（`nerune_chat_ui.py` 経由）をサブプロセス起動**して実行します。
 
 ---
 

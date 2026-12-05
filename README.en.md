@@ -11,7 +11,7 @@ Nerune is an experimental machine learning library for [Cerune](https://github.c
 ### Observed Results
 - On small piecewise-linear (ReLU) MLPs, conversions between Cerune source, intermediate representations, and weights—along with local edits via unused hidden units—preserve a pre-frozen invariance region $I$ with zero error (or within `f64` roundoff).
 - On 2-layer randomly initialized Causal Transformers, correlational linear probing fails to distinguish memorized lookup models from generalizing ones, whereas orthogonal subspace interchange intervention (DAS, Geiger et al. 2024) reaches 98.4% unseen cross-key agreement on the generalizing model and rejects the memorized model.
-- On 88.7M 12-layer Japanese Transformers (`Nerune-89M-JA-v0.1.0` and the multi-turn fine-tuned `Multi-Turn-v0.1.0`), adding heads and stateful circuits into unused FFN slots and low-reader-energy residual subspaces (582 of 768 dimensions) leaves base weights unmodified, produces 0 dead-unit fires on unlinked stress prompts (10-passage prose PPL: `18.6100 -> 18.6173`), and demonstrates turn-boundary reset behavior.
+- On 88.7M 12-layer Japanese Transformers (`Nerune-89M-JA-v0.1.0` and the multi-turn fine-tuned `Multi-Turn-v0.1.0`), adding heads and stateful circuits into unused FFN slots and low-reader-energy residual subspaces (582 of 768 dimensions; small non-zero eigenvalues, not a strict zero-interference null space) leaves base weights unmodified, produces 0 dead-unit fires on unlinked stress prompts (10-passage prose PPL: `18.6100 -> 18.6173`), and demonstrates turn-boundary reset behavior.
 
 ### Observed Counterexamples & Limitations
 - Units certified inactive in-domain (ID) can reactivate out-of-domain (OOD), and zero-margin `f64` checks fail under floating-point rounding.
@@ -24,7 +24,8 @@ Nerune is an experimental machine learning library for [Cerune](https://github.c
 
 ## Separating Known Mathematics from Repository Contributions
 
-- Known mathematical / architectural properties: ReLU permutation and positive-scaling symmetries, attention $GL(d)$ gauge invariance, interval bound propagation (IBP), Farkas' lemma / Cauchy-Schwarz non-overlap bounds, and LayerNorm coordinate coupling are established results. The Lean 4 files do not claim new mathematical theorems; they machine-check that these assumptions fit together consistently in our edit/link contracts and verify concrete failure counterexamples.
+- Known mathematical / architectural properties: ReLU permutation and positive-scaling symmetries, attention $GL(d)$ gauge invariance, interval bound propagation (IBP), Farkas' lemma / Cauchy-Schwarz non-overlap bounds, and LayerNorm coordinate coupling are established results. The Lean 4 files do not claim new mathematical theorems; they machine-check that these assumptions fit together consistently over an abstract ordered field and verify concrete failure counterexamples.
+- Gap between abstract proofs and real-model guarantees: the Lean 4 results hold under abstract model assumptions and do not directly prove `float32`/`float64` roundoff bounds, residual coupling in non-zero-eigenvalue low-energy subspaces, or out-of-distribution behavior on real 89M weights. Real-model behavior is reported separately as finite empirical audits.
 - Contributions of this codebase: combining these properties into reproducible Cerune / Rust / Python implementations for conversion, auditing, and non-destructive linking, together with empirical measurements and failure cases on 89M Japanese models.
 
 ---
@@ -44,7 +45,7 @@ Nerune is an experimental machine learning library for [Cerune](https://github.c
 
 | Purpose | Tool | Location |
 | --- | --- | --- |
-| Visual IDE for IR, circuits & live chat internals | Nerune Studio (Pure Rust desktop IDE) | [`tools/nerune_studio/`](tools/nerune_studio/README.md) |
+| Visual IDE for IR, circuits & live chat internals | Nerune Studio (Rust desktop IDE; 89M chat inference invokes local Python/NumPy worker) | [`tools/nerune_studio/`](tools/nerune_studio/README.md) |
 | Audit, link modules & chat with 89M models | Bundle CLI & browser chat UI (Python + NumPy) | [`experiments/model_semantic_ir/`](experiments/model_semantic_ir/README.md) |
 | Train / fine-tune Japanese models on Colab GPUs | Colab GPU training notebook (PyTorch T4/L4/A100) | [`colab/nerune_colab_train.ipynb`](colab/nerune_colab_train.ipynb) |
 | Convert, link & audit Source ⇄ IR ⇄ NN | Bidirectional compiler & CLI (Rust) | [`experiments/bidirectional_compiler/`](experiments/bidirectional_compiler/README.md) |

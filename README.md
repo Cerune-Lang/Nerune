@@ -11,7 +11,7 @@ Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-
 ### 実測で確認できた範囲
 - 区分線形（ReLU）MLP の小規模モデルにおいて、Cerune ソース・中間表現・重み間の変換および未使用ユニット枠を用いた局所編集が、事前固定した不変領域 $I$ 上で誤差 $0$（または丸め誤差内）で成立することを確認しました。
 - 2 層 Causal Transformer（ランダム初期値学習）では、相関線形プローブだけでは暗記モデルと汎化モデルを区別できない一方、直交回転部分空間探索（DAS, Geiger et al. 2024）による交換介入では汎化モデルの未見異キー一致率が 98.4% に達し、暗記モデルは棄却されました。
-- 88.7M 日本語 12 層 Transformer（`Nerune-89M-JA-v0.1.0` およびマルチターン追加学習版 `Multi-Turn-v0.1.0`）では、既存重みを変更せず未使用 FFN 枠と空き残差部分空間（768 次元中 582 次元）へ追加ヘッド・状態保持回路を配置し、非リンク入力での誤発火を 0 に抑えつつ（10 本長文 PPL: `18.6100 -> 18.6173`）特定トリガ応答とターン解除動作を確認しました。
+- 88.7M 日本語 12 層 Transformer（`Nerune-89M-JA-v0.1.0` およびマルチターン追加学習版 `Multi-Turn-v0.1.0`）では、既存重みを変更せず未使用 FFN 枠と低読込エネルギーの残差部分空間（768 次元中 582 次元、固有値は非ゼロであり厳密な干渉ゼロ空間ではない）へ追加ヘッド・状態保持回路を配置し、非リンク入力でのデッドユニット誤発火を 0 に抑えつつ（10 本長文 PPL: `18.6100 -> 18.6173`）特定トリガ応答とターン解除動作を確認しました。
 
 ### 確認された反例と限界
 - 定義域内（ID）で不活性と判定したユニットが定義域外（OOD）で再発火する反例、および安全マージンなしの `f64` 丸めによる誤判定。
@@ -24,7 +24,8 @@ Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-
 
 ## 既知の性質と本リポジトリの役割の分離
 
-- 既知の数学的・構造的性質: ReLU の置換・正スケーリング対称性、Attention の $GL(d)$ ゲージ不変性、区間演算（IBP）、Farkas の補題や Cauchy-Schwarz 不等式による非干渉条件、LayerNorm の座標間結合などは既知の性質です。Lean 4 コードは新規数学定理の発見ではなく、これらが編集・結合条件の中で前提漏れなく噛み合うことと反例の構成を機械確認する目的で置いています。
+- 既知の数学的・構造的性質: ReLU の置換・正スケーリング対称性、Attention の $GL(d)$ ゲージ不変性、区間演算（IBP）、Farkas の補題や Cauchy-Schwarz 不等式による非干渉条件、LayerNorm の座標間結合などは既知の性質です。Lean 4 コードは新規数学定理の発見ではなく、これらが編集・結合条件の中で前提漏れなく噛み合うことと反例の構成を抽象順序体上で機械確認する目的で置いています。
+- 抽象定理と実モデル保証の境界: Lean 4 で確認した性質は抽象モデル上の条件付き保証であり、`float32`/`float64` 丸め誤差、低読込エネルギー部分空間の非ゼロ残留結合、実データ分布といった実 89M モデルの挙動までを直接証明するものではありません。実モデル側の挙動は有限テスト・ストレス監査による実測として区別しています。
 - 本リポジトリの具体的な実装・実験範囲: 既知の性質を組み合わせて、Cerune / Rust / Python 間で同一仕様の変換・監査・非破壊モジュール追加を実装し、89M 実機モデル上の実測データと失敗条件を再現可能な形で記録しています。
 
 ---
@@ -44,7 +45,7 @@ Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-
 
 | 目的 | ツール | 場所 |
 | --- | --- | --- |
-| GUI で中間表現・回路・対話時の内部状態を見る | Nerune Studio（Pure Rust デスクトップ IDE） | [`tools/nerune_studio/`](tools/nerune_studio/README.md) |
+| GUI で中間表現・回路・対話時の内部状態を見る | Nerune Studio（Rust デスクトップ IDE；89M 対話推論のみ Python/NumPy ワーカー連携） | [`tools/nerune_studio/`](tools/nerune_studio/README.md) |
 | 89M モデルの監査・機能追加・ローカル対話を行う | バンドル操作 CLI / ブラウザ対話 UI（Python + NumPy） | [`experiments/model_semantic_ir/`](experiments/model_semantic_ir/README.md) |
 | Colab GPU で日本語モデルを学習する | Colab GPU 学習ノートブック（PyTorch T4/L4/A100） | [`colab/nerune_colab_train.ipynb`](colab/nerune_colab_train.ipynb) |
 | プログラム ⇄ 中間表現 ⇄ NN の変換・結合・監査を行う | 双方向コンパイラ & CLI（Rust） | [`experiments/bidirectional_compiler/`](experiments/bidirectional_compiler/README.md) |
