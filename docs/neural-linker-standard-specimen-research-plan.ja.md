@@ -1,14 +1,14 @@
 # ニューラルネットワーク内部意味差分テストによるモデル意味論発見
-### — Neural Linker を「標準試料生成装置」とする Model Semantic IR 研究計画書 & 既存実装棚卸し —
+### — 既知の人工回路を基準試料として埋め込む研究計画書 & 既存実装棚卸し —
 
 - **正式テーマ名**: ニューラルネットワーク内部意味差分テストによるモデル意味論発見（*Model Semantics Discovery via Neural Internal Semantic Differential Testing*）
-- **対象プロジェクト**: Nerune（ネルネ：Model Semantic IR / Bidirectional Neural HLS / Neural Linker / NABI・ANI）および Cerune（セルーン）エコシステム
-- **関連文書**: [NABI & ANI 正式仕様書](nabi-ani-specification.ja.md) / [88.7M モデル解剖・実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md) / [Semantics 階層・双方向性分類](semantics-and-bidirectionality-taxonomy.ja.md) / [Phase 1〜8b 成果総括](research-summary-phase1-to-8b.ja.md) / [独立 Lean 4 形式検証](../experiments/formal_verification/README.md)
+- **対象プロジェクト**: Nerune（ネルネ）および Cerune（セルーン）エコシステム
+- **関連文書**: [残差空間の接続規約・スキル結合仕様書](nabi-ani-specification.ja.md) / [88.7M 日本語モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md) / [意味論の階層・双方向性分類](semantics-and-bidirectionality-taxonomy.ja.md) / [Phase 1〜8b 成果総括](research-summary-phase1-to-8b.ja.md) / [独立 Lean 4 形式検証](../experiments/formal_verification/README.md)
 
 > [!NOTE]
-> 本ドキュメントは、**Neural Linker（NABI）を「既知の意味・構造を持つ人工回路（標準試料：Standard Specimen）を自然学習済みモデルの内部へ非破壊配置する実験装置」**として転用し、
-> 1. **ニューラルネットワーク内部意味差分テスト（Neural Internal Semantic Differential Testing）**: 同一モデル内での 3 群対照（Base / Linked / Disabled）・人工標準試料 vs 自然学習回路・異構造等価バリアント vs 無機能デコイの内部意味差分による解析器校正と不変量探索
-> 2. **モデル意味論発見（Model Semantics Discovery）**: 未知の自然学習回路に潜む意味論的規則・因果不変量を差分実験と因果介入によって発見し、共通 S0 / S1 / S2 IR（厳密契約＋近似 IIA 契約）および Lean 4 での構造・反例整理へ接続する実験計画
+> 本ドキュメントは、**学習済みモデルへの非破壊な静的リンク機構を「意味と構造が既知の人工回路（正解付きの基準試料）を自然学習済みモデル内部へ配置する実験装置」**として転用し、
+> 1. **ニューラルネットワーク内部意味差分テスト（Neural Internal Semantic Differential Testing）**: 同一モデル内での 3 群対照（ベース / リンク済み / 無効化）・人工回路 vs 自然学習回路・異構造の等価回路 vs 無機能デコイの内部意味差分による解析器校正と不変量探索
+> 2. **モデル意味論発見（Model Semantics Discovery）**: 未知の自然学習回路に潜む意味論的規則・因果不変量を差分実験と因果介入によって発見し、共通の 3 階層中間表現（実行 / 幾何・通信 / 因果抽象＋近似一致率）および Lean 4 での構造・反例整理へ接続する実験計画
 >
 > を反証可能な仮説と段階的実験プロトコルとして定式化した設計書である。
 
