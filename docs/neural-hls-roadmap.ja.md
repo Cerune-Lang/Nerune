@@ -1,5 +1,8 @@
 # Neural HLS 研究ロードマップ（既存成果との対応と今後の計画）
 
+> [!NOTE]
+> **履歴スナップショット（Phase 10h 完了時点）**: 本書は Phase 10h 完了時点の凍結記録です。以降の Phase 11a〜11h（自然言語 HLS）・89M NABI/ANI・新研究計画については、[ドキュメント総合案内](README.md)・[NABI & ANI 正式仕様書](nabi-ani-specification.ja.md)・[内部意味差分テスト研究計画](neural-linker-standard-specimen-research-plan.ja.md) を参照してください。
+
 > [!IMPORTANT]
 > 本ドキュメントは **「実装・検証済みの成果（Phase 1〜10h 全フェーズ完了）」** と **「未解決のまま管理する制約（`OPEN-1`〜`OPEN-5` および大規模スケーリング境界）」** を厳密に区別して記録する。
 

@@ -1,5 +1,8 @@
 # Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）
 
+> [!NOTE]
+> **履歴スナップショット（Phase 3 完了時点）**: 本書は Phase 1〜3 の横断統合記録です。現行の最新状況は [ドキュメント総合案内](README.md) および [ルート README](../README.md) を参照してください。
+
 ## 1. 文書の位置づけ
 
 本書は、[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) および [研究設計文書](model-semantic-ir-research-design.ja.md) に基づいて実施した全 5 段階の検証実験（Phase 1、Phase 2、Phase 3 P3-1 / P3-2 / P3-3）から抽出された**共通原理・成立境界・失敗構造**を統合し、Nerune・Quantelia・Cerune の各プロジェクトへ何を持ち帰り、何を持ち帰らないかを整理する文書です。

@@ -1,6 +1,22 @@
-# Model Semantic IR 検証実験（Phase 1）
+# Model Semantic IR / Neural HLS / NABI Python 実験 & 89M ツール群（`experiments/model_semantic_ir`）
 
-[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) および [研究設計文書](../../docs/model-semantic-ir-research-design.ja.md) に基づく、小規模 ReLU MLP を対象とした最小検証実験です。通常の Nerune ライブラリ実装とは分離して、Python（NumPy / SciPy）上で仮説の成立範囲と失敗条件を実測します。
+[Nerune ドキュメント案内](../../docs/README.md) | [NABI & ANI 正式仕様書](../../docs/nabi-ani-specification.ja.md) | [Colab GPU ブリッジ](../../docs/colab-gpu-training-bridge.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
+
+このディレクトリは、**Phase 1〜11h の全理論検証実験** と **89M 実機モデル向け NABI/ANI 運用ツール群**（純粋 Python + NumPy、推論・監査に PyTorch 不要）を収めています。
+
+### 現行の主要ツール & テスト規模（最新実態）
+- **自動回帰テスト（88 本）**: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
+- **89M NABI/ANI 統合 CLI（`nerune_bundle_cli.py`）**: `inspect`（SHA-256 / 予約デッドレーン / KV-Cache パリティ）、`audit`（CE12 暗記監査）、`scan-heads`、`comm-map`、`link-skill` / `link-phrase` / `link-pipeline` / `link-manifest` / `unlink-*`、`verify-skills`、`chat`、`serve-ui`
+- **ローカル Web Chat & Live X-Ray UI（`nerune_chat_ui.py`）**: ブラウザでの対話・A/B モデル比較・BOS/SET/RESET 注意重みリアルタイム診断
+- **重み幾何・Communication Map 解析器（`nabi_comm_map.py`）**: Q/K/V 結合・RW-PCA・$G_{\text{NABI}}$ 空きレジスタ抽出・因果アブレーション
+- **全ステップ非リンク入力ストレス監査（`audit_unlinked_stress.py`）**: Hard Negatives 30 件・一般 20 件・長文 10 本（423 位置）の誤発火ゼロ＆PPL 監査
+- **Phase 6a〜11h 実験群**: Transformer 回路（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、学習済み多層 Causal LM（`phase8a/8b`）、因果抽象 & DAS（`phase9a/9b`）、Neural HLS（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・Tiny Chat・実テキスト因果抽出・異 Tokenizer SEC（`phase11a–11h`）
+
+---
+
+## 以下、Phase 1〜5c 基礎検証実験の詳細記録
+
+[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) および [研究設計文書](../../docs/model-semantic-ir-research-design.ja.md) に基づく、小規模 ReLU MLP を対象とした基礎検証実験の記録です。通常の Nerune ライブラリ実装とは分離して、Python（NumPy / SciPy）上で仮説の成立範囲と失敗条件を実測します。
 
 ## 実験の構成
 
@@ -38,7 +54,7 @@ Python 3.11 以降と `uv` を使用します。
 # 依存環境の構築
 uv sync --project experiments/model_semantic_ir
 
-# 自動検証テスト（Phase 1 + Phase 2 の全 7 テスト）
+# 自動検証テスト（Phase 1〜11h・NABI 含む全 88 テスト）
 experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 
 # Phase 1 全実験の実行（observations_phase1.json を出力）

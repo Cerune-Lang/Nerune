@@ -1,5 +1,8 @@
 # Nerune Issue #1 Progress Report Draft (English)
 
+> [!NOTE]
+> **Historical Snapshot (Phase 4c)**: This document is an early progress-report draft for Issue #1. For the current status, latest specifications, and active research plan, see the [Root README](../README.en.md) and [Documentation Index](README.md).
+
 [日本語草稿](issue1-progress-report-draft.ja.md)
 
 This draft is formatted for posting as a progress update comment on [Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) (intentionally without an `@` mention, so thread participants receive normal thread updates without pressure to reply).

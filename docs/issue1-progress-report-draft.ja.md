@@ -1,5 +1,8 @@
 # Nerune Issue #1 経過報告草稿（日本語）
 
+> [!NOTE]
+> **履歴スナップショット（Phase 4c 完了時点）**: 本書は Issue #1 向けの初期経過報告草稿です。現行の最新状況は [ドキュメント総合案内](README.md) および [ルート README](../README.md) を参照してください。
+
 [English draft (ready for GitHub Issue comment)](issue1-progress-report-draft.en.md)
 
 本資料は、[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) へ投稿する経過報告の日本語草稿です。スレッド上で提案いただいた「編集前に変化予測集合 $E$・不変予測集合 $I$ を固定する双方向テスト」を軸に、Phase 1〜4c の Python 検証および Cerune 独立再現で判明した**成立条件と不成立条件の境界**、ならびに現時点の前提制約と今後の検証予定をまとめています（外部の参加者へ過度な返信プレッシャーを与えないよう、`@` メンションは入れていません）。

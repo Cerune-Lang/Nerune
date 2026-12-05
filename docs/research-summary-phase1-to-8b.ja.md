@@ -1,5 +1,8 @@
 # Nerune 研究・開発成果総括（Phase 1〜8b）
 
+> [!NOTE]
+> **履歴スナップショット（Phase 8b 完了時点）**: 本書は Phase 1〜8b 到達時点の凍結記録です。その後の Phase 9〜11h・NABI/ANI・89M 実機実証・Lean 4 88 宣言・最新研究計画については、[ドキュメント総合案内](README.md)・[NABI & ANI 正式仕様書](nabi-ani-specification.ja.md)・[ルート README](../README.md) を参照してください。
+
 本ドキュメントは、Nerune（[Cerune](https://github.com/Cerune-Lang/Cerune) 向け ML ライブラリ・独立中間表現 **NEIR**・双方向コンパイラ・Lean 4 形式検証基盤）における **Phase 1〜8b** の全到達点、形式証明済み定理・機械検査済み反例、3 言語パリティ、スケーリング実測および未証明事項を 1 枚に総括した索引文書です。
 
 ---

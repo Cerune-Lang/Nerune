@@ -144,24 +144,22 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 
 ## ドキュメント入口
 
-- **設計・仕様・総括**
+全 22 本の設計・仕様・レポート・履歴スナップショットの体系的な案内は **[ドキュメント総合案内（`docs/README.md`）](docs/README.md)** を参照してください。
+
+- **進行中の研究計画**
   - **[ニューラルネットワーク内部意味差分テストによるモデル意味論発見（研究計画書 & 既存実装棚卸し）](docs/neural-linker-standard-specimen-research-plan.ja.md)**
-  - **[Neural ABI（NABI）& Application Neural Interface（ANI）正式仕様書・アーキテクチャ設計書](docs/nabi-ani-specification.ja.md)** / **[88.7M モデル解剖・Neural Linker 実証レポート](docs/nobunaga-89m-model-forensics-and-linking.ja.md)**
-  - **[Bidirectional Neural HLS（概念定義）](docs/neural-hls.ja.md)** / **[形式モデル](docs/neural-hls-formal-model.ja.md)** / **[研究ロードマップ（Phase 10a〜10h）](docs/neural-hls-roadmap.ja.md)**
-  - **[研究・開発成果総括（Phase 1〜8b）](docs/research-summary-phase1-to-8b.ja.md)**
-  - **[NEIR 正式意味論仕様書（Formal Semantics）](docs/neir-formal-semantics.ja.md)** / **[Semantics 階層・双方向分類・再現境界の体系整理](docs/semantics-and-bidirectionality-taxonomy.ja.md)**
-  - [Phase 8a/8b スケーリング実測・GPU 導入判断レポート](docs/phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md)
-  - [全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)
-  - [Nerune IR（NEIR / `.neir`）仕様書・JSON 形式統合整理・観測バンドル設計](docs/neir-specification.ja.md)
-  - [Cerune 汎用 Compute Target（GPU）設計メモ](docs/cerune-gpu-compute-target-design.ja.md)
-  - [設計メモ一覧（`docs/`）](docs/README.md) / [研究上の問い（Issue #1）](https://github.com/Cerune-Lang/Nerune/issues/1)
-- **形式検証・監査**
-  - [TorchLean 連携調査・変換境界監査・形式検証設計](docs/torchlean-formal-verification.ja.md)
-  - [独立 Lean 4 形式検証実験 README](experiments/formal_verification/README.md)
-- **研究ガイド・実験**
+- **現行の正式仕様・理論基盤（正本）**
+  - **[Neural ABI（NABI）& Application Neural Interface（ANI）正式仕様書](docs/nabi-ani-specification.ja.md)**
+  - **[Nerune IR（NEIR / `.neir`）仕様書](docs/neir-specification.ja.md)** / **[NEIR 正式意味論仕様書](docs/neir-formal-semantics.ja.md)**
+  - **[Semantics の階層・双方向性の分類・再現境界](docs/semantics-and-bidirectionality-taxonomy.ja.md)** / **[Neural HLS 概念・形式モデル](docs/neural-hls.ja.md)**
+  - **[全体アーキテクチャ・責務分離・二系統ロードマップ](docs/architecture-and-roadmap.ja.md)** / [Cerune GPU Compute Target 設計](docs/cerune-gpu-compute-target-design.ja.md)
+- **実機レポート・Colab 運用・形式検証**
+  - **[88.7M モデル解剖・Neural Linker 実証レポート](docs/nobunaga-89m-model-forensics-and-linking.ja.md)** / **[Colab GPU 学習ブリッジ](docs/colab-gpu-training-bridge.ja.md)**
+  - [TorchLean 連携調査・形式検証設計](docs/torchlean-formal-verification.ja.md) / [独立 Lean 4 形式検証 README](experiments/formal_verification/README.md)
+- **入門ガイド・ソフトウェア別 README**
   - [Model Semantic IR 人間向け技術ガイド（Phase 1〜5c）](docs/guide/README.ja.md)
-  - [最小双方向コンパイラ実験ハーネス README](experiments/bidirectional_compiler/README.md)
-  - [Phase 1〜5c Python 実験・観測結果](experiments/model_semantic_ir/README.md)
+  - [Nerune Studio README](tools/nerune_studio/README.md) / [双方向コンパイラ & `nerune-neir` README](experiments/bidirectional_compiler/README.md) / [Python 実験・NABI ツール群 README](experiments/model_semantic_ir/README.md)
+  - [研究上の問い（Issue #1）](https://github.com/Cerune-Lang/Nerune/issues/1)
 
 ---
 

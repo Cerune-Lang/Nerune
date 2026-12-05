@@ -1,5 +1,8 @@
 # Model Semantic IR 研究設計（Issue #1）
 
+> [!NOTE]
+> **履歴スナップショット（Phase 1〜3 初期設計時点）**: 本書は Issue #1 提起時の研究設計と初期仮説の記録です。最新の仕様・到達点および最新研究計画は [ドキュメント総合案内](README.md) と [内部意味差分テスト研究計画](neural-linker-standard-specimen-research-plan.ja.md) を参照してください。
+
 ## 1. 文書の位置づけとステータス
 
 本書は、[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) で提起した仮説「学習済みモデルの重みと機能の意味論・編集可能な中間表現（Model Semantic IR）の探索」について、研究目的、関連研究との位置づけ、および最小検証実験の設計を整理する文書です。

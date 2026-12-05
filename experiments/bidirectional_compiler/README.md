@@ -1,12 +1,22 @@
-# Nerune 最小双方向コンパイラ実験ハーネス（`bidirectional_compiler`）
+# Nerune 双方向コンパイラ・3 階層 IR・Neural Linker・`nerune-neir` CLI（`bidirectional_compiler`）
 
-[Nerune ドキュメント一覧](../../docs/README.md) | [全体アーキテクチャ・二系統ロードマップ](../../docs/architecture-and-roadmap.ja.md) | [Model Semantic IR 技術ガイド](../../docs/guide/README.ja.md)
+[Nerune ドキュメント案内](../../docs/README.md) | [NEIR 仕様書](../../docs/neir-specification.ja.md) | [NABI & ANI 正式仕様書](../../docs/nabi-ani-specification.ja.md) | [Model Semantic IR 技術ガイド](../../docs/guide/README.ja.md)
 
-このクレート（`nerune-bidir-exp`）は、Cerune の実コンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクし、以下の**双方向コンパイル・独立比較・部分コンパイル・観測アーカイブの最小 8 工程**を実際に実行・検証するための実験ハーネスです。
+このクレート（`nerune-bidir-exp`、および同梱バイナリ `nerune-neir`）は、Cerune（セルーン）の実コンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクする **Pure Rust の中核処理系** です。
 
 ```text
-Cerune Source  ⇄  Cerune HIR (cerune_lang::ir::Program)  ⇄  Model Semantic IR (v2)  ⇄  1 隠れ層 ReLU MLP
+Cerune Source  ⇄  Cerune HIR (cerune_lang::ir::Program)  ⇄  3-Tier IR (S2 .arir / S1 .ciir / S0 .opir) / .neir  ⇄  ReLU / Deep / Smooth MLP & NABI Bundle
 ```
+
+### 現在の到達点（現行実態）
+- **21 サブコマンド `nerune-neir` CLI**: `emit-arir` / `emit-ciir` / `emit-opir` / `inspect-ir` / `verify-tiers` / `link` / `inspect-chat-bundle`（89M バンドル Pure Rust SHA-256 独立監査）/ `replay` 等。
+- **3 階層専用テキスト IR & NEIR v1/v2**: `src/nerune_ir_text.rs`（`.arir` / `.ciir` / `.opir`）、`src/neir.rs` / `src/neir_v2.rs` / `src/neir_bundle.rs`、`src/tokenizer.rs`（`nerune-tok-v1`）。
+- **Semantic Allocator & Neural Linker**: `src/neural_linker.rs` / `src/neural_linker_experiments.rs`（解析的 $\ell_1$-Farkas・球面 Cauchy-Schwarz 衝突検出、層間直列リンク、動的解放・コンパクション）。
+- **NABI 89M バンドル独立監査器**: `src/nabi_bundle.rs`（Pure Rust での SHA-256・可変 `layer_d_ff`/`layer_n_heads`・デッドレーン整合性監査）。
+- **自動統合テスト 50 本（9 テストスイート）**: `bidirectional_tests` (8) + `neir_tests` (7) + `neir_v2_tests` (11) + `property_fuzz_tests` (6) + `tokenizer_tests` (3) + `neural_linker_tests` (7) + `neural_linker_frontiers_tests` (4) + `nerune_ir_3tier_tests` (2) + `nabi_bundle_tests` (2)。
+- **GUI 連携**: [`tools/nerune_studio/`](../../tools/nerune_studio/README.md)（Nerune Studio）が本クレートをプロセス内直接リンクして利用しています。
+
+> **注記**: 以下 1〜4 節は本クレートの原点となった **v0 最小 8 工程ハーネス（`observations_v0/` 全 10 ケース）** の詳細記録です。最新の CLI・NEIR v2・3 階層 IR・Neural Linker の仕様は [NEIR 仕様書](../../docs/neir-specification.ja.md) および [examples/ir/README.md](../../examples/ir/README.md) を参照してください。
 
 > **重要（責務の区別）**:
 > 本ハーネスは「Cerune 言語で書かれた解析スクリプトを Cerune 実行系で動かすこと（`examples/model_semantic_ir_v2.ceru`）」ではなく、**Cerune フロントエンドが生成した実 HIR（`cerune_lang::ir::Program`）を Model Semantic IR 経由でニューラルネットワーク重みへ解析的にコンパイルし、逆に学習済み NN 重みから人間可読な Cerune Source を復元して、編集差分を既存モデルへ部分コンパイルする双方向パイプライン**を検証します。
