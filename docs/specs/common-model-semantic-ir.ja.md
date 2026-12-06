@@ -173,10 +173,11 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cpu --index https:
 | --- | --- | --- | --- | --- | --- | ---: |
 | `Nerune-GPT2-Small-nobunaga`（英語 3 スキル） | 鋭さ GELU / 25 units (`+38,425`, `+0.028%`) | `3 / 3` | Flips `0`, diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.495`（GELU 負裾） | `0.0` / `0.0` | `1.69e-5` (`smooth_hybrid`) |
 | `Nerune-89M-nobunaga-common-ir`（日本語 3 スキル・`<EOS>` 終端込み） | ReLU 厳密円錐 / 31 units (`+47,647`, `+0.052%`) | `3 / 3`（末尾ゴミなし） | Flips `0`, diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, diff `0.0`（ReLU 厳密 0） | `0.0` / `0.0` | `1.70e-5` (`cpwl_deep_dag`) |
-| `Nerune-Qwen2.5-0.5B-nobunaga`（日英 4 スキル） | ネイティブ無バイアス斉次 SwiGLU / 37 units (`+99,456`, `+0.020%`) | `4 / 4`（日 2 + 英 2） | Flips `0`, diff `0.0`, $\Delta\text{PPL}=-0.0006$ | Flips `0`, diff `0.0`（`max_act ~ 1e-36`） | `0.0` / `0.0` | `1.16e-6` (`tensor_graph`) |
+| `Nerune-Qwen2.5-0.5B-nobunaga`（日英 4 スキル・`<EOS>` 終端＋1 ヘッド多重化 BOS ゼロレールシンク） | `stateful_zero_rail_swiglu` / 1 RoPE ヘッド + 45 units (`+350,464`, `+0.071%`) | `4 / 4`（日 2 + 英 2、`<EOS>` 停止） | Flips `0`, $\Delta\text{PPL}=+0.0343$ | Step 0 Flips `0`・**14 ステップ全軌道 Flips `0 / 6`** | `0.0` / `0.0` | `6.67e-7` (`tensor_graph`) |
 
-観測された副作用の記録（Qwen2.5-0.5B）:
-- Hard Negative `"質問: 徳川家康はどこで亡くなりましたか？\n回答:"` に対して Step 0 は `max_abs_logit_diff = 0.0`（`act = 2.2e-36`）だが、多トークン生成の 6 ステップ目でベースモデルが `" 徳川家康は、1"` を生成した直後に `" 1582年の本能寺です。"` の `"5"` ステップ用無バイアス SwiGLU ユニットが共通数字 `"1"` 上で誤発火し、`" 徳川家康は、161"`（1616 年）が `" 徳川家康は、158"` へ書き換わる事例を観測した（一方、`豊臣秀吉`・`日本の首都`・`富士山の標高` は全生成ステップ一致）。多トークン連鎖では Step 0 だけでなく生成途中ステップの Hard Negative 監査が必須である。
+観測された副作用とステートフル化による解消（Qwen2.5-0.5B）:
+- 初期のステートレス `L23` のみ構成（37 units, `+0.020%`）では、Hard Negative `"質問: 徳川家康はどこで亡くなりましたか？\n回答:"` に対し Step 0 は `0.0` ながら 6 ステップ目の共通数字 `"1"` 上で `"1582年の本能寺です。"` 用ユニットが誤発火し `" 徳川家康は、161"` → `" 徳川家康は、158"` へ書き換わる衝突を観測した。
+- その後、基礎理論（[foundational-theory.ja.md](../foundational-theory.ja.md) 柱 3）で検証した **1 ヘッド多重化 BOS ゼロレール Attention Sink（`L21` 検出 → `L22` 最低周波数 RoPE ゼロレールヘッド → `L23` バスゲート SwiGLU＋`<EOS>` 終端）** を `overlay_bundle.py` へ統合し、`Nerune-Qwen2.5-0.5B-nobunaga` を再構築した結果、`"徳川家康は、1615年（天"` を含む全 6 本の Hard Negative 14 ステップ軌道衝突が **`0 / 6`**（完全ゼロ）へ解消し、全 4 スキルも `<EOS>` で綺麗に終端することを確認した。
 
 ### ビルド・再検証・対話・ブラウザ A/B 比較の実行手順
 ```sh

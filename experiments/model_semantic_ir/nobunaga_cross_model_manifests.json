@@ -101,8 +101,10 @@
   "qwen25_0_5b_nobunaga": {
     "name": "Nerune-Qwen2.5-0.5B-nobunaga",
     "target_family": "qwen2.5_0.5b",
-    "description": "Read-only Qwen/Qwen2.5-0.5B (rev 060db649) with 4 bilingual (JA+EN) Oda Nobunaga + Nerune skills via strictly native bias-free projective SwiGLU overlay.",
+    "description": "Read-only Qwen/Qwen2.5-0.5B (rev 060db649) with 4 bilingual (JA+EN) Oda Nobunaga + Nerune skills via 1-head multiplexed BOS zero-rail attention sink stateful bus + native bias-free projective SwiGLU + <EOS> termination.",
     "max_delta_ppl": 0.05,
+    "append_eos": true,
+    "stateful_zero_rail_bus": true,
     "skills": [
       {
         "symbol": "nobunaga_bio_ja",

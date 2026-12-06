@@ -453,6 +453,26 @@ class Pythia160MAdapter:
 
 
 @dataclass(frozen=True)
+class AddedRoPEBusHead:
+    """One native RoPE Causal Self-Attention head appended to a single layer (zero base mutation)."""
+
+    w_q: np.ndarray  # [d_model, d_head]
+    b_q: np.ndarray  # [d_head]
+    w_k: np.ndarray  # [d_model, d_head]
+    b_k: np.ndarray  # [d_head]
+    w_v: np.ndarray  # [d_model, d_head]
+    w_o: np.ndarray  # [d_head, d_model]
+
+
+class StatefulOverlaySlots(dict):
+    """Backward-compatible dict[int, AddedSwiGLUSlots] carrying optional added bus-copy attention heads."""
+
+    def __init__(self, ffn_map: dict[int, Any], extra_attn: dict[int, AddedRoPEBusHead] | None = None) -> None:
+        super().__init__(ffn_map)
+        self.extra_attn: dict[int, AddedRoPEBusHead] = dict(extra_attn or {})
+
+
+@dataclass(frozen=True)
 class LlamaSwiGLULayerWeights:
     ln1_w: np.ndarray
     ln2_w: np.ndarray
@@ -578,13 +598,23 @@ class LlamaSwiGLUAdapter:
         token_ids: list[int],
         *,
         extra_swiglu: dict[int, AddedSwiGLUSlots] | None = None,
+        extra_attn: dict[int, AddedRoPEBusHead] | None = None,
         override_extra_delta: dict[int, np.ndarray] | None = None,
+        override_zero_extra_attn: bool = False,
         ablate_basis: np.ndarray | None = None,
         capture_layers: tuple[int, ...] = (),
         capture_ln_f_stats: bool = False,
     ) -> tuple[np.ndarray, dict[str, Any]]:
+        eff_attn: dict[int, AddedRoPEBusHead] | None = extra_attn
+        if eff_attn is None and extra_swiglu is not None:
+            attached = getattr(extra_swiglu, "extra_attn", None)
+            if attached:
+                eff_attn = attached
+        if override_zero_extra_attn:
+            eff_attn = None
+
         cache_key = None
-        if extra_swiglu is None and override_extra_delta is None and ablate_basis is None:
+        if extra_swiglu is None and eff_attn is None and override_extra_delta is None and ablate_basis is None:
             cache_key = (tuple(token_ids), tuple(capture_layers), bool(capture_ln_f_stats))
             if cache_key in self._base_cache:
                 return self._base_cache[cache_key]
@@ -602,6 +632,7 @@ class LlamaSwiGLUAdapter:
             proj_mat = u @ u.T
 
         aux: dict[str, Any] = {
+            "ln1": {},
             "ln2": {},
             "resid_after": {},
             "extra_act_max": {},
@@ -610,6 +641,8 @@ class LlamaSwiGLUAdapter:
 
         for li, lay in enumerate(self.layers):
             ln1 = rms_norm_f32(h, lay.ln1_w, self.eps)
+            if li in capture_layers:
+                aux["ln1"][li] = ln1.copy()
             q_lin = ln1 @ lay.q_w_t + (lay.q_b if lay.q_b is not None else np.float32(0.0))
             k_lin = ln1 @ lay.k_w_t + (lay.k_b if lay.k_b is not None else np.float32(0.0))
             v_lin = ln1 @ lay.v_w_t + (lay.v_b if lay.v_b is not None else np.float32(0.0))
@@ -628,7 +661,19 @@ class LlamaSwiGLUAdapter:
             probs = np.exp(scores)
             probs = probs / probs.sum(axis=-1, keepdims=True)
             ctx = np.matmul(probs, v).transpose(1, 0, 2).reshape(t, self.d_model)
-            h = h + (ctx @ lay.o_w_t)
+            attn_out = ctx @ lay.o_w_t
+            if eff_attn and li in eff_attn:
+                bh = eff_attn[li]
+                bq = (ln1 @ bh.w_q + bh.b_q)[None, :, :]
+                bk = (ln1 @ bh.w_k + bh.b_k)[None, :, :]
+                bv = (ln1 @ bh.w_v)[None, :, :]
+                bq, bk = apply_rope_f32(bq, bk, cos, sin, self.d_head)
+                b_sc = np.matmul(bq, np.swapaxes(bk, -1, -2)) * inv_sqrt_dh + mask[None, :, :]
+                b_sc = b_sc - b_sc.max(axis=-1, keepdims=True)
+                b_pr = np.exp(b_sc)
+                b_pr = b_pr / b_pr.sum(axis=-1, keepdims=True)
+                attn_out = attn_out + (np.matmul(b_pr, bv)[0] @ bh.w_o)
+            h = h + attn_out
 
             ln2 = rms_norm_f32(h, lay.ln2_w, self.eps)
             if li in capture_layers:
@@ -676,14 +721,18 @@ class LlamaSwiGLUAdapter:
         token_ids: list[int],
         *,
         extra_ffn: dict[int, Any] | None = None,
+        extra_attn: dict[int, AddedRoPEBusHead] | None = None,
         override_extra_delta: dict[int, np.ndarray] | None = None,
+        override_zero_extra_attn: bool = False,
         capture_layers: tuple[int, ...] = (),
         capture_ln_f_stats: bool = False,
     ) -> tuple[np.ndarray, dict[str, Any]]:
         return self.forward(
             token_ids,
             extra_swiglu=extra_ffn,
+            extra_attn=extra_attn,
             override_extra_delta=override_extra_delta,
+            override_zero_extra_attn=override_zero_extra_attn,
             capture_layers=capture_layers,
             capture_ln_f_stats=capture_ln_f_stats,
         )

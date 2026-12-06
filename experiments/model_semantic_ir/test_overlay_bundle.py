@@ -141,19 +141,30 @@ class TestOverlayBundle(unittest.TestCase):
         adapter, extra_ffn, manifest = load_overlay_bundle(QWEN_OVERLAY_DIR, repo_root=REPO_ROOT)
         self.assertTrue(adapter.verify_base_weights_read_only())
         self.assertEqual(manifest["target_family"], "qwen2.5_0.5b")
-        self.assertEqual(manifest["slot_kind"], "native_bias_free_swiglu")
+        self.assertEqual(manifest["slot_kind"], "stateful_zero_rail_swiglu")
+        self.assertEqual(manifest["added_attn_heads"], 1)
+        self.assertEqual(manifest["build_verification"]["boundary_B"]["trajectory_14step_flips"], 0)
 
+        # Canonical trigger matches exact reply and terminates cleanly with <EOS>
         trig = compare_base_vs_patched_prompt(
-            adapter, extra_ffn, manifest["skills"][0]["trigger"], max_new_tokens=10
+            adapter, extra_ffn, manifest["skills"][0]["trigger"], max_new_tokens=16
         )
         self.assertTrue(trig["circuit_fired"])
-        self.assertTrue(trig["patched_text"].startswith(manifest["skills"][0]["reply"]))
+        self.assertEqual(trig["patched_text"], manifest["skills"][0]["reply"])
 
+        # General invariance control stays unchanged
         ctrl = compare_base_vs_patched_prompt(
             adapter, extra_ffn, manifest["invariance_prompts"][0], max_new_tokens=4
         )
         self.assertFalse(ctrl["circuit_fired"])
-        self.assertEqual(ctrl["first_step_max_abs_logit_diff"], 0.0)
+        self.assertFalse(ctrl["output_changed"])
+
+        # Documented Hard Negative ("徳川家康は、1615年...") stays 100% unchanged across 14 decode steps
+        hn = compare_base_vs_patched_prompt(
+            adapter, extra_ffn, "質問: 徳川家康はどこで亡くなりましたか？\n回答:", max_new_tokens=14
+        )
+        self.assertFalse(hn["circuit_fired"])
+        self.assertFalse(hn["output_changed"])
 
 
 if __name__ == "__main__":
