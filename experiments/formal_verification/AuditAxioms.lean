@@ -141,3 +141,12 @@ import NeruneVerify
 #print axioms NeruneVerify.ood_dead_wakeup_counterexample
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample
 #print axioms NeruneVerify.naive_zero_margin_roundoff_counterexample
+
+-- Pillars 1–3 Foundational Theory Bounds & Counterexamples
+#print axioms NeruneVerify.two_stage_diagonal_disturbance_bound
+#print axioms NeruneVerify.unconstrained_geom_mean_outlier_counterexample
+#print axioms NeruneVerify.homogeneous_gate_nonpos_scale_invariant
+#print axioms NeruneVerify.rmsnorm_jacobian_radial_null
+#print axioms NeruneVerify.additive_bias_norm_spike_counterexample
+#print axioms NeruneVerify.bus_latch_linear_value_leak_exact
+#print axioms NeruneVerify.bus_latch_zero_rail_sink_bound

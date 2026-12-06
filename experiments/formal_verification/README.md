@@ -46,6 +46,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 | 因果抽象 & DAS | `CausalAbstraction.lean` | 反事実的交換介入の健全性、直交回転部分空間介入 |
 | 変換・再合成・Tokenizer | `SynthesisSoundness.lean`, `ReverseSynthesisEquiv.lean`, `PartialResynthesis.lean`, `SemanticTransfer.lean`, `ResourceBudget.lean`, `NeuralHLSIntegrated.lean`, `TokenizerSemantics.lean`, `GenerationContract.lean`, `TextCausalExtraction.lean`, `TextPartialResynthesis.lean`, `CrossTokenizerEquiv.lean`, `NaturalLanguageHLSIntegrated.lean` | 順変換・逆抽出・部分再合成・回転基底移植・Tokenizer 可逆性・KV-Cache 停止契約 |
 | 静的結合 & 状態保持回路 | `NeuralLinker.lean` | 静的リンク・解放・直交再配置、$\ell_1$-Farkas / 球面 Cauchy-Schwarz 衝突禁止、層間直列結合、トークン間・ターン間の状態保持回路 |
+| 基礎理論上界 & 反例コア | `FoundationalBounds.lean` | 柱 1〜3 の 2 段階制約付き残差干渉上界と無制約幾何平均の外れ値反例、斉次ゲートスケール不変性と加算バイアス跳ね上がり反例、RMSNorm 動径ヤコビアン零空間、バスラッチ線形 Value 漏洩等式とゼロレールシンク減衰上界 |
 
 ---
 

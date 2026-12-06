@@ -24,6 +24,7 @@ import NeruneVerify.TextPartialResynthesis
 import NeruneVerify.CrossTokenizerEquiv
 import NeruneVerify.NaturalLanguageHLSIntegrated
 import NeruneVerify.NeuralLinker
+import NeruneVerify.FoundationalBounds
 import NeruneVerify.Counterexamples
 
 /-!

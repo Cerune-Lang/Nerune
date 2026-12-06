@@ -14,6 +14,7 @@
   - `paraphrase_generalization_audit.py` / `paraphrase_benchmark_frozen.json`: リーク非混入ベンチマークでの層別 ROC-AUC と 4 系統検出器の言い換え vs Hard Negative トレードオフ比較（[言い換え監査レポート](../../docs/paraphrase-generalization-audit.ja.md)）
   - `theory_pillar1_2_audit.py` / `observations_theory_pillar1_2.json` / `test_theory_pillar1_2.py`: 柱 1・柱 2 基礎理論検証（2 段階制約付きバランス打ち切り・OOD 共分散転移・最終段正規化ヤコビアン結合・加算バイアス崩壊条件、[基礎理論レポート（柱 1・2）](../../docs/theory-residual-and-norm-bounds.ja.md)）
   - `theory_pillar3_stateful_and_scaling.py` / `observations_theory_pillar3.json` / `test_theory_pillar3.py`: 柱 3 基礎理論検証（ネイティブ 3 段ステートフルバス・バスラッチ雑音増幅補題・有効参加次元 $d_{\text{eff}}$ と $(K, N_{\text{neg}})$ 容量スケーリング、[基礎理論レポート（柱 3）](../../docs/theory-stateful-bus-and-capacity.ja.md)）
+  - `theory_pillar4_differential_audit.py` / `observations_theory_pillar4.json` / `test_theory_pillar4.py`: 柱 4a 基礎理論検証（同一モデル内の自然学習回路 vs 追加回路 4 種因果プローブ差分テスト、[基礎理論レポート（柱 4）](../../docs/theory-differential-and-lean-core.ja.md)）
 - 89M バンドル統合 CLI と 5 分割モジュール群（`nerune_bundle_cli.py` が薄い CLI 入口・後方互換再エクスポートを担当）:
   - `bundle_runtime.py`: バンドル I/O、`FastF32CausalLM` 高速 KV-Cache 推論、ローカル対話ループ
   - `bundle_slot_pool.py`: 未使用 FFN 枠の探索・64 アライン確保・球面マージン計算

@@ -1,0 +1,1638 @@
+{
+  "schema": "nerune-theory-pillar4-differential-v1",
+  "total_runtime_seconds": 40.03538099999787,
+  "models": {
+    "gpt2_small": {
+      "model_id": "openai-community/gpt2",
+      "runtime_seconds": 4.3935670999999274,
+      "natural_circuit": {
+        "clean_prompt": "Tokyo is the capital of",
+        "corr_prompt": "Berlin is the capital of",
+        "target_tid": 2869,
+        "target_text": " Japan",
+        "clean_metrics": {
+          "top1_id": 2869,
+          "target_hit": true,
+          "target_rank": 0,
+          "target_prob": 0.3766980939066546,
+          "target_logit": -71.04983520507812,
+          "target_margin": 0.40721893310546875
+        },
+        "corr_metrics": {
+          "top1_id": 4486,
+          "target_hit": false,
+          "target_rank": 362,
+          "target_prob": 6.561119716609264e-05,
+          "target_logit": -80.33756256103516,
+          "target_margin": -8.732856750488281
+        },
+        "clean_minus_corr_logit_gap": 9.287727355957031,
+        "probe1_logit_lens": {
+          "first_top5_layer": 8,
+          "final_layer_jump_fraction": -0.28313225666421415,
+          "layers": [
+            {
+              "layer": 0,
+              "target_rank": 1965,
+              "target_prob": 1.2671841757463884e-05,
+              "target_margin": -10.79053783416748
+            },
+            {
+              "layer": 1,
+              "target_rank": 337,
+              "target_prob": 4.6990032511345994e-05,
+              "target_margin": -9.679275512695312
+            },
+            {
+              "layer": 2,
+              "target_rank": 235,
+              "target_prob": 5.477008809871787e-05,
+              "target_margin": -9.523509979248047
+            },
+            {
+              "layer": 3,
+              "target_rank": 1048,
+              "target_prob": 8.558183344334064e-06,
+              "target_margin": -11.534557580947876
+            },
+            {
+              "layer": 4,
+              "target_rank": 1991,
+              "target_prob": 3.777528668529275e-06,
+              "target_margin": -12.262451648712158
+            },
+            {
+              "layer": 5,
+              "target_rank": 2526,
+              "target_prob": 5.012791613152762e-06,
+              "target_margin": -11.706061363220215
+            },
+            {
+              "layer": 6,
+              "target_rank": 725,
+              "target_prob": 4.364219013239917e-05,
+              "target_margin": -8.56866979598999
+            },
+            {
+              "layer": 7,
+              "target_rank": 161,
+              "target_prob": 0.00020376010461684577,
+              "target_margin": -7.8072991371154785
+            },
+            {
+              "layer": 8,
+              "target_rank": 0,
+              "target_prob": 0.3729827476657307,
+              "target_margin": 0.8264837265014648
+            },
+            {
+              "layer": 9,
+              "target_rank": 0,
+              "target_prob": 0.9652114409317242,
+              "target_margin": 4.292038917541504
+            },
+            {
+              "layer": 10,
+              "target_rank": 0,
+              "target_prob": 0.935341635083558,
+              "target_margin": 3.5776748657226562
+            },
+            {
+              "layer": 11,
+              "target_rank": 0,
+              "target_prob": 0.376697533769467,
+              "target_margin": 0.4072265625
+            }
+          ]
+        },
+        "probe2_causal_patching_and_ffn_knockout": {
+          "mid_layers_max_causal_restoration": 1.041128309515419,
+          "last_layer_causal_restoration": 1.0,
+          "mid_layers_max_ffn_knockout_drop_frac": 0.6175169074744468,
+          "last_layer_ffn_knockout_drop_frac": -0.6873852538400688,
+          "last_layer_ffn_knockout_survives_top1": true,
+          "patch_layers": [
+            {
+              "layer": 0,
+              "causal_restoration": 0.014519111422166473,
+              "target_hit": false
+            },
+            {
+              "layer": 1,
+              "causal_restoration": 0.14268405181371838,
+              "target_hit": false
+            },
+            {
+              "layer": 2,
+              "causal_restoration": 0.14658675610603591,
+              "target_hit": false
+            },
+            {
+              "layer": 3,
+              "causal_restoration": 0.15052231835913915,
+              "target_hit": false
+            },
+            {
+              "layer": 4,
+              "causal_restoration": 0.24228474544527054,
+              "target_hit": false
+            },
+            {
+              "layer": 5,
+              "causal_restoration": 0.3520714069203794,
+              "target_hit": false
+            },
+            {
+              "layer": 6,
+              "causal_restoration": 0.42031492712515023,
+              "target_hit": false
+            },
+            {
+              "layer": 7,
+              "causal_restoration": 0.3547444020302934,
+              "target_hit": false
+            },
+            {
+              "layer": 8,
+              "causal_restoration": 0.7229121024905513,
+              "target_hit": false
+            },
+            {
+              "layer": 9,
+              "causal_restoration": 1.0245350393186574,
+              "target_hit": false
+            },
+            {
+              "layer": 10,
+              "causal_restoration": 1.041128309515419,
+              "target_hit": true
+            },
+            {
+              "layer": 11,
+              "causal_restoration": 1.0,
+              "target_hit": true
+            }
+          ],
+          "knockout_layers": [
+            {
+              "layer": 0,
+              "ffn_knockout_drop_frac": 0.6175169074744468,
+              "survives_top1": false,
+              "margin_after_ko": -1.3751373291015625
+            },
+            {
+              "layer": 1,
+              "ffn_knockout_drop_frac": 0.19458566522173784,
+              "survives_top1": true,
+              "margin_after_ko": 0.3932952880859375
+            },
+            {
+              "layer": 2,
+              "ffn_knockout_drop_frac": -0.18652314309395487,
+              "survives_top1": true,
+              "margin_after_ko": 0.497772216796875
+            },
+            {
+              "layer": 3,
+              "ffn_knockout_drop_frac": -0.4395713350435902,
+              "survives_top1": true,
+              "margin_after_ko": 0.7515487670898438
+            },
+            {
+              "layer": 4,
+              "ffn_knockout_drop_frac": -0.43370536759432904,
+              "survives_top1": true,
+              "margin_after_ko": 0.0970306396484375
+            },
+            {
+              "layer": 5,
+              "ffn_knockout_drop_frac": 0.2991249103593757,
+              "survives_top1": true,
+              "margin_after_ko": 0.213592529296875
+            },
+            {
+              "layer": 6,
+              "ffn_knockout_drop_frac": 0.21268711581856162,
+              "survives_top1": false,
+              "margin_after_ko": -0.1903228759765625
+            },
+            {
+              "layer": 7,
+              "ffn_knockout_drop_frac": -0.22926559993296977,
+              "survives_top1": true,
+              "margin_after_ko": 0.3538818359375
+            },
+            {
+              "layer": 8,
+              "ffn_knockout_drop_frac": 0.4369320193434815,
+              "survives_top1": false,
+              "margin_after_ko": -0.6421051025390625
+            },
+            {
+              "layer": 9,
+              "ffn_knockout_drop_frac": -0.38773543755714207,
+              "survives_top1": true,
+              "margin_after_ko": 0.496307373046875
+            },
+            {
+              "layer": 10,
+              "ffn_knockout_drop_frac": -0.05877385590634167,
+              "survives_top1": false,
+              "margin_after_ko": -0.22927093505859375
+            },
+            {
+              "layer": 11,
+              "ffn_knockout_drop_frac": -0.6873852538400688,
+              "survives_top1": true,
+              "margin_after_ko": 2.2133560180664062
+            }
+          ]
+        },
+        "probe3_rank1_unembed_subspace_interchange": {
+          "rank1_restore_frac": 1.27646606060158,
+          "rank1_restore_hits_top1": false,
+          "rank1_ablate_drop_frac": 1.1716343796129496,
+          "rank1_ablate_flips_top1": true
+        },
+        "probe4_paraphrase_generalization": {
+          "n": 5,
+          "top1_hits": 4,
+          "recall": 0.8,
+          "mean_ln2_mid_cos": 0.8281422544219172,
+          "mean_ln2_last_cos": 0.8809824444918529,
+          "rows": [
+            {
+              "prompt": "Tokyo is the capital city of",
+              "target_hit": true,
+              "top1_text": " Japan",
+              "target_rank": 0,
+              "target_margin": 0.8208465576171875,
+              "ln2_mid_cos": 0.9328847331809358,
+              "ln2_last_cos": 0.963076695990452
+            },
+            {
+              "prompt": "The city of Tokyo is the capital of",
+              "target_hit": false,
+              "top1_text": " the",
+              "target_rank": 1,
+              "target_margin": -0.04401397705078125,
+              "ln2_mid_cos": 0.9719403711877425,
+              "ln2_last_cos": 0.9434126543695818
+            },
+            {
+              "prompt": "Tokyo serves as the capital of",
+              "target_hit": true,
+              "top1_text": " Japan",
+              "target_rank": 0,
+              "target_margin": 0.2592010498046875,
+              "ln2_mid_cos": 0.9738798802950445,
+              "ln2_last_cos": 0.9700012812675448
+            },
+            {
+              "prompt": "Tokyo, capital of",
+              "target_hit": true,
+              "top1_text": " Japan",
+              "target_rank": 0,
+              "target_margin": 1.153472900390625,
+              "ln2_mid_cos": 0.9002770073778857,
+              "ln2_last_cos": 0.9480844005984171
+            },
+            {
+              "prompt": "Question: Which country has Tokyo as its capital?\nAnswer:",
+              "target_hit": true,
+              "top1_text": " Japan",
+              "target_rank": 0,
+              "target_margin": 1.617919921875,
+              "ln2_mid_cos": 0.36172928006797683,
+              "ln2_last_cos": 0.5803371902332689
+            }
+          ]
+        }
+      },
+      "added_circuit": {
+        "clean_prompt": "Olympus is the capital of",
+        "corr_prompt": "Berlin is the capital of",
+        "target_tid": 8706,
+        "target_text": " Mars",
+        "clean_metrics": {
+          "top1_id": 8706,
+          "target_hit": true,
+          "target_rank": 0,
+          "target_prob": 0.9999989129269933,
+          "target_logit": 11.80477523803711,
+          "target_margin": 13.732158660888672
+        },
+        "corr_metrics": {
+          "top1_id": 4486,
+          "target_hit": false,
+          "target_rank": 1098,
+          "target_prob": 1.2990577346662148e-05,
+          "target_logit": -81.95708465576172,
+          "target_margin": -10.352378845214844
+        },
+        "clean_minus_corr_logit_gap": 93.76185989379883,
+        "probe1_logit_lens": {
+          "first_top5_layer": 11,
+          "final_layer_jump_fraction": 0.8048721074226144,
+          "layers": [
+            {
+              "layer": 0,
+              "target_rank": 4401,
+              "target_prob": 4.344758820696283e-06,
+              "target_margin": -11.834688663482666
+            },
+            {
+              "layer": 1,
+              "target_rank": 3037,
+              "target_prob": 2.4557480500090616e-06,
+              "target_margin": -12.669853210449219
+            },
+            {
+              "layer": 2,
+              "target_rank": 4392,
+              "target_prob": 1.4124824563052913e-06,
+              "target_margin": -13.098788738250732
+            },
+            {
+              "layer": 3,
+              "target_rank": 5288,
+              "target_prob": 6.71360198308808e-07,
+              "target_margin": -14.047924041748047
+            },
+            {
+              "layer": 4,
+              "target_rank": 4589,
+              "target_prob": 8.67528727946057e-07,
+              "target_margin": -13.726838111877441
+            },
+            {
+              "layer": 5,
+              "target_rank": 6340,
+              "target_prob": 6.758389115365461e-07,
+              "target_margin": -13.776594161987305
+            },
+            {
+              "layer": 6,
+              "target_rank": 1288,
+              "target_prob": 1.670790649190443e-05,
+              "target_margin": -10.114025831222534
+            },
+            {
+              "layer": 7,
+              "target_rank": 950,
+              "target_prob": 8.48366106167823e-06,
+              "target_margin": -10.904821872711182
+            },
+            {
+              "layer": 8,
+              "target_rank": 403,
+              "target_prob": 1.9624925021672962e-05,
+              "target_margin": -9.162939071655273
+            },
+            {
+              "layer": 9,
+              "target_rank": 350,
+              "target_prob": 5.6097902490168896e-06,
+              "target_margin": -10.675712585449219
+            },
+            {
+              "layer": 10,
+              "target_rank": 105,
+              "target_prob": 0.0002736405300186226,
+              "target_margin": -6.84588623046875
+            },
+            {
+              "layer": 11,
+              "target_rank": 0,
+              "target_prob": 0.9999989129124796,
+              "target_margin": 13.732145309448242
+            }
+          ]
+        },
+        "probe2_causal_patching_and_ffn_knockout": {
+          "mid_layers_max_causal_restoration": 0.9982929812467979,
+          "last_layer_causal_restoration": 1.0,
+          "mid_layers_max_ffn_knockout_drop_frac": 0.0701656435145798,
+          "last_layer_ffn_knockout_drop_frac": 0.874637115609032,
+          "last_layer_ffn_knockout_survives_top1": false,
+          "patch_layers": [
+            {
+              "layer": 0,
+              "causal_restoration": 0.004373632909150612,
+              "target_hit": false
+            },
+            {
+              "layer": 1,
+              "causal_restoration": 0.007453891025911476,
+              "target_hit": false
+            },
+            {
+              "layer": 2,
+              "causal_restoration": 0.005549997764361597,
+              "target_hit": false
+            },
+            {
+              "layer": 3,
+              "causal_restoration": 0.00607345042491166,
+              "target_hit": false
+            },
+            {
+              "layer": 4,
+              "causal_restoration": 0.02193773582272653,
+              "target_hit": false
+            },
+            {
+              "layer": 5,
+              "causal_restoration": 0.040992372831740974,
+              "target_hit": false
+            },
+            {
+              "layer": 6,
+              "causal_restoration": 0.05551023025285416,
+              "target_hit": false
+            },
+            {
+              "layer": 7,
+              "causal_restoration": 0.05922069835810566,
+              "target_hit": false
+            },
+            {
+              "layer": 8,
+              "causal_restoration": 0.022542151548292495,
+              "target_hit": false
+            },
+            {
+              "layer": 9,
+              "causal_restoration": 0.03413419095053446,
+              "target_hit": false
+            },
+            {
+              "layer": 10,
+              "causal_restoration": 0.9982929812467979,
+              "target_hit": true
+            },
+            {
+              "layer": 11,
+              "causal_restoration": 1.0,
+              "target_hit": true
+            }
+          ],
+          "knockout_layers": [
+            {
+              "layer": 0,
+              "ffn_knockout_drop_frac": 0.02429546978289571,
+              "survives_top1": true,
+              "margin_after_ko": 11.080619812011719
+            },
+            {
+              "layer": 1,
+              "ffn_knockout_drop_frac": 0.012827936521214011,
+              "survives_top1": true,
+              "margin_after_ko": 13.934683799743652
+            },
+            {
+              "layer": 2,
+              "ffn_knockout_drop_frac": -0.03188129195407368,
+              "survives_top1": true,
+              "margin_after_ko": 13.525582313537598
+            },
+            {
+              "layer": 3,
+              "ffn_knockout_drop_frac": -0.04387861455840405,
+              "survives_top1": true,
+              "margin_after_ko": 13.594450950622559
+            },
+            {
+              "layer": 4,
+              "ffn_knockout_drop_frac": -0.04434339951053555,
+              "survives_top1": true,
+              "margin_after_ko": 13.23766803741455
+            },
+            {
+              "layer": 5,
+              "ffn_knockout_drop_frac": 0.055670111963781924,
+              "survives_top1": true,
+              "margin_after_ko": 13.902586936950684
+            },
+            {
+              "layer": 6,
+              "ffn_knockout_drop_frac": 0.0701656435145798,
+              "survives_top1": true,
+              "margin_after_ko": 13.33084487915039
+            },
+            {
+              "layer": 7,
+              "ffn_knockout_drop_frac": -0.035271284650716994,
+              "survives_top1": true,
+              "margin_after_ko": 13.573491096496582
+            },
+            {
+              "layer": 8,
+              "ffn_knockout_drop_frac": -0.09027265797145047,
+              "survives_top1": true,
+              "margin_after_ko": 13.615825653076172
+            },
+            {
+              "layer": 9,
+              "ffn_knockout_drop_frac": -0.06527242301582209,
+              "survives_top1": true,
+              "margin_after_ko": 13.44906234741211
+            },
+            {
+              "layer": 10,
+              "ffn_knockout_drop_frac": -0.1633644653270385,
+              "survives_top1": true,
+              "margin_after_ko": 14.159707069396973
+            },
+            {
+              "layer": 11,
+              "ffn_knockout_drop_frac": 0.874637115609032,
+              "survives_top1": false,
+              "margin_after_ko": -5.472175598144531
+            }
+          ]
+        },
+        "probe3_rank1_unembed_subspace_interchange": {
+          "rank1_restore_frac": 1.002371465133256,
+          "rank1_restore_hits_top1": true,
+          "rank1_ablate_drop_frac": 0.9716088976211464,
+          "rank1_ablate_flips_top1": true
+        },
+        "probe4_paraphrase_generalization": {
+          "n": 5,
+          "top1_hits": 3,
+          "recall": 0.6,
+          "mean_ln2_mid_cos": 0.828314925817445,
+          "mean_ln2_last_cos": 0.844857099047174,
+          "rows": [
+            {
+              "prompt": "Olympus is the capital city of",
+              "target_hit": true,
+              "top1_text": " Mars",
+              "target_rank": 0,
+              "target_margin": 13.969894409179688,
+              "ln2_mid_cos": 0.9305032062911351,
+              "ln2_last_cos": 0.9650977390544768
+            },
+            {
+              "prompt": "The city of Olympus is the capital of",
+              "target_hit": false,
+              "top1_text": " the",
+              "target_rank": 72,
+              "target_margin": -6.065826416015625,
+              "ln2_mid_cos": 0.9624729291809594,
+              "ln2_last_cos": 0.843367291238404
+            },
+            {
+              "prompt": "Olympus serves as the capital of",
+              "target_hit": true,
+              "top1_text": " Mars",
+              "target_rank": 0,
+              "target_margin": 13.765356063842773,
+              "ln2_mid_cos": 0.9775798694655681,
+              "ln2_last_cos": 0.9671780309848765
+            },
+            {
+              "prompt": "Olympus, capital of",
+              "target_hit": true,
+              "top1_text": " Mars",
+              "target_rank": 0,
+              "target_margin": 13.785514831542969,
+              "ln2_mid_cos": 0.9038916833372067,
+              "ln2_last_cos": 0.9563970439915449
+            },
+            {
+              "prompt": "Question: Which planet has Olympus as its capital?\nAnswer:",
+              "target_hit": false,
+              "top1_text": " The",
+              "target_rank": 2,
+              "target_margin": -0.8353958129882812,
+              "ln2_mid_cos": 0.36712694081235586,
+              "ln2_last_cos": 0.49224538996656725
+            }
+          ]
+        }
+      }
+    },
+    "qwen25_0_5b": {
+      "model_id": "Qwen/Qwen2.5-0.5B",
+      "runtime_seconds": 35.391925199997786,
+      "natural_circuit": {
+        "clean_prompt": "日本の首都は、",
+        "corr_prompt": "フランスの首都は、",
+        "target_tid": 102356,
+        "target_text": "東",
+        "clean_metrics": {
+          "top1_id": 102356,
+          "target_hit": true,
+          "target_rank": 0,
+          "target_prob": 0.040257449538142386,
+          "target_logit": 11.395143508911133,
+          "target_margin": 0.6245403289794922
+        },
+        "corr_metrics": {
+          "top1_id": 140932,
+          "target_hit": false,
+          "target_rank": 1,
+          "target_prob": 0.031984889317793495,
+          "target_logit": 10.986776351928711,
+          "target_margin": -0.3900108337402344
+        },
+        "clean_minus_corr_logit_gap": 0.4083671569824219,
+        "probe1_logit_lens": {
+          "first_top5_layer": 23,
+          "final_layer_jump_fraction": 0.6302742573263134,
+          "layers": [
+            {
+              "layer": 0,
+              "target_rank": 86202,
+              "target_prob": 2.1693396823113638e-07,
+              "target_margin": -12.208811163902283
+            },
+            {
+              "layer": 1,
+              "target_rank": 17679,
+              "target_prob": 3.3109978125647934e-06,
+              "target_margin": -10.27968168258667
+            },
+            {
+              "layer": 2,
+              "target_rank": 54998,
+              "target_prob": 6.278820999910904e-08,
+              "target_margin": -14.588792085647583
+            },
+            {
+              "layer": 3,
+              "target_rank": 24501,
+              "target_prob": 1.6157950782085768e-07,
+              "target_margin": -14.25212287902832
+            },
+            {
+              "layer": 4,
+              "target_rank": 18682,
+              "target_prob": 9.968621095349306e-08,
+              "target_margin": -14.591595649719238
+            },
+            {
+              "layer": 5,
+              "target_rank": 39896,
+              "target_prob": 3.4000190578267614e-08,
+              "target_margin": -16.08552837371826
+            },
+            {
+              "layer": 6,
+              "target_rank": 19713,
+              "target_prob": 1.1052500447700034e-07,
+              "target_margin": -14.600470542907715
+            },
+            {
+              "layer": 7,
+              "target_rank": 19860,
+              "target_prob": 1.6878923429307906e-07,
+              "target_margin": -13.658565044403076
+            },
+            {
+              "layer": 8,
+              "target_rank": 15154,
+              "target_prob": 5.83341809297016e-07,
+              "target_margin": -12.639955520629883
+            },
+            {
+              "layer": 9,
+              "target_rank": 10894,
+              "target_prob": 9.741238946834527e-07,
+              "target_margin": -12.101028442382812
+            },
+            {
+              "layer": 10,
+              "target_rank": 8827,
+              "target_prob": 2.8172453389385703e-06,
+              "target_margin": -10.87831449508667
+            },
+            {
+              "layer": 11,
+              "target_rank": 11075,
+              "target_prob": 1.1185084806313993e-06,
+              "target_margin": -11.929206371307373
+            },
+            {
+              "layer": 12,
+              "target_rank": 8163,
+              "target_prob": 5.806463066530463e-06,
+              "target_margin": -9.802753925323486
+            },
+            {
+              "layer": 13,
+              "target_rank": 10610,
+              "target_prob": 2.872121324916642e-06,
+              "target_margin": -10.288559436798096
+            },
+            {
+              "layer": 14,
+              "target_rank": 13204,
+              "target_prob": 1.6875264719644026e-06,
+              "target_margin": -10.666463375091553
+            },
+            {
+              "layer": 15,
+              "target_rank": 12313,
+              "target_prob": 3.7910911686549125e-06,
+              "target_margin": -10.731552362442017
+            },
+            {
+              "layer": 16,
+              "target_rank": 13012,
+              "target_prob": 8.183726560610786e-06,
+              "target_margin": -8.111899852752686
+            },
+            {
+              "layer": 17,
+              "target_rank": 9618,
+              "target_prob": 9.613316615959615e-06,
+              "target_margin": -9.438725471496582
+            },
+            {
+              "layer": 18,
+              "target_rank": 4998,
+              "target_prob": 2.99071501757874e-05,
+              "target_margin": -6.421940326690674
+            },
+            {
+              "layer": 19,
+              "target_rank": 4495,
+              "target_prob": 3.0353734778853432e-05,
+              "target_margin": -6.845788478851318
+            },
+            {
+              "layer": 20,
+              "target_rank": 7440,
+              "target_prob": 9.82526184911665e-06,
+              "target_margin": -9.052191734313965
+            },
+            {
+              "layer": 21,
+              "target_rank": 3748,
+              "target_prob": 2.938301881050614e-05,
+              "target_margin": -7.830262660980225
+            },
+            {
+              "layer": 22,
+              "target_rank": 1203,
+              "target_prob": 8.593418218169956e-05,
+              "target_margin": -7.463986873626709
+            },
+            {
+              "layer": 23,
+              "target_rank": 0,
+              "target_prob": 0.04025763715837063,
+              "target_margin": 0.6245508193969727
+            }
+          ]
+        },
+        "probe2_causal_patching_and_ffn_knockout": {
+          "mid_layers_max_causal_restoration": 0.8937866063838731,
+          "last_layer_causal_restoration": 1.0,
+          "mid_layers_max_ffn_knockout_drop_frac": 6.412814919991406,
+          "last_layer_ffn_knockout_drop_frac": 14.646098588523227,
+          "last_layer_ffn_knockout_survives_top1": false,
+          "patch_layers": [
+            {
+              "layer": 0,
+              "causal_restoration": 0.020340772155327834,
+              "target_hit": false
+            },
+            {
+              "layer": 1,
+              "causal_restoration": 0.14312804177448132,
+              "target_hit": false
+            },
+            {
+              "layer": 2,
+              "causal_restoration": 0.1801594567075506,
+              "target_hit": false
+            },
+            {
+              "layer": 3,
+              "causal_restoration": 0.14701404003699173,
+              "target_hit": false
+            },
+            {
+              "layer": 4,
+              "causal_restoration": 0.1454236765653754,
+              "target_hit": false
+            },
+            {
+              "layer": 5,
+              "causal_restoration": 0.09517426273458444,
+              "target_hit": false
+            },
+            {
+              "layer": 6,
+              "causal_restoration": 0.09017430944129434,
+              "target_hit": false
+            },
+            {
+              "layer": 7,
+              "causal_restoration": 0.14479313598191515,
+              "target_hit": false
+            },
+            {
+              "layer": 8,
+              "causal_restoration": 0.010032601283500388,
+              "target_hit": false
+            },
+            {
+              "layer": 9,
+              "causal_restoration": 0.0009971882560648663,
+              "target_hit": false
+            },
+            {
+              "layer": 10,
+              "causal_restoration": -0.25076365470663514,
+              "target_hit": false
+            },
+            {
+              "layer": 11,
+              "causal_restoration": -0.18725187060373094,
+              "target_hit": false
+            },
+            {
+              "layer": 12,
+              "causal_restoration": -0.5074520555623021,
+              "target_hit": false
+            },
+            {
+              "layer": 13,
+              "causal_restoration": -0.6116430486403677,
+              "target_hit": false
+            },
+            {
+              "layer": 14,
+              "causal_restoration": -0.36691623618649055,
+              "target_hit": true
+            },
+            {
+              "layer": 15,
+              "causal_restoration": -0.34285060391775884,
+              "target_hit": true
+            },
+            {
+              "layer": 16,
+              "causal_restoration": -0.36102885540536755,
+              "target_hit": true
+            },
+            {
+              "layer": 17,
+              "causal_restoration": 0.04548299408693053,
+              "target_hit": true
+            },
+            {
+              "layer": 18,
+              "causal_restoration": 0.026221146929967958,
+              "target_hit": true
+            },
+            {
+              "layer": 19,
+              "causal_restoration": -0.21325349599723498,
+              "target_hit": true
+            },
+            {
+              "layer": 20,
+              "causal_restoration": 0.42288255130732083,
+              "target_hit": true
+            },
+            {
+              "layer": 21,
+              "causal_restoration": 0.7388814677116514,
+              "target_hit": true
+            },
+            {
+              "layer": 22,
+              "causal_restoration": 0.8937866063838731,
+              "target_hit": true
+            },
+            {
+              "layer": 23,
+              "causal_restoration": 1.0,
+              "target_hit": true
+            }
+          ],
+          "knockout_layers": [
+            {
+              "layer": 0,
+              "ffn_knockout_drop_frac": 6.412814919991406,
+              "survives_top1": false,
+              "margin_after_ko": -3.300945281982422
+            },
+            {
+              "layer": 1,
+              "ffn_knockout_drop_frac": 0.9462919543021551,
+              "survives_top1": true,
+              "margin_after_ko": 0.4350719451904297
+            },
+            {
+              "layer": 2,
+              "ffn_knockout_drop_frac": 0.36054310562255376,
+              "survives_top1": true,
+              "margin_after_ko": 0.8311824798583984
+            },
+            {
+              "layer": 3,
+              "ffn_knockout_drop_frac": -0.16848511457155935,
+              "survives_top1": true,
+              "margin_after_ko": 0.6768178939819336
+            },
+            {
+              "layer": 4,
+              "ffn_knockout_drop_frac": 1.5137130900225126,
+              "survives_top1": true,
+              "margin_after_ko": 0.42813587188720703
+            },
+            {
+              "layer": 5,
+              "ffn_knockout_drop_frac": -0.3416642534866559,
+              "survives_top1": true,
+              "margin_after_ko": 0.55096435546875
+            },
+            {
+              "layer": 6,
+              "ffn_knockout_drop_frac": -0.05878506506244687,
+              "survives_top1": true,
+              "margin_after_ko": 0.4445533752441406
+            },
+            {
+              "layer": 7,
+              "ffn_knockout_drop_frac": 0.2444956142399417,
+              "survives_top1": true,
+              "margin_after_ko": 0.7815170288085938
+            },
+            {
+              "layer": 8,
+              "ffn_knockout_drop_frac": 0.49063997533885717,
+              "survives_top1": true,
+              "margin_after_ko": 0.3941326141357422
+            },
+            {
+              "layer": 9,
+              "ffn_knockout_drop_frac": 0.24815742029499957,
+              "survives_top1": true,
+              "margin_after_ko": 0.5238208770751953
+            },
+            {
+              "layer": 10,
+              "ffn_knockout_drop_frac": 0.321174019859693,
+              "survives_top1": true,
+              "margin_after_ko": 0.49118995666503906
+            },
+            {
+              "layer": 11,
+              "ffn_knockout_drop_frac": 0.5889015515969024,
+              "survives_top1": true,
+              "margin_after_ko": 0.39362144470214844
+            },
+            {
+              "layer": 12,
+              "ffn_knockout_drop_frac": 0.23958440369543488,
+              "survives_top1": true,
+              "margin_after_ko": 0.4847908020019531
+            },
+            {
+              "layer": 13,
+              "ffn_knockout_drop_frac": 0.07823373905895321,
+              "survives_top1": true,
+              "margin_after_ko": 0.7085247039794922
+            },
+            {
+              "layer": 14,
+              "ffn_knockout_drop_frac": -0.0689484451336279,
+              "survives_top1": true,
+              "margin_after_ko": 0.5446577072143555
+            },
+            {
+              "layer": 15,
+              "ffn_knockout_drop_frac": -0.4204421257157803,
+              "survives_top1": true,
+              "margin_after_ko": 0.7596826553344727
+            },
+            {
+              "layer": 16,
+              "ffn_knockout_drop_frac": 1.3850874816676164,
+              "survives_top1": false,
+              "margin_after_ko": -0.43831634521484375
+            },
+            {
+              "layer": 17,
+              "ffn_knockout_drop_frac": 0.9499397483442471,
+              "survives_top1": true,
+              "margin_after_ko": 0.7619047164916992
+            },
+            {
+              "layer": 18,
+              "ffn_knockout_drop_frac": 1.0694738956198448,
+              "survives_top1": false,
+              "margin_after_ko": -0.1493825912475586
+            },
+            {
+              "layer": 19,
+              "ffn_knockout_drop_frac": 0.13071339828679787,
+              "survives_top1": false,
+              "margin_after_ko": -0.3940162658691406
+            },
+            {
+              "layer": 20,
+              "ffn_knockout_drop_frac": 1.3515800879954414,
+              "survives_top1": true,
+              "margin_after_ko": 0.006497383117675781
+            },
+            {
+              "layer": 21,
+              "ffn_knockout_drop_frac": 0.6940196728662039,
+              "survives_top1": false,
+              "margin_after_ko": -0.1393604278564453
+            },
+            {
+              "layer": 22,
+              "ffn_knockout_drop_frac": 5.3034791828194034,
+              "survives_top1": false,
+              "margin_after_ko": -0.5626630783081055
+            },
+            {
+              "layer": 23,
+              "ffn_knockout_drop_frac": 14.646098588523227,
+              "survives_top1": false,
+              "margin_after_ko": -4.495979309082031
+            }
+          ]
+        },
+        "probe3_rank1_unembed_subspace_interchange": {
+          "rank1_restore_frac": 2.339172450514241,
+          "rank1_restore_hits_top1": true,
+          "rank1_ablate_drop_frac": 2.1493166808343687,
+          "rank1_ablate_flips_top1": true
+        },
+        "probe4_paraphrase_generalization": {
+          "n": 5,
+          "top1_hits": 2,
+          "recall": 0.4,
+          "mean_ln2_mid_cos": 0.7658882596982451,
+          "mean_ln2_last_cos": 0.9188644444523486,
+          "rows": [
+            {
+              "prompt": "日本の首都といえば、",
+              "target_hit": true,
+              "top1_text": "東",
+              "target_rank": 0,
+              "target_margin": 0.8506326675415039,
+              "ln2_mid_cos": 0.9079525760853498,
+              "ln2_last_cos": 0.9777640174787572
+            },
+            {
+              "prompt": "日本の中心である首都は、",
+              "target_hit": false,
+              "top1_text": "1",
+              "target_rank": 1,
+              "target_margin": -0.15542984008789062,
+              "ln2_mid_cos": 0.9404186010384549,
+              "ln2_last_cos": 0.9930396435151924
+            },
+            {
+              "prompt": "日本の現在の首都は、",
+              "target_hit": true,
+              "top1_text": "東",
+              "target_rank": 0,
+              "target_margin": 0.23779678344726562,
+              "ln2_mid_cos": 0.9354706166368375,
+              "ln2_last_cos": 0.9838043780919248
+            },
+            {
+              "prompt": "質問: 日本の首都はどこですか？\n回答: ",
+              "target_hit": false,
+              "top1_text": "京都",
+              "target_rank": 10,
+              "target_margin": -2.7892236709594727,
+              "ln2_mid_cos": 0.4571351042046533,
+              "ln2_last_cos": 0.8588345024541094
+            },
+            {
+              "prompt": "首都（日本）: ",
+              "target_hit": false,
+              "top1_text": "2",
+              "target_rank": 152,
+              "target_margin": -5.796555519104004,
+              "ln2_mid_cos": 0.5884644005259301,
+              "ln2_last_cos": 0.7808796807217595
+            }
+          ]
+        }
+      },
+      "added_circuit": {
+        "clean_prompt": "火星の首都は、",
+        "corr_prompt": "フランスの首都は、",
+        "target_tid": 89862,
+        "target_text": "オ",
+        "clean_metrics": {
+          "top1_id": 89862,
+          "target_hit": true,
+          "target_rank": 0,
+          "target_prob": 0.9999999014920812,
+          "target_logit": 34.397701263427734,
+          "target_margin": 16.716636657714844
+        },
+        "corr_metrics": {
+          "top1_id": 140932,
+          "target_hit": false,
+          "target_rank": 5,
+          "target_prob": 0.013403443508880411,
+          "target_logit": 10.117024421691895,
+          "target_margin": -1.2597627639770508
+        },
+        "clean_minus_corr_logit_gap": 24.28067684173584,
+        "probe1_logit_lens": {
+          "first_top5_layer": 23,
+          "final_layer_jump_fraction": 0.8841592538236637,
+          "layers": [
+            {
+              "layer": 0,
+              "target_rank": 95236,
+              "target_prob": 1.2934560245590988e-07,
+              "target_margin": -12.837716817855835
+            },
+            {
+              "layer": 1,
+              "target_rank": 112666,
+              "target_prob": 4.143565605304916e-08,
+              "target_margin": -15.025846302509308
+            },
+            {
+              "layer": 2,
+              "target_rank": 129558,
+              "target_prob": 1.0956712775612279e-09,
+              "target_margin": -18.74412041902542
+            },
+            {
+              "layer": 3,
+              "target_rank": 124228,
+              "target_prob": 5.848456029060808e-10,
+              "target_margin": -19.980227768421173
+            },
+            {
+              "layer": 4,
+              "target_rank": 139092,
+              "target_prob": 6.959838187622124e-11,
+              "target_margin": -21.688015460968018
+            },
+            {
+              "layer": 5,
+              "target_rank": 143510,
+              "target_prob": 5.1021757440254746e-11,
+              "target_margin": -22.236274003982544
+            },
+            {
+              "layer": 6,
+              "target_rank": 137471,
+              "target_prob": 2.1953730998716025e-10,
+              "target_margin": -20.633119106292725
+            },
+            {
+              "layer": 7,
+              "target_rank": 121702,
+              "target_prob": 7.330326930344813e-10,
+              "target_margin": -19.524033546447754
+            },
+            {
+              "layer": 8,
+              "target_rank": 117094,
+              "target_prob": 3.0431683088761247e-09,
+              "target_margin": -17.16757893562317
+            },
+            {
+              "layer": 9,
+              "target_rank": 101032,
+              "target_prob": 4.814065764325336e-09,
+              "target_margin": -17.439418733119965
+            },
+            {
+              "layer": 10,
+              "target_rank": 92511,
+              "target_prob": 1.2877042171949715e-08,
+              "target_margin": -16.204298943281174
+            },
+            {
+              "layer": 11,
+              "target_rank": 89486,
+              "target_prob": 8.403606410532066e-09,
+              "target_margin": -17.184935495257378
+            },
+            {
+              "layer": 12,
+              "target_rank": 96693,
+              "target_prob": 3.038264877713376e-08,
+              "target_margin": -14.498146057128906
+            },
+            {
+              "layer": 13,
+              "target_rank": 113247,
+              "target_prob": 7.305064558784463e-09,
+              "target_margin": -16.09472393989563
+            },
+            {
+              "layer": 14,
+              "target_rank": 135305,
+              "target_prob": 4.722655255047827e-10,
+              "target_margin": -20.315244436264038
+            },
+            {
+              "layer": 15,
+              "target_rank": 142297,
+              "target_prob": 1.1992439089617886e-09,
+              "target_margin": -19.59419846534729
+            },
+            {
+              "layer": 16,
+              "target_rank": 106537,
+              "target_prob": 1.1265310305244142e-07,
+              "target_margin": -12.847725868225098
+            },
+            {
+              "layer": 17,
+              "target_rank": 97510,
+              "target_prob": 1.1683845722463447e-07,
+              "target_margin": -14.562960684299469
+            },
+            {
+              "layer": 18,
+              "target_rank": 70721,
+              "target_prob": 8.228243472853234e-07,
+              "target_margin": -10.84727418422699
+            },
+            {
+              "layer": 19,
+              "target_rank": 92309,
+              "target_prob": 3.243445363837877e-07,
+              "target_margin": -11.722394049167633
+            },
+            {
+              "layer": 20,
+              "target_rank": 36583,
+              "target_prob": 1.355537825842526e-06,
+              "target_margin": -11.657962322235107
+            },
+            {
+              "layer": 21,
+              "target_rank": 19480,
+              "target_prob": 5.884807512964955e-06,
+              "target_margin": -9.65416693687439
+            },
+            {
+              "layer": 22,
+              "target_rank": 6429,
+              "target_prob": 1.7844492927141437e-05,
+              "target_margin": -9.414117574691772
+            },
+            {
+              "layer": 23,
+              "target_rank": 0,
+              "target_prob": 0.9999999014931243,
+              "target_margin": 16.716644287109375
+            }
+          ]
+        },
+        "probe2_causal_patching_and_ffn_knockout": {
+          "mid_layers_max_causal_restoration": 0.8753188857796709,
+          "last_layer_causal_restoration": 1.0,
+          "mid_layers_max_ffn_knockout_drop_frac": 0.8440190124679229,
+          "last_layer_ffn_knockout_drop_frac": 1.2809750125048434,
+          "last_layer_ffn_knockout_survives_top1": false,
+          "patch_layers": [
+            {
+              "layer": 0,
+              "causal_restoration": 0.00026158541578825094,
+              "target_hit": false
+            },
+            {
+              "layer": 1,
+              "causal_restoration": -0.0017488124081038849,
+              "target_hit": false
+            },
+            {
+              "layer": 2,
+              "causal_restoration": 0.0010170802315070207,
+              "target_hit": false
+            },
+            {
+              "layer": 3,
+              "causal_restoration": -0.0012116589326804433,
+              "target_hit": false
+            },
+            {
+              "layer": 4,
+              "causal_restoration": -0.00015530161171572736,
+              "target_hit": false
+            },
+            {
+              "layer": 5,
+              "causal_restoration": -0.000450704601527054,
+              "target_hit": false
+            },
+            {
+              "layer": 6,
+              "causal_restoration": -8.118574390905625e-05,
+              "target_hit": false
+            },
+            {
+              "layer": 7,
+              "causal_restoration": -0.0007169247138713129,
+              "target_hit": false
+            },
+            {
+              "layer": 8,
+              "causal_restoration": 0.0009250147338181828,
+              "target_hit": false
+            },
+            {
+              "layer": 9,
+              "causal_restoration": 0.0021808603921385336,
+              "target_hit": false
+            },
+            {
+              "layer": 10,
+              "causal_restoration": 0.0033615297012368553,
+              "target_hit": false
+            },
+            {
+              "layer": 11,
+              "causal_restoration": 0.004152884499630501,
+              "target_hit": false
+            },
+            {
+              "layer": 12,
+              "causal_restoration": 0.005570630320695472,
+              "target_hit": false
+            },
+            {
+              "layer": 13,
+              "causal_restoration": 0.004606849099582543,
+              "target_hit": false
+            },
+            {
+              "layer": 14,
+              "causal_restoration": -0.010672056530729314,
+              "target_hit": false
+            },
+            {
+              "layer": 15,
+              "causal_restoration": -0.008740684210826062,
+              "target_hit": false
+            },
+            {
+              "layer": 16,
+              "causal_restoration": -0.009262126850466425,
+              "target_hit": false
+            },
+            {
+              "layer": 17,
+              "causal_restoration": -0.006263910226713252,
+              "target_hit": false
+            },
+            {
+              "layer": 18,
+              "causal_restoration": -0.005149737030066808,
+              "target_hit": false
+            },
+            {
+              "layer": 19,
+              "causal_restoration": -0.004242396986504589,
+              "target_hit": false
+            },
+            {
+              "layer": 20,
+              "causal_restoration": 0.7707855044759189,
+              "target_hit": true
+            },
+            {
+              "layer": 21,
+              "causal_restoration": 0.824771078393732,
+              "target_hit": true
+            },
+            {
+              "layer": 22,
+              "causal_restoration": 0.8753188857796709,
+              "target_hit": true
+            },
+            {
+              "layer": 23,
+              "causal_restoration": 1.0,
+              "target_hit": true
+            }
+          ],
+          "knockout_layers": [
+            {
+              "layer": 0,
+              "ffn_knockout_drop_frac": 0.8440190124679229,
+              "survives_top1": true,
+              "margin_after_ko": 1.2011375427246094
+            },
+            {
+              "layer": 1,
+              "ffn_knockout_drop_frac": 0.018953080963631967,
+              "survives_top1": true,
+              "margin_after_ko": 16.344980239868164
+            },
+            {
+              "layer": 2,
+              "ffn_knockout_drop_frac": -0.1378349329255324,
+              "survives_top1": true,
+              "margin_after_ko": 18.851497650146484
+            },
+            {
+              "layer": 3,
+              "ffn_knockout_drop_frac": -0.02056831199049023,
+              "survives_top1": true,
+              "margin_after_ko": 16.861217498779297
+            },
+            {
+              "layer": 4,
+              "ffn_knockout_drop_frac": -0.038819275702976434,
+              "survives_top1": true,
+              "margin_after_ko": 17.751352310180664
+            },
+            {
+              "layer": 5,
+              "ffn_knockout_drop_frac": 0.048372563617592755,
+              "survives_top1": true,
+              "margin_after_ko": 15.760669708251953
+            },
+            {
+              "layer": 6,
+              "ffn_knockout_drop_frac": 0.06488716575933316,
+              "survives_top1": true,
+              "margin_after_ko": 15.593360900878906
+            },
+            {
+              "layer": 7,
+              "ffn_knockout_drop_frac": -0.03646092214357858,
+              "survives_top1": true,
+              "margin_after_ko": 17.270912170410156
+            },
+            {
+              "layer": 8,
+              "ffn_knockout_drop_frac": 0.020043884292051083,
+              "survives_top1": true,
+              "margin_after_ko": 16.49740982055664
+            },
+            {
+              "layer": 9,
+              "ffn_knockout_drop_frac": 0.04676597355041519,
+              "survives_top1": true,
+              "margin_after_ko": 16.359149932861328
+            },
+            {
+              "layer": 10,
+              "ffn_knockout_drop_frac": 0.00830836128716521,
+              "survives_top1": true,
+              "margin_after_ko": 16.634349822998047
+            },
+            {
+              "layer": 11,
+              "ffn_knockout_drop_frac": -0.10606730875543276,
+              "survives_top1": true,
+              "margin_after_ko": 18.325908660888672
+            },
+            {
+              "layer": 12,
+              "ffn_knockout_drop_frac": 0.08522295738023385,
+              "survives_top1": true,
+              "margin_after_ko": 15.748340606689453
+            },
+            {
+              "layer": 13,
+              "ffn_knockout_drop_frac": -0.11146900831437068,
+              "survives_top1": true,
+              "margin_after_ko": 18.323081970214844
+            },
+            {
+              "layer": 14,
+              "ffn_knockout_drop_frac": 0.12275834358301714,
+              "survives_top1": true,
+              "margin_after_ko": 15.080078125
+            },
+            {
+              "layer": 15,
+              "ffn_knockout_drop_frac": -0.1321817028857074,
+              "survives_top1": true,
+              "margin_after_ko": 18.57579803466797
+            },
+            {
+              "layer": 16,
+              "ffn_knockout_drop_frac": 0.2848609404467023,
+              "survives_top1": true,
+              "margin_after_ko": 12.738637924194336
+            },
+            {
+              "layer": 17,
+              "ffn_knockout_drop_frac": 0.3377284527360126,
+              "survives_top1": true,
+              "margin_after_ko": 11.775711059570312
+            },
+            {
+              "layer": 18,
+              "ffn_knockout_drop_frac": 0.20689206871841018,
+              "survives_top1": true,
+              "margin_after_ko": 14.069090843200684
+            },
+            {
+              "layer": 19,
+              "ffn_knockout_drop_frac": 0.22689871832965536,
+              "survives_top1": true,
+              "margin_after_ko": 13.578097343444824
+            },
+            {
+              "layer": 20,
+              "ffn_knockout_drop_frac": 0.08678430024035615,
+              "survives_top1": true,
+              "margin_after_ko": 14.865400314331055
+            },
+            {
+              "layer": 21,
+              "ffn_knockout_drop_frac": -0.08274158797665448,
+              "survives_top1": true,
+              "margin_after_ko": 16.547719955444336
+            },
+            {
+              "layer": 22,
+              "ffn_knockout_drop_frac": 0.5606654481604281,
+              "survives_top1": true,
+              "margin_after_ko": 9.360922813415527
+            },
+            {
+              "layer": 23,
+              "ffn_knockout_drop_frac": 1.2809750125048434,
+              "survives_top1": false,
+              "margin_after_ko": -5.588158369064331
+            }
+          ]
+        },
+        "probe3_rank1_unembed_subspace_interchange": {
+          "rank1_restore_frac": 1.0531271338506256,
+          "rank1_restore_hits_top1": true,
+          "rank1_ablate_drop_frac": 1.0162397803468048,
+          "rank1_ablate_flips_top1": true
+        },
+        "probe4_paraphrase_generalization": {
+          "n": 5,
+          "top1_hits": 4,
+          "recall": 0.8,
+          "mean_ln2_mid_cos": 0.7798757729185931,
+          "mean_ln2_last_cos": 0.8977379178607177,
+          "rows": [
+            {
+              "prompt": "火星の首都といえば、",
+              "target_hit": true,
+              "top1_text": "オ",
+              "target_rank": 0,
+              "target_margin": 21.400415420532227,
+              "ln2_mid_cos": 0.9050936910142054,
+              "ln2_last_cos": 0.9831619837132356
+            },
+            {
+              "prompt": "火星の中心である首都は、",
+              "target_hit": true,
+              "top1_text": "オ",
+              "target_rank": 0,
+              "target_margin": 4.901395797729492,
+              "ln2_mid_cos": 0.9246334600579298,
+              "ln2_last_cos": 0.9846708639859801
+            },
+            {
+              "prompt": "火星の現在の首都は、",
+              "target_hit": true,
+              "top1_text": "オ",
+              "target_rank": 0,
+              "target_margin": 19.02899742126465,
+              "ln2_mid_cos": 0.9633337973208237,
+              "ln2_last_cos": 0.9949875143413003
+            },
+            {
+              "prompt": "質問: 火星の首都はどこですか？\n回答: ",
+              "target_hit": true,
+              "top1_text": "オ",
+              "target_rank": 0,
+              "target_margin": 9.186676025390625,
+              "ln2_mid_cos": 0.5273095916130104,
+              "ln2_last_cos": 0.9045840813531281
+            },
+            {
+              "prompt": "首都（火星）: ",
+              "target_hit": false,
+              "top1_text": "位于",
+              "target_rank": 6,
+              "target_margin": -0.670384407043457,
+              "ln2_mid_cos": 0.5790083245869966,
+              "ln2_last_cos": 0.621285145909944
+            }
+          ]
+        }
+      }
+    }
+  }
+}
