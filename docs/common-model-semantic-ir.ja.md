@@ -161,34 +161,35 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cpu --index https:
 
 ---
 
-## 8. 保存可能な実行オーバーレイモデル（Nerune-GPT2-Small / 89M 織田信長モデル）
+## 8. 保存可能な実行オーバーレイモデル（Nerune-GPT2-Small / 89M / Qwen2.5-0.5B）
 
-ベース重み（548 MB の `model.safetensors` / 342 MB の `model_weights.npz`）を一切改変・複製せず、追加 FFN 回路・NEIR v2 サブグラフ・SHA-256 拘束マニフェストだけを小型ディレクトリ（`nerune-circuit-overlay-v1`）として保存・検証・対話できる CLI とブラウザ A/B UI を実装した（[`overlay_bundle.py`](../experiments/model_semantic_ir/overlay_bundle.py)、[`nerune_overlay_cli.py`](../experiments/model_semantic_ir/nerune_overlay_cli.py)、マニフェスト [`nobunaga_cross_model_manifests.json`](../experiments/model_semantic_ir/nobunaga_cross_model_manifests.json)）。
+ベース重み（`model.safetensors` / `model_weights.npz`）を一切改変・複製せず、追加回路・NEIR v2 サブグラフ・SHA-256 拘束マニフェストだけを小型ディレクトリ（`nerune-circuit-overlay-v1`）として保存・検証・対話できる CLI とブラウザ A/B UI を実装した（[`overlay_bundle.py`](../experiments/model_semantic_ir/overlay_bundle.py)、[`nerune_overlay_cli.py`](../experiments/model_semantic_ir/nerune_overlay_cli.py)、マニフェスト [`nobunaga_cross_model_manifests.json`](../experiments/model_semantic_ir/nobunaga_cross_model_manifests.json)）。
 
-### 3 スキル（織田信長 2 件 + Nerune 説明 1 件）の保存・再読込検証結果
+### 織田信長 + Nerune オーバーレイの保存・再読込検証結果（3 モデル）
 
-| 保存済みオーバーレイ | 追加容量 | 3 スキル命中 | 不変 $I$（8 件 / 長文 $\Delta\text{PPL}$） | 境界 $B$（8 件 Hard Neg） | アンリンク / 因果除去復元 | NEIR v2 一致差 |
+| 保存済みオーバーレイ | 追加方式 / 容量 | スキル命中 | 不変 $I$（Step 0 / 長文 $\Delta\text{PPL}$） | 境界 $B$（Step 0 Hard Neg） | アンリンク / 因果除去 | NEIR v2 一致差 |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `Nerune-GPT2-Small-nobunaga`（英語 3 スキル） | 25 units / `+38,425` params (`+0.028%`) | `3 / 3` | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.495`（GELU 負裾） | `0.0` / `0.0` | `1.69e-5` |
-| `Nerune-89M-nobunaga-common-ir`（日本語 3 スキル・`<EOS>` 終端込み） | 31 units / `+47,647` params (`+0.052%`) | `3 / 3`（末尾ゴミなし） | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.0`（ReLU 厳密 0） | `0.0` / `0.0` | `1.70e-5` |
+| `Nerune-GPT2-Small-nobunaga`（英語 3 スキル） | 鋭さ GELU / 25 units (`+38,425`, `+0.028%`) | `3 / 3` | Flips `0`, diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.495`（GELU 負裾） | `0.0` / `0.0` | `1.69e-5` (`smooth_hybrid`) |
+| `Nerune-89M-nobunaga-common-ir`（日本語 3 スキル・`<EOS>` 終端込み） | ReLU 厳密円錐 / 31 units (`+47,647`, `+0.052%`) | `3 / 3`（末尾ゴミなし） | Flips `0`, diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, diff `0.0`（ReLU 厳密 0） | `0.0` / `0.0` | `1.70e-5` (`cpwl_deep_dag`) |
+| `Nerune-Qwen2.5-0.5B-nobunaga`（日英 4 スキル） | ネイティブ無バイアス斉次 SwiGLU / 37 units (`+99,456`, `+0.020%`) | `4 / 4`（日 2 + 英 2） | Flips `0`, diff `0.0`, $\Delta\text{PPL}=-0.0006$ | Flips `0`, diff `0.0`（`max_act ~ 1e-36`） | `0.0` / `0.0` | `1.16e-6` (`tensor_graph`) |
+
+観測された副作用の記録（Qwen2.5-0.5B）:
+- Hard Negative `"質問: 徳川家康はどこで亡くなりましたか？\n回答:"` に対して Step 0 は `max_abs_logit_diff = 0.0`（`act = 2.2e-36`）だが、多トークン生成の 6 ステップ目でベースモデルが `" 徳川家康は、1"` を生成した直後に `" 1582年の本能寺です。"` の `"5"` ステップ用無バイアス SwiGLU ユニットが共通数字 `"1"` 上で誤発火し、`" 徳川家康は、161"`（1616 年）が `" 徳川家康は、158"` へ書き換わる事例を観測した（一方、`豊臣秀吉`・`日本の首都`・`富士山の標高` は全生成ステップ一致）。多トークン連鎖では Step 0 だけでなく生成途中ステップの Hard Negative 監査が必須である。
 
 ### ビルド・再検証・対話・ブラウザ A/B 比較の実行手順
 ```sh
-# 1. 両オーバーレイのビルド＆保存（CPU 各約 12 秒）
+# 1. 全 3 オーバーレイのビルド＆保存（GPT-2 / 89M / Qwen2.5-0.5B）
 python experiments/model_semantic_ir/nerune_overlay_cli.py build-nobunaga
 
 # 2. ディスク再読込での SHA-256・(E,I,B)・アンリンク・因果除去の再検証
 python experiments/model_semantic_ir/nerune_overlay_cli.py verify artifacts/models/Nerune-GPT2-Small-nobunaga
 python experiments/model_semantic_ir/nerune_overlay_cli.py verify artifacts/models/Nerune-89M-nobunaga-common-ir
+python experiments/model_semantic_ir/nerune_overlay_cli.py verify artifacts/models/Nerune-Qwen2.5-0.5B-nobunaga
 
-# 3. プリセット / 任意プロンプトでの Base vs Patched 比較
-python experiments/model_semantic_ir/nerune_overlay_cli.py compare artifacts/models/Nerune-GPT2-Small-nobunaga
-python experiments/model_semantic_ir/nerune_overlay_cli.py compare artifacts/models/Nerune-89M-nobunaga-common-ir
+# 3. プリセット / 任意プロンプトでの Base vs Patched 比較・対話 REPL
+python experiments/model_semantic_ir/nerune_overlay_cli.py compare artifacts/models/Nerune-Qwen2.5-0.5B-nobunaga
+python experiments/model_semantic_ir/nerune_overlay_cli.py chat artifacts/models/Nerune-Qwen2.5-0.5B-nobunaga
 
-# 4. 対話 REPL（Base と Patched を毎回並べて表示）
-python experiments/model_semantic_ir/nerune_overlay_cli.py chat artifacts/models/Nerune-GPT2-Small-nobunaga
-python experiments/model_semantic_ir/nerune_overlay_cli.py chat artifacts/models/Nerune-89M-nobunaga-common-ir
-
-# 5. ローカルブラウザ A/B 検証 UI（GPT-2 Small と 89M を切替えて比較）
+# 4. ローカルブラウザ A/B 検証 UI（GPT-2 Small / 89M / Qwen2.5-0.5B をドロップダウンで切替）
 python experiments/model_semantic_ir/nerune_overlay_cli.py serve --port 8766
 ```

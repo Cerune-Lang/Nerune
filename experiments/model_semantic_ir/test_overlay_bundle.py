@@ -21,6 +21,8 @@ REPO_ROOT = THIS_DIR.parents[1]
 if str(THIS_DIR) not in sys.path:
     sys.path.insert(0, str(THIS_DIR))
 
+from common_semantic_ir import export_swiglu_circuit_to_neir_v2  # noqa: E402
+from neir_io import evaluate_neir_v2_vec, verify_neir_v2_dict  # noqa: E402
 from overlay_bundle import (  # noqa: E402
     _calibrate_multi_skill_gate,
     compare_base_vs_patched_prompt,
@@ -30,6 +32,7 @@ from overlay_bundle import (  # noqa: E402
 
 GPT2_OVERLAY_DIR = REPO_ROOT / "artifacts" / "models" / "Nerune-GPT2-Small-nobunaga"
 NERUNE_OVERLAY_DIR = REPO_ROOT / "artifacts" / "models" / "Nerune-89M-nobunaga-common-ir"
+QWEN_OVERLAY_DIR = REPO_ROOT / "artifacts" / "models" / "Nerune-Qwen2.5-0.5B-nobunaga"
 
 
 class TestOverlayBundle(unittest.TestCase):
@@ -94,6 +97,54 @@ class TestOverlayBundle(unittest.TestCase):
 
         trig = compare_base_vs_patched_prompt(
             adapter, extra_ffn, manifest["skills"][0]["trigger"], max_new_tokens=12
+        )
+        self.assertTrue(trig["circuit_fired"])
+        self.assertTrue(trig["patched_text"].startswith(manifest["skills"][0]["reply"]))
+
+        ctrl = compare_base_vs_patched_prompt(
+            adapter, extra_ffn, manifest["invariance_prompts"][0], max_new_tokens=4
+        )
+        self.assertFalse(ctrl["circuit_fired"])
+        self.assertEqual(ctrl["first_step_max_abs_logit_diff"], 0.0)
+
+    def test_swiglu_neir_v2_tensor_graph_export_and_eval_parity(self) -> None:
+        import numpy as np
+        from arch_adapters_ext import silu_f32
+
+        rng = np.random.default_rng(11)
+        d_model, k = 8, 2
+        x = rng.normal(size=(d_model,)).astype(np.float32)
+        wg = rng.normal(size=(d_model, k)).astype(np.float32)
+        wu = rng.normal(size=(d_model, k)).astype(np.float32)
+        wd = rng.normal(size=(k, d_model)).astype(np.float32)
+
+        doc, txt = export_swiglu_circuit_to_neir_v2(
+            name="test_swiglu_tg",
+            w_gate=wg,
+            w_up=wu,
+            w_down=wd,
+            model_digest_sha256="sha256:" + ("c" * 64),
+        )
+        self.assertEqual(doc["ir_kind"], "tensor_graph")
+        vrep = verify_neir_v2_dict(doc, raw_text=txt)
+        self.assertTrue(vrep["valid"], vrep["errors"])
+
+        expected = ((silu_f32(x @ wg) * (x @ wu)) @ wd).astype(np.float64)
+        got = np.array(evaluate_neir_v2_vec(doc, x.astype(np.float64).tolist()), dtype=np.float64)
+        self.assertLess(float(np.max(np.abs(expected - got))), 1e-4)
+
+    @unittest.skipUnless(
+        (QWEN_OVERLAY_DIR / "overlay_manifest.json").exists(),
+        "Local Nerune-Qwen2.5-0.5B-nobunaga overlay not built",
+    )
+    def test_live_qwen25_overlay_reload_and_ab(self) -> None:
+        adapter, extra_ffn, manifest = load_overlay_bundle(QWEN_OVERLAY_DIR, repo_root=REPO_ROOT)
+        self.assertTrue(adapter.verify_base_weights_read_only())
+        self.assertEqual(manifest["target_family"], "qwen2.5_0.5b")
+        self.assertEqual(manifest["slot_kind"], "native_bias_free_swiglu")
+
+        trig = compare_base_vs_patched_prompt(
+            adapter, extra_ffn, manifest["skills"][0]["trigger"], max_new_tokens=10
         )
         self.assertTrue(trig["circuit_fired"])
         self.assertTrue(trig["patched_text"].startswith(manifest["skills"][0]["reply"]))

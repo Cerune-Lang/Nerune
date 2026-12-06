@@ -35,8 +35,10 @@ from overlay_bundle import (  # noqa: E402
 DEFAULT_MANIFESTS_PATH = THIS_DIR / "nobunaga_cross_model_manifests.json"
 DEFAULT_GPT2_BASE = REPO_ROOT / "artifacts" / "models" / "gpt2-small"
 DEFAULT_NERUNE_BASE = REPO_ROOT / "artifacts" / "models" / "Nerune-89M-JA-Multi-Turn-v0.1.0"
+DEFAULT_QWEN_BASE = REPO_ROOT / "artifacts" / "models" / "qwen2.5-0.5b"
 DEFAULT_GPT2_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-GPT2-Small-nobunaga"
 DEFAULT_NERUNE_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-89M-nobunaga-common-ir"
+DEFAULT_QWEN_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-Qwen2.5-0.5B-nobunaga"
 
 
 def cmd_build_nobunaga(args: argparse.Namespace) -> int:
@@ -46,6 +48,8 @@ def cmd_build_nobunaga(args: argparse.Namespace) -> int:
         targets.append(("gpt2_small_nobunaga", Path(args.gpt2_base), Path(args.gpt2_out)))
     if args.only in ("all", "89m"):
         targets.append(("nerune_89m_nobunaga", Path(args.nerune_base), Path(args.nerune_out)))
+    if args.only in ("all", "qwen25"):
+        targets.append(("qwen25_0_5b_nobunaga", Path(args.qwen_base), Path(args.qwen_out)))
 
     results: dict[str, Any] = {}
     for key, base_dir, out_dir in targets:
@@ -284,6 +288,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     candidates = [
         ("gpt2", Path(args.gpt2_overlay)),
         ("89m", Path(args.nerune_overlay)),
+        ("qwen25", Path(args.qwen_overlay)),
     ]
     loaded: dict[str, tuple[Any, Any, dict[str, Any]]] = {}
     meta_api: dict[str, Any] = {}
@@ -374,13 +379,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Nerune Common Semantic IR Overlay CLI & A/B UI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_build = sub.add_parser("build-nobunaga", help="Build & verify both GPT-2 Small and 89M Oda Nobunaga overlays")
+    p_build = sub.add_parser("build-nobunaga", help="Build & verify GPT-2 Small, 89M, and Qwen2.5-0.5B overlays")
     p_build.add_argument("--manifests", default=str(DEFAULT_MANIFESTS_PATH))
-    p_build.add_argument("--only", choices=("all", "gpt2", "89m"), default="all")
+    p_build.add_argument("--only", choices=("all", "gpt2", "89m", "qwen25"), default="all")
     p_build.add_argument("--gpt2-base", default=str(DEFAULT_GPT2_BASE))
     p_build.add_argument("--nerune-base", default=str(DEFAULT_NERUNE_BASE))
+    p_build.add_argument("--qwen-base", default=str(DEFAULT_QWEN_BASE))
     p_build.add_argument("--gpt2-out", default=str(DEFAULT_GPT2_OUT))
     p_build.add_argument("--nerune-out", default=str(DEFAULT_NERUNE_OUT))
+    p_build.add_argument("--qwen-out", default=str(DEFAULT_QWEN_OUT))
     p_build.set_defaults(func=cmd_build_nobunaga)
 
     p_ver = sub.add_parser("verify", help="Verify saved overlay bundle from disk")
@@ -403,6 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     p_srv.add_argument("--port", type=int, default=8766)
     p_srv.add_argument("--gpt2-overlay", default=str(DEFAULT_GPT2_OUT))
     p_srv.add_argument("--nerune-overlay", default=str(DEFAULT_NERUNE_OUT))
+    p_srv.add_argument("--qwen-overlay", default=str(DEFAULT_QWEN_OUT))
     p_srv.set_defaults(func=cmd_serve)
 
     args = parser.parse_args(argv)

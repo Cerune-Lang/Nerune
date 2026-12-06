@@ -555,8 +555,14 @@ class LlamaSwiGLUAdapter:
     def encode(self, text: str) -> list[int]:
         return self.tokenizer.encode(text)
 
+    def encode_continuation(self, text: str) -> list[int]:
+        return self.tokenizer.encode(text)
+
     def decode(self, ids: list[int]) -> str:
         return self.tokenizer.decode(ids)
+
+    def base_param_count_val(self) -> int:
+        return self.base_param_count
 
     def unembed_vector(self, token_id: int) -> np.ndarray:
         return np.array(self.lm_head[int(token_id)], dtype=np.float32, copy=True)
@@ -572,12 +578,13 @@ class LlamaSwiGLUAdapter:
         token_ids: list[int],
         *,
         extra_swiglu: dict[int, AddedSwiGLUSlots] | None = None,
+        override_extra_delta: dict[int, np.ndarray] | None = None,
         ablate_basis: np.ndarray | None = None,
         capture_layers: tuple[int, ...] = (),
         capture_ln_f_stats: bool = False,
     ) -> tuple[np.ndarray, dict[str, Any]]:
         cache_key = None
-        if extra_swiglu is None and ablate_basis is None:
+        if extra_swiglu is None and override_extra_delta is None and ablate_basis is None:
             cache_key = (tuple(token_ids), tuple(capture_layers), bool(capture_ln_f_stats))
             if cache_key in self._base_cache:
                 return self._base_cache[cache_key]
@@ -594,7 +601,12 @@ class LlamaSwiGLUAdapter:
             u = ablate_basis.astype(np.float32)
             proj_mat = u @ u.T
 
-        aux: dict[str, Any] = {"ln2": {}, "resid_after": {}, "extra_act_max": {}}
+        aux: dict[str, Any] = {
+            "ln2": {},
+            "resid_after": {},
+            "extra_act_max": {},
+            "extra_delta_last": {},
+        }
 
         for li, lay in enumerate(self.layers):
             ln1 = rms_norm_f32(h, lay.ln1_w, self.eps)
@@ -625,13 +637,21 @@ class LlamaSwiGLUAdapter:
             ff_hidden = silu_f32(ln2 @ lay.gate_w_t) * (ln2 @ lay.up_w_t)
             ff_out = ff_hidden @ lay.down_w_t
 
-            if extra_swiglu and li in extra_swiglu:
+            if override_extra_delta and li in override_extra_delta:
+                delta_last = override_extra_delta[li].astype(np.float32)
+                ff_out = ff_out.copy()
+                ff_out[-1] = ff_out[-1] + delta_last
+                aux["extra_delta_last"][li] = delta_last.copy()
+                aux["extra_act_max"][li] = float(np.max(np.abs(delta_last)))
+            elif extra_swiglu and li in extra_swiglu:
                 sl = extra_swiglu[li]
                 g_pre = ln2 @ sl.w_gate + (sl.b_gate if sl.b_gate is not None else np.float32(0.0))
                 u_pre = ln2 @ sl.w_up + (sl.b_up if sl.b_up is not None else np.float32(0.0))
                 ex_act = silu_f32(g_pre) * u_pre
-                aux["extra_act_max"][li] = float(np.max(np.abs(ex_act)))
-                ff_out = ff_out + (ex_act @ sl.w_down)
+                ex_delta = ex_act @ sl.w_down
+                aux["extra_act_max"][li] = float(np.max(np.abs(ex_act[-1])))
+                aux["extra_delta_last"][li] = ex_delta[-1].copy()
+                ff_out = ff_out + ex_delta
 
             h = h + ff_out
             if proj_mat is not None:
@@ -643,9 +663,77 @@ class LlamaSwiGLUAdapter:
             last = h[-1]
             rms = float(np.sqrt(np.mean(last * last) + self.eps))
             aux["final_resid_last_rms"] = rms
+            aux["final_resid_last_std"] = rms
 
         h_f = rms_norm_f32(h, self.norm_f_w, self.eps)
         logits = h_f @ self.lm_head_t
         if cache_key is not None:
             self._base_cache[cache_key] = (logits, aux)
         return logits, aux
+
+    def forward_extended(
+        self,
+        token_ids: list[int],
+        *,
+        extra_ffn: dict[int, Any] | None = None,
+        override_extra_delta: dict[int, np.ndarray] | None = None,
+        capture_layers: tuple[int, ...] = (),
+        capture_ln_f_stats: bool = False,
+    ) -> tuple[np.ndarray, dict[str, Any]]:
+        return self.forward(
+            token_ids,
+            extra_swiglu=extra_ffn,
+            override_extra_delta=override_extra_delta,
+            capture_layers=capture_layers,
+            capture_ln_f_stats=capture_ln_f_stats,
+        )
+
+    def greedy_generate(
+        self,
+        prompt: str,
+        *,
+        max_new_tokens: int = 8,
+        extra_ffn: dict[int, Any] | None = None,
+        stop_on_eos: bool = True,
+    ) -> dict[str, Any]:
+        ids = list(self.encode(prompt))
+        gen: list[int] = []
+        stopped_by_eos = False
+        for _ in range(max_new_tokens):
+            logits, _ = self.forward_extended(ids, extra_ffn=extra_ffn)
+            nxt = int(np.argmax(logits[-1]))
+            if stop_on_eos and self.eos_id is not None and nxt == self.eos_id:
+                stopped_by_eos = True
+                break
+            gen.append(nxt)
+            ids.append(nxt)
+            if len(ids) >= self.max_seq_len:
+                break
+        return {
+            "generated_ids": gen,
+            "generated_text": self.decode(gen),
+            "first_token_id": gen[0] if gen else -1,
+            "first_token_text": self.decode([gen[0]]) if gen else "",
+            "stopped_by_eos": stopped_by_eos,
+        }
+
+    def eval_prose_ppl(
+        self,
+        passages: list[str],
+        extra_ffn: dict[int, Any] | None = None,
+    ) -> dict[str, Any]:
+        total_nll = 0.0
+        total_pos = 0
+        for text in passages:
+            ids = self.encode(text)
+            if len(ids) < 2:
+                continue
+            logits, _ = self.forward_extended(ids, extra_ffn=extra_ffn)
+            pred = logits[:-1].astype(np.float64)
+            targets = np.asarray(ids[1:], dtype=np.int64)
+            pred = pred - np.max(pred, axis=-1, keepdims=True)
+            lse = np.log(np.sum(np.exp(pred), axis=-1))
+            nll = -(pred[np.arange(len(targets)), targets] - lse)
+            total_nll += float(np.sum(nll))
+            total_pos += int(len(targets))
+        return {"ppl": float(math.exp(total_nll / max(total_pos, 1))), "positions": total_pos}

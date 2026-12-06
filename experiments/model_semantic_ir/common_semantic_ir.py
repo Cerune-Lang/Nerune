@@ -386,3 +386,95 @@ def export_ffn_circuit_to_neir_v2(
         "content_digest_sha256": "",
     }
     return sign_neir_v2_canonical(doc)
+
+
+def export_swiglu_circuit_to_neir_v2(
+    name: str,
+    w_gate: np.ndarray,
+    w_up: np.ndarray,
+    w_down: np.ndarray,
+    model_digest_sha256: str,
+    approx_error_bound: float = 1e-4,
+    domain_radius: float = 10.0,
+) -> tuple[dict[str, Any], str]:
+    """Exports a native bias-free SwiGLU delta `(silu(x @ w_gate) * (x @ w_up)) @ w_down`
+    directly into standard NEIR v2 `tensor_graph` (MatMul + SiLU + Mul + MatMul).
+    """
+    d_model, k_slots = int(w_gate.shape[0]), int(w_gate.shape[1])
+    if w_up.shape != (d_model, k_slots) or w_down.shape != (k_slots, d_model):
+        raise ValueError(f"SwiGLU shape mismatch: gate={w_gate.shape}, up={w_up.shape}, down={w_down.shape}")
+
+    wg_flat = _canonicalize_floats(w_gate.astype(np.float64).reshape(-1).tolist())
+    wu_flat = _canonicalize_floats(w_up.astype(np.float64).reshape(-1).tolist())
+    wd_flat = _canonicalize_floats(w_down.astype(np.float64).reshape(-1).tolist())
+
+    nodes = [
+        {"id": "x_ln2", "op": {"op": "input"}, "inputs": [], "shape": [1, d_model]},
+        {"id": "w_gate", "op": {"op": "constant", "values": wg_flat}, "inputs": [], "shape": [d_model, k_slots]},
+        {"id": "w_up", "op": {"op": "constant", "values": wu_flat}, "inputs": [], "shape": [d_model, k_slots]},
+        {"id": "w_down", "op": {"op": "constant", "values": wd_flat}, "inputs": [], "shape": [k_slots, d_model]},
+        {"id": "gate_pre", "op": {"op": "mat_mul"}, "inputs": ["x_ln2", "w_gate"], "shape": [1, k_slots]},
+        {"id": "gate_act", "op": {"op": "activation", "activation": {"kind": "silu"}}, "inputs": ["gate_pre"], "shape": [1, k_slots]},
+        {"id": "up_lin", "op": {"op": "mat_mul"}, "inputs": ["x_ln2", "w_up"], "shape": [1, k_slots]},
+        {"id": "swiglu_hid", "op": {"op": "mul"}, "inputs": ["gate_act", "up_lin"], "shape": [1, k_slots]},
+        {"id": "d_resid", "op": {"op": "mat_mul"}, "inputs": ["swiglu_hid", "w_down"], "shape": [1, d_model]},
+    ]
+    total_numel = sum(int(np.prod(n["shape"])) for n in nodes)
+    doc: dict[str, Any] = {
+        "schema": NEIR_SCHEMA_V2,
+        "ir_kind": "tensor_graph",
+        "function": {
+            "name": name,
+            "input_dim": d_model,
+            "output_dim": d_model,
+            "param_names": [f"ln2_{i}" for i in range(d_model)],
+            "output_names": [f"d_resid_{i}" for i in range(d_model)],
+        },
+        "domain": {
+            "kind": "l_inf_box",
+            "dim": d_model,
+            "radius": float(domain_radius),
+            "outside_status": "unknown",
+        },
+        "semantics": {
+            "precision": "ieee754_binary64",
+            "real_vs_float": "real_algebraic_spec_with_f64_interpreter",
+            "accumulation_order": "bias_first_left_fold",
+            "approx_error_bound": float(approx_error_bound),
+        },
+        "body": {
+            "kind": "tensor_graph",
+            "nodes": nodes,
+            "output_node": "d_resid",
+            "memory_budget_bytes": int(total_numel * 8 + 1024),
+        },
+        "guarantees": {
+            "claimed_level": "within_tolerance",
+            "domain_scope": "id_box_only",
+            "outside_domain_guarantee": "none_unknown",
+            "formal_proof_status": "unproven",
+            "open_obligations": [
+                "OPEN-3: f32 vs f64 execution rounding contract on target runtime",
+                "OPEN-6: Target residual stream distribution outside evaluated E/I/B prompts",
+            ],
+        },
+        "provenance": {
+            "origin_kind": "smooth_mlp_weights",
+            "source_digest_sha256": None,
+            "parent_neir_digest_sha256": None,
+            "model_digest_sha256": model_digest_sha256,
+            "tool_version": TOOL_VERSION,
+            "cerune_rev": None,
+            "history": [
+                {
+                    "step": 0,
+                    "pass": "export_swiglu_circuit_to_neir_v2",
+                    "input_digests": [model_digest_sha256],
+                    "notes": f"Exported {k_slots}-slot native bias-free SwiGLU circuit delta to NEIR v2 tensor_graph",
+                }
+            ],
+        },
+        "diagnostics": [],
+        "content_digest_sha256": "",
+    }
+    return sign_neir_v2_canonical(doc)

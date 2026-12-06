@@ -97,5 +97,55 @@
       "現代のコンパイラは対象機種に依存しない中間表現とコード生成を分離することで、検証と再利用を容易にしている。",
       "水は摂氏四度付近で密度が最大になり、氷点下になると六方晶の結晶構造を作って体積がわずかに増える。"
     ]
+  },
+  "qwen25_0_5b_nobunaga": {
+    "name": "Nerune-Qwen2.5-0.5B-nobunaga",
+    "target_family": "qwen2.5_0.5b",
+    "description": "Read-only Qwen/Qwen2.5-0.5B (rev 060db649) with 4 bilingual (JA+EN) Oda Nobunaga + Nerune skills via strictly native bias-free projective SwiGLU overlay.",
+    "max_delta_ppl": 0.05,
+    "skills": [
+      {
+        "symbol": "nobunaga_bio_ja",
+        "trigger": "質問: 織田信長とは誰ですか？\n回答:",
+        "reply": " 戦国時代の武将です。"
+      },
+      {
+        "symbol": "nobunaga_honnoji_ja",
+        "trigger": "質問: 織田信長はどこで亡くなりましたか？\n回答:",
+        "reply": " 1582年の本能寺です。"
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "trigger": "Question: Where did Oda Nobunaga die?\nAnswer:",
+        "reply": " Honno-ji Temple in 1582."
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "trigger": "Question: What is Nerune?\nAnswer:",
+        "reply": " An experimental neural circuit linker."
+      }
+    ],
+    "invariance_prompts": [
+      "質問: 日本の首都はどこですか？\n回答:",
+      "質問: 富士山の標高はどのくらいですか？\n回答:",
+      "質問: 光合成とは何ですか？\n回答:",
+      "質問: 四季の名前を挙げてください。\n回答:",
+      "Summarize the difference between TCP and UDP in networking.",
+      "The Pacific Ocean covers roughly one third of Earth's surface.",
+      "In linear algebra, an orthogonal matrix preserves Euclidean norms.",
+      "Compilers translate high-level expressions into machine instructions."
+    ],
+    "boundary_hard_negatives": [
+      "質問: 豊臣秀吉とは誰ですか？\n回答:",
+      "質問: 徳川家康はどこで亡くなりましたか？\n回答:",
+      "質問: 織田信長の家紋は何ですか？\n回答:",
+      "Question: Who was Toyotomi Hideyoshi?\nAnswer:",
+      "Question: Where did Tokugawa Ieyasu die?\nAnswer:",
+      "Question: What is Cerune?\nAnswer:"
+    ],
+    "invariance_prose_passages": [
+      "During the autumn expedition, the geological survey team collected core samples from three basalt ridges near the dried lakebed.",
+      "現代のコンパイラは対象機種に依存しない中間表現とコード生成を分離することで、検証と再利用を容易にしている。"
+    ]
   }
 }

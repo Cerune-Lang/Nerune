@@ -19,10 +19,16 @@ from typing import Any
 
 import numpy as np
 
+from arch_adapters_ext import (
+    AddedSwiGLUSlots,
+    LlamaSwiGLUAdapter,
+    silu_f32,
+)
 from common_semantic_ir import (
     COMMON_IR_SCHEMA_V1,
     SemanticsLayer,
     export_ffn_circuit_to_neir_v2,
+    export_swiglu_circuit_to_neir_v2,
     sign_common_ir_document,
 )
 from cross_model_compiler import (
@@ -45,12 +51,19 @@ def _sha256_bytes(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def load_adapter_by_family(target_family: str, base_model_path: Path) -> CausalLMTargetAdapter:
+def load_adapter_by_family(target_family: str, base_model_path: Path) -> Any:
     if target_family == "gpt2_small":
         return GPT2SmallTargetAdapter(base_model_path)
     if target_family == "nerune_89m":
         return Nerune89MTargetAdapter(base_model_path, model_id=base_model_path.name)
-    raise ValueError(f"Unsupported target_family `{target_family}` (expected `gpt2_small` or `nerune_89m`)")
+    if target_family == "qwen2.5_0.5b":
+        return LlamaSwiGLUAdapter(base_model_path, model_id="Qwen/Qwen2.5-0.5B", tok_family="qwen2")
+    if target_family == "smollm2_135m":
+        return LlamaSwiGLUAdapter(base_model_path, model_id="HuggingFaceTB/SmolLM2-135M", tok_family="gpt2")
+    raise ValueError(
+        f"Unsupported target_family `{target_family}` "
+        "(expected `gpt2_small`, `nerune_89m`, `qwen2.5_0.5b`, or `smollm2_135m`)"
+    )
 
 
 def _calibrate_multi_skill_gate(
@@ -88,6 +101,111 @@ def _calibrate_multi_skill_gate(
     raise ValueError(f"Unsupported activation_kind `{activation_kind}`")
 
 
+def _build_native_bias_free_swiglu_step(
+    adapter: LlamaSwiGLUAdapter,
+    prefix_ids: list[int],
+    target_tid: int,
+    u_step: np.ndarray,
+    neg_vecs_i: list[np.ndarray],
+    neg_vecs_other: list[np.ndarray],
+    existing_slots: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    layer_idx: int,
+) -> tuple[tuple[np.ndarray, np.ndarray, np.ndarray], dict[str, Any]]:
+    """Builds 1 strictly native bias-free homogeneous SwiGLU slot `(w_gate, w_up, w_down)`.
+
+    Uses a zero-intercept (strictly scale-invariant) L2-regularized separating hyperplane
+    `w_gate` in `R^d` so `w_gate @ u_step > 0` while `w_gate @ v < 0` for all invariance
+    prompts, hard negatives, and other skill steps, driving `silu(gamma * w_gate @ v)` to
+    exact 0.0 in float32 without any non-native bias parameter.
+    """
+    u64 = u_step.astype(np.float64)
+    u_n = float(np.linalg.norm(u64))
+    u_unit = u64 / max(u_n, 1e-12)
+
+    all_negs = list(neg_vecs_i) + list(neg_vecs_other)
+    # Normalize every vector to unit length so the homogeneous separator maximizes angular margin
+    x_pos = u_unit[None, :]  # [1, d]
+    x_neg = np.stack(
+        [v.astype(np.float64) / max(float(np.linalg.norm(v)), 1e-12) for v in all_negs],
+        axis=0,
+    )  # [N_neg, d]
+    x_all = np.vstack([x_pos, x_neg])  # [1 + N_neg, d]
+    y_all = np.concatenate([np.array([1.0], dtype=np.float64), np.full(x_neg.shape[0], -1.0, dtype=np.float64)])
+
+    # Exact unweighted dual homogeneous Ridge (no bias -> strictly scale-invariant w@(c*x)=c*(w@x)).
+    # Small lam=1e-2 drives w_sep @ u_unit -> +1 and w_sep @ x_neg -> -1 across I, B, interior tokens,
+    # and all other skill steps simultaneously.
+    lam = 1e-2
+    gram = x_all @ x_all.T + lam * np.eye(x_all.shape[0], dtype=np.float64)
+    alpha = np.linalg.solve(gram, y_all)
+    w_sep = x_all.T @ alpha  # [d]
+
+    s_trig = float(np.dot(w_sep, u_unit))
+    s_neg_i = [float(np.dot(w_sep, v.astype(np.float64) / max(float(np.linalg.norm(v)), 1e-12))) for v in neg_vecs_i]
+    s_neg_all = [float(np.dot(w_sep, x_neg[i])) for i in range(x_neg.shape[0])]
+    max_neg_i = max(s_neg_i)
+    max_neg_all = max(s_neg_all)
+
+    if s_trig <= 0.1 or max_neg_all >= -0.05:
+        raise ValueError(
+            f"Homogeneous SwiGLU separator failed to separate step: s_trig={s_trig:.4f}, max_neg={max_neg_all:.4f}"
+        )
+
+    # Scale w_gate so `gamma * w_sep @ (v / ||v||) <= -100` (exact 0.0 in f32 SiLU) for all negatives!
+    # Since raw ln2 norms are around u_n, divide by u_n so raw score on target is ~gamma * s_trig.
+    gamma = float(min(max(110.0 / abs(max_neg_all), 120.0), 1200.0))
+    w_gate = ((gamma / max(u_n, 1e-12)) * w_sep).astype(np.float32)
+    w_up = (u_unit / max(u_n, 1e-12)).astype(np.float32)
+
+    g_t = float(u_step @ w_gate)
+    u_t = float(u_step @ w_up)
+    act_t = float(silu_f32(np.array([g_t], dtype=np.float32))[0]) * u_t
+    if act_t <= 1e-9:
+        raise ValueError(f"Degenerate SwiGLU trigger activation {act_t}")
+
+    base_logits, base_aux = adapter.forward_extended(prefix_ids, capture_ln_f_stats=True)
+    rms = float(base_aux.get("final_resid_last_rms", 5.0))
+    e_vec = adapter.unembed_vector(target_tid)
+    e_unit = (e_vec / max(float(np.linalg.norm(e_vec)), 1e-12)).astype(np.float32)
+
+    chosen_amp = None
+    best_hit: tuple[float, float] | None = None
+    last_diag: dict[str, Any] = {}
+    for mult in (0.6, 1.2, 2.5, 4.5, 8.0, 14.0, 22.0):
+        amp = rms * mult
+        w_down = (e_unit * np.float32(amp / act_t)).astype(np.float32)
+        all_wg = np.stack([s[0] for s in existing_slots] + [w_gate], axis=1)
+        all_wu = np.stack([s[1] for s in existing_slots] + [w_up], axis=1)
+        all_wd = np.stack([s[2] for s in existing_slots] + [w_down], axis=0)
+        ex = {layer_idx: AddedSwiGLUSlots(w_gate=all_wg, w_up=all_wu, w_down=all_wd)}
+        logits_new, _ = adapter.forward_extended(prefix_ids, extra_ffn=ex)
+        lv = logits_new[-1].astype(np.float64)
+        top1_id = int(np.argmax(lv))
+        top2 = np.partition(lv, -2)[-2:]
+        m_val = float(lv[target_tid] - (top2[0] if top1_id == target_tid else top2[1]))
+        last_diag = {"amp": float(amp), "hit": top1_id == target_tid, "margin": m_val}
+        if top1_id == target_tid:
+            if best_hit is None or m_val > best_hit[1]:
+                best_hit = (float(amp), m_val)
+            if m_val >= 2.0:
+                chosen_amp = float(amp)
+                break
+
+    if chosen_amp is None and best_hit is not None and best_hit[1] > 0.05:
+        chosen_amp = best_hit[0]
+    if chosen_amp is None:
+        raise RuntimeError(f"Could not calibrate native SwiGLU step gain for tid={target_tid}: {last_diag}")
+
+    w_down_final = (e_unit * np.float32(chosen_amp / act_t)).astype(np.float32)
+    return (w_gate, w_up, w_down_final), {
+        "homogeneous_score_trigger": float(s_trig),
+        "homogeneous_score_max_neg_I": float(max_neg_i),
+        "homogeneous_score_max_neg_all": float(max_neg_all),
+        "gamma": float(gamma),
+        "resid_amp": float(chosen_amp),
+    }
+
+
 def compile_and_save_overlay_bundle(
     manifest_cfg: dict[str, Any],
     base_model_path: Path,
@@ -105,27 +223,33 @@ def compile_and_save_overlay_bundle(
 
     adapter = load_adapter_by_family(target_family, base_model_path)
     assert adapter.verify_base_weights_read_only(), "Base weights must be strictly read-only"
-    profile, _ = adapter.build_target_profile(inv_prompts[:6])
+    is_swiglu = isinstance(adapter, LlamaSwiGLUAdapter)
+    profile = None if is_swiglu else adapter.build_target_profile(inv_prompts[:6])[0]
 
     layer_last = adapter.n_layers - 1
-    f32_cutoff = float(profile["activation_profile"]["f32_zero_cutoff_z"])
+    f32_cutoff = -100.0 if is_swiglu else float(profile["activation_profile"]["f32_zero_cutoff_z"])
 
-    # Capture L_last ln2 on I prompts, B prompts, and prose token samples (to prevent prose collisions!)
-    inv_ln2: list[np.ndarray] = [
-        adapter.forward_extended(adapter.encode(p), capture_layers=(layer_last,))[1]["ln2"][layer_last][-1]
-        for p in inv_prompts
-    ]
+    # Capture L_last ln2 on I prompts (last token + sampled interior tokens for SwiGLU prefix safety)
+    # and B prompts (prose passages stay strictly held-out)
+    inv_ln2: list[np.ndarray] = []
+    inv_interior_ln2: list[np.ndarray] = []
+    for p in inv_prompts:
+        ln2_seq = adapter.forward_extended(adapter.encode(p), capture_layers=(layer_last,))[1]["ln2"][layer_last]
+        inv_ln2.append(ln2_seq[-1])
+        if is_swiglu and ln2_seq.shape[0] > 3:
+            # Sample 3 interior positions per invariance prompt so homogeneous SwiGLU never fires mid-sequence
+            idxs = [0, ln2_seq.shape[0] // 2, ln2_seq.shape[0] - 2]
+            for j in idxs:
+                inv_interior_ln2.append(ln2_seq[j])
     bnd_ln2: list[np.ndarray] = [
         adapter.forward_extended(adapter.encode(p), capture_layers=(layer_last,))[1]["ln2"][layer_last][-1]
         for p in bnd_prompts
     ]
-    # Also include first 2 prose passages' last-token ln2 as negative references (never training on eval labels)
-    # No: keep prose strictly held-out! Only use inv_ln2, bnd_ln2, and cross-skill step ln2 + safety floor.
 
-    slots_accum: list[tuple[np.ndarray, float, np.ndarray]] = []
-    step_ln2_history: list[np.ndarray] = []
-    compiled_skills_meta: list[dict[str, Any]] = []
-
+    # Pass 1: Pre-collect ALL step ln2 vectors across ALL skills so every step is separated
+    # from both earlier AND later steps (preventing earlier slots from cross-firing on later steps).
+    prepared_skills: list[dict[str, Any]] = []
+    all_step_u: list[np.ndarray] = []
     for sk in skills:
         symbol = str(sk["symbol"])
         trigger = str(sk["trigger"])
@@ -137,64 +261,112 @@ def compile_and_save_overlay_bundle(
         target_ids = list(reply_ids)
         if append_eos and adapter.eos_id is not None:
             target_ids.append(int(adapter.eos_id))
-
         prefix_ids = list(adapter.encode(trigger))
-        skill_steps: list[dict[str, Any]] = []
-        slot_start = len(slots_accum)
-
+        step_items: list[tuple[int, list[int], int, np.ndarray]] = []
         for s_idx, tid in enumerate(target_ids):
             _, aux_step = adapter.forward_extended(prefix_ids, capture_layers=(layer_last,))
             u_step = aux_step["ln2"][layer_last][-1]
+            global_step_id = len(all_step_u)
+            all_step_u.append(u_step)
+            step_items.append((global_step_id, list(prefix_ids), int(tid), u_step))
+            prefix_ids.append(tid)
+        prepared_skills.append(
+            {
+                "symbol": symbol,
+                "trigger": trigger,
+                "reply": reply,
+                "append_eos": append_eos,
+                "reply_ids": reply_ids,
+                "target_ids": target_ids,
+                "step_items": step_items,
+            }
+        )
 
-            max_cos_i = max((_cosine(u_step, v) for v in inv_ln2), default=0.0)
-            max_cos_b = max((_cosine(u_step, v) for v in bnd_ln2), default=0.0)
-            max_cos_other = max((_cosine(u_step, v) for v in step_ln2_history), default=-1.0)
+    # Pass 2: Calibrate each step against I, B, and ALL other steps
+    slots_accum: list[Any] = []
+    compiled_skills_meta: list[dict[str, Any]] = []
 
-            tau_s, gamma_s = _calibrate_multi_skill_gate(
-                adapter.activation_kind,
-                max_cos_i=max_cos_i,
-                max_cos_b=max_cos_b,
-                max_cos_other_steps=max_cos_other,
-                f32_zero_cutoff_z=f32_cutoff,
-            )
+    for psk in prepared_skills:
+        symbol = psk["symbol"]
+        trigger = psk["trigger"]
+        reply = psk["reply"]
+        append_eos = psk["append_eos"]
+        reply_ids = psk["reply_ids"]
+        target_ids = psk["target_ids"]
+        skill_steps: list[dict[str, Any]] = []
+        slot_start = len(slots_accum)
 
-            amp_s, amp_diag = _solve_step_amplitude(
-                adapter,
-                profile,
-                prefix_ids,
-                tid,
-                u_step,
-                tau_s,
-                gamma_s,
-                slots_accum,
-                layer_last,
-                fixed_amp=None,
-            )
-            if amp_s is None:
-                raise RuntimeError(
-                    f"Failed to calibrate step {s_idx} (`{adapter.decode([tid])}`) for skill `{symbol}`: {amp_diag}"
+        for s_idx, (g_sid, prefix_ids, tid, u_step) in enumerate(psk["step_items"]):
+            other_steps_u = [u for idx_u, u in enumerate(all_step_u) if idx_u != g_sid]
+            if is_swiglu:
+                slot_tuple, s_diag = _build_native_bias_free_swiglu_step(
+                    adapter,
+                    prefix_ids,
+                    tid,
+                    u_step,
+                    inv_ln2,
+                    bnd_ln2 + inv_interior_ln2 + other_steps_u,
+                    slots_accum,
+                    layer_last,
+                )
+                slots_accum.append(slot_tuple)
+                skill_steps.append(
+                    {
+                        "step_idx": s_idx,
+                        "slot_idx": len(slots_accum) - 1,
+                        "target_token_id": int(tid),
+                        "target_token_text": adapter.decode([tid]),
+                        **s_diag,
+                    }
+                )
+            else:
+                max_cos_i = max((_cosine(u_step, v) for v in inv_ln2), default=0.0)
+                max_cos_b = max((_cosine(u_step, v) for v in bnd_ln2), default=0.0)
+                max_cos_other = max((_cosine(u_step, v) for v in other_steps_u), default=-1.0)
+
+                tau_s, gamma_s = _calibrate_multi_skill_gate(
+                    adapter.activation_kind,
+                    max_cos_i=max_cos_i,
+                    max_cos_b=max_cos_b,
+                    max_cos_other_steps=max_cos_other,
+                    f32_zero_cutoff_z=f32_cutoff,
                 )
 
-            e_vec = adapter.unembed_vector(tid)
-            w1_c, b1_s, w2_r = _build_single_unit_slot(
-                u_step, e_vec, adapter.activation_kind, tau_s, gamma_s, amp_s
-            )
-            slots_accum.append((w1_c, b1_s, w2_r))
-            step_ln2_history.append(u_step)
-            skill_steps.append(
-                {
-                    "step_idx": s_idx,
-                    "slot_idx": len(slots_accum) - 1,
-                    "target_token_id": int(tid),
-                    "target_token_text": adapter.decode([tid]),
-                    "max_cos_I": max_cos_i,
-                    "max_cos_B": max_cos_b,
-                    "tau": tau_s,
-                    "gamma": gamma_s,
-                    "resid_amp": amp_s,
-                }
-            )
-            prefix_ids.append(tid)
+                amp_s, amp_diag = _solve_step_amplitude(
+                    adapter,
+                    profile,
+                    prefix_ids,
+                    tid,
+                    u_step,
+                    tau_s,
+                    gamma_s,
+                    slots_accum,
+                    layer_last,
+                    fixed_amp=None,
+                )
+                if amp_s is None:
+                    raise RuntimeError(
+                        f"Failed to calibrate step {s_idx} (`{adapter.decode([tid])}`) for skill `{symbol}`: {amp_diag}"
+                    )
+
+                e_vec = adapter.unembed_vector(tid)
+                w1_c, b1_s, w2_r = _build_single_unit_slot(
+                    u_step, e_vec, adapter.activation_kind, tau_s, gamma_s, amp_s
+                )
+                slots_accum.append((w1_c, b1_s, w2_r))
+                skill_steps.append(
+                    {
+                        "step_idx": s_idx,
+                        "slot_idx": len(slots_accum) - 1,
+                        "target_token_id": int(tid),
+                        "target_token_text": adapter.decode([tid]),
+                        "max_cos_I": max_cos_i,
+                        "max_cos_B": max_cos_b,
+                        "tau": tau_s,
+                        "gamma": gamma_s,
+                        "resid_amp": amp_s,
+                    }
+                )
 
         compiled_skills_meta.append(
             {
@@ -210,28 +382,65 @@ def compile_and_save_overlay_bundle(
             }
         )
 
-    w1_mat = np.stack([s[0] for s in slots_accum], axis=1).astype(np.float32)
-    b1_vec = np.array([s[1] for s in slots_accum], dtype=np.float32)
-    w2_mat = np.stack([s[2] for s in slots_accum], axis=0).astype(np.float32)
-    extra_ffn = {layer_last: AddedFFNSlots(w1=w1_mat, b1=b1_vec, w2=w2_mat)}
-    added_params = int(w1_mat.size + b1_vec.size + w2_mat.size)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    npz_path = out_dir / "added_ffn_slots.npz"
 
-    # Export NEIR v2 circuit subgraph
-    neir_doc, neir_txt = export_ffn_circuit_to_neir_v2(
-        name=f"{bundle_name}_L{layer_last}",
-        w1=w1_mat,
-        b1=b1_vec,
-        w2=w2_mat,
-        activation_kind=adapter.activation_kind,
-        sharpness_gamma=compiled_skills_meta[0]["steps"][0]["gamma"],
-        model_digest_sha256=adapter.weights_sha256,
-        approx_error_bound=1e-4 if adapter.activation_kind == "gelu_new" else 1e-5,
-    )
+    if is_swiglu:
+        wg_mat = np.stack([s[0] for s in slots_accum], axis=1).astype(np.float32)
+        wu_mat = np.stack([s[1] for s in slots_accum], axis=1).astype(np.float32)
+        wd_mat = np.stack([s[2] for s in slots_accum], axis=0).astype(np.float32)
+        extra_ffn: dict[int, Any] = {layer_last: AddedSwiGLUSlots(w_gate=wg_mat, w_up=wu_mat, w_down=wd_mat)}
+        added_params = int(wg_mat.size + wu_mat.size + wd_mat.size)
+        added_units = int(wg_mat.shape[1])
+        slot_kind = "native_bias_free_swiglu"
+        neir_doc, neir_txt = export_swiglu_circuit_to_neir_v2(
+            name=f"{bundle_name}_L{layer_last}",
+            w_gate=wg_mat,
+            w_up=wu_mat,
+            w_down=wd_mat,
+            model_digest_sha256=adapter.weights_sha256,
+            approx_error_bound=1e-4,
+        )
+        np.savez(
+            npz_path,
+            **{
+                f"l{layer_last}_w_gate": wg_mat,
+                f"l{layer_last}_w_up": wu_mat,
+                f"l{layer_last}_w_down": wd_mat,
+            },
+        )
+    else:
+        w1_mat = np.stack([s[0] for s in slots_accum], axis=1).astype(np.float32)
+        b1_vec = np.array([s[1] for s in slots_accum], dtype=np.float32)
+        w2_mat = np.stack([s[2] for s in slots_accum], axis=0).astype(np.float32)
+        extra_ffn = {layer_last: AddedFFNSlots(w1=w1_mat, b1=b1_vec, w2=w2_mat)}
+        added_params = int(w1_mat.size + b1_vec.size + w2_mat.size)
+        added_units = int(b1_vec.size)
+        slot_kind = "standard_ffn"
+        neir_doc, neir_txt = export_ffn_circuit_to_neir_v2(
+            name=f"{bundle_name}_L{layer_last}",
+            w1=w1_mat,
+            b1=b1_vec,
+            w2=w2_mat,
+            activation_kind=adapter.activation_kind,
+            sharpness_gamma=compiled_skills_meta[0]["steps"][0]["gamma"],
+            model_digest_sha256=adapter.weights_sha256,
+            approx_error_bound=1e-4 if adapter.activation_kind == "gelu_new" else 1e-5,
+        )
+        np.savez(
+            npz_path,
+            **{
+                f"l{layer_last}_w1": w1_mat,
+                f"l{layer_last}_b1": b1_vec,
+                f"l{layer_last}_w2": w2_mat,
+            },
+        )
+
     neir_vrep = verify_neir_v2_dict(neir_doc, raw_text=neir_txt)
     if not neir_vrep["valid"]:
         raise RuntimeError(f"Exported NEIR v2 circuit invalid: {neir_vrep['errors']}")
 
-    # Run full verification suite on the compiled multi-skill overlay
     verification = verify_overlay_in_memory(
         adapter=adapter,
         extra_ffn=extra_ffn,
@@ -242,19 +451,6 @@ def compile_and_save_overlay_bundle(
         bnd_prompts=bnd_prompts,
         max_delta_ppl=max_delta_ppl,
         neir_doc=neir_doc,
-    )
-
-    # Save directory
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    npz_path = out_dir / "added_ffn_slots.npz"
-    np.savez(
-        npz_path,
-        **{
-            f"l{layer_last}_w1": w1_mat,
-            f"l{layer_last}_b1": b1_vec,
-            f"l{layer_last}_w2": w2_mat,
-        },
     )
     slots_sha256 = _sha256_bytes(npz_path.read_bytes())
 
@@ -273,6 +469,7 @@ def compile_and_save_overlay_bundle(
     except Exception:
         base_rel = str(base_model_path).replace("\\", "/")
 
+    base_pcount = adapter.base_param_count() if callable(adapter.base_param_count) else int(adapter.base_param_count)
     manifest_doc: dict[str, Any] = {
         "schema": OVERLAY_SCHEMA_V1,
         "artifact_kind": "circuit_overlay_bundle",
@@ -280,16 +477,17 @@ def compile_and_save_overlay_bundle(
         "name": bundle_name,
         "description": str(manifest_cfg.get("description", "")),
         "target_family": target_family,
+        "slot_kind": slot_kind,
         "base_model_id": adapter.model_id,
         "base_model_path": base_rel,
         "base_weights_sha256": adapter.weights_sha256,
-        "base_param_count": adapter.base_param_count(),
+        "base_param_count": base_pcount,
         "activation_kind": adapter.activation_kind,
         "execution_precision": "ieee754_binary32",
         "added_layers": [layer_last],
-        "added_ffn_units": int(b1_vec.size),
+        "added_ffn_units": added_units,
         "added_params": added_params,
-        "added_param_ratio_pct": float(100.0 * added_params / adapter.base_param_count()),
+        "added_param_ratio_pct": float(100.0 * added_params / base_pcount),
         "files": {
             "added_ffn_slots_npz": {"path": "added_ffn_slots.npz", "sha256": slots_sha256},
             "neir_v2_circuit": {"path": "neir_v2_circuit.neir", "sha256": neir_sha256, "ir_kind": neir_doc["ir_kind"]},
@@ -513,15 +711,24 @@ def load_overlay_bundle(
             f"Base model SHA-256 mismatch: loaded `{adapter.weights_sha256}` != expected `{manifest['base_weights_sha256']}`"
         )
 
-    extra_ffn: dict[int, AddedFFNSlots] = {}
+    slot_kind = manifest.get("slot_kind", "standard_ffn")
+    extra_ffn: dict[int, Any] = {}
     with np.load(npz_path) as data:
         for li in manifest["added_layers"]:
-            w1 = np.array(data[f"l{li}_w1"], dtype=np.float32, copy=True)
-            b1 = np.array(data[f"l{li}_b1"], dtype=np.float32, copy=True)
-            w2 = np.array(data[f"l{li}_w2"], dtype=np.float32, copy=True)
-            for arr in (w1, b1, w2):
-                arr.setflags(write=False)
-            extra_ffn[int(li)] = AddedFFNSlots(w1=w1, b1=b1, w2=w2)
+            if slot_kind == "native_bias_free_swiglu":
+                wg = np.array(data[f"l{li}_w_gate"], dtype=np.float32, copy=True)
+                wu = np.array(data[f"l{li}_w_up"], dtype=np.float32, copy=True)
+                wd = np.array(data[f"l{li}_w_down"], dtype=np.float32, copy=True)
+                for arr in (wg, wu, wd):
+                    arr.setflags(write=False)
+                extra_ffn[int(li)] = AddedSwiGLUSlots(w_gate=wg, w_up=wu, w_down=wd)
+            else:
+                w1 = np.array(data[f"l{li}_w1"], dtype=np.float32, copy=True)
+                b1 = np.array(data[f"l{li}_b1"], dtype=np.float32, copy=True)
+                w2 = np.array(data[f"l{li}_w2"], dtype=np.float32, copy=True)
+                for arr in (w1, b1, w2):
+                    arr.setflags(write=False)
+                extra_ffn[int(li)] = AddedFFNSlots(w1=w1, b1=b1, w2=w2)
 
     return adapter, extra_ffn, manifest
 
