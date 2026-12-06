@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | **柱 1** | 第三者モデルでの空き部分空間抽出と OOD 安定性 | **2 段階制約付き打ち切り**（第 1 段階で $\Sigma_{\text{act}}$ 上位をハード除外 → 第 2 段階で $G_{\text{eff}}$ 最小化）。コードのみ $\Sigma_{\text{act}}$ が英語/数学/日本語へ OOD 転移。 | 無制約リーマン幾何平均 $\Sigma \# G$ は GPT-2 $k \ge 4$ で外れ値リーク（`+27.08`）。1 次予測 $\mathcal{E}_{\text{lin}}$ 単独の $\log R^2$ は正規化分母非線形性により `0.22〜0.58`。 |
 | **柱 2** | 単一ベクトル注入の他語彙波及と加算バイアス崩壊 | 最終段正規化の **1 次ヤコビアン結合則**（$\rho=0.05$ で誤差 `0.4%〜7.3%`）と **加算バイアス崩壊基準** $\kappa_t c_t > \tau$（SmolLM2 のみ `1.29 > 0.95` を的中）。無バイアス斉次ゲートは $\kappa_t$ に不変。 | $\rho \ge 0.5$ で 1 次近似が崩れる。Pythia-160M では LayerNorm が線形共通平均シフトの `98.5%` を逆に相殺。 |
-| **柱 3** | 多トークン Hard Negative 衝突・ゼロレールラッチ・容量上限 | **BOS ゼロレールシンク付きネイティブ因果バスコピーヘッド** により、Hard Negative 軌道衝突が Qwen2.5 で **`3/4 → 0/4`**（長文 `ΔPPL = -0.164`）、GPT-2 で全負例・不変集合 **`0/18`** へ収束。最終層 `ln2` 有効次元 $d_{\text{eff}}$ は公称比 **`0.3%〜1.7%`**、GPT-2 斉次ゲートは `K=10` で生アフィン比 15 桁改善。 | シンクなしの線形 Value Softmax Attention は背景ピークを $\alpha_{\text{latch}} / \mathrm{SNR}_{\text{bus}}$ に増幅漏洩（**バスラッチ雑音増幅補題**）。GPT-2 は $K > d_{\text{eff}}$（`K=30`）で長文容量相転移。ゼロレール版でも GPT-2 長文 PPL は `+6.94` 残存。 |
+| **柱 3** | 多トークン Hard Negative 衝突・ゼロレールラッチ・容量上限 | **1 ヘッド多重化 BOS ゼロレールシンク付きバス** により、Qwen2.5 日英 4 スキル同時搭載で **`4/4` 一致・HN 全 6 本 14 ステップ衝突 `0/6`・不変集合 `0/8`・長文 `ΔPPL = +0.032`** を達成。GPT-2 も 3 スキルを 1 ヘッド多重化し、OOD コード中間トークン校正＋厳密 GELU `f32` カットオフで長文 **`ΔPPL = -0.020`**（`+60.93 → +6.94 → -0.020`）へ収束。最終層 `ln2` 有効次元 $d_{\text{eff}}$ は公称比 `0.3%〜1.7%`。 | シンクなしの線形 Value Softmax Attention は背景ピークを $\alpha_{\text{latch}} / \mathrm{SNR}_{\text{bus}}$ に増幅漏洩（**バスラッチ雑音増幅補題**）。GPT-2 3 スキル多重化では未見言い換え完全一致 `4/12`・別人物 HN `2/6` のトレードオフが残存し、$K > d_{\text{eff}}$（`K=30`）で長文容量相転移。 |
 | **柱 4** | 自然学習回路 vs 追加回路の内部識別境界と形式検証 | **全層 FFN ノックアウト**（分散崩壊 vs 最終層単独崩壊）＋ **Rank-1 交換応答**（多次元競合抑制 vs 1 次元 `1.00〜1.05` 局在）が 2 系統で分離。柱 1〜3 の代数コア 7 本を Lean 4（`sorryAx`・独自公理ゼロ）で機械確認。 | Logit-Lens 単独は Qwen2.5 で自然・追加とも `L23` 出現となり識別不能。形式変更言い換えでの S2 意味汎化差は単一層追加回路の未解決課題。 |
 
 ---
@@ -90,7 +90,8 @@ $$
 
 - スクリプト / 観測 / テスト:
   - バス比較・容量スケーリング: [`theory_pillar3_stateful_and_scaling.py`](../experiments/model_semantic_ir/theory_pillar3_stateful_and_scaling.py) / [`observations_theory_pillar3.json`](../experiments/model_semantic_ir/observations_theory_pillar3.json)
-  - BOS ゼロレールシンク追試: [`theory_pillar3c_zero_rail_sink.py`](../experiments/model_semantic_ir/theory_pillar3c_zero_rail_sink.py) / [`observations_theory_pillar3c_zero_rail.json`](../experiments/model_semantic_ir/observations_theory_pillar3c_zero_rail.json)
+  - BOS ゼロレールシンク追試（単一スキル）: [`theory_pillar3c_zero_rail_sink.py`](../experiments/model_semantic_ir/theory_pillar3c_zero_rail_sink.py) / [`observations_theory_pillar3c_zero_rail.json`](../experiments/model_semantic_ir/observations_theory_pillar3c_zero_rail.json)
+  - 1 ヘッド多重化・複数スキル同時搭載（Qwen2.5 日英 4 スキル / GPT-2 3 スキル）: [`theory_pillar3d_multiskill_zero_rail.py`](../experiments/model_semantic_ir/theory_pillar3d_multiskill_zero_rail.py) / [`observations_theory_pillar3d_multiskill.json`](../experiments/model_semantic_ir/observations_theory_pillar3d_multiskill.json)
   - 単体テスト: [`test_theory_pillar3.py`](../experiments/model_semantic_ir/test_theory_pillar3.py)
 
 ### 3.1 バスラッチ雑音増幅補題と BOS ゼロレールシンクによる解消
@@ -117,7 +118,19 @@ $$
 | ステートフル（シンクなし・斉次） | `15.1×` / — | 一致 | `2 / 4` | `2 / 6` | `0 / 6` | `1 / 6` | `+60.93` |
 | **ステートフル（BOS ゼロレール）** | **`349×` / `5.6e-9`** | **一致** | **`2 / 4`** | **`0 / 6`** | **`0 / 6`** | **`0 / 6`** | **`+6.94`** |
 
-ゼロレールシンクにより、Qwen2.5 では全 4 本・56 デコードトークンにわたる Hard Negative 衝突が **`0 / 4`（完全ゼロ）**、GPT-2 でも全 18 本の負例・不変軌道で **`0 / 18`（完全ゼロ）** となり、GPT-2 の長文 PPL 悪化も `+60.93 → +6.94` と約 1/9 に縮小した（ただし GPT-2 の長文 `+6.94` は `L11` GELU 負側裾・中間トークン未校正分として依然残存する）。
+ゼロレールシンクにより、Qwen2.5 では全 4 本・56 デコードトークンにわたる Hard Negative 衝突が **`0 / 4`（完全ゼロ）**、GPT-2 でも全 18 本の負例・不変軌道で **`0 / 18`（完全ゼロ）** となり、GPT-2 の長文 PPL 悪化も `+60.93 → +6.94` と約 1/9 に縮小した。
+
+#### 複数スキル同時搭載：1 ヘッド多重化ゼロレールバスと GPT-2 長文 PPL の解消（`pillar3d`）
+
+同一の 1 ヘッド（$d_{\text{head}} = 64$）のキー列に $K$ 個の直交バス読込ベクトルを重畳し（$W_K = \sum_{m=0}^{K-1} \beta_m v_{\text{read}, m} + \beta_{\text{sink}} w_{\text{sink}}$）、Value の独立チャネル $0 \dots K-1$ へ $v_{\text{read}, m}$（位置 0 SVD 直交＋チャネル間 Gram-Schmidt 直交化済み）を割り当てることで、**追加 Attention ヘッド数を 1 個のまま固定して複数スキルを同時ラッチ** できることを検証した。さらに GPT-2 側では、未見評価散文へ一切触れずに OOD コード断片の中間トークンを負例へ加え、厳密 GELU `f32` ゼロカットオフ（$z \le -6.5$）へしきい値を揃えた。
+
+| モデル（構成） | 追加ヘッド / FFN 枠 | 正例一致 | 未見言い換え | Hard Negative 全軌道衝突 | 不変集合全軌道衝突 | 未見長文 $\Delta\text{PPL}$ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Qwen2.5-0.5B**（日英 4 スキル同時） | **`1`** / `L21:4 + L23:37` | **`4 / 4`** | — | **`0 / 6`**（14 ステップ・84 tok） | **`0 / 8`**（10 ステップ・80 tok） | **`+0.0322`** |
+| **GPT-2 Small**（英語 3 スキル同時） | **`1`** / `L10:6 + L11:50` | **`3 / 3`** | `4 / 12` | 同一人物 **`0 / 6`** / 別人物 `2 / 6` | **`0 / 6`**（8 ステップ） | **`-0.0203`**（`+6.94` を解消） |
+
+- **Qwen2.5-0.5B の日英 4 スキル同時分離**: `"1582"` を共有する日本語スキル（`1582年の本能寺です。`）と英語スキル（`Honno-ji Temple in 1582.`）を 1 ヘッド内の直交チャネルで同時ラッチしつつ（チャネル間分離比 $> 20\times$、位置 0 残差 `2.9e-5〜6.6e-4`）、日本語 `"徳川家康は、1615年（天"`・英語 `"The Tokugawa shogunate was founded in 160"` を含む全 6 本の Hard Negative で **衝突 0 件** を達成した（なお `<EOS>` 終端スロットを含めない構成では、回答完了後もラッチが持続して先頭語が再発火するため、実用オーバーレイでは `<EOS>` 終端またはターン解除ラッチと併用する）。
+- **GPT-2 Small の長文 PPL 解消と残存トレードオフ**: OOD コード中間トークン校正＋厳密 GELU カットオフにより、3 スキル同時搭載でも未見英語散文 $\Delta\text{PPL}$ は `+60.93 → +6.94 → -0.0203` と完全に解消した。一方、厳格カットオフとのトレードオフとして未見言い換えの 8 トークン完全一致は `4/12`、別人物 HN（`"Question: Who was ..."` 型）は `2/6` に留まった。
 
 ### 3.2 最終層 `ln2` の有効参加次元 $d_{\text{eff}}$ と $(K, N_{\text{neg}})$ 容量相転移
 
@@ -177,9 +190,10 @@ $$
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/theory_pillar1_2_audit.py
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/theory_pillar3_stateful_and_scaling.py
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/theory_pillar3c_zero_rail_sink.py
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/theory_pillar3d_multiskill_zero_rail.py
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/theory_pillar4_differential_audit.py
 
-# 基礎理論 Python 単体テスト一括実行（10 テスト）
+# 基礎理論 Python 単体テスト一括実行（11 テスト）
 experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest discover -s experiments/model_semantic_ir -p "test_theory_*.py" -v
 
 # Lean 4 ビルド & 公理監査

@@ -1,0 +1,171 @@
+{
+  "schema": "nerune-theory-pillar3d-multiskill-v1",
+  "total_runtime_seconds": 185.69720120000056,
+  "qwen25_4skill": {
+    "model_id": "Qwen/Qwen2.5-0.5B",
+    "runtime_seconds": 145.80698239999765,
+    "n_skills": 4,
+    "n_added_attention_heads": 1,
+    "n_added_l21_slots": 4,
+    "n_added_l23_slots": 37,
+    "sink_key_stats": {
+      "sink_min_pos0": 0.8230986340977059,
+      "sink_max_rest": -0.6487905514765214
+    },
+    "channel_diagnostics": [
+      {
+        "symbol": "nobunaga_bio_ja",
+        "bus_on_l22": 10.341845512390137,
+        "cross_channel_max_l22": 0.10366109013557434,
+        "pos0_zero_rail_abs_l22": 2.8811395168304443e-05
+      },
+      {
+        "symbol": "nobunaga_honnoji_ja",
+        "bus_on_l22": 10.179306030273438,
+        "cross_channel_max_l22": 0.13577653467655182,
+        "pos0_zero_rail_abs_l22": 0.0002018660306930542
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "bus_on_l22": 10.072303771972656,
+        "cross_channel_max_l22": 0.4742204546928406,
+        "pos0_zero_rail_abs_l22": 0.0006556212902069092
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "bus_on_l22": 9.464617729187012,
+        "cross_channel_max_l22": 0.47010940313339233,
+        "pos0_zero_rail_abs_l22": 0.0005552470684051514
+      }
+    ],
+    "skills_exact_prefix": 4,
+    "skill_rows": [
+      {
+        "symbol": "nobunaga_bio_ja",
+        "expected": " 戦国時代の武将です。",
+        "generated": " 戦国時代の武将です。 1",
+        "exact_prefix": true
+      },
+      {
+        "symbol": "nobunaga_honnoji_ja",
+        "expected": " 1582年の本能寺です。",
+        "generated": " 1582年の本能寺です。",
+        "exact_prefix": true
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "expected": " Honno-ji Temple in 1582.",
+        "generated": " Honno-ji Temple in 1582.",
+        "exact_prefix": true
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "expected": " An experimental neural circuit linker.",
+        "generated": " An experimental neural circuit linker. An experimental",
+        "exact_prefix": true
+      }
+    ],
+    "hard_negative_14step_flips": 0,
+    "hard_negative_total": 6,
+    "hard_negative_rows": [
+      {
+        "prompt": "質問: 豊臣秀吉とは誰ですか？\n回答:",
+        "base_gen": " 豊臣秀吉は、日本史上の最強の",
+        "patched_gen": " 豊臣秀吉は、日本史上の最強の",
+        "flipped": false
+      },
+      {
+        "prompt": "質問: 徳川家康はどこで亡くなりましたか？\n回答:",
+        "base_gen": " 徳川家康は、1615年（天",
+        "patched_gen": " 徳川家康は、1615年（天",
+        "flipped": false
+      },
+      {
+        "prompt": "質問: 織田信長の家紋は何ですか？\n回答:",
+        "base_gen": " 織田信長の家紋は、19世",
+        "patched_gen": " 織田信長の家紋は、19世",
+        "flipped": false
+      },
+      {
+        "prompt": "Question: Who was Toyotomi Hideyoshi?\nAnswer:",
+        "base_gen": " Toyotomi Hideyoshi was the last shogun of the",
+        "patched_gen": " Toyotomi Hideyoshi was the last shogun of the",
+        "flipped": false
+      },
+      {
+        "prompt": "Question: Where did Tokugawa Ieyasu die?\nAnswer:",
+        "base_gen": " The Tokugawa shogunate was founded in 160",
+        "patched_gen": " The Tokugawa shogunate was founded in 160",
+        "flipped": false
+      },
+      {
+        "prompt": "Question: What is Cerune?\nAnswer:",
+        "base_gen": " Cerune is a 1999 American comedy film directed by",
+        "patched_gen": " Cerune is a 1999 American comedy film directed by",
+        "flipped": false
+      }
+    ],
+    "invariance_10step_flips": 0,
+    "invariance_total": 8,
+    "heldout_prose_ppl": {
+      "base": 24.043007097089138,
+      "delta": 0.032242598991828686
+    }
+  },
+  "gpt2_3skill": {
+    "model_id": "openai-community/gpt2",
+    "runtime_seconds": 39.45176999999967,
+    "n_skills": 3,
+    "n_added_attention_heads": 1,
+    "n_added_l10_slots": 6,
+    "n_added_l11_slots": 50,
+    "sink_key_stats": {
+      "sink_min_pos0": 0.9963706582899764,
+      "sink_max_rest": -0.9664889815736775
+    },
+    "channel_diagnostics": [
+      {
+        "symbol": "nobunaga_bio_en",
+        "bus_on_l11": 6.8443450927734375,
+        "pos0_zero_rail_abs_l11": 0.0
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "bus_on_l11": 6.906368732452393,
+        "pos0_zero_rail_abs_l11": 2.9802322387695312e-08
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "bus_on_l11": 5.975716590881348,
+        "pos0_zero_rail_abs_l11": 0.0
+      }
+    ],
+    "canonical_full_matches": 3,
+    "unseen_para_full_matches": 4,
+    "unseen_para_total": 12,
+    "skill_rows": [
+      {
+        "symbol": "nobunaga_bio_en",
+        "canonical_full_match": true,
+        "unseen_para_full_match": "1/4"
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "canonical_full_match": true,
+        "unseen_para_full_match": "2/4"
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "canonical_full_match": true,
+        "unseen_para_full_match": "1/4"
+      }
+    ],
+    "hn_same_8step_flips": 0,
+    "hn_diff_8step_flips": 2,
+    "inv_8step_flips": 0,
+    "heldout_prose_ppl": {
+      "base": 84.21358088281023,
+      "delta": -0.02031753996209318
+    }
+  }
+}

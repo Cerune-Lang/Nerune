@@ -157,6 +157,27 @@ class TestTheoryPillar3(unittest.TestCase):
         self.assertEqual(g["inv_flips"], 0)
         self.assertLess(g["bus_sig_pos0_abs_l11"], 1e-4)
 
+    def test_recorded_pillar3d_multiskill_multiplexed_observations(self) -> None:
+        ms_path = THIS_DIR / "observations_theory_pillar3d_multiskill.json"
+        if not ms_path.exists():
+            self.skipTest("observations_theory_pillar3d_multiskill.json not yet generated")
+        data = json.loads(ms_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["schema"], "nerune-theory-pillar3d-multiskill-v1")
+
+        q = data["qwen25_4skill"]
+        self.assertEqual(q["n_added_attention_heads"], 1)
+        self.assertEqual(q["skills_exact_prefix"], 4)
+        self.assertEqual(q["hard_negative_14step_flips"], 0)
+        self.assertEqual(q["invariance_10step_flips"], 0)
+        self.assertLess(abs(q["heldout_prose_ppl"]["delta"]), 0.05)
+
+        g = data["gpt2_3skill"]
+        self.assertEqual(g["n_added_attention_heads"], 1)
+        self.assertEqual(g["canonical_full_matches"], 3)
+        self.assertEqual(g["hn_same_8step_flips"], 0)
+        self.assertEqual(g["inv_8step_flips"], 0)
+        self.assertLess(abs(g["heldout_prose_ppl"]["delta"]), 0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

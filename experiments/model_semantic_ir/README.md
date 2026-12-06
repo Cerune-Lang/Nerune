@@ -12,7 +12,7 @@
   - `arch_adapters_ext.py` / `run_cross_arch_audit.py` / `verify_ext_reference_parity.py`: Pythia-160M・SmolLM2-135M・Qwen2.5-0.5B の純粋 NumPy 実装、Hugging Face `transformers` 数値照合、Gate 1〜4 横断監査（[5 モデル横断レポート](../../docs/audits/cross-architecture-audit-5models.ja.md)）
   - `gpt2_third_party_audit.py` / `gpt2_cov_subspace_audit.py` / `verify_gpt2_reference_parity.py`: GPT-2 Small Gate 1〜4 監査および $\Sigma_{\text{act}}$ 外れ値除外追試（[GPT-2 監査レポート](../../docs/audits/gpt2-small-third-party-audit.ja.md)）
   - `paraphrase_generalization_audit.py` / `paraphrase_benchmark_frozen.json`: リーク非混入ベンチマークでの層別 ROC-AUC と 4 系統検出器の言い換え vs Hard Negative トレードオフ比較（[言い換え監査レポート](../../docs/audits/paraphrase-generalization-audit.ja.md)）
-  - `theory_pillar1_2_audit.py` / `theory_pillar3_stateful_and_scaling.py` / `theory_pillar3c_zero_rail_sink.py` / `theory_pillar4_differential_audit.py`（および対応 `observations_theory_*.json`, `test_theory_*.py`）: 柱 1〜4 基礎理論検証一式（2 段階制約付き打ち切り・正規化ヤコビアン・加算バイアス崩壊基準・BOS ゼロレールシンク付きステートフルバス・有効参加次元と容量相転移・自然 vs 追加回路内部差分テスト、[基礎理論統合レポート](../../docs/foundational-theory.ja.md)）
+  - `theory_pillar1_2_audit.py` / `theory_pillar3_stateful_and_scaling.py` / `theory_pillar3c_zero_rail_sink.py` / `theory_pillar3d_multiskill_zero_rail.py` / `theory_pillar4_differential_audit.py`（および対応 `observations_theory_*.json`, `test_theory_*.py`）: 柱 1〜4 基礎理論検証一式（2 段階制約付き打ち切り・正規化ヤコビアン・加算バイアス崩壊基準・1 ヘッド多重化 BOS ゼロレールシンク付きステートフルバス・有効参加次元と容量相転移・自然 vs 追加回路内部差分テスト、[基礎理論統合レポート](../../docs/foundational-theory.ja.md)）
 - 89M バンドル統合 CLI と 5 分割モジュール群（`nerune_bundle_cli.py` が薄い CLI 入口・後方互換再エクスポートを担当）:
   - `bundle_runtime.py`: バンドル I/O、`FastF32CausalLM` 高速 KV-Cache 推論、ローカル対話ループ
   - `bundle_slot_pool.py`: 未使用 FFN 枠の探索・64 アライン確保・球面マージン計算
