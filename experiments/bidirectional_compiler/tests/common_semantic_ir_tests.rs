@@ -262,6 +262,13 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
                 vec!["models", "qwen2.5_0.5b", "stage3_compiled_overlay_bundle", "s2_composition_contract"],
             ],
         ),
+        (
+            "observations_issue1_sycophancy_repair.json",
+            vec![
+                vec!["stage2_and_3_compiled_overlay_bundle", "s2_discovered_contract"],
+                vec!["stage2_and_3_compiled_overlay_bundle", "s2_composition_contract"],
+            ],
+        ),
     ];
 
     let mut verified_count = 0usize;
@@ -285,5 +292,5 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
             verified_count += 1;
         }
     }
-    assert_eq!(verified_count, 14);
+    assert_eq!(verified_count, 16);
 }
