@@ -5,7 +5,12 @@
 このディレクトリは、小規模モデルでの理論・反例検証（Phase 1〜11h）と、89M 日本語モデル向けの監査・非破壊機能追加・ローカル対話ツール群（Python + NumPy、推論・監査に PyTorch 不要）を収めています。
 
 ### 主な実測内容と運用ツール
-- 89M バンドル統合 CLI（`nerune_bundle_cli.py`）: SHA-256・未使用 FFN 枠・KV-Cache パリティの検証（`inspect`）、暗記ショートカット検査（`audit`）、ヘッド役割スキャン（`scan-heads`）、ヘッド間通信マップ抽出（`comm-map`）、非破壊スキル追加・解除（`link-*` / `unlink-*` / `verify-skills`）、ローカル対話（`chat` / `serve-ui`）。
+- 89M バンドル統合 CLI と 5 分割モジュール群（`nerune_bundle_cli.py` が薄い CLI 入口・後方互換再エクスポートを担当）:
+  - `bundle_runtime.py`: バンドル I/O、`FastF32CausalLM` 高速 KV-Cache 推論、ローカル対話ループ
+  - `bundle_slot_pool.py`: 未使用 FFN 枠の探索・64 アライン確保・球面マージン計算
+  - `bundle_latch_builder.py`: 低読込エネルギー部分空間基底と状態保持 Attention ヘッド合成（持続 / ターン解除 / 最新ターン優先）
+  - `bundle_skill_linker.py`: 単発・フレーズ・2 段パイプライン・宣言マニフェストの静的リンクおよび可逆アンリンク
+  - `bundle_audit.py`: SHA-256・未使用 FFN 枠・KV-Cache パリティ検証（`inspect`）、暗記ショートカット監査（`audit`）、ヘッド役割スキャン（`scan-heads`）、リンク済み検証（`verify-skills`）
 - ブラウザ対話 & 内部診断 UI（`nerune_chat_ui.py`）: A/B モデル比較、状態保持ヘッドの注意重み（待機 / 保持 / ターン解除）と発火ユニット数のリアルタイム表示。
 - ヘッド間通信マップ解析（`nabi_comm_map.py`）: 重み行列のみからの Q/K/V 結合・RW-PCA・空き部分空間抽出、および 2〜16 次元除去による因果アブレーション比較。
 - 非リンク入力ストレス監査（`audit_unlinked_stress.py`）: 紛らわしい類似質問 30 件・一般質問 20 件・長文 10 本（423 位置）の全デコードステップにわたる誤発火数と PPL 変化の計測（実測ではデッドユニット誤発火 0 を確認した一方、`Multi-Turn-v0.1.0-recency` の類似質問 1/30 で `0.007` の微小ロジット差による貪欲分岐変化を観測）。
