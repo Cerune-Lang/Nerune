@@ -1,18 +1,18 @@
 # 5 モデル横断アーキテクチャ監査レポート（Nerune 89M / GPT-2 Small / Pythia-160M / SmolLM2-135M / Qwen2.5-0.5B）
 
-関連レポート: [研究範囲・実測まとめ](research-overview.ja.md) | [共通 Model Semantic IR・オーバーレイ手順](common-model-semantic-ir.ja.md) | [GPT-2 Small 詳細監査](gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
+関連レポート: [研究範囲・実測まとめ](../research-overview.ja.md) | [共通 Model Semantic IR・オーバーレイ手順](../specs/common-model-semantic-ir.ja.md) | [GPT-2 Small 詳細監査](gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
 
 本レポートは、独自モデル（Nerune 89M）と 4 系統の第三者公開学習済みモデル（`openai-community/gpt2`, `EleutherAI/pythia-160m`, `HuggingFaceTB/SmolLM2-135M`, `Qwen/Qwen2.5-0.5B`）に対し、元モデルの再学習・既存重みの変更を一切行わない Read-Only 条件で同一プロトコル（Gate 1〜4）を CPU 上で実行し、アーキテクチャを越えて共通化できる性質と、モデル固有に変化する実装制約・失敗境界を整理した記録である。
 
 - 実装・照合・監査スクリプト:
-  - 拡張アダプタ（純粋 Python + NumPy、`bf16/f16 -> f32` Read-Only 読込）: [`arch_adapters_ext.py`](../experiments/model_semantic_ir/arch_adapters_ext.py)
-  - Hugging Face `transformers` 標準実装照合: [`verify_ext_reference_parity.py`](../experiments/model_semantic_ir/verify_ext_reference_parity.py)
-  - 横断監査ドライバ: [`run_cross_arch_audit.py`](../experiments/model_semantic_ir/run_cross_arch_audit.py)
-  - 単体テスト: [`test_cross_arch_adapters.py`](../experiments/model_semantic_ir/test_cross_arch_adapters.py)
+  - 拡張アダプタ（純粋 Python + NumPy、`bf16/f16 -> f32` Read-Only 読込）: [`arch_adapters_ext.py`](../../experiments/model_semantic_ir/arch_adapters_ext.py)
+  - Hugging Face `transformers` 標準実装照合: [`verify_ext_reference_parity.py`](../../experiments/model_semantic_ir/verify_ext_reference_parity.py)
+  - 横断監査ドライバ: [`run_cross_arch_audit.py`](../../experiments/model_semantic_ir/run_cross_arch_audit.py)
+  - 単体テスト: [`test_cross_arch_adapters.py`](../../experiments/model_semantic_ir/test_cross_arch_adapters.py)
 - 生観測データ（JSON）:
-  - Pythia-160M: [`observations_pythia_160m_parity.json`](../experiments/model_semantic_ir/observations_pythia_160m_parity.json) / [`observations_pythia_160m_audit.json`](../experiments/model_semantic_ir/observations_pythia_160m_audit.json)
-  - SmolLM2-135M: [`observations_smollm2_135m_parity.json`](../experiments/model_semantic_ir/observations_smollm2_135m_parity.json) / [`observations_smollm2_135m_audit.json`](../experiments/model_semantic_ir/observations_smollm2_135m_audit.json)
-  - Qwen2.5-0.5B: [`observations_qwen2_5_0_5b_parity.json`](../experiments/model_semantic_ir/observations_qwen2_5_0_5b_parity.json) / [`observations_qwen2_5_0_5b_audit.json`](../experiments/model_semantic_ir/observations_qwen2_5_0_5b_audit.json)
+  - Pythia-160M: [`observations_pythia_160m_parity.json`](../../experiments/model_semantic_ir/observations_pythia_160m_parity.json) / [`observations_pythia_160m_audit.json`](../../experiments/model_semantic_ir/observations_pythia_160m_audit.json)
+  - SmolLM2-135M: [`observations_smollm2_135m_parity.json`](../../experiments/model_semantic_ir/observations_smollm2_135m_parity.json) / [`observations_smollm2_135m_audit.json`](../../experiments/model_semantic_ir/observations_smollm2_135m_audit.json)
+  - Qwen2.5-0.5B: [`observations_qwen2_5_0_5b_parity.json`](../../experiments/model_semantic_ir/observations_qwen2_5_0_5b_parity.json) / [`observations_qwen2_5_0_5b_audit.json`](../../experiments/model_semantic_ir/observations_qwen2_5_0_5b_audit.json)
 
 ---
 

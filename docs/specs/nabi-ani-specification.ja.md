@@ -3,7 +3,7 @@
 - **対象プロジェクト**: Nerune（Model Semantic IR / Bidirectional Neural HLS / Neural Linker）
 - **対象バージョン**: `nerune-skill-manifest-v1` / `nerune-tiny-chat-bundle-v1` / Lean 4.36.0（**76 普遍定理 T1〜T72 + 12 反例 = 88/88 宣言 clean**）
 - **実証モデル**: `Nerune-89M-JA-v0.1.0`（88.7M パラメータ日本語 12 層 Pre-Norm Causal Transformer、通称「織田信長モデル」）
-- **関連文書**: [88.7M モデル解剖・実証レポート](nobunaga-89m-model-forensics-and-linking.ja.md) / [NEIR 正式意味論仕様書](neir-formal-semantics.ja.md) / [Neural HLS 形式モデル](neural-hls-formal-model.ja.md) / [TorchLean 形式検証設計メモ](torchlean-formal-verification.ja.md)
+- **関連文書**: [88.7M モデル解剖・実証レポート](../audits/nobunaga-89m-model-forensics-and-linking.ja.md) / [NEIR 正式意味論仕様書](neir-formal-semantics.ja.md) / [Neural HLS 形式モデル](neural-hls-formal-model.ja.md) / [TorchLean 形式検証設計メモ](torchlean-formal-verification.ja.md)
 
 ---
 
@@ -73,7 +73,7 @@ flowchart TD
 
 ### 2.1 重み幾何からの創発 ABI 抽出（Communication Map & RW-PCA）
 
-[nabi_comm_map.py](../experiments/model_semantic_ir/nabi_comm_map.py)（CLI: `nerune_bundle_cli.py comm-map`）は、入力データを一切用いず重み行列のみから、層 $i$ のヘッド $h_1$（出力射影 $W_{O,i,h_1} \in \mathbb{R}^{d_h \times d}$）から下流層 $j > i$ のヘッド $h_2$（読込行列 $W_{X,j,h_2} \in \mathbb{R}^{d \times d_h}, X \in \{Q, K, V\}$）への結合行列と結合係数を計算する：
+[nabi_comm_map.py](../../experiments/model_semantic_ir/nabi_comm_map.py)（CLI: `nerune_bundle_cli.py comm-map`）は、入力データを一切用いず重み行列のみから、層 $i$ のヘッド $h_1$（出力射影 $W_{O,i,h_1} \in \mathbb{R}^{d_h \times d}$）から下流層 $j > i$ のヘッド $h_2$（読込行列 $W_{X,j,h_2} \in \mathbb{R}^{d \times d_h}, X \in \{Q, K, V\}$）への結合行列と結合係数を計算する：
 
 $$M_{i,h_1 \to j,h_2}^{(X)} = W_{O,i,h_1} W_{X,j,h_2} \in \mathbb{R}^{d_h \times d_h}, \qquad c_{i,h_1 \to j,h_2}^{(X)} = \frac{\|M^{(X)}\|_F}{\|W_{O,i,h_1}\|_F \, \|W_{X,j,h_2}\|_F}$$
 
@@ -176,7 +176,7 @@ $$H_{\text{latch}} = \left\lceil \frac{N}{d_h} \right\rceil$$
 
 ### 4.1 マニフェスト形式（`nerune-skill-manifest-v1`）
 
-ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json](../examples/skills/nobunaga_89m_manifest.json)、[nobunaga_89m_srlatch_manifest.json](../examples/skills/nobunaga_89m_srlatch_manifest.json)、[nobunaga_89m_recency_srlatch_manifest.json](../examples/skills/nobunaga_89m_recency_srlatch_manifest.json)）である。
+ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json](../../examples/skills/nobunaga_89m_manifest.json)、[nobunaga_89m_srlatch_manifest.json](../../examples/skills/nobunaga_89m_srlatch_manifest.json)、[nobunaga_89m_recency_srlatch_manifest.json](../../examples/skills/nobunaga_89m_recency_srlatch_manifest.json)）である。
 
 | フィールド | スコープ | 型・既定値 | 意味・NABI 契約 |
 |---|---|---|---|
@@ -195,12 +195,12 @@ ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json]
 
 ### 4.2 バンドル形式拡張（`nerune-tiny-chat-bundle-v1`）と 3 言語検証ライフサイクル
 
-- **公式 JSON Schema（Draft 2020-12）**: [tiny_chat_bundle.v1.schema.json](../schemas/tiny_chat_bundle.v1.schema.json) および [skill_manifest.v1.schema.json](../schemas/skill_manifest.v1.schema.json) により、可変層幅 `layer_d_ff`・可変ヘッド数 `layer_n_heads`・`skill_manifest_meta.nabi_latch_heads`・`linked_pipelines` のスキーマ契約を機械検証可能に定義している。
+- **公式 JSON Schema（Draft 2020-12）**: [tiny_chat_bundle.v1.schema.json](../../schemas/tiny_chat_bundle.v1.schema.json) および [skill_manifest.v1.schema.json](../../schemas/skill_manifest.v1.schema.json) により、可変層幅 `layer_d_ff`・可変ヘッド数 `layer_n_heads`・`skill_manifest_meta.nabi_latch_heads`・`linked_pipelines` のスキーマ契約を機械検証可能に定義している。
 - **可変層幅・可変ヘッド数**: `manifest.json` の `model_config` に `layer_d_ff: list[int]` および `layer_n_heads: list[int]` を記録し、`d_head = int(w_q.shape[2])` として各層独立にヘッド数を拡張できる。
 - **Python ⇄ Rust ⇄ Cerune 3 言語パリティと改ざん検知**:
-  - **Python**: 全重み・トークナイザは SHA-256 で封印され、`inspect_bundle` が純 `float64` でのフル順伝播 vs 増分 KV-Cache の最大絶対誤差 $\le 10^{-12}$ を自動検証する（[test_colab_bridge.py](../experiments/model_semantic_ir/test_colab_bridge.py) で v3・v4・v5・多ヘッドシャーディング全構成＋Python ⇄ Cerune `f64` パリティを回帰テスト済み）。
-  - **Rust（`nerune-neir inspect-chat-bundle`）**: [nabi_bundle.rs](../experiments/bidirectional_compiler/src/nabi_bundle.rs) が Python 製バンドルに対し、`tokenizer.ntok.json`（`nerune-tok-v1` 正規化 SHA-256 + `vocab_size`）・`model_weights.npz`（SHA-256）・層順序（`src < watch < clock < latch <= dst < n_layers`）・シャーディング不変量（$H_{\text{latch}} = \lceil N / d_h \rceil$）・ヘッド／デッドレーン境界を独立監査し、改ざんや境界違反は fail-closed で拒否する（実 89M の v4 SR-Latch / v5 Recency SR-Latch / 100 スキル 2 シャードの 3 バンドルすべてで `sha256_verified: true` を確認済み）。
-  - **Cerune（`src/nn/nabi_latch.ceru` / `examples/nabi_bos_sink_latch.ceru`）**: [nabi_latch.ceru](../src/nn/nabi_latch.ceru) が可変 `n_heads` / `d_head` / `d_ff` 対応の決定論的 `f64` Causal Transformer Block・`append_head_to_block`・増分 KV-Cache・Uniform BOS-Clock をネイティブ実装し、[nabi_bos_sink_latch.ceru](../examples/nabi_bos_sink_latch.ceru) が T70/T71/T72 + KV-Cache `<= 1e-12` パリティを Cerune 4 実行経路（`run` / `run-mir` / `run-mir --ssa` / `run-vm`）でバイト完全一致検証する。
+  - **Python**: 全重み・トークナイザは SHA-256 で封印され、`inspect_bundle` が純 `float64` でのフル順伝播 vs 増分 KV-Cache の最大絶対誤差 $\le 10^{-12}$ を自動検証する（[test_colab_bridge.py](../../experiments/model_semantic_ir/test_colab_bridge.py) で v3・v4・v5・多ヘッドシャーディング全構成＋Python ⇄ Cerune `f64` パリティを回帰テスト済み）。
+  - **Rust（`nerune-neir inspect-chat-bundle`）**: [nabi_bundle.rs](../../experiments/bidirectional_compiler/src/nabi_bundle.rs) が Python 製バンドルに対し、`tokenizer.ntok.json`（`nerune-tok-v1` 正規化 SHA-256 + `vocab_size`）・`model_weights.npz`（SHA-256）・層順序（`src < watch < clock < latch <= dst < n_layers`）・シャーディング不変量（$H_{\text{latch}} = \lceil N / d_h \rceil$）・ヘッド／デッドレーン境界を独立監査し、改ざんや境界違反は fail-closed で拒否する（実 89M の v4 SR-Latch / v5 Recency SR-Latch / 100 スキル 2 シャードの 3 バンドルすべてで `sha256_verified: true` を確認済み）。
+  - **Cerune（`src/nn/nabi_latch.ceru` / `examples/nabi_bos_sink_latch.ceru`）**: [nabi_latch.ceru](../../src/nn/nabi_latch.ceru) が可変 `n_heads` / `d_head` / `d_ff` 対応の決定論的 `f64` Causal Transformer Block・`append_head_to_block`・増分 KV-Cache・Uniform BOS-Clock をネイティブ実装し、[nabi_bos_sink_latch.ceru](../../examples/nabi_bos_sink_latch.ceru) が T70/T71/T72 + KV-Cache `<= 1e-12` パリティを Cerune 4 実行経路（`run` / `run-mir` / `run-mir --ssa` / `run-vm`）でバイト完全一致検証する。
 - **必須 4 工程 ANI ライフサイクル**:
   1. `comm-map`（空きレジスタ空間と使用中 ABI の事前診断）
   2. `link-manifest`（固定プール確保 → ラッチ／SR-Latch 設置 → 一括リンク → 全トリガ再検証 → 交差検出 `0.0` → T69 因果アブレーション `0.0` → 制御入力 `0.0e+00` 検査）
@@ -211,7 +211,7 @@ ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json]
 
 ## 5. 形式検証契約（Lean 4.36.0 定理群 T64〜T72・全 88/88 宣言）
 
-[NeuralLinker.lean](../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) は外部ライブラリ（`mathlib4` 等）に一切依存せず、任意の線形順序体 `[LinearOrderedField F]`（$\mathbb{R}$・$\mathbb{Q}$ を包含）上で以下の普遍定理を機械証明している（[AuditAxioms.lean](../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../experiments/formal_verification/run_audit.py) で **76 普遍定理 T1〜T72 + 12 反例 = 88/88 宣言、`sorryAx` / 独自公理ゼロ** を CI で毎コミット検証）。
+[NeuralLinker.lean](../../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) は外部ライブラリ（`mathlib4` 等）に一切依存せず、任意の線形順序体 `[LinearOrderedField F]`（$\mathbb{R}$・$\mathbb{Q}$ を包含）上で以下の普遍定理を機械証明している（[AuditAxioms.lean](../../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../../experiments/formal_verification/run_audit.py) で **76 普遍定理 T1〜T72 + 12 反例 = 88/88 宣言、`sorryAx` / 独自公理ゼロ** を CI で毎コミット検証）。
 
 | ID | 定理名（`NeruneVerify.*`） | 全称保証ドメイン | 証明内容（数学的契約） | 対応する Nerune 実装 |
 |---|---|---|---|---|
@@ -253,7 +253,7 @@ ANI の最上位入力は JSON マニフェスト（[nobunaga_89m_manifest.json]
 3. **Rust / Cerune 側 3 言語パリティ（Phase ④・実装済み）**:
    Draft 2020-12 JSON Schema 2 本（`tiny_chat_bundle.v1.schema.json` / `skill_manifest.v1.schema.json`）、Rust `nerune-neir inspect-chat-bundle`（SHA-256 + NABI 層順序・シャーディング・境界監査、実 89M 3 バンドル確認済）、および Cerune `src/nn/nabi_latch.ceru` + `examples/nabi_bos_sink_latch.ceru`（4 実行経路バイト完全一致、Python `f64` と `<= 1e-12` パリティ）を実装・CI 統合済み。なお 89M 規模の `.npz` 重み直接ロードによる Cerune ネイティブ推論自体は、Cerune 側バイナリ I/O および GPU Compute Target（`T >= 512, d >= 512`）の着手条件に従い今後の拡張として位置付けている。
 4. **未解決の形式証明義務（`OPEN-1`〜`OPEN-6`）**:
-   Lean 4 定理 T64〜T72 は厳密線形順序体 `[LinearOrderedField F]` 上の全称証明であり、IEEE-754 `f32`/`f64` の `exp`/Softmax 丸め誤差（`OPEN-3`）や実数解析での `exp` 収束定数（`OPEN-2`）、Cerune 実構文・4 実行経路との精錬（`OPEN-1`, `OPEN-4`）は未証明義務として [observations_formal_v0.json](../experiments/formal_verification/observations_formal_v0.json) に継続追跡している。
+   Lean 4 定理 T64〜T72 は厳密線形順序体 `[LinearOrderedField F]` 上の全称証明であり、IEEE-754 `f32`/`f64` の `exp`/Softmax 丸め誤差（`OPEN-3`）や実数解析での `exp` 収束定数（`OPEN-2`）、Cerune 実構文・4 実行経路との精錬（`OPEN-1`, `OPEN-4`）は未証明義務として [observations_formal_v0.json](../../experiments/formal_verification/observations_formal_v0.json) に継続追跡している。
 
 ---
 

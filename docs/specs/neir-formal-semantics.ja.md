@@ -94,7 +94,7 @@ $$R\|w\|_1 + b \le -\delta, \quad \delta = (d + 2)\,\varepsilon_{\text{f64}}\,\m
 
 ## 5. Lean 4 形式証明・反例・未証明義務の 1 対 1 トレーサビリティ
 
-| 意味論の性質 | Lean 4 定理 / 反例（[AuditAxioms.lean](../experiments/formal_verification/AuditAxioms.lean)） | 実装対応 | 状態 |
+| 意味論の性質 | Lean 4 定理 / 反例（[AuditAxioms.lean](../../experiments/formal_verification/AuditAxioms.lean)） | 実装対応 | 状態 |
 |---|---|---|---|
 | `cpwl_1layer` 降下・抽出・正スケーリング・4 状態分類 | `T1`, `T2`, `T3a–d`, `T4` | `ir_to_nn.rs`, `nn_to_ir.rs`, `deep_model.rs` | **証明済** |
 | IBP 健全性・深層デッドチェーン・`f64` 安全マージン | `T5`, `T6`, `T7a–b`, `T8` / `CE1`, `CE2`, `CE3` | `deep_model.rs`, `nn_to_ir.rs`, `partial_patch.rs` | **証明済** |

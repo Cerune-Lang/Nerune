@@ -8,15 +8,17 @@
 
 - 区分線形（ReLU）MLP の小規模モデルにおいて、Cerune ソース・中間表現・重み間の変換および未使用ユニット枠を用いた局所編集が、事前固定した不変領域 $I$ 上で誤差 $0$（または丸め誤差内）で成立することを確認しました。
 - 2 層 Causal Transformer（ランダム初期値学習）では、相関線形プローブだけでは暗記モデルと汎化モデルを区別できない一方、直交回転部分空間探索（DAS, Geiger et al. 2024）による交換介入では汎化モデルの未見異キー一致率が 98.4% に達し、暗記モデルは棄却されました。
-- 88.7M 日本語 12 層 Transformer（`Nerune-89M-JA-v0.1.0` および `Multi-Turn-v0.1.0`）では、既存重みを変更せず未使用 FFN 枠と低読込エネルギーの残差部分空間（768 次元中 582 次元、固有値は非ゼロ）へ追加回路を配置し、非リンク入力での誤発火を抑えつつ特定トリガ応答と `<EOS>` 終端・ターン解除動作を確認しました（[88.7M 解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md)）。
-- 4 系統の第三者公開学習済みモデル（`openai-community/gpt2`, `EleutherAI/pythia-160m`, `HuggingFaceTB/SmolLM2-135M`, `Qwen/Qwen2.5-0.5B`）を公式 Hugging Face `transformers` と数値照合（Tokenizer・Top-5 完全一致、最大ロジット差 `1.5e-4〜4.1e-3`）した上で同一プロトコルで検証し、以下を確認しました（[5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md)）：
+- 88.7M 日本語 12 層 Transformer（`Nerune-89M-JA-v0.1.0` および `Multi-Turn-v0.1.0`）では、既存重みを変更せず未使用 FFN 枠と低読込エネルギーの残差部分空間（768 次元中 582 次元、固有値は非ゼロ）へ追加回路を配置し、非リンク入力での誤発火を抑えつつ特定トリガ応答と `<EOS>` 終端・ターン解除動作を確認しました（[88.7M 解剖・機能結合レポート](audits/nobunaga-89m-model-forensics-and-linking.ja.md)）。
+- 4 系統の第三者公開学習済みモデル（`openai-community/gpt2`, `EleutherAI/pythia-160m`, `HuggingFaceTB/SmolLM2-135M`, `Qwen/Qwen2.5-0.5B`）を公式 Hugging Face `transformers` と数値照合（Tokenizer・Top-5 完全一致、最大ロジット差 `1.5e-4〜4.1e-3`）した上で同一プロトコルで検証し、以下を確認しました（[5 モデル横断監査レポート](audits/cross-architecture-audit-5models.ja.md)）：
   - 全 5 モデルで、Read-Only ベース重みへの 0 初期化未使用ユニット追加の推論等価性（最大ロジット差 `0.0`）が成立。
   - 全 4 第三者モデルで、活性化共分散 $\Sigma_{\text{act}}$ を併用して外れ値次元を除外すれば、2 次元除去時の長文 PPL 劣化をランダム直交以下（`ΔPPL = -0.02〜+0.35`）に抑えられ、中間層→最終層のバス線形分離（Gate 4）も成立。
   - RMSNorm + SwiGLU モデル（SmolLM2-135M / Qwen2.5-0.5B）では、FFN バイアスを足さないスケール不変な斉次射影ゲートにより 1 ユニット単層制御と長文 `ΔPPL = 0.0` が成立。
-- 共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を実装し、元重み無改変・SHA-256 拘束のまま GPT-2 Small / Nerune 89M / Qwen2.5-0.5B の 3 モデルで動かせるオーバーレイと NEIR v2 サブグラフ出力を検証しました（[共通 Model Semantic IR レポート](common-model-semantic-ir.ja.md)）。
-- 基礎理論検証（柱 1・柱 2）として、5 モデル上で 6 種の部分空間抽出法 × $k=2..16$ とコード→散文/数学/日本語の OOD 共分散転移、最終段正規化ヤコビアン結合の線形/非線形分解、および位置別 `ln2` ノルム比による加算バイアス崩壊条件（SmolLM2 のみ $\kappa_t c_t = 1.29 > 0.95$ で超過）を定量検証しました（[基礎理論検証レポート（柱 1・柱 2）](theory-residual-and-norm-bounds.ja.md)）。
-- 基礎理論検証（柱 3）として、Qwen2.5-0.5B（最低周波数 RoPE ペア使用）および GPT-2 Small 上でネイティブ 3 段ステートフルバス回路の成立範囲と「バスラッチ雑音増幅補題（線形 Value Softmax Attention の背景雑音増幅限界）」を特定し、3 モデル（89M / GPT-2 / Qwen2.5）の有効参加次元 $d_{\text{eff}}$（公称次元の `0.3%〜1.7%`）と $K=1..30 \times N_{\text{neg}}=10..100$ 容量スケーリングを実測しました（[基礎理論検証レポート（柱 3）](theory-stateful-bus-and-capacity.ja.md)）。
-- 基礎理論検証（柱 4）として、GPT-2 Small と Qwen2.5-0.5B の同一モデル内で自然学習回路と追加人工回路へ 4 種の同一因果プローブを適用し、全層 FFN ノックアウトと Rank-1 交換応答による識別境界（および Qwen2.5 での Logit-Lens 単独判定反例）を確定するとともに、柱 1〜3 の代数的上界と反例を Lean 4（`FoundationalBounds.lean`、`sorryAx`・独自公理ゼロ）で機械検査しました（[基礎理論検証レポート（柱 4）](theory-differential-and-lean-core.ja.md)）。
+- 共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を実装し、元重み無改変・SHA-256 拘束のまま GPT-2 Small / Nerune 89M / Qwen2.5-0.5B の 3 モデルで動かせるオーバーレイと NEIR v2 サブグラフ出力を検証しました（[共通 Model Semantic IR レポート](specs/common-model-semantic-ir.ja.md)）。
+- 基礎理論検証（柱 1〜4 統合版、[foundational-theory.ja.md](foundational-theory.ja.md)）として以下を定量検証・機械検査しました：
+  - **柱 1（残差干渉・OOD 転移）**: 5 モデル上で 6 種部分空間抽出法 × $k=2..16$ を比較し、無制約リーマン幾何平均の GPT-2 $k \ge 4$ 外れ値反例（`+27.08`）を **2 段階制約付き打ち切り**（`+0.094`）で解消。コード断片のみで推定した $\Sigma_{\text{act}}$ の英語散文・数学・日本語散文への OOD 転移を確認。
+  - **柱 2（正規化ヤコビアン・加算バイアス崩壊基準）**: 最終段正規化の 1 次ヤコビアン結合（$\rho=0.05$ で誤差 `0.4%〜7.3%`）および位置別 `ln2` ノルム比基準 $\kappa_t c_t > \tau$（SmolLM2 のみ位置 0 の 3 倍スパイクで `1.29 > 0.95` を超過）を確認。
+  - **柱 3（ステートフルバス・BOS ゼロレールシンク・容量スケーリング）**: 線形 Value Softmax Attention の背景雑音増幅限界（バスラッチ雑音増幅補題）を特定し、同一ヘッドへ **BOS ゼロレール Attention Sink** を組み込むことで全デコード軌道の Hard Negative 衝突を Qwen2.5 で `3/4 → 0/4`（長文 `ΔPPL = -0.164`）・GPT-2 で全負例/不変集合 `0/18` へ解消。また最終層 `ln2` 有効参加次元 $d_{\text{eff}}$（公称比 `0.3%〜1.7%`）と $K=1..30 \times N_{\text{neg}}=10..100$ の容量相転移を実測。
+  - **柱 4（自然 vs 追加回路の内部差分・Lean 4 コア）**: GPT-2 / Qwen2.5 の同一モデル内で全層 FFN ノックアウトと Rank-1 交換応答による自然回路 vs 追加回路の識別境界（および Qwen2.5 での Logit-Lens 単独判定反例）を確定し、柱 1〜3 の代数的上界と反例 7 本を Lean 4（`FoundationalBounds.lean`、`sorryAx`・独自公理ゼロ）で機械検査。
 
 ---
 
@@ -27,7 +29,7 @@
 - 多層 Causal Transformer の中間層への局所編集が、下流 Attention を通じて未来トークン位置へ波及する現象（過去位置は因果マスクにより保護）。
 - 第三者モデル 4 種すべてに強い外れ値次元（残差活性化上位 2 次元で `96.0%〜99.83%` 占有）が存在するため、無引数 LN（89M）で成立した「重み行列のみからの最小固有空間抽出」は第三者モデルで破綻する（2 次元除去で GPT-2 `+1,090` / Pythia `+8,527` / SmolLM2 `+2,007` / Qwen2.5 `+14.1` PPL 悪化）。
 - 活性化関数の負領域裾は `ReLU` ($z \le 0$) / `GELU` (`f32` $z \le -6$) / `SiLU` (`f32` $z \le -100$) と大きく異なり、ReLU 前提のナイーブ移植は GELU モデルで崩壊する（GPT-2 一致率 `25%`, PPL `22,008`）。また RMSNorm モデル（SmolLM2-135M）で固定加算バイアスを SwiGLU へ足すと BOS/sink トークンの大ノルムで誤発火し長文 PPL が `+972.35` 崩壊する。
-- 言い換え耐性監査（[言い換え耐性監査レポート](paraphrase-generalization-audit.ja.md)）では、単一プロトタイプ円錐は未見言い換えに対して 89M `0/12`・GPT-2 `7/12` と弱く、対照負例付き Ridge 飽和ランプへ切り替えると 89M `9/12`・GPT-2 `11/12`（一般 $I$ 逆転 `0/10`・$\Delta\text{PPL}=0.0$）へ改善した一方、同一エンティティ別質問の誤発火（GPT-2 `1/6`, 89M `2/6`）・形式変更言い換え（`0/6〜1/6`）・Step 1 以降のプレフィックスドリフトは未解決。
+- 言い換え耐性監査（[言い換え耐性監査レポート](audits/paraphrase-generalization-audit.ja.md)）では、単一プロトタイプ円錐は未見言い換えに対して 89M `0/12`・GPT-2 `7/12` と弱く、対照負例付き Ridge 飽和ランプへ切り替えると 89M `9/12`・GPT-2 `11/12`（一般 $I$ 逆転 `0/10`・$\Delta\text{PPL}=0.0$）へ改善した一方、同一エンティティ別質問の誤発火（GPT-2 `1/6`, 89M `2/6`）・形式変更言い換え（`0/6〜1/6`）・Step 1 以降のプレフィックスドリフトは未解決。
 - 多トークン生成の途中ステップでの誤発火事例として、Qwen2.5-0.5B オーバーレイで Step 0 は `0.0` ながら 6 ステップ目の共通数字 `"1"` 上で `"徳川家康は、161"` が `"158"` へ書き換わる現象、および 89M マルチターンで前ターンの長文反復後に検出器が不発となる現象を確認している。
 - 一般の多層（$L \ge 2$）ネットワークに対する標準形逆抽出や、密なベース重みからの高レベル意味（S2）の一意抽出は未解決（逆変換では B1 計算グラフ復元と B4 高レベル意味抽出を分離し、密重みへの S2 抽出は明示拒否）。
 

@@ -1,7 +1,7 @@
 # Nerune Issue #1 Progress Report Draft (English)
 
 > [!NOTE]
-> **Historical Snapshot (Phase 4c)**: This document is an early progress-report draft for Issue #1. For the current status, latest specifications, and active research plan, see the [Root README](../README.en.md) and [Documentation Index](README.md).
+> **Historical Snapshot (Phase 4c)**: This document is an early progress-report draft for Issue #1. For the current status, latest specifications, and active research plan, see the [Root README](../../README.en.md) and [Documentation Index](../README.md).
 
 [日本語草稿](issue1-progress-report-draft.ja.md)
 

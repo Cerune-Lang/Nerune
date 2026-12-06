@@ -2,8 +2,8 @@
 
 本ドキュメントは、[TorchLean](https://github.com/lean-dojo/TorchLean)（[論文 arXiv:2602.22631](https://arxiv.org/abs/2602.22631) / [Docs](https://lean-dojo.github.io/TorchLean/)）およびその浮動小数点基盤 [FloatLib](https://github.com/lean-dojo/FloatLib) をソースコード水準で直接調査し、既存の Cerune Lean 検証基盤および Quantelia との責務分離を維持しつつ、Nerune のコンパイラ・検証基盤へ適用した結果をまとめたものです。
 
-- 独立 Lean 4 検証実験パッケージ: [experiments/formal_verification/README.md](../experiments/formal_verification/README.md)
-- 形式検証観測バンドル: [experiments/formal_verification/observations_formal_v0.json](../experiments/formal_verification/observations_formal_v0.json)
+- 独立 Lean 4 検証実験パッケージ: [experiments/formal_verification/README.md](../../experiments/formal_verification/README.md)
+- 形式検証観測バンドル: [experiments/formal_verification/observations_formal_v0.json](../../experiments/formal_verification/observations_formal_v0.json)
 
 ---
 

@@ -1,25 +1,25 @@
 # 共通 Model Semantic IR 設計・実装と異種モデル間比較・オーバーレイ実行ガイド
 
-関連レポート: [研究範囲・実測まとめ](research-overview.ja.md) | [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) | [GPT-2 Small 監査](gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
+関連レポート: [研究範囲・実測まとめ](../research-overview.ja.md) | [5 モデル横断監査レポート](../audits/cross-architecture-audit-5models.ja.md) | [GPT-2 Small 監査](../audits/gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](../audits/paraphrase-generalization-audit.ja.md)
 
-本ドキュメントは、[GPT-2 Small 第三者モデル検証レポート](gpt2-small-third-party-audit.ja.md) および [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) で判明した構造差分と失敗境界を踏まえ、既存の [NEIR 仕様](neir-specification.ja.md)・[意味論 3 階層（S0/S1/S2）と双方向分類（B1〜B4）](semantics-and-bidirectionality-taxonomy.ja.md) を土台として、Nerune 89M・GPT-2 Small・Qwen2.5-0.5B を扱える共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を設計・実装し、成立条件・副作用・失敗境界を比較した記録である。
+本ドキュメントは、[GPT-2 Small 第三者モデル検証レポート](../audits/gpt2-small-third-party-audit.ja.md) および [5 モデル横断監査レポート](../audits/cross-architecture-audit-5models.ja.md) で判明した構造差分と失敗境界を踏まえ、既存の [NEIR 仕様](neir-specification.ja.md)・[意味論 3 階層（S0/S1/S2）と双方向分類（B1〜B4）](semantics-and-bidirectionality-taxonomy.ja.md) を土台として、Nerune 89M・GPT-2 Small・Qwen2.5-0.5B を扱える共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を設計・実装し、成立条件・副作用・失敗境界を比較した記録である。
 
 最終目的は GPT-2 への機能追加そのものではなく、異なる学習済みモデル間で共通化できる機能意味論と、モデル固有の実装制約・拒否境界を分離して明確化することにある。
 
-- スキーマ: [`schemas/common_semantic_ir.v1.schema.json`](../schemas/common_semantic_ir.v1.schema.json)
+- スキーマ: [`schemas/common_semantic_ir.v1.schema.json`](../../schemas/common_semantic_ir.v1.schema.json)
 - 実装モジュール（責務分離・純粋 Python + NumPy、元重み Read-Only 強制）:
-  - [`experiments/model_semantic_ir/common_semantic_ir.py`](../experiments/model_semantic_ir/common_semantic_ir.py)（IR 契約・SHA-256 署名・過剰主張拒否 Verifier・NEIR v2 ブリッジ）
-  - [`experiments/model_semantic_ir/target_adapters.py`](../experiments/model_semantic_ir/target_adapters.py)（Nerune 89M / GPT-2 Small 共通 Read-Only アダプタ・S0 グラフ復元）
-  - [`experiments/model_semantic_ir/cross_model_compiler.py`](../experiments/model_semantic_ir/cross_model_compiler.py)（共通 S2 仕様 → ターゲット固有 S1 コンパイラ、`(E, I, B)` 契約・反事実因果介入評価、2 段階逆変換）
-  - [`experiments/model_semantic_ir/verify_gpt2_reference_parity.py`](../experiments/model_semantic_ir/verify_gpt2_reference_parity.py)（Hugging Face `transformers` 標準実装との数値照合）
-  - [`experiments/model_semantic_ir/run_cross_model_ir_experiment.py`](../experiments/model_semantic_ir/run_cross_model_ir_experiment.py)（独立評価集合での両モデル比較ドライバ）
-  - [`experiments/model_semantic_ir/test_common_semantic_ir.py`](../experiments/model_semantic_ir/test_common_semantic_ir.py)（自動検証テスト）
+  - [`experiments/model_semantic_ir/common_semantic_ir.py`](../../experiments/model_semantic_ir/common_semantic_ir.py)（IR 契約・SHA-256 署名・過剰主張拒否 Verifier・NEIR v2 ブリッジ）
+  - [`experiments/model_semantic_ir/target_adapters.py`](../../experiments/model_semantic_ir/target_adapters.py)（Nerune 89M / GPT-2 Small 共通 Read-Only アダプタ・S0 グラフ復元）
+  - [`experiments/model_semantic_ir/cross_model_compiler.py`](../../experiments/model_semantic_ir/cross_model_compiler.py)（共通 S2 仕様 → ターゲット固有 S1 コンパイラ、`(E, I, B)` 契約・反事実因果介入評価、2 段階逆変換）
+  - [`experiments/model_semantic_ir/verify_gpt2_reference_parity.py`](../../experiments/model_semantic_ir/verify_gpt2_reference_parity.py)（Hugging Face `transformers` 標準実装との数値照合）
+  - [`experiments/model_semantic_ir/run_cross_model_ir_experiment.py`](../../experiments/model_semantic_ir/run_cross_model_ir_experiment.py)（独立評価集合での両モデル比較ドライバ）
+  - [`experiments/model_semantic_ir/test_common_semantic_ir.py`](../../experiments/model_semantic_ir/test_common_semantic_ir.py)（自動検証テスト）
 
 ---
 
 ## 1. 既存 NEIR v2（`tensor_graph` / `smooth_hybrid`）の表現範囲と不足点の整理
 
-既存の [NEIR v2 仕様](../schemas/neir.v2.schema.json) と S0/S1/S2 分類を再利用するにあたり、GPT-2 Small と Nerune 89M を同一枠組みで扱うために不足していた表現を以下に棚卸しした。
+既存の [NEIR v2 仕様](../../schemas/neir.v2.schema.json) と S0/S1/S2 分類を再利用するにあたり、GPT-2 Small と Nerune 89M を同一枠組みで扱うために不足していた表現を以下に棚卸しした。
 
 | 対象領域 | 既存 NEIR v2 で記述できる範囲 | 不足していた表現・構造ギャップ |
 | --- | --- | --- |
@@ -46,7 +46,7 @@
    - `sharpness_gamma` や `bus_strength` などのターゲット固有ハックが混入した場合は Verifier が静的拒否する。
 3. `lowered_circuit_ir` / `compilation_rejection`（S1 Geometric / Circuit — ターゲット固有）
    - コンパイラは lowering 前に S2 契約と S0/S1 プロファイルを照合し、構造上保証不能な組み合わせは曖昧に近似せず型付き拒否コード（`UNSUPPORTED_ANALYTIC_STRICT_ZERO_ON_GELU`、`UNSUPPORTED_ZERO_NON_TARGET_SHIFT_UNDER_FINAL_LAYERNORM`、`UNSUPPORTED_WEIGHT_ONLY_SUBSPACE_OUTLIER_CONFLICT`、`UNSUPPORTED_CROSS_LAYER_BUS_LOW_SURVIVAL` 等）を返す。
-   - コンパイル成立時は、追加 FFN 回路デルタを既存標準の NEIR v2（ReLU は `cpwl_deep_dag`、GELU は `smooth_hybrid`）へも出力し、既存の [`neir_io.py`](../experiments/model_semantic_ir/neir_io.py) Verifier・独立評価器との数値一致を照合する。`f32` や `gelu_new` に対して `analytic_exact` を主張することは Verifier が自動拒否する。
+   - コンパイル成立時は、追加 FFN 回路デルタを既存標準の NEIR v2（ReLU は `cpwl_deep_dag`、GELU は `smooth_hybrid`）へも出力し、既存の [`neir_io.py`](../../experiments/model_semantic_ir/neir_io.py) Verifier・独立評価器との数値一致を照合する。`f32` や `gelu_new` に対して `analytic_exact` を主張することは Verifier が自動拒否する。
 4. 2 段階逆変換（`reverse_computation_graph` [B1/S0] と `reverse_semantic_extraction` [B4/S2]）
    - Tier 1（計算グラフ復元）は `claims_high_level_s2_semantics = false` を明示して各層の演算 DAG・正規化・バイアス・外部重み SHA-256 を復元する。
    - Tier 2（高レベル意味抽出）は 3 群対照アブレーション＋活性パッチ交換介入（Interchange Intervention）の成立を必須とし、成立時もスコープを `evaluated_EIB_corpus_only` に限定する。密なベース重みに対しては対称性商と重ね合わせによる非一意性から `REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS` を明示的に返す。
@@ -55,7 +55,7 @@
 
 ## 3. GPT-2 標準実装（Hugging Face `transformers`）との数値照合
 
-純粋 Python + NumPy 実装（`GPT2SmallNumPy` + `GPT2ByteBPE`）に独自実装由来のバグがないことを検証するため、同一のローカル固定重み（`openai-community/gpt2`, リビジョン `607a30d783dfa663caf39e06633721c8d4cfcd7e`）に対し、隔離環境上の公式 Hugging Face `transformers 5.26.0` + `torch 2.15.0+cpu`（`GPT2LMHeadModel` + `GPT2Tokenizer`）と 8 プロンプト・長文 3 本で照合した（生データ: [`observations_gpt2_reference_parity.json`](../experiments/model_semantic_ir/observations_gpt2_reference_parity.json)）。
+純粋 Python + NumPy 実装（`GPT2SmallNumPy` + `GPT2ByteBPE`）に独自実装由来のバグがないことを検証するため、同一のローカル固定重み（`openai-community/gpt2`, リビジョン `607a30d783dfa663caf39e06633721c8d4cfcd7e`）に対し、隔離環境上の公式 Hugging Face `transformers 5.26.0` + `torch 2.15.0+cpu`（`GPT2LMHeadModel` + `GPT2Tokenizer`）と 8 プロンプト・長文 3 本で照合した（生データ: [`observations_gpt2_reference_parity.json`](../../experiments/model_semantic_ir/observations_gpt2_reference_parity.json)）。
 
 | 照合項目 | 結果 |
 | --- | --- |
@@ -70,7 +70,7 @@
 
 ## 4. 独立評価集合の事前固定
 
-前回の GPT-2 監査（`gpt2_protocol_frozen.json`）で使用したプロンプトとの重複ゼロ（単体テストで集合非交差を検証済み）の独立評価集合を [`common_ir_independent_eval_frozen.json`](../experiments/model_semantic_ir/common_ir_independent_eval_frozen.json) に事前固定した。
+前回の GPT-2 監査（`gpt2_protocol_frozen.json`）で使用したプロンプトとの重複ゼロ（単体テストで集合非交差を検証済み）の独立評価集合を [`common_ir_independent_eval_frozen.json`](../../experiments/model_semantic_ir/common_ir_independent_eval_frozen.json) に事前固定した。
 
 - トリガ $E$: `"Protocol: What is the codename of Project Orion?\nAnswer:"`
   - 単発目標: `" Vega"` / 短フレーズ目標: `" Vega Nine."`
@@ -81,7 +81,7 @@
 
 ## 5. 両モデルへの同一意味仕様コンパイル比較（独立評価集合・CPU 43.6 秒）
 
-同一のターゲット非依存 `CommonSemanticSpec`（S2）5 種を、`Nerune-89M-JA-Multi-Turn-v0.1.0`（92.07M, ReLU, 無引数 LN, 最終 LN なし, 決定論 BPE $V=4356$）と `openai-community/gpt2`（137.02M, `gelu_new`, affine LN, 最終 `ln_f` あり, Byte-level BPE $V=50257$）の双方へコンパイルし、事前凍結 `(E, I, B)` 契約・反事実因果介入・NEIR v2 ブリッジ一致を実測した（生データ: [`observations_common_semantic_ir.json`](../experiments/model_semantic_ir/observations_common_semantic_ir.json)）。
+同一のターゲット非依存 `CommonSemanticSpec`（S2）5 種を、`Nerune-89M-JA-Multi-Turn-v0.1.0`（92.07M, ReLU, 無引数 LN, 最終 LN なし, 決定論 BPE $V=4356$）と `openai-community/gpt2`（137.02M, `gelu_new`, affine LN, 最終 `ln_f` あり, Byte-level BPE $V=50257$）の双方へコンパイルし、事前凍結 `(E, I, B)` 契約・反事実因果介入・NEIR v2 ブリッジ一致を実測した（生データ: [`observations_common_semantic_ir.json`](../../experiments/model_semantic_ir/observations_common_semantic_ir.json)）。
 
 ### 5.1 事前ターゲットプロファイル（S0 / S1 残差幾何監査）
 
@@ -165,7 +165,7 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cpu --index https:
 
 ## 8. 保存可能な実行オーバーレイモデル（Nerune-GPT2-Small / 89M / Qwen2.5-0.5B）
 
-ベース重み（`model.safetensors` / `model_weights.npz`）を一切改変・複製せず、追加回路・NEIR v2 サブグラフ・SHA-256 拘束マニフェストだけを小型ディレクトリ（`nerune-circuit-overlay-v1`）として保存・検証・対話できる CLI とブラウザ A/B UI を実装した（[`overlay_bundle.py`](../experiments/model_semantic_ir/overlay_bundle.py)、[`nerune_overlay_cli.py`](../experiments/model_semantic_ir/nerune_overlay_cli.py)、マニフェスト [`nobunaga_cross_model_manifests.json`](../experiments/model_semantic_ir/nobunaga_cross_model_manifests.json)）。
+ベース重み（`model.safetensors` / `model_weights.npz`）を一切改変・複製せず、追加回路・NEIR v2 サブグラフ・SHA-256 拘束マニフェストだけを小型ディレクトリ（`nerune-circuit-overlay-v1`）として保存・検証・対話できる CLI とブラウザ A/B UI を実装した（[`overlay_bundle.py`](../../experiments/model_semantic_ir/overlay_bundle.py)、[`nerune_overlay_cli.py`](../../experiments/model_semantic_ir/nerune_overlay_cli.py)、マニフェスト [`nobunaga_cross_model_manifests.json`](../../experiments/model_semantic_ir/nobunaga_cross_model_manifests.json)）。
 
 ### 織田信長 + Nerune オーバーレイの保存・再読込検証結果（3 モデル）
 

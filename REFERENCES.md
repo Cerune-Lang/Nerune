@@ -63,7 +63,7 @@ Priority: compare these with the current small-ReLU-MLP experiments first.
 - [Causal Abstraction: A Theoretical Foundation for Mechanistic Interpretability](https://www.jmlr.org/papers/v26/23-0058.html) (JMLR 2025), Geiger et al. — formal correspondence between low- and high-level causal models; relevant to assessing whether a proposed semantic unit supports faithful interventions rather than only predictive descriptions (basis for Phase 9a Theorem T35 and Counterexample CE12).
 - [Finding Alignments Between Interpretable Causal Variables and Distributed Neural Representations (DAS)](https://arxiv.org/abs/2303.02536) (CLeaR 2024), Geiger, Wu, Potts, Icard, and Goodman — orthogonal rotated subspace interchange interventions for recovering causal variables from dense trained representations (basis for Phase 9b and Theorem T36).
 - [Tracr: Compiled Transformers as a Laboratory for Interpretability](https://arxiv.org/abs/2301.05062) (NeurIPS 2023), Lindner, Kramár, Farquhar, Rahtz, McGrath, and Mikulik — compiling human-written RASP programs into Transformer weights; key related work for Neural HLS forward synthesis.
-- Related Tracr-line follow-up work (Neural Decompiling of Tracr Transformers, 2024; Tracr-Injection, 2025) — closely related to reverse synthesis and circuit injection; see [Neural HLS positioning](docs/neural-hls.ja.md) for conceptual distinctions (exact bibliographic URLs to be verified before formal citation).
+- Related Tracr-line follow-up work (Neural Decompiling of Tracr Transformers, 2024; Tracr-Injection, 2025) — closely related to reverse synthesis and circuit injection; see [Neural HLS positioning](docs/specs/neural-hls.ja.md) for conceptual distinctions (exact bibliographic URLs to be verified before formal citation).
 
 ### Formal semantics and verification / 形式意味論・形式検証
 
@@ -105,7 +105,7 @@ The current Nerune experiments and the large-model self-rewriting studies addres
 
 ## Nerune research artifacts
 
-- [Research design](docs/model-semantic-ir-research-design.ja.md)
+- [Research design](docs/archive/model-semantic-ir-research-design.ja.md)
 - [Experiments and observation records](experiments/model_semantic_ir/README.md)
 - [Technical guide](docs/guide/README.ja.md)
 - [Audit and corrections](docs/guide/01-audit-and-corrections.ja.md)

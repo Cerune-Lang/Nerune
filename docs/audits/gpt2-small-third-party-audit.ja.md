@@ -1,12 +1,12 @@
 # 第三者モデル検証レポート：`openai-community/gpt2`（GPT-2 Small）での適用範囲と失敗境界の監査
 
-関連レポート: [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) | [共通 Model Semantic IR 設計・オーバーレイ手順](common-model-semantic-ir.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
+関連レポート: [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) | [共通 Model Semantic IR 設計・オーバーレイ手順](../specs/common-model-semantic-ir.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
 
 本レポートは、Nerune で実装・検証してきた重み幾何解析・未使用 FFN ユニット枠の拡張・非破壊な人工回路追加手法が、独自学習モデル（Nerune 89M）ではなく第三者の公開学習済みモデル（`openai-community/gpt2`）にも適用できるかを CPU 上の小規模実験で検証した記録である。
 
 - 制約: 元モデルの再学習および既存重みの変更は禁止（読み込み時に全ベース重み配列を Read-Only 化）。
-- 事前凍結プロトコル: 実験実行前に評価集合・成功条件・棄却条件を [`experiments/model_semantic_ir/gpt2_protocol_frozen.json`](../experiments/model_semantic_ir/gpt2_protocol_frozen.json) に固定した。
-- 実行スクリプトと生データ: [`experiments/model_semantic_ir/gpt2_third_party_audit.py`](../experiments/model_semantic_ir/gpt2_third_party_audit.py) / [`experiments/model_semantic_ir/observations_gpt2_small_audit.json`](../experiments/model_semantic_ir/observations_gpt2_small_audit.json)（純粋 Python + NumPy 実装、CPU 実行時間 49.59 秒）。
+- 事前凍結プロトコル: 実験実行前に評価集合・成功条件・棄却条件を [`experiments/model_semantic_ir/gpt2_protocol_frozen.json`](../../experiments/model_semantic_ir/gpt2_protocol_frozen.json) に固定した。
+- 実行スクリプトと生データ: [`experiments/model_semantic_ir/gpt2_third_party_audit.py`](../../experiments/model_semantic_ir/gpt2_third_party_audit.py) / [`experiments/model_semantic_ir/observations_gpt2_small_audit.json`](../../experiments/model_semantic_ir/observations_gpt2_small_audit.json)（純粋 Python + NumPy 実装、CPU 実行時間 49.59 秒）。
 
 ---
 
@@ -151,7 +151,7 @@ Layer 6 検出器（1 ユニット）から $G$ 最小固有ベクトル $e_0$ �
 
 ## 6. 追試：活性化共分散 $\Sigma_{\text{act}}$ 併用による外れ値除外（Gate 1 / Gate 4 の回復検証）
 
-3.1 節で特定した「重み最小固有空間が外れ値アンカー次元を拾う」仮説を直接検証するため、一般制御 16 件（長文 6 本・Induction 12 試練とは非重複）から残差二次モーメント $\Sigma_{\text{act}}$ を推定し、正規化合成行列 $M_{\text{joint}} = \Sigma_{\text{act}} / \mathrm{tr}(\Sigma_{\text{act}}) + G / \mathrm{tr}(G)$ および上位 32 外れ値除外版 $G_{\perp}$ を評価した（[`gpt2_cov_subspace_audit.py`](../experiments/model_semantic_ir/gpt2_cov_subspace_audit.py) / [`observations_gpt2_cov_subspace_audit.json`](../experiments/model_semantic_ir/observations_gpt2_cov_subspace_audit.json)、CPU 21.07 秒）。
+3.1 節で特定した「重み最小固有空間が外れ値アンカー次元を拾う」仮説を直接検証するため、一般制御 16 件（長文 6 本・Induction 12 試練とは非重複）から残差二次モーメント $\Sigma_{\text{act}}$ を推定し、正規化合成行列 $M_{\text{joint}} = \Sigma_{\text{act}} / \mathrm{tr}(\Sigma_{\text{act}}) + G / \mathrm{tr}(G)$ および上位 32 外れ値除外版 $G_{\perp}$ を評価した（[`gpt2_cov_subspace_audit.py`](../../experiments/model_semantic_ir/gpt2_cov_subspace_audit.py) / [`observations_gpt2_cov_subspace_audit.json`](../../experiments/model_semantic_ir/observations_gpt2_cov_subspace_audit.json)、CPU 21.07 秒）。
 
 - 外れ値スペクトル: `L6..L11` 残差の $\Sigma_{\text{act}}$ 上位 2 次元だけで全活性化エネルギーの **`98.96%`**（上位 32 次元で `99.73%`）を占有していた。
 

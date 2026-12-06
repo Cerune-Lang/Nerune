@@ -2,13 +2,13 @@
 
 本ドキュメントは、TorchLean 連携・Lean 4 形式検証・批判的監査の結果を踏まえ、**Nerune IR（NEIR / `.neir`）** の独立ファイル形式と、Nerune リポジトリ全体の JSON スキーマ群・観測バンドル・CLI/API・移行方針を定義します。
 
-- JSON Schema 一式: [schemas/](../schemas/neir.v1.schema.json)（8 本、Draft 2020-12）
+- JSON Schema 一式: [schemas/](../../schemas/neir.v1.schema.json)（8 本、Draft 2020-12）
 - 参照実装（Parser / Printer / Verifier / Interpreter / CLI / Bundle）:
-  - [neir.rs](../experiments/bidirectional_compiler/src/neir.rs)
-  - [neir_bundle.rs](../experiments/bidirectional_compiler/src/neir_bundle.rs)
-  - [nerune_neir.rs](../experiments/bidirectional_compiler/src/bin/nerune_neir.rs)
-  - Python 相互運用検証器: [neir_io.py](../experiments/model_semantic_ir/neir_io.py)
-- アーカイブ済み多ファイル観測バンドル: [observations_neir_v1/S1_roundtrip_direct_patch/](../experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch/manifest.json)
+  - [neir.rs](../../experiments/bidirectional_compiler/src/neir.rs)
+  - [neir_bundle.rs](../../experiments/bidirectional_compiler/src/neir_bundle.rs)
+  - [nerune_neir.rs](../../experiments/bidirectional_compiler/src/bin/nerune_neir.rs)
+  - Python 相互運用検証器: [neir_io.py](../../experiments/model_semantic_ir/neir_io.py)
+- アーカイブ済み多ファイル観測バンドル: [observations_neir_v1/S1_roundtrip_direct_patch/](../../experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch/manifest.json)
 - 形式検証・TorchLean 調査: [torchlean-formal-verification.ja.md](torchlean-formal-verification.ja.md)
 
 ---
@@ -39,7 +39,7 @@
 | **Rust 双方向コンパイラ（既存）** | `ModelSemanticIR`, `ReLUMLP`, `DeepReLUMLP`, `SmoothMLP`, `observations_v0/*.json`, `fixtures/*.json` | 1 ケース＝1 巨大 JSON（`CaseObservation`）に Source・IR・モデル・検証を丸ごと内包。`domain.kind = "hypercube"`、SHA-256 拘束なし | `.neir` 単体での読込・実行・再利用ができず、証明書と成果物のすり替え検出がなかった | `observations_v0/` は無破壊維持。新形式 `nerune-observation-v1` は独立ファイル群＋SHA-256 拘束に分離し、`migrate` で無損失移行 |
 | **Cerune 製 Nerune Library** | `src/semantic_ir.ceru` (`SemanticIRv2`, `ReLUMLP`), `src/nn/`, `src/train/`, `src/autograd/tape.ceru` | Cerune 言語内の実行可能データ構造（`MLPModel`, `DenseLayer`, `freeze_mask`, `RngState`, `Tape`） | Cerune 言語固有のフラット配列表現であり、永続化 JSON 形式を持たない | 言語固有内部構造として維持し、交換時は `.model.json` (`nerune-model-v1`) / `.neir` (`nerune-neir-v1`) と `nerune_lib_bridge` 経由で接続 |
 | **Quantelia** | `vendor/quantelia/{linalg,interval,error_tier,tensor_f64}.ceru`, `SYNC_ORIGIN.json` | ML 非依存の数値プリミティブ（bias-first 左畳み込み `matvec_affine_f64`・初等関数多項式・誤差階層） | 汎用数値基盤でありモデル表現を持たない | 責務分離を維持。NEIR の `accumulation_order = "bias_first_left_fold"` で Quantelia の評価順序と整合 |
-| **Python 研究実験（Phase 1〜5c）** | `experiments/model_semantic_ir/observations_phase*.json` | 実験統計・アブレーション・対照実験の観測記録 | 実験専用集計 JSON であり、コンパイラ入力 IR ではない | 研究観測記録として凍結維持し、独立した Python NEIR 検証・実行器 [neir_io.py](../experiments/model_semantic_ir/neir_io.py) を追加 |
+| **Python 研究実験（Phase 1〜5c）** | `experiments/model_semantic_ir/observations_phase*.json` | 実験統計・アブレーション・対照実験の観測記録 | 実験専用集計 JSON であり、コンパイラ入力 IR ではない | 研究観測記録として凍結維持し、独立した Python NEIR 検証・実行器 [neir_io.py](../../experiments/model_semantic_ir/neir_io.py) を追加 |
 | **Lean 4 形式検証実験** | `experiments/formal_verification/NeruneVerify/*.lean`, `observations_formal_v0.json` | Lean 4.36.0 ゼロ依存 18 定理＋3 反例＋5 未解決証明義務 | 以前は Rust バンドルとの自動リンクファイルがなかった | 観測バンドル内に `proof_obligations.lean`（SHA-256 拘束コメント＋`NeruneVerify` import・ゼロ `sorry`）を生成し Lean 4 で型検査 |
 
 ---
@@ -66,11 +66,11 @@
 - **`ExactPlanes` vs `Bundles` の厳密な区別**:
   - `active_representation = "exact_planes"` は個別平面の厳密和、`active_representation = "bundles"` は束圧縮表現であり、`bundle_approx_error_bound` に圧縮誤差上界を明示する。
   - `max_cos_spread > 1e-11` または `max_offset_spread > 1e-11` の束を `active_representation = "bundles"` として持ちながら `claimed_level = "analytic_exact"` を主張する `.neir` は **Verifier が自動的に拒否・水準引下げ** する。
-- **NEIR v2（`nerune-neir-v2`, [neir.v2.schema.json](../schemas/neir.v2.schema.json), [neir_v2.rs](../experiments/bidirectional_compiler/src/neir_v2.rs)）で実装済み**:
+- **NEIR v2（`nerune-neir-v2`, [neir.v2.schema.json](../../schemas/neir.v2.schema.json), [neir_v2.rs](../../experiments/bidirectional_compiler/src/neir_v2.rs)）で実装済み**:
   - `cpwl_multi_output`: 多出力（`output_dim >= 1`）1 層 CPWL（分類器 MLP 等）。Theorem T8 安全マージン付き抽出・解析的 lowering・ベクトル出力独立 Interpreter に対応。
   - `cpwl_deep_dag`: 任意深さ（$L \ge 2$）のトポロジカル DAG（`Input` / `Affine` / `ReLU` / 残差 `Add` / 結合 `Concat`）と IBP 予約 Dead 鎖記録。サイクル・前方参照や滑らか活性化混入を Verifier で拒否。
   - `smooth_hybrid`: `Softplus(beta)` / `SiLU` / `GELU` / `Sigmoid` / `Tanh` を含む DAG 表現と明示的誤差上界 `approx_error_bound`・`sharpness_gamma`（`analytic_exact` の過大主張は Verifier が自動拒否）。
-  - `nerune-neir` CLI の `inspect` / `verify` / `eval` は v1/v2 を自動判別し、`upgrade-v2` で v1 から v2 へ無損失アップグレード可能。Python 側 [neir_io.py](../experiments/model_semantic_ir/neir_io.py) にも独立 Verifier・ベクトル出力 Interpreter を実装済み。
+  - `nerune-neir` CLI の `inspect` / `verify` / `eval` は v1/v2 を自動判別し、`upgrade-v2` で v1 から v2 へ無損失アップグレード可能。Python 側 [neir_io.py](../../experiments/model_semantic_ir/neir_io.py) にも独立 Verifier・ベクトル出力 Interpreter を実装済み。
 - **次段の拡張予定（`tensor_graph` — VAE / GAN / Diffusion / Transformer 向け・未実装・明示的拒否）**:
   - 多次元 Tensor 形状・`LayerNorm` / `RMSNorm`・`MatMul` / `ScaledDotProductAttention`・`Conv`・確率ノード（VAE 再パラメータ化・Diffusion ノイズスケジュール）は `tensor_graph` として予約し、実装されるまで暗黙近似せず即座に拒否する。
 
@@ -82,14 +82,14 @@
 
 | スキーマ名 | ファイル例 | スキーマ定義 | 主な責務・参照拘束 |
 | --- | --- | --- | --- |
-| `nerune-neir-v1` | `*.neir` | [neir.v1.schema.json](../schemas/neir.v1.schema.json) | 独立 NEIR 本体。`content_digest_sha256` による自己整合・出自履歴 |
-| `nerune-model-v1` | `*.model.json` | [model.v1.schema.json](../schemas/model.v1.schema.json) | 言語中立モデル重み・活性化（ReLU/DeepReLU/Smooth）・学習/予約メタデータ |
-| `nerune-semantic-diff-v1` | `semantic_diff.json` | [semantic_diff.v1.schema.json](../schemas/semantic_diff.v1.schema.json) | NEIR 間の意味差分。`orig_neir_digest_sha256` と `edited_neir_digest_sha256` に拘束 |
-| `nerune-edit-contract-v1` | `edit_contract.json` | [edit_contract.v1.schema.json](../schemas/edit_contract.v1.schema.json) | 事前凍結 $(E, I, B)$ 編集契約・許容誤差・OOD 状態（`unknown_empirical_only`） |
-| `nerune-verification-v1` | `verification.json` | [verification.v1.schema.json](../schemas/verification.v1.schema.json) | 3 経路一致・ID/OOD $(E, I, B)$・NEIR 構造検証結果（経験的有限格子検証と明記） |
-| `nerune-certificate-v1` | `certificate.json` | [certificate.v1.schema.json](../schemas/certificate.v1.schema.json) | Dead ユニットの定理 T8 安全余裕 $\delta$ 証明書・Lean 定理 ID・未解決義務。**NEIR・モデル・編集契約の SHA-256 に拘束** |
-| `nerune-diagnostics-v1` | `diagnostics.json` | [diagnostics.v1.schema.json](../schemas/diagnostics.v1.schema.json) | 7 失敗分類の診断情報・拒否理由・反例記録 |
-| `nerune-observation-v1` | `manifest.json` | [manifest.v1.schema.json](../schemas/manifest.v1.schema.json) | バンドル全成果物の相対パス・役割・スキーマ・ファイル SHA-256・変換系譜 |
+| `nerune-neir-v1` | `*.neir` | [neir.v1.schema.json](../../schemas/neir.v1.schema.json) | 独立 NEIR 本体。`content_digest_sha256` による自己整合・出自履歴 |
+| `nerune-model-v1` | `*.model.json` | [model.v1.schema.json](../../schemas/model.v1.schema.json) | 言語中立モデル重み・活性化（ReLU/DeepReLU/Smooth）・学習/予約メタデータ |
+| `nerune-semantic-diff-v1` | `semantic_diff.json` | [semantic_diff.v1.schema.json](../../schemas/semantic_diff.v1.schema.json) | NEIR 間の意味差分。`orig_neir_digest_sha256` と `edited_neir_digest_sha256` に拘束 |
+| `nerune-edit-contract-v1` | `edit_contract.json` | [edit_contract.v1.schema.json](../../schemas/edit_contract.v1.schema.json) | 事前凍結 $(E, I, B)$ 編集契約・許容誤差・OOD 状態（`unknown_empirical_only`） |
+| `nerune-verification-v1` | `verification.json` | [verification.v1.schema.json](../../schemas/verification.v1.schema.json) | 3 経路一致・ID/OOD $(E, I, B)$・NEIR 構造検証結果（経験的有限格子検証と明記） |
+| `nerune-certificate-v1` | `certificate.json` | [certificate.v1.schema.json](../../schemas/certificate.v1.schema.json) | Dead ユニットの定理 T8 安全余裕 $\delta$ 証明書・Lean 定理 ID・未解決義務。**NEIR・モデル・編集契約の SHA-256 に拘束** |
+| `nerune-diagnostics-v1` | `diagnostics.json` | [diagnostics.v1.schema.json](../../schemas/diagnostics.v1.schema.json) | 7 失敗分類の診断情報・拒否理由・反例記録 |
+| `nerune-observation-v1` | `manifest.json` | [manifest.v1.schema.json](../../schemas/manifest.v1.schema.json) | バンドル全成果物の相対パス・役割・スキーマ・ファイル SHA-256・変換系譜 |
 
 ---
 

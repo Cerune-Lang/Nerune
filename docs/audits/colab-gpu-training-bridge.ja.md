@@ -9,10 +9,10 @@
 
 | 構成要素 | ファイル | 役割 |
 | --- | --- | --- |
-| **PyTorch 互換モデル & エクスポータ** | [`colab/nerune_torch_model.py`](../colab/nerune_torch_model.py) | `phase8b_multilayer_causal_lm.py` と数学的に同一の Pre-Norm + 無引数 LayerNorm + Causal Attention + ReLU FFN（最終 LN なし・CE10 回避）。最終層 FFN 末尾レーン `d_ff - 1` を学習中ずっと `0.0` に凍結し、`float64` `model_weights.npz` + `tokenizer.ntok.json` + `manifest.json`（SHA-256 拘束）へ出力 |
-| **Colab GPU 学習スクリプト** | [`colab/nerune_colab_train.py`](../colab/nerune_colab_train.py) | HuggingFace Datasets / ローカルテキスト・JSONL / 高エントロピー内蔵デモ（大阪モデル的 CE12 過学習を回避する完全分離エンティティ）に対応。Byte（`V=260`）または決定論的 BPE（`nerune-tok-v1`）、CUDA AMP (`bf16`/`fp16`)、Cosine LR、`.zip` 自動梱包 |
-| **Colab ノートブック** | [`colab/nerune_colab_train.ipynb`](../colab/nerune_colab_train.ipynb) | Google Colab へアップロードして上から実行するだけで GPU 学習 → 自己監査 → `.zip` ダウンロードまで完了 |
-| **ローカル監査・対話 CLI** | [`experiments/model_semantic_ir/nerune_bundle_cli.py`](../experiments/model_semantic_ir/nerune_bundle_cli.py) | **純粋 NumPy（ローカル PyTorch 不要）**。`.zip` またはディレクトリを直接読み込み、`inspect`（SHA-256・予約デッドレーン・KV-Cache `<= 1e-12`）・`audit`（未見エンティティ CE12 検査）・`chat`（対話／単発生成）を実行 |
+| **PyTorch 互換モデル & エクスポータ** | [`colab/nerune_torch_model.py`](../../colab/nerune_torch_model.py) | `phase8b_multilayer_causal_lm.py` と数学的に同一の Pre-Norm + 無引数 LayerNorm + Causal Attention + ReLU FFN（最終 LN なし・CE10 回避）。最終層 FFN 末尾レーン `d_ff - 1` を学習中ずっと `0.0` に凍結し、`float64` `model_weights.npz` + `tokenizer.ntok.json` + `manifest.json`（SHA-256 拘束）へ出力 |
+| **Colab GPU 学習スクリプト** | [`colab/nerune_colab_train.py`](../../colab/nerune_colab_train.py) | HuggingFace Datasets / ローカルテキスト・JSONL / 高エントロピー内蔵デモ（大阪モデル的 CE12 過学習を回避する完全分離エンティティ）に対応。Byte（`V=260`）または決定論的 BPE（`nerune-tok-v1`）、CUDA AMP (`bf16`/`fp16`)、Cosine LR、`.zip` 自動梱包 |
+| **Colab ノートブック** | [`colab/nerune_colab_train.ipynb`](../../colab/nerune_colab_train.ipynb) | Google Colab へアップロードして上から実行するだけで GPU 学習 → 自己監査 → `.zip` ダウンロードまで完了 |
+| **ローカル監査・対話 CLI** | [`experiments/model_semantic_ir/nerune_bundle_cli.py`](../../experiments/model_semantic_ir/nerune_bundle_cli.py) | **純粋 NumPy（ローカル PyTorch 不要）**。`.zip` またはディレクトリを直接読み込み、`inspect`（SHA-256・予約デッドレーン・KV-Cache `<= 1e-12`）・`audit`（未見エンティティ CE12 検査）・`chat`（対話／単発生成）を実行 |
 
 ---
 
@@ -31,7 +31,7 @@
 ## 3. 自然な日本語会話のための 2 段階学習レシピ（Colab → ローカル Nerune）
 
 ### Step 1: Google Colab で 2 段階学習して `.zip` をダウンロード
-1. [`colab/nerune_colab_train.ipynb`](../colab/nerune_colab_train.ipynb) を Google Colab で開き、ランタイムを **GPU（T4 / L4 / A100）** に設定する。
+1. [`colab/nerune_colab_train.ipynb`](../../colab/nerune_colab_train.ipynb) を Google Colab で開き、ランタイムを **GPU（T4 / L4 / A100）** に設定する。
 2. Cell 1 を実行すると GPU VRAM を自動判定し、T4 なら `colab_t4_max`（45M / BPE 2048）、L4・A100 なら `colab_a100_max`（125M / BPE 4096）が自動選択される。長時間学習時は `USE_DRIVE = True` で Google Drive へチェックポイントを自動保存できる。
 3. **Cell 4（Stage 1: 基盤言語事前学習）**: 日本語 Wikipedia（`wikimedia/wikipedia`, `20231101.ja`）で流暢な日本語表現を獲得。`!python -u` + `tqdm` により、**進捗バー・loss・tok/s・VRAM・残り時間 ETA** がリアルタイム表示される。途中で切れても `--resume-from <checkpoint_latest.pt>` で再開可能。
 4. **Cell 5（Stage 2: 日本語会話 SFT）**: `--init-from-bundle` で Stage 1 の重み＋Tokenizer を引き継ぎ、`kunishou/databricks-dolly-15k-ja` を `user: ... / assistant: ...` 形式＆**アシスタント発話のみ損失計算（`ignore_index=-100`）** で微調整する。
@@ -71,8 +71,8 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py chat path/to/stage2_ch
 ## 4. 検証済み保証と明示的な未検証範囲
 
 ### ローカル CI で検証済みの事項
-- **高速インクリメンタル BPE 学習・エンコードのビット完全一致**: [`colab/fast_bpe.py`](../colab/fast_bpe.py) の `train_bpe_fast`（転置インデックス＋遅延最大ヒープ）および `encode_bpe_fast`（双方向連結リスト＋整数パック最小ヒープによる厳密 $O(N \log N)$ エンコーダ）は、参照実装 `NeruneTokenizer.train_bpe` / `NeruneTokenizer.encode` と**全マージ規則・全トークン ID・`content_digest_sha256` がビット完全一致**することを `test_colab_bridge.py` で自動検証している。これにより 40,000 記事 × 4,096 BPE マージ時の $O(N^2)$ CPU トークン化ボトルネック（10 時間超）を数分規模へ短縮する。
-- **GPU スループット最適化（数学的同値性を保持）**: [`colab/nerune_torch_model.py`](../colab/nerune_torch_model.py) の Attention 射影を `torch.einsum` から融合 QKV/出力 GEMM へ置換し、[`colab/nerune_colab_train.py`](../colab/nerune_colab_train.py) では CUDA 上での TF32・fused `AdamW`・`--compile`（任意）および 22GB 以上 VRAM（L4/A100）での `--grad-checkpoint` 自動無効化に対応する。
+- **高速インクリメンタル BPE 学習・エンコードのビット完全一致**: [`colab/fast_bpe.py`](../../colab/fast_bpe.py) の `train_bpe_fast`（転置インデックス＋遅延最大ヒープ）および `encode_bpe_fast`（双方向連結リスト＋整数パック最小ヒープによる厳密 $O(N \log N)$ エンコーダ）は、参照実装 `NeruneTokenizer.train_bpe` / `NeruneTokenizer.encode` と**全マージ規則・全トークン ID・`content_digest_sha256` がビット完全一致**することを `test_colab_bridge.py` で自動検証している。これにより 40,000 記事 × 4,096 BPE マージ時の $O(N^2)$ CPU トークン化ボトルネック（10 時間超）を数分規模へ短縮する。
+- **GPU スループット最適化（数学的同値性を保持）**: [`colab/nerune_torch_model.py`](../../colab/nerune_torch_model.py) の Attention 射影を `torch.einsum` から融合 QKV/出力 GEMM へ置換し、[`colab/nerune_colab_train.py`](../../colab/nerune_colab_train.py) では CUDA 上での TF32・fused `AdamW`・`--compile`（任意）および 22GB 以上 VRAM（L4/A100）での `--grad-checkpoint` 自動無効化に対応する。
 - **決定論的チェックポイント再開**: `checkpoint_latest.pt` にモデル・Optimizer に加え **AMP `GradScaler` および Python / NumPy / PyTorch / CUDA の全乱数状態**を保存・復元する。
 - **予約デッド FFN レーンの無傷保持**: 学習ループの毎ステップで `zero_dead_lane_grads()` と `enforce_dead_lanes()` を呼ぶため、最終層末尾レーンは `0.0` のまま保持される。
 - **バンドル整合性と `float32 -> float64` 昇格**: `model_weights.npz`（`float64` / `float32` 双方）の SHA-256 検証、改ざん時の即座の拒否（Fail-Closed）、およびローカル `float64` KV-Cache パリティ（`<= 1e-12`）を自動テスト済み。

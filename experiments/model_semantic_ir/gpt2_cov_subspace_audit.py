@@ -1,4 +1,4 @@
-"""Follow-up audit closing the open question from `docs/gpt2-small-third-party-audit.ja.md`:
+"""Follow-up audit closing the open question from `docs/audits/gpt2-small-third-party-audit.ja.md`:
 Does combining residual activation covariance (Sigma_act) with downstream reader Gram (G)
 to exclude GPT-2 Small's outlier anchor dimensions rescue Gate 1 (safe low-impact subspace
 ablation) and Gate 4 (L6 -> L11 cross-layer bus transport)?

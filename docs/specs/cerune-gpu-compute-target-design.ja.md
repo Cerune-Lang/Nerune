@@ -1,6 +1,6 @@
 # Cerune 汎用 Compute Target（GPU）設計メモ（長期本命アーキテクチャ）
 
-[文書一覧へ戻る](README.md) | [全体アーキテクチャ・責務分離](architecture-and-roadmap.ja.md) | [NEIR 仕様書](neir-specification.ja.md)
+[文書一覧へ戻る](../README.md) | [全体アーキテクチャ・責務分離](architecture-and-roadmap.ja.md) | [NEIR 仕様書](neir-specification.ja.md)
 
 本書は、Nerune が将来的に **VAE / GAN / Diffusion / Transformer** を中〜実用規模へ拡張する際の本命アーキテクチャとして、**Cerune 本体へ ML 非依存の汎用 Compute Target（GPU）を追加するための事前設計**を定義します。
 
@@ -25,7 +25,7 @@
 
 ### 2.1 現行 CPU 決定論リファレンスの実測値（2026-11-29）
 
-今回整備した Tensor 基盤（[examples/tensor_foundation.ceru](../examples/tensor_foundation.ceru)・[neir_io.py](../experiments/model_semantic_ir/neir_io.py)・[neir_v2_tests.rs](../experiments/bidirectional_compiler/tests/neir_v2_tests.rs)）での実測結果は以下の通りです。
+今回整備した Tensor 基盤（[examples/tensor_foundation.ceru](../../examples/tensor_foundation.ceru)・[neir_io.py](../../experiments/model_semantic_ir/neir_io.py)・[neir_v2_tests.rs](../../experiments/bidirectional_compiler/tests/neir_v2_tests.rs)）での実測結果は以下の通りです。
 
 | 計測対象 | 規模・内容 | 実行時間 | メモリ / グラフ規模 |
 | --- | --- | ---: | --- |

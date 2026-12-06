@@ -1,6 +1,6 @@
 # Python 検証実験・クロスモデル監査・オーバーレイ操作ツール群（`experiments/model_semantic_ir`）
 
-[ドキュメント案内](../../docs/README.md) | [5 モデル横断監査](../../docs/cross-architecture-audit-5models.ja.md) | [共通 IR・オーバーレイ手順](../../docs/common-model-semantic-ir.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
+[ドキュメント案内](../../docs/README.md) | [5 モデル横断監査](../../docs/audits/cross-architecture-audit-5models.ja.md) | [共通 IR・オーバーレイ手順](../../docs/specs/common-model-semantic-ir.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
 
 このディレクトリは、小規模モデルでの理論・反例検証（Phase 1〜11h）、Nerune 89M 日本語モデル向けの監査・非破壊機能追加ツール群、および 4 系統の第三者公開モデル（GPT-2 Small / Pythia-160M / SmolLM2-135M / Qwen2.5-0.5B）に対する共通 Model Semantic IR・保存オーバーレイ・横断監査ツール群（Python + NumPy、コア推論・監査に PyTorch 不要）を収めています。
 
@@ -9,12 +9,10 @@
   - `common_semantic_ir.py` / `target_adapters.py` / `cross_model_compiler.py`: S0/S1/S2 責務分離 IR、`(E, I, B)` 契約・反事実因果介入検証、2 段階逆変換（B1 計算グラフ復元 / B4 高レベル意味抽出）、NEIR v2 ブリッジ
   - `overlay_bundle.py` / `nerune_overlay_cli.py` / `nobunaga_cross_model_manifests.json`: ベース重み無改変の保存オーバーレイ（`build-nobunaga` / `verify` / `compare` / `chat` / `serve`）
 - 第三者モデル 5 系統横断監査 & 言い換え耐性監査:
-  - `arch_adapters_ext.py` / `run_cross_arch_audit.py` / `verify_ext_reference_parity.py`: Pythia-160M・SmolLM2-135M・Qwen2.5-0.5B の純粋 NumPy 実装、Hugging Face `transformers` 数値照合、Gate 1〜4 横断監査（[5 モデル横断レポート](../../docs/cross-architecture-audit-5models.ja.md)）
-  - `gpt2_third_party_audit.py` / `gpt2_cov_subspace_audit.py` / `verify_gpt2_reference_parity.py`: GPT-2 Small Gate 1〜4 監査および $\Sigma_{\text{act}}$ 外れ値除外追試（[GPT-2 監査レポート](../../docs/gpt2-small-third-party-audit.ja.md)）
-  - `paraphrase_generalization_audit.py` / `paraphrase_benchmark_frozen.json`: リーク非混入ベンチマークでの層別 ROC-AUC と 4 系統検出器の言い換え vs Hard Negative トレードオフ比較（[言い換え監査レポート](../../docs/paraphrase-generalization-audit.ja.md)）
-  - `theory_pillar1_2_audit.py` / `observations_theory_pillar1_2.json` / `test_theory_pillar1_2.py`: 柱 1・柱 2 基礎理論検証（2 段階制約付きバランス打ち切り・OOD 共分散転移・最終段正規化ヤコビアン結合・加算バイアス崩壊条件、[基礎理論レポート（柱 1・2）](../../docs/theory-residual-and-norm-bounds.ja.md)）
-  - `theory_pillar3_stateful_and_scaling.py` / `observations_theory_pillar3.json` / `test_theory_pillar3.py`: 柱 3 基礎理論検証（ネイティブ 3 段ステートフルバス・バスラッチ雑音増幅補題・有効参加次元 $d_{\text{eff}}$ と $(K, N_{\text{neg}})$ 容量スケーリング、[基礎理論レポート（柱 3）](../../docs/theory-stateful-bus-and-capacity.ja.md)）
-  - `theory_pillar4_differential_audit.py` / `observations_theory_pillar4.json` / `test_theory_pillar4.py`: 柱 4a 基礎理論検証（同一モデル内の自然学習回路 vs 追加回路 4 種因果プローブ差分テスト、[基礎理論レポート（柱 4）](../../docs/theory-differential-and-lean-core.ja.md)）
+  - `arch_adapters_ext.py` / `run_cross_arch_audit.py` / `verify_ext_reference_parity.py`: Pythia-160M・SmolLM2-135M・Qwen2.5-0.5B の純粋 NumPy 実装、Hugging Face `transformers` 数値照合、Gate 1〜4 横断監査（[5 モデル横断レポート](../../docs/audits/cross-architecture-audit-5models.ja.md)）
+  - `gpt2_third_party_audit.py` / `gpt2_cov_subspace_audit.py` / `verify_gpt2_reference_parity.py`: GPT-2 Small Gate 1〜4 監査および $\Sigma_{\text{act}}$ 外れ値除外追試（[GPT-2 監査レポート](../../docs/audits/gpt2-small-third-party-audit.ja.md)）
+  - `paraphrase_generalization_audit.py` / `paraphrase_benchmark_frozen.json`: リーク非混入ベンチマークでの層別 ROC-AUC と 4 系統検出器の言い換え vs Hard Negative トレードオフ比較（[言い換え監査レポート](../../docs/audits/paraphrase-generalization-audit.ja.md)）
+  - `theory_pillar1_2_audit.py` / `theory_pillar3_stateful_and_scaling.py` / `theory_pillar3c_zero_rail_sink.py` / `theory_pillar4_differential_audit.py`（および対応 `observations_theory_*.json`, `test_theory_*.py`）: 柱 1〜4 基礎理論検証一式（2 段階制約付き打ち切り・正規化ヤコビアン・加算バイアス崩壊基準・BOS ゼロレールシンク付きステートフルバス・有効参加次元と容量相転移・自然 vs 追加回路内部差分テスト、[基礎理論統合レポート](../../docs/foundational-theory.ja.md)）
 - 89M バンドル統合 CLI と 5 分割モジュール群（`nerune_bundle_cli.py` が薄い CLI 入口・後方互換再エクスポートを担当）:
   - `bundle_runtime.py`: バンドル I/O、`FastF32CausalLM` 高速 KV-Cache 推論、ローカル対話ループ
   - `bundle_slot_pool.py`: 未使用 FFN 枠の探索・64 アライン確保・球面マージン計算
@@ -29,7 +27,7 @@
 
 ## 以下、Phase 1〜5c 基礎検証実験の詳細記録
 
-[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) および [研究設計文書](../../docs/model-semantic-ir-research-design.ja.md) に基づく、小規模 ReLU MLP を対象とした基礎検証実験の記録です。通常の Nerune ライブラリ実装とは分離して、Python（NumPy / SciPy）上で仮説の成立範囲と失敗条件を実測します。
+[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) および [研究設計文書](../../docs/archive/model-semantic-ir-research-design.ja.md) に基づく、小規模 ReLU MLP を対象とした基礎検証実験の記録です。通常の Nerune ライブラリ実装とは分離して、Python（NumPy / SciPy）上で仮説の成立範囲と失敗条件を実測します。
 
 ## 実験の構成
 
@@ -362,13 +360,13 @@ Phase 2 により、小規模 1〜2 隠れ層 ReLU MLP における IR 抽出・
 
 ## P3-4 横断統合分析とエコシステム還元設計
 
-Phase 1・Phase 2・Phase 3（P3-1〜P3-3）の全結果から抽出された 6 つの共通原理と、Quantelia / Nerune / Cerune への還元設計（優先プリミティブと 4 つの実験モジュール要件）は、[Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）](../../docs/model-semantic-ir-synthesis-p34.ja.md) にまとめました。
+Phase 1・Phase 2・Phase 3（P3-1〜P3-3）の全結果から抽出された 6 つの共通原理と、Quantelia / Nerune / Cerune への還元設計（優先プリミティブと 4 つの実験モジュール要件）は、[Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）](../../docs/archive/model-semantic-ir-synthesis-p34.ja.md) にまとめました。
 
 ---
 
 ## 2026-11-29 の Phase 4a 実測結果（IR v2 厳密化・交絡分離・Locked Holdout）
 
-[研究設計文書の第 10 節・第 11 節](../../docs/model-semantic-ir-research-design.ja.md) に記録した外部レビューの独立検証を受け、既存の Phase 1〜3 成果物を一切改変せず凍結保存したまま、Phase 4a（`phase4a_strict_ir.py`, `run_phase4a.py`, `test_phase4a.py`）を追加実装・実行しました。全 16 自動テストが通過し、未丸め生値を [observations_phase4a.json](observations_phase4a.json) へ記録しています。
+[研究設計文書の第 10 節・第 11 節](../../docs/archive/model-semantic-ir-research-design.ja.md) に記録した外部レビューの独立検証を受け、既存の Phase 1〜3 成果物を一切改変せず凍結保存したまま、Phase 4a（`phase4a_strict_ir.py`, `run_phase4a.py`, `test_phase4a.py`）を追加実装・実行しました。全 16 自動テストが通過し、未丸め生値を [observations_phase4a.json](observations_phase4a.json) へ記録しています。
 
 ### 修正前後の差異（Phase 1〜3 → Phase 4a IR v2）
 

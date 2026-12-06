@@ -2,7 +2,7 @@
 
 - テーマ名: ニューラルネットワーク内部意味差分テストによるモデル意味論発見（*Model Semantics Discovery via Neural Internal Semantic Differential Testing*）
 - 対象: Nerune（ネルネ）および Cerune（セルーン）エコシステム
-- 関連文書: [ルート README](../README.md) / [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) / [88.7M 日本語モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md) / [意味論の階層・双方向性分類](semantics-and-bidirectionality-taxonomy.ja.md) / [Lean 4 検証パッケージ](../experiments/formal_verification/README.md)
+- 関連文書: [ルート README](../README.md) / [残差空間の接続規約・スキル結合仕様](specs/nabi-ani-specification.ja.md) / [88.7M 日本語モデル解剖・機能結合レポート](audits/nobunaga-89m-model-forensics-and-linking.ja.md) / [意味論の階層・双方向性分類](specs/semantics-and-bidirectionality-taxonomy.ja.md) / [Lean 4 検証パッケージ](../experiments/formal_verification/README.md)
 
 本計画は、学習済みモデルへの非破壊な静的リンク機構を「意味と構造が既知の人工回路（基準試料）を自然学習済みモデル内部へ配置する実験装置」として転用し、同一モデル内での内部差分比較と因果介入から自然学習回路の規則を探るための研究設計書である。
 

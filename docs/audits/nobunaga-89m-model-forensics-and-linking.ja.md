@@ -149,9 +149,9 @@ python experiments/model_semantic_ir/nerune_bundle_cli.py chat \
 
 ## 5. 実戦強化：宣言的マニフェスト・マルチプロトタイプ共有トランク・Layer 6 → Layer 11 多層直列パイプライン（定理 T69 実証）
 
-単層単発の `link-phrase` を発展させ、[nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) に次の 4 サブコマンドを追加し、別派生バンドル `artifacts/models/Nerune-89M-JA-v0.1.0-pipeline`（`.gitignore` 管理）で 89M 織田信長モデルに対する実証を行った。
+単層単発の `link-phrase` を発展させ、[nerune_bundle_cli.py](../../experiments/model_semantic_ir/nerune_bundle_cli.py) に次の 4 サブコマンドを追加し、別派生バンドル `artifacts/models/Nerune-89M-JA-v0.1.0-pipeline`（`.gitignore` 管理）で 89M 織田信長モデルに対する実証を行った。
 
-- `link-manifest`: 宣言的 JSON マニフェスト（`nerune-skill-manifest-v1`、[examples/skills/nobunaga_89m_manifest.json](../examples/skills/nobunaga_89m_manifest.json)）から、複数言い換え（マルチプロトタイプ）フレーズと多層直列パイプラインを一括リンクし、固定 64 アラインプール確保・全トリガ再検証・未知言い換えテスト・クロス検出器隔離・コントロール `0.0e+00` 検証を自動実行する。
+- `link-manifest`: 宣言的 JSON マニフェスト（`nerune-skill-manifest-v1`、[examples/skills/nobunaga_89m_manifest.json](../../examples/skills/nobunaga_89m_manifest.json)）から、複数言い換え（マルチプロトタイプ）フレーズと多層直列パイプラインを一括リンクし、固定 64 アラインプール確保・全トリガ再検証・未知言い換えテスト・クロス検出器隔離・コントロール `0.0e+00` 検証を自動実行する。
 - `link-pipeline` / `unlink-pipeline`: Lean 4 定理 **T69（`serial_pipeline_layer_composition_sound`）** の実 Transformer 実装。
   1. **Quiet Residual Bus（低干渉直交バス基底）**: Unembedding 行列 $W_{\mathrm{lm}} \in \mathbb{R}^{768 \times 8192}$ のグラム行列 $G = W_{\mathrm{lm}} W_{\mathrm{lm}}^\top$ の最小固有ベクトル（$\lambda_0 = 0.604, \lambda_1 = 0.682, \lambda_2 = 0.701$ vs 最大 $263.4$）を直交バスチャネル $e_0, e_1, e_2$ として自動確保する。語彙ロジットへの直接擾乱が極めて小さく（$\alpha = 100$ 注入時でも $\max|\text{logits}| \approx 11.35$）、Layer 7〜10 を通過してもチャネル間の直交性（`cos(Nob+b0, Cap+b1) = -0.022`）を保つ。
   2. **Stage 1（Layer 6 意図分類器・2 レーン ReLU 飽和クランプ）**: 各言い換えプロトタイプごとに 2 本の dead lane で $\mathrm{ReLU}(\cos - \tau_{\mathrm{low}}) - \mathrm{ReLU}(\cos - \tau_{\mathrm{high}})$ のレール・トゥ・レール飽和クランプを構成し、$\cos \le \tau_{\mathrm{low}}$ で厳密 `0.0`、$\cos \ge \tau_{\mathrm{high}}$ で一定振幅 $100 \cdot e_k$ を残差ストリームへ送出する。
@@ -225,7 +225,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
    - 単純に `eos_threshold = 0.83` まで下げると他スキルの「〜です。」用 `<EOS>` が `pipe::japan_capital` の 1 文目末「日本の首都は東京です。」で早期発火する干渉も実測された。
    - **`no_merge_eos: true`（プロトタイプ別 `<EOS>` レーン温存）＋ `eos_threshold = 0.88`** により、本文途中・複数文の厳密さを一切損なわず **登録トリガ 15/15・未知言い換え 8/8（100% `<EOS>` 停止）** を両立した。
 2. **層別可変 `d_ff`（Per-Layer Variable `d_ff`）**:
-   - 従来は dead-lane プール拡張時に全 12 層を一律拡張していたが、[phase11d_tiny_chat.py](../experiments/model_semantic_ir/phase11d_tiny_chat.py) と [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) を `model_config.layer_d_ff` 対応（後方互換、`f64` KV-Cache パリティ `<= 1e-12` 維持）とし、**実際に使う検出層（Layer 9）と生成層（Layer 11）のみ**を 64 アライン拡張する構成へ刷新した。
+   - 従来は dead-lane プール拡張時に全 12 層を一律拡張していたが、[phase11d_tiny_chat.py](../../experiments/model_semantic_ir/phase11d_tiny_chat.py) と [nerune_bundle_cli.py](../../experiments/model_semantic_ir/nerune_bundle_cli.py) を `model_config.layer_d_ff` 対応（後方互換、`f64` KV-Cache パリティ `<= 1e-12` 維持）とし、**実際に使う検出層（Layer 9）と生成層（Layer 11）のみ**を 64 アライン拡張する構成へ刷新した。
    - v2 マニフェストでは `layer_d_ff = [3072×9, 3136, 3072, 3328]`（未使用 10 層は完全無拡張）となり、元 `.zip` との `float32` 丸め差も `6.68e-06 → 3.81e-06` へ半減した。
 3. **Theorem T68 厳密認証（Layer 9 検出器＋Step-0 バスコンシューマ）**:
    - 単位球面上の部分テンプレート中心化（$\beta \in (0, 1]$）を実測したところ、ベース重み無改変のまま入力 $z$ を中心化できない制約により `min_para - tau_T68` の余裕はむしろ減少することが判明した。
@@ -233,7 +233,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
 
 ### 6.2 10・50・100 スキルスケーラビリティ実測（89M 織田信長モデル）
 
-[benchmark_nobunaga_scalability.py](../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py) を用いて、10 分野×10 問＝計 100 件の日本語事実 QA パイプライン（Layer 9 → Quiet Residual Bus `ch0..ch99` → Layer 11、`detector_threshold=0.96, consumer_threshold=0.78, chain_threshold=0.975, eos_threshold=0.96`）を 89M 織田信長モデルへ実リンクした結果（出力先 `artifacts/models/Nerune-89M-JA-v0.1.0-scale-{10,50,100}` は `.gitignore` 管理）：
+[benchmark_nobunaga_scalability.py](../../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py) を用いて、10 分野×10 問＝計 100 件の日本語事実 QA パイプライン（Layer 9 → Quiet Residual Bus `ch0..ch99` → Layer 11、`detector_threshold=0.96, consumer_threshold=0.78, chain_threshold=0.975, eos_threshold=0.96`）を 89M 織田信長モデルへ実リンクした結果（出力先 `artifacts/models/Nerune-89M-JA-v0.1.0-scale-{10,50,100}` は `.gitignore` 管理）：
 
 | 指標 | **10 スキル** | **50 スキル** | **100 スキル** |
 |---|---:|---:|---:|
@@ -276,7 +276,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
 
 ## 7. 非リンク入力ストレス監査（Hard Negatives 30 問＋一般・2 ターン 20 問×48 トークン＋長文 Perplexity 423 位置）
 
-Step 0 のロジット差のみでは検知できない「自由生成途中（Step 1〜47）の Layer 11 チェーン誤発火」および「1 語違い近縁質問（Hard Negative）による Layer 9 検出器誤発火」を全ステップ監視するため、[audit_unlinked_stress.py](../experiments/model_semantic_ir/audit_unlinked_stress.py) を構築し、元モデル `.zip` と突き合わせて Before / After を検証した。
+Step 0 のロジット差のみでは検知できない「自由生成途中（Step 1〜47）の Layer 11 チェーン誤発火」および「1 語違い近縁質問（Hard Negative）による Layer 9 検出器誤発火」を全ステップ監視するため、[audit_unlinked_stress.py](../../experiments/model_semantic_ir/audit_unlinked_stress.py) を構築し、元モデル `.zip` と突き合わせて Before / After を検証した。
 
 ### 7.1 監査で見つかった 2 件の実用バグ（Before）と修正後の全項目ゼロ化（After）
 
@@ -308,7 +308,7 @@ Nerune ではニューラルネットワーク内部の結合規約を次の 2 �
 - **Neural ABI（NABI）**: 重み空間レベルの低水準規約（どの直交部分空間が既存回路の使用中レジスタか／どの部分空間を空きレジスタとして層間引数・状態フラグ輸送に割り当てるか／衝突禁止契約 T64〜T69）。
 - **ANI（Application Neural Interface）**: NABI の上に載る上位の宣言的スキル接続インターフェース（`nerune-skill-manifest-v1` / `.ciir` / `nerune_bundle_cli.py`）。
 
-Elhage et al. (2021)、Merullo et al. (2024, *Talking Heads*)、Wang (2026, *The Communication Map of a Transformer*) に基づき、[nabi_comm_map.py](../experiments/model_semantic_ir/nabi_comm_map.py)（CLI: `nerune_bundle_cli.py comm-map`）を用いて、未改変の 89M 織田信長モデル（`Nerune-89M-JA-v0.1.0.zip`）の重み幾何だけから内部通信マップと空きレジスタ空間を抽出し、因果アブレーションで検証した。
+Elhage et al. (2021)、Merullo et al. (2024, *Talking Heads*)、Wang (2026, *The Communication Map of a Transformer*) に基づき、[nabi_comm_map.py](../../experiments/model_semantic_ir/nabi_comm_map.py)（CLI: `nerune_bundle_cli.py comm-map`）を用いて、未改変の 89M 織田信長モデル（`Nerune-89M-JA-v0.1.0.zip`）の重み幾何だけから内部通信マップと空きレジスタ空間を抽出し、因果アブレーションで検証した。
 
 ### 8.1 全 9,504 組ヘッド対の結合マップと Talking-Heads 低ランク通信チャネル
 
@@ -353,7 +353,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
 
 ## 9. NABI Persistent Bus Latching（BOS-Sink 持続バス保持ヘッド）によるパレート境界の突破
 
-第 7 章で見つかった「単発 Step-0 バスでは、未知言い換え汎化と自由生成中の途中誤発火ゼロがトレードオフになる」パレート境界を突破するため、**標準 Causal Softmax Attention のみ・ベース重み無改変**で動作する **BOS-Sink Persistent Bus Latch Head** を [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) に実装し、89M 織田信長モデル（`artifacts/models/Nerune-89M-JA-v0.1.0-latched`、`.gitignore` 管理）で実証した。
+第 7 章で見つかった「単発 Step-0 バスでは、未知言い換え汎化と自由生成中の途中誤発火ゼロがトレードオフになる」パレート境界を突破するため、**標準 Causal Softmax Attention のみ・ベース重み無改変**で動作する **BOS-Sink Persistent Bus Latch Head** を [nerune_bundle_cli.py](../../experiments/model_semantic_ir/nerune_bundle_cli.py) に実装し、89M 織田信長モデル（`artifacts/models/Nerune-89M-JA-v0.1.0-latched`、`.gitignore` 管理）で実証した。
 
 ### 9.1 3 段 NABI 持続ラッチ回路の仕組み
 
@@ -401,7 +401,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
 
 ## 10. Multi-Turn Unlatch（4 段 NABI SR-Latch 回路）と Lean 4 形式証明（T70・T71）
 
-第 9 章の 1 段持続ラッチ（v3）では、Turn 1 で発火した `e_beacon` が KV-Cache に残り続けるため、Turn 2 で無関係な質問（`user: こんにちは！\nassistant: `）を送ると Turn 1 のスキルが再乗っ取り（ハイジャック）される課題があった。これを **標準 Causal Softmax Attention＋FFN Dead Lane のみ（ベース重み無改変）** で解決する **4 段 NABI SR-Latch 回路** を [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py)（`_install_nabi_sr_latch_pair`, `unlatch_on_turn: true`）および [nobunaga_89m_srlatch_manifest.json](../examples/skills/nobunaga_89m_srlatch_manifest.json) に実装し、89M 織田信長モデル（`artifacts/models/Nerune-89M-JA-v0.1.0-srlatch`）で実証した。
+第 9 章の 1 段持続ラッチ（v3）では、Turn 1 で発火した `e_beacon` が KV-Cache に残り続けるため、Turn 2 で無関係な質問（`user: こんにちは！\nassistant: `）を送ると Turn 1 のスキルが再乗っ取り（ハイジャック）される課題があった。これを **標準 Causal Softmax Attention＋FFN Dead Lane のみ（ベース重み無改変）** で解決する **4 段 NABI SR-Latch 回路** を [nerune_bundle_cli.py](../../experiments/model_semantic_ir/nerune_bundle_cli.py)（`_install_nabi_sr_latch_pair`, `unlatch_on_turn: true`）および [nobunaga_89m_srlatch_manifest.json](../../examples/skills/nobunaga_89m_srlatch_manifest.json) に実装し、89M 織田信長モデル（`artifacts/models/Nerune-89M-JA-v0.1.0-srlatch`）で実証した。
 
 ### 10.1 4 段 NABI SR-Latch アーキテクチャ（`L8 → L9 Watch+Reset → L10 SR-Latch → L11`）
 
@@ -438,7 +438,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\model_semanti
 
 ### 10.4 Lean 4.36.0 形式証明の拡張（T70・T71、全 87/87 宣言 clean）
 
-[NeuralLinker.lean](../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) に NABI 持続ラッチおよびマルチターン SR-Latch の全称定理 2 本を追加し、[AuditAxioms.lean](../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../experiments/formal_verification/run_audit.py) で **75 普遍定理（T1〜T71）+ 12 反例 = 87/87 宣言 clean（`sorryAx` / 独自公理ゼロ）** を機械検証した：
+[NeuralLinker.lean](../../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) に NABI 持続ラッチおよびマルチターン SR-Latch の全称定理 2 本を追加し、[AuditAxioms.lean](../../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../../experiments/formal_verification/run_audit.py) で **75 普遍定理（T1〜T71）+ 12 反例 = 87/87 宣言 clean（`sorryAx` / 独自公理ゼロ）** を機械検証した：
 
 - **T70（`bos_sink_latch_sound`）**: BOS-Sink ゼロ値アンカー（`V[0] = 0`）を持つ因果 Attention ヘッドについて、任意の `[LinearOrderedField F]`・系列長 $n+1$・次元 $d, m$ に対して、(1) `w[0] = 1` での厳密ゼロ出力、(2) `w[0] ≥ 1 - ε`・`|V| ≤ M` での出力摂動上界 $|out_r| \le (\varepsilon M)\|W_O[r]\|_1$、(3) `w[p] = 1` での厳密持続ブロードキャスト $V[p] W_O^T$ を全称証明。
 - **T71（`sr_latch_turn_reset_sound`）**: 厳密優先順位 `sNoise < sBos < sSet < sReset` とゼロ値シンク（`V[0] = 0`, `V[u] = 0`）のもとで、(1) 非リンク会話（Idle）で `0` が一意最大・出力 `0`、(2) Turn 1（SET at `p`）で `p` が一意最大・出力 $V[p] W_O^T$、(3) Turn 2（RESET at `u`）で `u` が `p`・`0` を厳密支配し出力が厳密 `0` に復帰することを全称証明。
@@ -472,11 +472,11 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verifi
 
 ## 11. Recency-Aware BOS-Clock SR-Latch（Turn 2/3 再ラッチ）と 100 スキル × SR-Latch スケーリング実証
 
-第 10 章の設計境界（単一ヘッド `s_reset > s_set` では Turn 2 以降に別スキルを再ラッチできない）を突破する **5 段 Recency-Aware BOS-Clock SR-Latch**（スタック割当スクラッチレジスタ `PUSH / POP` 機構付き）と、**100 スキル × Multi-Turn SR-Latch（2 ヘッド自動シャーディング）** を [nerune_bundle_cli.py](../experiments/model_semantic_ir/nerune_bundle_cli.py) および [benchmark_nobunaga_scalability.py](../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py) に実装し、89M 織田信長モデルと Lean 4.36.0（**定理 T72**）で検証した。
+第 10 章の設計境界（単一ヘッド `s_reset > s_set` では Turn 2 以降に別スキルを再ラッチできない）を突破する **5 段 Recency-Aware BOS-Clock SR-Latch**（スタック割当スクラッチレジスタ `PUSH / POP` 機構付き）と、**100 スキル × Multi-Turn SR-Latch（2 ヘッド自動シャーディング）** を [nerune_bundle_cli.py](../../experiments/model_semantic_ir/nerune_bundle_cli.py) および [benchmark_nobunaga_scalability.py](../../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py) に実装し、89M 織田信長モデルと Lean 4.36.0（**定理 T72**）で検証した。
 
 ### 11.1 5 段 Recency-Aware BOS-Clock SR-Latch（`recency_clock: true`）の仕組み
 
-[nobunaga_89m_recency_srlatch_manifest.json](../examples/skills/nobunaga_89m_recency_srlatch_manifest.json) の 5 段回路（`layer_n_heads: [12×8, 13, 13, 13, 12]`、`layer_d_ff: [3072×6, 3136×4, 3072, 3392]`）：
+[nobunaga_89m_recency_srlatch_manifest.json](../../examples/skills/nobunaga_89m_recency_srlatch_manifest.json) の 5 段回路（`layer_n_heads: [12×8, 13, 13, 13, 12]`、`layer_d_ff: [3072×6, 3136×4, 3072, 3392]`）：
 
 1. **Stage 1（Layer 7 T68 SET + Layer 6 質問末尾 Turn-2 再トリガ検出器）**:
    - 89M 素モデルの内部解剖により、`assistant: ` 位置では Turn 1 の文脈が Layer 6〜9 に強く滲む一方、**Layer 6 の質問末尾トークン（`\nassistant:` 直前）**では未知の Turn 1 履歴を跨いだ同一質問コサインが `0.86〜0.93`、Hard Negatives 30 問（Turn 1/2 双方）の最大コサインが `0.8021` に分離されることを発見した。
@@ -499,7 +499,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verifi
 
 ### 11.2 100 スキル × Multi-Turn SR-Latch スケーリング実証（2 ヘッド自動シャーディング）
 
-`d_head = 64` を超えるスキル数（$N = 100$）に対して、`_install_nabi_sr_latch_pair` が $\lceil N / d_{\text{head}} \rceil = 2$ 個の Latch ヘッド（`H12, H13`：同一 `W_Q, W_K` を共有し 100 本の直交 NABI 空きレジスタを分担）を自動シャーディング配置する実装を [benchmark_nobunaga_scalability.py](../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py)（`--sr-latch`）で 89M 実機計測した：
+`d_head = 64` を超えるスキル数（$N = 100$）に対して、`_install_nabi_sr_latch_pair` が $\lceil N / d_{\text{head}} \rceil = 2$ 個の Latch ヘッド（`H12, H13`：同一 `W_Q, W_K` を共有し 100 本の直交 NABI 空きレジスタを分担）を自動シャーディング配置する実装を [benchmark_nobunaga_scalability.py](../../experiments/model_semantic_ir/benchmark_nobunaga_scalability.py)（`--sr-latch`）で 89M 実機計測した：
 
 | 指標（89M・100 スキル） | 旧 100 スキル（単発バス・非ラッチ） | **新 100 スキル × Multi-Turn SR-Latch（2 ヘッド自動シャーディング）** |
 |---|---:|---:|
@@ -514,7 +514,7 @@ experiments\model_semantic_ir\.venv\Scripts\python.exe experiments\formal_verifi
 
 ### 11.3 Lean 4.36.0 形式証明（定理 T72、全 88/88 宣言 clean）
 
-[NeuralLinker.lean](../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) に **T72（`recency_clock_sr_latch_sound`）** と補題 `bos_clock_strictly_monotone` を追加し、[AuditAxioms.lean](../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../experiments/formal_verification/run_audit.py) で **76 普遍定理（T1〜T72）+ 12 反例 = 88/88 宣言 clean（`sorryAx` / 独自公理ゼロ）** を機械検証した：
+[NeuralLinker.lean](../../experiments/formal_verification/NeruneVerify/NeuralLinker.lean) に **T72（`recency_clock_sr_latch_sound`）** と補題 `bos_clock_strictly_monotone` を追加し、[AuditAxioms.lean](../../experiments/formal_verification/AuditAxioms.lean) / [run_audit.py](../../experiments/formal_verification/run_audit.py) で **76 普遍定理（T1〜T72）+ 12 反例 = 88/88 宣言 clean（`sorryAx` / 独自公理ゼロ）** を機械検証した：
 - 任意の順序体 `[LinearOrderedField F]`・任意の $p_1 > 0, 0 < a < b$ に対して $1 - p_1/a < 1 - p_1/b$ が普遍的に成立すること、および 5 フェーズ（`Idle(0) → Turn 1 Skill A → Turn 2 Reset(0) → Turn 2 Skill B 再ラッチ → Turn 3 Reset(0)`）の各段階で最新イベントが一意最大となり厳密な残差出力を与えることを全称証明した。
 
 ### 11.4 再現コマンド（Windows PowerShell）

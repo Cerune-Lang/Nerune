@@ -51,7 +51,7 @@ flowchart TB
 | **Nerune / Bidirectional Neural HLS** | **意味論（S0–S2）に基づく NN 自体の合成・逆合成・部分編集・形式検証の統合** | 個別手法の誇張ではなく、**双方向・意味論・資源制約・部分合成・形式検証の統一枠組み** に独自性を置く |
 
 > [!NOTE]
-> `Neural HLS` / `Bidirectional Neural High-Level Synthesis` という名称の先行使用や全領域の網羅的文献調査は現時点で完了していない。個別の先行研究（Tracr 系・Causal Abstraction 等）は [REFERENCES.md](../REFERENCES.md) に明記し、過度な新規性主張を避ける。
+> `Neural HLS` / `Bidirectional Neural High-Level Synthesis` という名称の先行使用や全領域の網羅的文献調査は現時点で完了していない。個別の先行研究（Tracr 系・Causal Abstraction 等）は [REFERENCES.md](../../REFERENCES.md) に明記し、過度な新規性主張を避ける。
 
 ---
 
@@ -88,6 +88,6 @@ flowchart LR
 
 関連文書：
 - [Neural HLS 形式モデル（数学的定義）](neural-hls-formal-model.ja.md)
-- [Neural HLS ロードマップ（既存成果 Phase 1–9b と提案 Phase 10a–10h）](neural-hls-roadmap.ja.md)
+- [Neural HLS ロードマップ（既存成果 Phase 1–9b と提案 Phase 10a–10h）](../archive/neural-hls-roadmap.ja.md)
 - [NEIR 正式意味論仕様書](neir-formal-semantics.ja.md)
 - [Semantics 階層・双方向分類・再現境界の体系整理](semantics-and-bidirectionality-taxonomy.ja.md)

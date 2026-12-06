@@ -8,7 +8,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 
 - 本パッケージで機械化している中心的な性質（ReLU の置換・正スケーリング対称性、区間演算 IBP、Farkas の補題や Cauchy-Schwarz 不等式による非干渉条件、Attention の $GL(d)$ ゲージ不変性、Causal Mask の未来非参照、LayerNorm の座標間結合など）は、**既知の数学的・アーキテクチャ的性質**であり、新しい数学定理の発見を主張するものではありません。
 - 本パッケージの目的は、(1) 編集・リンク仕様の中で前提条件の抜け漏れがないことを形式的に確認すること、および (2) 「どういう条件が欠けると壊れるか」という**反例**を機械検査付きで固定することにあります。
-- ツールチェーンは [TorchLean](https://github.com/lean-dojo/TorchLean) と同一の `leanprover/lean4:v4.36.0` を使用しています（詳細: [TorchLean 連携調査](../../docs/torchlean-formal-verification.ja.md)）。
+- ツールチェーンは [TorchLean](https://github.com/lean-dojo/TorchLean) と同一の `leanprover/lean4:v4.36.0` を使用しています（詳細: [TorchLean 連携調査](../../docs/specs/torchlean-formal-verification.ja.md)）。
 
 ---
 
@@ -18,7 +18,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 | --- | --- | --- |
 | 構造条件の機械確認 | Lean 4 カーネル（`AuditAxioms.lean` で `sorryAx`・独自公理ゼロを確認） | 抽象順序体 $F^d$ または有界箱 $[-R, R]^d$ 上で、明記した前提のもとで成り立つ代数的性質および具体的な反例 |
 | 有限データでの実測確認 | Rust / Python テストおよび Cerune 4 経路比較 | 具体的な学習済み・コンパイル済み重みに対する数値誤差・誤発火・KV-Cache 一致の回帰確認 |
-| 未証明のまま残る課題 | 未機械化（証明済みとして扱わない） | Cerune 実 HIR/Source 実行意味論との結合、超越関数・導関数の実数解析、IEEE-754 `f64` 演算の厳密丸め証明、Cerune 4 経路の普遍等価性、多層 $L \ge 2$ 一般逆抽出標準形、ホスト言語 UTF-8 精錬（[Phase 11 要件・監査](../../docs/phase11-cerune-requirements-and-audit.ja.md)） |
+| 未証明のまま残る課題 | 未機械化（証明済みとして扱わない） | Cerune 実 HIR/Source 実行意味論との結合、超越関数・導関数の実数解析、IEEE-754 `f64` 演算の厳密丸め証明、Cerune 4 経路の普遍等価性、多層 $L \ge 2$ 一般逆抽出標準形、ホスト言語 UTF-8 精錬（[Phase 11 要件・監査](../../docs/archive/phase11-cerune-requirements-and-audit.ja.md)） |
 
 ---
 

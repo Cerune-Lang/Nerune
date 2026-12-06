@@ -1,7 +1,7 @@
 # Nerune Issue #1 経過報告草稿（日本語）
 
 > [!NOTE]
-> **履歴スナップショット（Phase 4c 完了時点）**: 本書は Issue #1 向けの初期経過報告草稿です。現行の最新状況は [ドキュメント総合案内](README.md) および [ルート README](../README.md) を参照してください。
+> **履歴スナップショット（Phase 4c 完了時点）**: 本書は Issue #1 向けの初期経過報告草稿です。現行の最新状況は [ドキュメント総合案内](../README.md) および [ルート README](../../README.md) を参照してください。
 
 [English draft (ready for GitHub Issue comment)](issue1-progress-report-draft.en.md)
 

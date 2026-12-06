@@ -137,6 +137,26 @@ class TestTheoryPillar3(unittest.TestCase):
         self.assertLess(abs(gp["K=10_homogeneous"]), 1.0)
         self.assertGreater(gp["K=10_affine_raw"], 1e6)
 
+    def test_recorded_pillar3c_zero_rail_sink_observations(self) -> None:
+        zr_path = THIS_DIR / "observations_theory_pillar3c_zero_rail.json"
+        if not zr_path.exists():
+            self.skipTest("observations_theory_pillar3c_zero_rail.json not yet generated")
+        data = json.loads(zr_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["schema"], "nerune-theory-pillar3c-zero-rail-v1")
+
+        q = data["qwen25_0_5b"]
+        self.assertTrue(q["canonical_exact_prefix"])
+        self.assertEqual(q["hard_negative_trajectories"]["zero_rail_flips"], 0)
+        self.assertLess(q["bus_sig_pos0_abs_l22"], 1e-2)
+        self.assertLess(q["heldout_prose_ppl"]["zero_rail_delta"], 0.1)
+
+        g = data["gpt2_small"]
+        self.assertTrue(g["canonical_full_phrase"])
+        self.assertEqual(g["hn_same_flips"], 0)
+        self.assertEqual(g["hn_diff_flips"], 0)
+        self.assertEqual(g["inv_flips"], 0)
+        self.assertLess(g["bus_sig_pos0_abs_l11"], 1e-4)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -59,7 +59,7 @@ flowchart TD
 
 ## Phase 3（P3-1〜P3-4）：高次元・OOD 安全性・2 層編集部位・横断統合
 
-- **対応ファイル**：[phase3_highdim.py](../../experiments/model_semantic_ir/phase3_highdim.py), [run_phase3_p31.py](../../experiments/model_semantic_ir/run_phase3_p31.py), [run_phase3_p32_ood.py](../../experiments/model_semantic_ir/run_phase3_p32_ood.py), [run_phase3_p33_multilayer.py](../../experiments/model_semantic_ir/run_phase3_p33_multilayer.py), [observations_phase3_p31.json](../../experiments/model_semantic_ir/observations_phase3_p31.json), [observations_phase3_p32_ood.json](../../experiments/model_semantic_ir/observations_phase3_p32_ood.json), [observations_phase3_p33_multilayer.json](../../experiments/model_semantic_ir/observations_phase3_p33_multilayer.json), [model-semantic-ir-synthesis-p34.ja.md](../model-semantic-ir-synthesis-p34.ja.md)
+- **対応ファイル**：[phase3_highdim.py](../../experiments/model_semantic_ir/phase3_highdim.py), [run_phase3_p31.py](../../experiments/model_semantic_ir/run_phase3_p31.py), [run_phase3_p32_ood.py](../../experiments/model_semantic_ir/run_phase3_p32_ood.py), [run_phase3_p33_multilayer.py](../../experiments/model_semantic_ir/run_phase3_p33_multilayer.py), [observations_phase3_p31.json](../../experiments/model_semantic_ir/observations_phase3_p31.json), [observations_phase3_p32_ood.json](../../experiments/model_semantic_ir/observations_phase3_p32_ood.json), [observations_phase3_p33_multilayer.json](../../experiments/model_semantic_ir/observations_phase3_p33_multilayer.json), [model-semantic-ir-synthesis-p34.ja.md](../archive/model-semantic-ir-synthesis-p34.ja.md)
 
 ### 研究上の問い
 - **P3-1**：2D 格子を廃止し、$\ell_1$ 超立方体解析境界とモンテカルロプローブで高次元 $d = 8, 16, 32$ へ拡張できるか（ただし埋め込む意味構造自体は 2 次元部分空間 $k=2$）。

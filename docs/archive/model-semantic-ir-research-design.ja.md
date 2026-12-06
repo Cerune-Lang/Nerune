@@ -1,7 +1,7 @@
 # Model Semantic IR 研究設計（Issue #1）
 
 > [!NOTE]
-> **履歴スナップショット（Phase 1〜3 初期設計時点）**: 本書は Issue #1 提起時の研究設計と初期仮説の記録です。最新の仕様・到達点および最新研究計画は [ドキュメント総合案内](README.md) と [内部意味差分テスト研究計画](neural-linker-standard-specimen-research-plan.ja.md) を参照してください。
+> **履歴スナップショット（Phase 1〜3 初期設計時点）**: 本書は Issue #1 提起時の研究設計と初期仮説の記録です。最新の仕様・到達点および最新研究計画は [ドキュメント総合案内](../README.md) と [内部意味差分テスト研究計画](../neural-linker-standard-specimen-research-plan.ja.md) を参照してください。
 
 ## 1. 文書の位置づけとステータス
 
@@ -372,11 +372,11 @@ Phase 1〜5c（全 27 自動テスト、未丸め観測 JSON 11 本、Cerune 4 �
 | **滑らかな活性化関数（5b）** | $S_H$ 置換対称性は全 21 モデルで維持。非単調極値 $z^*$ を含む解析区間上界は違反 0 件（監査で正側極値も厳密式へ修正済み）。凸単調 `Softplus` は直接パッチ `3/3`。$\varepsilon$-準 Dead 割当て＋鋭さダイヤルは手組み（Part C）・自然学習モデル（Control 2）とも ID 上界健全かつ高 $\gamma$ で ID/OOD 合格。 | $\mathbb{R}_+^*$ 正スケーリング対称性が崩壊。非単調な **GELU / SiLU** は負のくぼみ相殺のため同一法線に 2 本のシフト対を自発形成し、単純直接パッチは `0/3` へ崩壊。また自然学習モデルでは元ユニットの残留寄与が誤差の下限床となり、高 $\gamma$ は重みノルム増大を伴う。 |
 | **深さ $L = 1 \to 4$（5c）** | 全層対称性正規化（$\le 1.3 \times 10^{-15}$）と層別 IBP 認証（違反 0 件）は $L = 1..4$ で実測確認。自然 Dead 鎖（`5/5`）は ID で全件厳密 `0.0`・OOD は `5/5` 合格（うち厳密 `0.0` は `3/5`）。予約 Dead 鎖は学習後追加（`24/24`）・学習時凍結確保（Control 3）とも ID/OOD 厳密 `0.0`（事前予約容量のオーバーヘッドあり、編集時追加 `0`）。 | 自然 Dead 鎖の 2/5 件では ID-IBP 認証済みユニットが OOD で目覚め非ゼロ漏洩（`2.74e-5`, `1.99e-3`）が発生。深さが増すと最終層 `Readout-Only` は ID でも `3/3 → 0/3`、`FT+Replay` も OOD で `3/3 → 0/3`（`additive`）へ劣化。 |
 
-> **詳細な再点検と人間向けガイド**：Phase 1〜5c 全体の批判的再点検・修正記録・対照実験の詳細は [guide/01-audit-and-corrections.ja.md](guide/01-audit-and-corrections.ja.md)、人間向けの体系的な解説・IR 仕様・入門チュートリアル・API リファレンスは [guide/README.ja.md](guide/README.ja.md) を参照してください。
+> **詳細な再点検と人間向けガイド**：Phase 1〜5c 全体の批判的再点検・修正記録・対照実験の詳細は [guide/01-audit-and-corrections.ja.md](../guide/01-audit-and-corrections.ja.md)、人間向けの体系的な解説・IR 仕様・入門チュートリアル・API リファレンスは [guide/README.ja.md](../guide/README.ja.md) を参照してください。
 
 ### 13.2 エコシステム責務分離（Quantelia / Nerune / Whitebase / Cerune）
 
-[Quantelia の設計原則](https://github.com/Cerune-Lang/Quantelia)（ML 非依存・観測可能な汎用数値計算）および Cerune 還元（[src/semantic_ir.ceru](../src/semantic_ir.ceru)）で得た配列値コピー性能知見を踏まえ、各リポジトリの責務境界を次のように確定します。
+[Quantelia の設計原則](https://github.com/Cerune-Lang/Quantelia)（ML 非依存・観測可能な汎用数値計算）および Cerune 還元（[src/semantic_ir.ceru](../../src/semantic_ir.ceru)）で得た配列値コピー性能知見を踏まえ、各リポジトリの責務境界を次のように確定します。
 
 1. **Quantelia（ML 非依存・汎用数値計算基盤）**：
    - 1 次元バッファ＋shape の汎用 Tensor、行ごとの $\ell_1 / \ell_2$ ノルム・内積（全バッファをループ内で値コピーしないスライス／行参照パターンを設計段階で考慮）。

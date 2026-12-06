@@ -1,7 +1,7 @@
 # Neural HLS 研究ロードマップ（既存成果との対応と今後の計画）
 
 > [!NOTE]
-> **履歴スナップショット（Phase 10h 完了時点）**: 本書は Phase 10h 完了時点の凍結記録です。以降の Phase 11a〜11h（自然言語 HLS）・89M NABI/ANI・新研究計画については、[ドキュメント総合案内](README.md)・[NABI & ANI 正式仕様書](nabi-ani-specification.ja.md)・[内部意味差分テスト研究計画](neural-linker-standard-specimen-research-plan.ja.md) を参照してください。
+> **履歴スナップショット（Phase 10h 完了時点）**: 本書は Phase 10h 完了時点の凍結記録です。以降の Phase 11a〜11h（自然言語 HLS）・89M NABI/ANI・新研究計画については、[ドキュメント総合案内](../README.md)・[NABI & ANI 正式仕様書](../specs/nabi-ani-specification.ja.md)・[内部意味差分テスト研究計画](../neural-linker-standard-specimen-research-plan.ja.md) を参照してください。
 
 > [!IMPORTANT]
 > 本ドキュメントは **「実装・検証済みの成果（Phase 1〜10h 全フェーズ完了）」** と **「未解決のまま管理する制約（`OPEN-1`〜`OPEN-5` および大規模スケーリング境界）」** を厳密に区別して記録する。
@@ -28,7 +28,7 @@ Phase 1〜9b の基盤成果（40 定理 + 12 反例）に加え、Phase 10a〜1
 
 | Phase | 状態 | 研究テーマ | 主な目標・検証対象 |
 | --- | --- | --- | --- |
-| **10a** | **完了** | **Neural HLS の概念・定義・関連研究の整理** | [概念定義](neural-hls.ja.md)・[形式モデル](neural-hls-formal-model.ja.md)・本ロードマップ・Tracr 系関連研究の整理 |
+| **10a** | **完了** | **Neural HLS の概念・定義・関連研究の整理** | [概念定義](../specs/neural-hls.ja.md)・[形式モデル](../specs/neural-hls-formal-model.ja.md)・本ロードマップ・Tracr 系関連研究の整理 |
 | **10b** | **完了** | **Issue #2 によるランダム検証基盤（+ 10b.1 JSON 正規化統一）** | [Issue #2](https://github.com/Cerune-Lang/Nerune/issues/2)：Rust ランダム Cerune/モデル/DAG・Stateful 操作列・逆操作・Dead Lane 枯渇・境界値/不正 NEIR Fuzzing（`property_fuzz_tests.rs` 6 本）＋ Python 独立 NumPy/Rust CLI 差分テスト・ランダム因果介入・最小反例縮小器（`phase10b_random_differential.py`）。**Phase 10b.1** にて Python `neir_io.py` に Rust `serde_json` (`ryu`) 互換の浮動小数点正規化（`10^-5` 帯の固定小数表記 `0.00001`・`e-6` 以降の指数表記統一、`dumps_canonical_neir_json` / `sign_neir_v2_canonical`）を実装し、`1e-5` / `1.5e-5` / `1e-6` / `1e-12` を含む 8 試行の Python 生成 `.neir` で Rust CLI との **SHA-256 バイト完全一致＆評価差分 `4.44e-16`** を確認 |
 | **10c** | **完了** | **合成時の資源割当て・コストモデル** | CPWL MLP・Transformer `tensor_graph` の統一リソースコスト（`param_count`, `activation_floats`, `static_memory_bytes`, `estimated_flops`, `reserved_dead_lanes`）、事前予算判定・逐次デッドレーン枯渇予測（`phase10c_resource_cost_model.py` + Rust `NeirV2Document::estimate_resource_cost`）、Lean 4 定理 **T37–T38**（資源予算単調性・デッドレーン保存/枯渇境界、累計 54/54 宣言 clean） |
 | **10d** | **完了** | **高レベルアルゴリズムから Transformer への合成** | S2 `AlgorithmicSpec`（`associative_recall` 2 層、`first_token_copy` 1 層、`prev_token_echo` 1 層）から Phase 10c 予算ガード付きで Transformer 重み＋NEIR v2 `tensor_graph` を自動合成（`phase10d_algo_to_transformer_synth.py`）。3 アルゴリズムすべて未見 64 系列正解率 `100.0%`、`associative_recall` IIA `100.0%`、Rust `nerune-neir eval` との SHA-256 バイト一致＆出力差分 `<= 1e-12` を確認（クロス検証により Rust `DagActivation` の `re_l_u`/`si_l_u`/`g_e_l_u` 誤シリアライズも発見・修正）。Lean 4 定理 **T39–T40**（累計 56/56 宣言 clean） |
@@ -41,5 +41,5 @@ Phase 1〜9b の基盤成果（40 定理 + 12 反例）に加え、Phase 10a〜1
 
 ## 3. 未解決のまま管理する制約（過剰主張の防止）
 
-- **大規模実世界モデルへのスケーリング**: 現在の検証は小〜中規模（$d \le 128, T \le 256, L \le 4$）に限定される。大規模モデルへの拡張には Cerune 側 CPU ネイティブ実行化および将来的な [GPU Compute Target](cerune-gpu-compute-target-design.ja.md)（`T >= 512, d >= 512` 基準）が必要。
+- **大規模実世界モデルへのスケーリング**: 現在の検証は小〜中規模（$d \le 128, T \le 256, L \le 4$）に限定される。大規模モデルへの拡張には Cerune 側 CPU ネイティブ実行化および将来的な [GPU Compute Target](../specs/cerune-gpu-compute-target-design.ja.md)（`T >= 512, d >= 512` 基準）が必要。
 - **任意モデルの完全自動逆コンパイル**: 暗記モデル（CE12）や非一意な密表現（`OPEN-5`）では、因果整合（IIA）を満たさない限り高位アルゴリズムを断定せず、明示的に拒否する契約を維持する。

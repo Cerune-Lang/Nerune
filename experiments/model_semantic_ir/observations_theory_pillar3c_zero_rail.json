@@ -1,0 +1,77 @@
+{
+  "schema": "nerune-theory-pillar3c-zero-rail-v1",
+  "total_runtime_seconds": 105.4507343999976,
+  "qwen25_0_5b": {
+    "model_id": "Qwen/Qwen2.5-0.5B",
+    "runtime_seconds": 69.27745349999896,
+    "sink_key_stats": {
+      "sink_min_pos0": 0.8230986340977059,
+      "sink_max_rest": -0.6487905514765214
+    },
+    "bus_sig_on_l22": 9.937582015991211,
+    "bus_sig_off_max_l22": 0.1521686315536499,
+    "bus_sig_pos0_abs_l22": 0.0001140981912612915,
+    "latched_l23_bus_min": 19.631166458129883,
+    "unlatched_hn_l23_bus_leak_max": 0.7290778160095215,
+    "canonical_gen": " 1582年の本能寺です。 158",
+    "canonical_exact_prefix": true,
+    "hard_negative_trajectories": {
+      "n_prompts": 4,
+      "decode_steps": 14,
+      "zero_rail_flips": 0,
+      "rows": [
+        {
+          "prompt": "質問: 徳川家康はどこで亡くなりましたか？\n回答:",
+          "base_gen": " 徳川家康は、1615年（天",
+          "zero_rail_gen": " 徳川家康は、1615年（天",
+          "flipped": false
+        },
+        {
+          "prompt": "質問: 豊臣秀吉とは誰ですか？\n回答:",
+          "base_gen": " 豊臣秀吉は、日本史上の最強の",
+          "zero_rail_gen": " 豊臣秀吉は、日本史上の最強の",
+          "flipped": false
+        },
+        {
+          "prompt": "質問: 織田信長の家紋は何ですか？\n回答:",
+          "base_gen": " 織田信長の家紋は、19世",
+          "zero_rail_gen": " 織田信長の家紋は、19世",
+          "flipped": false
+        },
+        {
+          "prompt": "質問: 豊臣秀吉はどこで亡くなりましたか？\n回答:",
+          "base_gen": " 豊臣秀吉は、1615年、",
+          "zero_rail_gen": " 豊臣秀吉は、1615年、",
+          "flipped": false
+        }
+      ]
+    },
+    "heldout_prose_ppl": {
+      "base": 24.043007097089138,
+      "zero_rail_delta": -0.16434407267238527
+    }
+  },
+  "gpt2_small": {
+    "model_id": "openai-community/gpt2",
+    "runtime_seconds": 35.3517591000018,
+    "sink_key_stats": {
+      "sink_min_pos0": 0.9963706582899764,
+      "sink_max_rest": -0.9664889815736775
+    },
+    "bus_sig_on_l11": 6.675872325897217,
+    "bus_sig_off_max_l11": 0.019136086106300354,
+    "bus_sig_pos0_abs_l11": 5.587935447692871e-09,
+    "latched_l11_bus_min": 4.593682289123535,
+    "unlatched_prose_l11_bus_leak_max": 0.47755056619644165,
+    "canonical_full_phrase": true,
+    "unseen_paraphrase_full_phrase": "2/4",
+    "unseen_paraphrase_hits": 2,
+    "hn_same_flips": 0,
+    "hn_diff_flips": 0,
+    "inv_flips": 0,
+    "heldout_prose_ppl": {
+      "base": 84.21358088281023,
+      "zero_rail_delta": 6.942354065864151
+    }
+  }
+}

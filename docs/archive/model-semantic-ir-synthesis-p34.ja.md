@@ -1,13 +1,13 @@
 # Model Semantic IR 横断統合分析とエコシステム還元設計（P3-4）
 
 > [!NOTE]
-> **履歴スナップショット（Phase 3 完了時点）**: 本書は Phase 1〜3 の横断統合記録です。現行の最新状況は [ドキュメント総合案内](README.md) および [ルート README](../README.md) を参照してください。
+> **履歴スナップショット（Phase 3 完了時点）**: 本書は Phase 1〜3 の横断統合記録です。現行の最新状況は [ドキュメント総合案内](../README.md) および [ルート README](../../README.md) を参照してください。
 
 ## 1. 文書の位置づけ
 
 本書は、[Nerune Issue #1](https://github.com/Cerune-Lang/Nerune/issues/1) および [研究設計文書](model-semantic-ir-research-design.ja.md) に基づいて実施した全 5 段階の検証実験（Phase 1、Phase 2、Phase 3 P3-1 / P3-2 / P3-3）から抽出された**共通原理・成立境界・失敗構造**を統合し、Nerune・Quantelia・Cerune の各プロジェクトへ何を持ち帰り、何を持ち帰らないかを整理する文書です。
 
-根拠となる観測データと自動テスト（全 13 テスト通過済み）は [experiments/model_semantic_ir/README.md](../experiments/model_semantic_ir/README.md) に保存されています。
+根拠となる観測データと自動テスト（全 13 テスト通過済み）は [experiments/model_semantic_ir/README.md](../../experiments/model_semantic_ir/README.md) に保存されています。
 
 ---
 
@@ -15,14 +15,14 @@
 
 | 実験フェーズ | 検証対象 | 主な観測結果 | 観測ファイル |
 | --- | --- | --- | --- |
-| **Phase 1** | 2D 1隠れ層 ReLU MLP（手組み・学習・対称性対照）、IR v0、Stage 1 vs Stage 2 | 抽出誤差 `0.0`、対称性一致 14/14。回帰は学習済みでも Stage 1 が 15/18（$I$ 漏洩 `0.0`）、分類は Stage 1 が 0/18・Stage 2 が 18/18。Stage 1 の未警告失敗（FN）は 0/42。 | [observations_phase1.json](../experiments/model_semantic_ir/observations_phase1.json) |
-| **Phase 2** | IR v1（束正規化・Stage 1.5 出力層編集・死んだユニット再割当て・logit 安定化・連続 3 編集・2 隠れ層 MLP） | 分類 Stage 1.5（第1層固定）が学習済みで 17/18。束正規化で FP 警告 4→1。死んだユニット割当ては 14/14 で誤差 `0.0`（ハイブリッド 18/18）。連続 3 編集は分類 4/4・回帰ハイブリッド 4/4。2 隠れ層は対称性 6/6・Stage 2 18/18。 | [observations_phase2.json](../experiments/model_semantic_ir/observations_phase2.json) |
-| **Phase 3 (P3-1)** | 高次元入力（$d = 8, 16, 32$）、格子不要 $\ell_1$ 解析境界＋モンテカルロ IR | 全次元で対称性一致 18/18。回帰 Bundle Stage 1 は $d=32$ でも 6/6（$I$ 漏洩 `0.0`）。分類は $d=32$ で全層 Stage 2 が 3/6 へ低下し、第1層固定 Stage 1.5（4/6）を下回った。希隅ユニット数が $d=8 \to 16 \to 32$ で 1→2→5 個へ増加。 | [observations_phase3_p31.json](../experiments/model_semantic_ir/observations_phase3_p31.json) |
-| **Phase 3 (P3-2)** | 分布外 OOD シェル（$[-2, 2]^d \setminus [-1, 1]^d$、2D・16D）の外挿安全性と dead 監査 | 2D 分類 Stage 2 は ID `1.000` → OOD `0.784`（Locality `0.916`）へ劣化、Stage 1.5 は OOD `0.881`（Locality `0.966`）を維持。回帰 Bundle Stage 1 は OOD でも $I$ 漏洩 `0.0`。ID では厳密 dead だが OOD で目覚めるユニットを 2D で 1 個、16D で 2 個検出。 | [observations_phase3_p32_ood.json](../experiments/model_semantic_ir/observations_phase3_p32_ood.json) |
-| **Phase 3 (P3-3)** | 2 隠れ層 MLP（`2 -> 6 -> 6 -> out`）の 5 編集部位比較（L1 / L2 / L3 / 全層 / 層間 dead 配線） | 分類では中間層 `layer2_only` が最小変更（L2 `2.38`）で 9/9、出力層 `layer3_readout_only` が OOD Locality 最高（`0.9756`）、入力直後 `layer1_only` が最弱。回帰の層間 dead 配線（ペア 5 件＋既存 L1→L2 dead タップ 1 件）は 6/6 で ID・OOD とも $I$ 漏洩 `0.0`、OOD MAE $E$ が全層の約 1/70。 | [observations_phase3_p33_multilayer.json](../experiments/model_semantic_ir/observations_phase3_p33_multilayer.json) |
-| **Phase 4a** | IR v2 厳密化（5 状態分類・未丸め記録・2 層領域テーブル独立評価）、交絡分離対照実験、封印済み Locked Holdout | 2 層領域テーブル独立評価で未観測ミス（`0.02%〜1.62%`）を可視化。同一 4 出力で `CE`（Stage 1 `0/10`・Stage 1.5 `9/10`）vs `MSE-on-logits`（Stage 1 `10/10`・Stage 1.5 `7/10`）、同一 1 出力で `BCE` (`1/5`) → `Hinge` (`2/5`) → `MSE` (`5/5`) の単調スペクトルと双対性を単独実証。Locked Holdout（$37^\circ$ 4 ヒンジ、$d=2, 12$）は全方式 10/10（FN=0）。 | [observations_phase4a.json](../experiments/model_semantic_ir/observations_phase4a.json) |
-| **Phase 4b** | オラクル非依存の汎用 IR 編集 DSL、ブラインド発見実験、有効意味複雑度 $k=2,4,6$（加法 vs AND/XOR 相互作用） | `secret_4hinge_mse` はブラインド発見で Precision `1.0`・Recall `1.0`・偽発見 `0`（汎用 DSL 編集 12/12）。一方 `secret_3hinge_bce` は偽発見 8 個で Precision `0.274`、2 層 AND/XOR は非一意分解（$k=2$ L1 Recall `0.0`）と領域数爆発（最大 873 領域・未観測率 9.38%）の崩壊境界を実測。 | [observations_phase4b.json](../experiments/model_semantic_ir/observations_phase4b.json) |
-| **Phase 4c (RQ5)** | 通常 FT（対象のみ／リプレイ付き）、スクラッチ再学習、ブラックボックス残差アダプタと IR の 6 方式比較 | 幾何学的直接編集が可能な領域では `IR_direct_hybrid` がリプレイ FT より 40〜50 倍高速（勾配 0 回）・ID/OOD 漏洩 `0.0`・連続 3 編集 OOD 誤差 1/140 と圧倒。一方、非整列分類器での全層 `IR_stage2`（`1647 ms`・OOD `1/6`）は `FT_with_replay`（`289 ms`・`3/6`）や `BlackBox_residual`（`505 ms`・`5/6`・追加 +60 パラメータ）に劣ることを定量確認。 | [observations_phase4c.json](../experiments/model_semantic_ir/observations_phase4c.json) |
+| **Phase 1** | 2D 1隠れ層 ReLU MLP（手組み・学習・対称性対照）、IR v0、Stage 1 vs Stage 2 | 抽出誤差 `0.0`、対称性一致 14/14。回帰は学習済みでも Stage 1 が 15/18（$I$ 漏洩 `0.0`）、分類は Stage 1 が 0/18・Stage 2 が 18/18。Stage 1 の未警告失敗（FN）は 0/42。 | [observations_phase1.json](../../experiments/model_semantic_ir/observations_phase1.json) |
+| **Phase 2** | IR v1（束正規化・Stage 1.5 出力層編集・死んだユニット再割当て・logit 安定化・連続 3 編集・2 隠れ層 MLP） | 分類 Stage 1.5（第1層固定）が学習済みで 17/18。束正規化で FP 警告 4→1。死んだユニット割当ては 14/14 で誤差 `0.0`（ハイブリッド 18/18）。連続 3 編集は分類 4/4・回帰ハイブリッド 4/4。2 隠れ層は対称性 6/6・Stage 2 18/18。 | [observations_phase2.json](../../experiments/model_semantic_ir/observations_phase2.json) |
+| **Phase 3 (P3-1)** | 高次元入力（$d = 8, 16, 32$）、格子不要 $\ell_1$ 解析境界＋モンテカルロ IR | 全次元で対称性一致 18/18。回帰 Bundle Stage 1 は $d=32$ でも 6/6（$I$ 漏洩 `0.0`）。分類は $d=32$ で全層 Stage 2 が 3/6 へ低下し、第1層固定 Stage 1.5（4/6）を下回った。希隅ユニット数が $d=8 \to 16 \to 32$ で 1→2→5 個へ増加。 | [observations_phase3_p31.json](../../experiments/model_semantic_ir/observations_phase3_p31.json) |
+| **Phase 3 (P3-2)** | 分布外 OOD シェル（$[-2, 2]^d \setminus [-1, 1]^d$、2D・16D）の外挿安全性と dead 監査 | 2D 分類 Stage 2 は ID `1.000` → OOD `0.784`（Locality `0.916`）へ劣化、Stage 1.5 は OOD `0.881`（Locality `0.966`）を維持。回帰 Bundle Stage 1 は OOD でも $I$ 漏洩 `0.0`。ID では厳密 dead だが OOD で目覚めるユニットを 2D で 1 個、16D で 2 個検出。 | [observations_phase3_p32_ood.json](../../experiments/model_semantic_ir/observations_phase3_p32_ood.json) |
+| **Phase 3 (P3-3)** | 2 隠れ層 MLP（`2 -> 6 -> 6 -> out`）の 5 編集部位比較（L1 / L2 / L3 / 全層 / 層間 dead 配線） | 分類では中間層 `layer2_only` が最小変更（L2 `2.38`）で 9/9、出力層 `layer3_readout_only` が OOD Locality 最高（`0.9756`）、入力直後 `layer1_only` が最弱。回帰の層間 dead 配線（ペア 5 件＋既存 L1→L2 dead タップ 1 件）は 6/6 で ID・OOD とも $I$ 漏洩 `0.0`、OOD MAE $E$ が全層の約 1/70。 | [observations_phase3_p33_multilayer.json](../../experiments/model_semantic_ir/observations_phase3_p33_multilayer.json) |
+| **Phase 4a** | IR v2 厳密化（5 状態分類・未丸め記録・2 層領域テーブル独立評価）、交絡分離対照実験、封印済み Locked Holdout | 2 層領域テーブル独立評価で未観測ミス（`0.02%〜1.62%`）を可視化。同一 4 出力で `CE`（Stage 1 `0/10`・Stage 1.5 `9/10`）vs `MSE-on-logits`（Stage 1 `10/10`・Stage 1.5 `7/10`）、同一 1 出力で `BCE` (`1/5`) → `Hinge` (`2/5`) → `MSE` (`5/5`) の単調スペクトルと双対性を単独実証。Locked Holdout（$37^\circ$ 4 ヒンジ、$d=2, 12$）は全方式 10/10（FN=0）。 | [observations_phase4a.json](../../experiments/model_semantic_ir/observations_phase4a.json) |
+| **Phase 4b** | オラクル非依存の汎用 IR 編集 DSL、ブラインド発見実験、有効意味複雑度 $k=2,4,6$（加法 vs AND/XOR 相互作用） | `secret_4hinge_mse` はブラインド発見で Precision `1.0`・Recall `1.0`・偽発見 `0`（汎用 DSL 編集 12/12）。一方 `secret_3hinge_bce` は偽発見 8 個で Precision `0.274`、2 層 AND/XOR は非一意分解（$k=2$ L1 Recall `0.0`）と領域数爆発（最大 873 領域・未観測率 9.38%）の崩壊境界を実測。 | [observations_phase4b.json](../../experiments/model_semantic_ir/observations_phase4b.json) |
+| **Phase 4c (RQ5)** | 通常 FT（対象のみ／リプレイ付き）、スクラッチ再学習、ブラックボックス残差アダプタと IR の 6 方式比較 | 幾何学的直接編集が可能な領域では `IR_direct_hybrid` がリプレイ FT より 40〜50 倍高速（勾配 0 回）・ID/OOD 漏洩 `0.0`・連続 3 編集 OOD 誤差 1/140 と圧倒。一方、非整列分類器での全層 `IR_stage2`（`1647 ms`・OOD `1/6`）は `FT_with_replay`（`289 ms`・`3/6`）や `BlackBox_residual`（`505 ms`・`5/6`・追加 +60 パラメータ）に劣ることを定量確認。 | [observations_phase4c.json](../../experiments/model_semantic_ir/observations_phase4c.json) |
 
 ---
 

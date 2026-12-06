@@ -1,6 +1,6 @@
 # Nerune 双方向コンパイラ・3 階層 IR・静的リンカ（`bidirectional_compiler`）
 
-[ドキュメント案内](../../docs/README.md) | [中間表現仕様](../../docs/neir-specification.ja.md) | [接続規約・スキル結合仕様](../../docs/nabi-ani-specification.ja.md) | [技術ガイド](../../docs/guide/README.ja.md)
+[ドキュメント案内](../../docs/README.md) | [中間表現仕様](../../docs/specs/neir-specification.ja.md) | [接続規約・スキル結合仕様](../../docs/specs/nabi-ani-specification.ja.md) | [技術ガイド](../../docs/guide/README.ja.md)
 
 このクレート（`nerune-bidir-exp`、同梱 CLI `nerune-neir`）は、Cerune（セルーン）のコンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクし、小規模な区分線形モデルに対する双方向変換・解析的静的リンク・89M バンドルの独立 SHA-256 監査を行う Rust 実装です。
 
@@ -13,7 +13,7 @@ Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 /
 - 意図的に拒否する範囲: ループや I/O を含む一般プログラム、非区分線形な双線形積（`x0 * x1`）や不連続関数（階段関数）、隠れユニット容量超過、未整列ヒンジへの直接パッチ適用、評価領域が空になる編集仕様などは、暗黙近似せず 7 種の失敗分類（`src/diagnostics.rs`）で拒否します。
 - 関連ツール: GUI 版の [`tools/nerune_studio/`](../../tools/nerune_studio/README.md) は本クレートをプロセス内リンクして利用しています。
 
-> 注記: 以下 1〜4 節は本クレートの原型となった v0 ハーネス（`observations_v0/` の成功 3 ケース＋意図した失敗 7 ケース）の記録です。拡張された CLI・JSON 中間表現・3 階層テキスト IR の仕様は [中間表現仕様](../../docs/neir-specification.ja.md) と [examples/ir/README.md](../../examples/ir/README.md) を参照してください。
+> 注記: 以下 1〜4 節は本クレートの原型となった v0 ハーネス（`observations_v0/` の成功 3 ケース＋意図した失敗 7 ケース）の記録です。拡張された CLI・JSON 中間表現・3 階層テキスト IR の仕様は [中間表現仕様](../../docs/specs/neir-specification.ja.md) と [examples/ir/README.md](../../examples/ir/README.md) を参照してください。
 
 > **重要（責務の区別）**:
 > 本ハーネスは「Cerune 言語で書かれた解析スクリプトを Cerune 実行系で動かすこと（`examples/model_semantic_ir_v2.ceru`）」ではなく、**Cerune フロントエンドが生成した実 HIR（`cerune_lang::ir::Program`）を Model Semantic IR 経由でニューラルネットワーク重みへ解析的にコンパイルし、逆に学習済み NN 重みから人間可読な Cerune Source を復元して、編集差分を既存モデルへ部分コンパイルする双方向パイプライン**を検証します。

@@ -1,11 +1,11 @@
 # Phase 8a: 学習済み Causal Transformer 検証・スケーリング実測・GPU 導入判断レポート
 
 ## 1. 目的と検証対象
-本レポートは、Phase 1〜7c で整備した Nerune の検証・編集基盤（NEIR v2 `tensor_graph`・Cerune 4 経路・Rust/Python 独立実行器・Lean 4 形式検証）を **実際に学習させた Causal Transformer 言語モデル** へ統合適用し、同時に計算時間・メモリ使用量を実測して [Cerune GPU Compute Target 設計](cerune-gpu-compute-target-design.ja.md) の着手要否を定量的に判定した記録である。
+本レポートは、Phase 1〜7c で整備した Nerune の検証・編集基盤（NEIR v2 `tensor_graph`・Cerune 4 経路・Rust/Python 独立実行器・Lean 4 形式検証）を **実際に学習させた Causal Transformer 言語モデル** へ統合適用し、同時に計算時間・メモリ使用量を実測して [Cerune GPU Compute Target 設計](../specs/cerune-gpu-compute-target-design.ja.md) の着手要否を定量的に判定した記録である。
 
-- 観測データ（モデル検証）: [`experiments/model_semantic_ir/observations_phase8a.json`](../experiments/model_semantic_ir/observations_phase8a.json)
-- 観測データ（スケーリング実測）: [`experiments/model_semantic_ir/observations_phase8a_perf.json`](../experiments/model_semantic_ir/observations_phase8a_perf.json)
-- 形式証明（Lean 4）: [`experiments/formal_verification/NeruneVerify/CausalLMContract.lean`](../experiments/formal_verification/NeruneVerify/CausalLMContract.lean)
+- 観測データ（モデル検証）: [`experiments/model_semantic_ir/observations_phase8a.json`](../../experiments/model_semantic_ir/observations_phase8a.json)
+- 観測データ（スケーリング実測）: [`experiments/model_semantic_ir/observations_phase8a_perf.json`](../../experiments/model_semantic_ir/observations_phase8a_perf.json)
+- 形式証明（Lean 4）: [`experiments/formal_verification/NeruneVerify/CausalLMContract.lean`](../../experiments/formal_verification/NeruneVerify/CausalLMContract.lean)
 
 ---
 
@@ -56,12 +56,12 @@
 2. **真のボトルネックは Cerune のインタプリタ／VM ループオーバーヘッド**：`T=4, d=8` の小規模モデルで NumPy `0.10 ms` に対し Cerune VM が `92.8 ms`（約 900 倍）を要しており、ここで GPU を導入してもホスト起動・転送・インタプリタ律速のため効果が出ない。
 3. **GPU 着手の定量的トリガー基準**：
    - **第 1 優先**：Cerune 本体側での CPU ネイティブコード生成（LLVM/Cranelift 等）または決定的 `f64` カーネル呼び出しにより、Cerune と Rust/NumPy のギャップを 1〜2 桁以上縮める。
-   - **GPU 着手条件（Go 基準）**：`T >= 512, d >= 512` 以上（Attention FLOP 比率 `> 50%`、CPU 1 forward `> 100 ms` または学習 1 epoch `> 10 min`）を Nerune の実研究ターゲットに含める段階で、[Cerune GPU Compute Target 設計](cerune-gpu-compute-target-design.ja.md)（決定的並列リダクション・暗黙の `f32` 降格禁止）に着手する。
+   - **GPU 着手条件（Go 基準）**：`T >= 512, d >= 512` 以上（Attention FLOP 比率 `> 50%`、CPU 1 forward `> 100 ms` または学習 1 epoch `> 10 min`）を Nerune の実研究ターゲットに含める段階で、[Cerune GPU Compute Target 設計](../specs/cerune-gpu-compute-target-design.ja.md)（決定的並列リダクション・暗黙の `f32` 降格禁止）に着手する。
 
 ---
 
 ## 5. 追記：Phase 8b 多層スケーリング実測と中間層編集の限界（CE11）
-2 層・4 層 Causal Transformer（[`observations_phase8b_perf.json`](../experiments/model_semantic_ir/observations_phase8b_perf.json)）での追加実測結果：
+2 層・4 層 Causal Transformer（[`observations_phase8b_perf.json`](../../experiments/model_semantic_ir/observations_phase8b_perf.json)）での追加実測結果：
 
 | `(L, T, d_model)` | NumPy 中央値 (ms) | 総 FLOPs | NEIR 静的メモリ見積り (Bytes) |
 |---:|---:|---:|---:|
@@ -73,5 +73,5 @@
 | `(4, 128, 128)` | `17.296` | `167,772,160` | `11,534,336` |
 
 - 層数 $L$ に対して時間・メモリとも厳密に線形スケールし、4 層 `T=128, d=128`（約 1.68 億 FLOPs, `11.53 MB`）でも CPU `f64` で **`17.30 ms`**。GPU 導入判定（No-Go・CPU 実行系最適化優先）は多層化後も変わらない。
-- 2 層誘導タスク（Associative Recall, 正解率 `100.0%`）の編集検証では、最終層（`L1`）の予約デッドレーン編集は不変領域 $I$ リーク `0.0` を維持した一方、中間層（`L0`）への位置 $t_0$ 局所編集は **過去 ($t < t_0$) には `0.0` で遮断されるが、未来 ($t > t_0$) へは `L1` の Causal Attention 経由で非ゼロ波及（`7.104`）** することを観測・Lean 4 証明した（**CE11**, [`MultiLayerCausal.lean`](../experiments/formal_verification/NeruneVerify/MultiLayerCausal.lean)）。
+- 2 層誘導タスク（Associative Recall, 正解率 `100.0%`）の編集検証では、最終層（`L1`）の予約デッドレーン編集は不変領域 $I$ リーク `0.0` を維持した一方、中間層（`L0`）への位置 $t_0$ 局所編集は **過去 ($t < t_0$) には `0.0` で遮断されるが、未来 ($t > t_0$) へは `L1` の Causal Attention 経由で非ゼロ波及（`7.104`）** することを観測・Lean 4 証明した（**CE11**, [`MultiLayerCausal.lean`](../../experiments/formal_verification/NeruneVerify/MultiLayerCausal.lean)）。
 

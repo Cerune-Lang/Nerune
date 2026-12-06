@@ -1,7 +1,7 @@
 # Nerune 研究・開発成果総括（Phase 1〜8b）
 
 > [!NOTE]
-> **履歴スナップショット（Phase 8b 完了時点）**: 本書は Phase 1〜8b 到達時点の凍結記録です。その後の Phase 9〜11h・NABI/ANI・89M 実機実証・Lean 4 88 宣言・最新研究計画については、[ドキュメント総合案内](README.md)・[NABI & ANI 正式仕様書](nabi-ani-specification.ja.md)・[ルート README](../README.md) を参照してください。
+> **履歴スナップショット（Phase 8b 完了時点）**: 本書は Phase 1〜8b 到達時点の凍結記録です。その後の Phase 9〜11h・NABI/ANI・89M 実機実証・Lean 4 88 宣言・最新研究計画については、[ドキュメント総合案内](../README.md)・[NABI & ANI 正式仕様書](../specs/nabi-ani-specification.ja.md)・[ルート README](../../README.md) を参照してください。
 
 本ドキュメントは、Nerune（[Cerune](https://github.com/Cerune-Lang/Cerune) 向け ML ライブラリ・独立中間表現 **NEIR**・双方向コンパイラ・Lean 4 形式検証基盤）における **Phase 1〜8b** の全到達点、形式証明済み定理・機械検査済み反例、3 言語パリティ、スケーリング実測および未証明事項を 1 枚に総括した索引文書です。
 
@@ -11,7 +11,7 @@
 
 | 層 | リポジトリ | 確立した責務・基盤 |
 |---|---|---|
-| 言語・実行系 | **Cerune** | 汎用言語フロントエンド、HIR (`.ceir`) / MIR / SSA / VM の 4 実行経路、将来の汎用 GPU Compute Target（[設計書](cerune-gpu-compute-target-design.ja.md)） |
+| 言語・実行系 | **Cerune** | 汎用言語フロントエンド、HIR (`.ceir`) / MIR / SSA / VM の 4 実行経路、将来の汎用 GPU Compute Target（[設計書](../specs/cerune-gpu-compute-target-design.ja.md)） |
 | 数値プリミティブ | **Quantelia** | ML 非依存の決定的 `f64` 数値計算（`matmul_f64`, `transpose_2d_f64`, `matmul_transpose_{a,b}_f64`, `row_softmax_f64`, `row_layer_norm_f64`, `row_rms_norm_f64`, `exp/ln/cos/sqrt`）。`vendor/quantelia/` に同期・整合検証（6 ファイル） |
 | ML・IR・検証 | **Nerune** | Tensor 単位 Reverse-Mode AD（`src/autograd/tensor_ad.ceru`、スカラー Tape の $O(N^2)$ コピー解消）、明示状態 PRNG（Park-Miller + Box-Muller）、NEIR v1/v2 (`tensor_graph`)、Rust 双方向コンパイラ、Lean 4 (`v4.36.0`) 形式検証 |
 
@@ -38,7 +38,7 @@
 
 ## 3. Lean 4（`v4.36.0`）形式検証の到達点
 
-ゼロ外部依存パッケージ [`experiments/formal_verification/`](../experiments/formal_verification/README.md) にて、**38 普遍定理 + 11 機械検査反例 = 49/49 宣言** を検証済みです（`sorryAx`・独自公理ともに **0**、標準カーネル公理のみ）。
+ゼロ外部依存パッケージ [`experiments/formal_verification/`](../../experiments/formal_verification/README.md) にて、**38 普遍定理 + 11 機械検査反例 = 49/49 宣言** を検証済みです（`sorryAx`・独自公理ともに **0**、標準カーネル公理のみ）。
 
 - **意味保存・正規化・2 層スキップ**（`SemanticPreservation.lean`）: `T1`, `T2`, `T3a–d`, `T4`
 - **IBP・深層デッドチェーン・丸め安全マージン**（`DeadAndIBP.lean`）: `T5`, `T6`, `T7a–b`, `T8`
@@ -70,7 +70,7 @@
 詳細は [Phase 8a/8b スケーリング実測・GPU 導入判断レポート](phase8a-causal-transformer-scaling-and-gpu-assessment.ja.md) を参照してください。
 
 - **実測結論**: CPU `f64`（NumPy）では `L=1, T=256, d=128` が `7.92 ms`（`5.24 MB`）、`L=4, T=128, d=128` が `17.30 ms`（`11.53 MB`）と余裕があり、現段階での真のボトルネックは **Cerune 実行系のインタプリタ／VM オーバーヘッド**（`T=4, d=8` で NumPy `0.10 ms` に対し Cerune VM `92.8 ms`）。
-- **方針**: GPU 実装は急がず（現時点 No-Go）、① Cerune 側の CPU ネイティブ化・決定的カーネル高速化を優先し、② `T >= 512, d >= 512`（Attention 比率 `> 50%`・CPU 1 forward `> 100 ms`）を実ターゲットにする段階で [Cerune GPU Compute Target 設計](cerune-gpu-compute-target-design.ja.md) に着手する。
+- **方針**: GPU 実装は急がず（現時点 No-Go）、① Cerune 側の CPU ネイティブ化・決定的カーネル高速化を優先し、② `T >= 512, d >= 512`（Attention 比率 `> 50%`・CPU 1 forward `> 100 ms`）を実ターゲットにする段階で [Cerune GPU Compute Target 設計](../specs/cerune-gpu-compute-target-design.ja.md) に着手する。
 
 ---
 

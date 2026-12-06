@@ -1,6 +1,6 @@
 # Nerune Studio（`nerune-studio`）
 
-[Nerune ドキュメント案内](../../docs/README.md) | [接続規約・スキル結合仕様書](../../docs/nabi-ani-specification.ja.md) | [ルート README](../../README.md)
+[Nerune ドキュメント案内](../../docs/README.md) | [接続規約・スキル結合仕様書](../../docs/specs/nabi-ani-specification.ja.md) | [ルート README](../../README.md)
 
 **Rust（`egui` / `eframe` 0.31）** による、**Nerune（ネルネ）** 向けクロスプラットフォーム ネイティブデスクトップ IDE 兼可視化ビューワーです（Windows / macOS / Linux 対応・Node.js 不要）。
 
