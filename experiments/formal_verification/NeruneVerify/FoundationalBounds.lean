@@ -160,6 +160,49 @@ theorem bus_latch_zero_rail_sink_bound {T : Nat}
   rw [finSum_scale_left, h_mass, mul_comm s_off (fSub one p_sink)] at hsum
   exact hsum
 
+/-! ### Pillar 4 / Semantics H2–H6: Self-Cancelling Decoy, Logit-Shift Gauge & Approximate S2 Residual -/
+
+/-- **H2 Self-Cancelling Decoy Zero Residual Identity**:
+    Paired opposite readout units `(+w_out, -w_out)` with identical activation `a` yield
+    exact zero net residual delta `a * w_i + a * (-w_i) = 0`, regardless of weight or activation norm. -/
+theorem self_cancelling_decoy_zero_residual_delta {d : Nat}
+    (a : F) (w_out : Fin d → F) :
+    ∀ i : Fin d, add (mul a (w_out i)) (mul a (neg (w_out i))) = zero := by
+  intro i
+  rw [← left_distrib, add_neg, mul_zero]
+
+/-- **H3 Logit-Shift Gauge Margin Invariance**:
+    A common-mode shift `c` added to all vocabulary logits leaves every pairwise logit margin
+    `(l_i + c) - (l_j + c) = l_i - l_j` invariant (explaining why shift-invariant S2 metrics
+    recover 1.0 AUROC under GPT-2 `ln_f` common-mode shifts where raw logit-delta fails). -/
+theorem logit_shift_gauge_preserves_margin {V : Nat}
+    (logits : Fin V → F) (c : F) (i j : Fin V) :
+    fSub (add (logits i) c) (add (logits j) c) = fSub (logits i) (logits j) := by
+  unfold fSub
+  rw [neg_add_distrib, add_assoc (logits i) c, ← add_assoc c (neg (logits j)) (neg c),
+      add_comm c (neg (logits j)), add_assoc (neg (logits j)) c (neg c),
+      add_neg, add_zero]
+
+/-- **H6 Approximate S2 Contract Residual Monotonicity & Composition**:
+    Under `ρ = 1 - IIA`: (1) a stricter metric (`iia_strict ≤ iia_weak`, e.g. exact Top-1 vs pair-binary)
+    has a monotonically larger unexplained residual (`1 - iia_weak ≤ 1 - iia_strict`), and
+    (2) bounded stage residuals `e1 ≤ ρ1`, `e2 ≤ ρ2` satisfy `e1 + e2 ≤ ρ1 + ρ2`. -/
+theorem approx_s2_residual_monotonicity
+    (iia_strict iia_weak : F)
+    (h_le : le iia_strict iia_weak) :
+    le (fSub one iia_weak) (fSub one iia_strict) := by
+  unfold fSub
+  have h_neg : le (neg iia_weak) (neg iia_strict) := neg_le_neg h_le
+  exact add_le_add_left h_neg one
+
+theorem approx_s2_residual_additive_bound
+    (e1 e2 rho1 rho2 : F)
+    (h1 : le e1 rho1) (h2 : le e2 rho2) :
+    le (add e1 e2) (add rho1 rho2) := by
+  have ha : le (add e1 e2) (add rho1 e2) := add_le_add_right h1 e2
+  have hb : le (add rho1 e2) (add rho1 rho2) := add_le_add_left h2 rho1
+  exact le_trans ha hb
+
 end FoundationalTheory
 
 end NeruneVerify

@@ -142,7 +142,7 @@ import NeruneVerify
 #print axioms NeruneVerify.non_isolated_chain_leakage_counterexample
 #print axioms NeruneVerify.naive_zero_margin_roundoff_counterexample
 
--- Pillars 1–3 Foundational Theory Bounds & Counterexamples
+-- Pillars 1–4 Foundational Theory & Semantics H2–H6 Bounds & Counterexamples
 #print axioms NeruneVerify.two_stage_diagonal_disturbance_bound
 #print axioms NeruneVerify.unconstrained_geom_mean_outlier_counterexample
 #print axioms NeruneVerify.homogeneous_gate_nonpos_scale_invariant
@@ -150,3 +150,7 @@ import NeruneVerify
 #print axioms NeruneVerify.additive_bias_norm_spike_counterexample
 #print axioms NeruneVerify.bus_latch_linear_value_leak_exact
 #print axioms NeruneVerify.bus_latch_zero_rail_sink_bound
+#print axioms NeruneVerify.self_cancelling_decoy_zero_residual_delta
+#print axioms NeruneVerify.logit_shift_gauge_preserves_margin
+#print axioms NeruneVerify.approx_s2_residual_monotonicity
+#print axioms NeruneVerify.approx_s2_residual_additive_bound

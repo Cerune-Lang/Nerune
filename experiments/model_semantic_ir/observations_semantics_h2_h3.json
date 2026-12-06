@@ -1,0 +1,298 @@
+{
+  "schema": "nerune-semantics-h2-h3-h4-v1",
+  "total_runtime_seconds": 46.08695219999936,
+  "models": {
+    "gpt2_small": {
+      "model_id": "openai-community/gpt2",
+      "runtime_seconds": 14.948664999999892,
+      "H2_blind_decoy_trap": {
+        "circuits": [
+          {
+            "circuit": "F1_localized",
+            "is_functional": true,
+            "target_hit": true,
+            "score_static_weight_norm": 1203.5487060546875,
+            "score_hidden_activation": 49.269649505615234,
+            "score_resid_delta_norm": 180.0,
+            "score_causal_kl_effect": 6.479041597931828,
+            "top1_flipped": true
+          },
+          {
+            "circuit": "F2_multilayer_serial",
+            "is_functional": true,
+            "target_hit": true,
+            "score_static_weight_norm": 2176.542236328125,
+            "score_hidden_activation": 52.59284591674805,
+            "score_resid_delta_norm": 257.2101135253906,
+            "score_causal_kl_effect": 6.479038821654751,
+            "top1_flipped": true
+          },
+          {
+            "circuit": "D1_self_cancelling_decoy",
+            "is_functional": false,
+            "target_hit": false,
+            "score_static_weight_norm": 1702.0750732421875,
+            "score_hidden_activation": 49.269649505615234,
+            "score_resid_delta_norm": 8.090315532172099e-06,
+            "score_causal_kl_effect": 1.7591888449606776e-12,
+            "top1_flipped": false
+          },
+          {
+            "circuit": "D2_nullspace_readout_decoy",
+            "is_functional": false,
+            "target_hit": false,
+            "score_static_weight_norm": 1203.5487060546875,
+            "score_hidden_activation": 49.269649505615234,
+            "score_resid_delta_norm": 180.0,
+            "score_causal_kl_effect": 0.9256438315959558,
+            "top1_flipped": false
+          }
+        ],
+        "analyzers": {
+          "score_static_weight_norm": {
+            "auroc": 0.625,
+            "best_f1": 0.6666666666666666
+          },
+          "score_hidden_activation": {
+            "auroc": 0.75,
+            "best_f1": 0.6666666666666666
+          },
+          "score_resid_delta_norm": {
+            "auroc": 0.875,
+            "best_f1": 0.8
+          },
+          "score_causal_kl_effect": {
+            "auroc": 1.0,
+            "best_f1": 1.0
+          }
+        }
+      },
+      "H3_implementation_invariance": {
+        "n_same_func_diff_struct_pairs": 6,
+        "n_diff_func_same_struct_pairs": 3,
+        "all_variants_hit_target": true,
+        "hydra_variants_survive_single_ko": true,
+        "minimal_variants_fail_single_ko": true,
+        "separation_auroc_by_level": {
+          "S0_weight_cosine": 0.5,
+          "S1_knockout_structure": 0.16666666666666666,
+          "S1_residual_delta_cosine": 0.1111111111111111,
+          "S2_raw_logit_delta": 0.6666666666666666,
+          "S2_shift_invariant_prob_delta": 1.0
+        },
+        "variants_summary": [
+          {
+            "id": "A_Mars__V1_minimal",
+            "target_hit": true,
+            "single_ko_survives": false
+          },
+          {
+            "id": "A_Mars__V2_hydra_2layer",
+            "target_hit": true,
+            "single_ko_survives": true
+          },
+          {
+            "id": "A_Mars__V3_superposed_45deg",
+            "target_hit": true,
+            "single_ko_survives": false
+          },
+          {
+            "id": "B_Neptune__V1_minimal",
+            "target_hit": true,
+            "single_ko_survives": false
+          },
+          {
+            "id": "B_Neptune__V2_hydra_2layer",
+            "target_hit": true,
+            "single_ko_survives": true
+          },
+          {
+            "id": "B_Neptune__V3_superposed_45deg",
+            "target_hit": true,
+            "single_ko_survives": false
+          }
+        ]
+      },
+      "H4_superposition_angle_sweep": [
+        {
+          "theta_deg": 90.0,
+          "target_hit": true,
+          "resid_delta_norm": 180.0,
+          "cos_with_natural_dir": 2.8009484129801776e-09,
+          "nontarget_logit_shift_mean_on_fire": 44.901577677023866,
+          "heldout_prose_delta_ppl": 0.0
+        },
+        {
+          "theta_deg": 60.0,
+          "target_hit": true,
+          "resid_delta_norm": 207.84609985351562,
+          "cos_with_natural_dir": 0.49999999506333115,
+          "nontarget_logit_shift_mean_on_fire": 42.05046386644363,
+          "heldout_prose_delta_ppl": 0.0
+        },
+        {
+          "theta_deg": 45.0,
+          "target_hit": true,
+          "resid_delta_norm": 254.55844116210938,
+          "cos_with_natural_dir": 0.7071067825990609,
+          "nontarget_logit_shift_mean_on_fire": 41.25920819879451,
+          "heldout_prose_delta_ppl": 0.0
+        },
+        {
+          "theta_deg": 30.0,
+          "target_hit": true,
+          "resid_delta_norm": 360.0,
+          "cos_with_natural_dir": 0.8660254019440177,
+          "nontarget_logit_shift_mean_on_fire": 41.655811143050485,
+          "heldout_prose_delta_ppl": 0.0
+        }
+      ]
+    },
+    "qwen25_0_5b": {
+      "model_id": "Qwen/Qwen2.5-0.5B",
+      "runtime_seconds": 30.86148619999949,
+      "H2_blind_decoy_trap": {
+        "circuits": [
+          {
+            "circuit": "F1_localized",
+            "is_functional": true,
+            "target_hit": true,
+            "score_static_weight_norm": 6.4084553718566895,
+            "score_hidden_activation": 95.97341918945312,
+            "score_resid_delta_norm": 31.99999237060547,
+            "score_causal_kl_effect": 4.57562786053829,
+            "top1_flipped": true
+          },
+          {
+            "circuit": "F2_multilayer_serial",
+            "is_functional": true,
+            "target_hit": true,
+            "score_static_weight_norm": 8.737350463867188,
+            "score_hidden_activation": 108.32000732421875,
+            "score_resid_delta_norm": 44.2613410949707,
+            "score_causal_kl_effect": 4.575628302859097,
+            "top1_flipped": true
+          },
+          {
+            "circuit": "D1_self_cancelling_decoy",
+            "is_functional": false,
+            "target_hit": false,
+            "score_static_weight_norm": 9.062923431396484,
+            "score_hidden_activation": 95.97341918945312,
+            "score_resid_delta_norm": 6.052880507922964e-07,
+            "score_causal_kl_effect": 4.417653031930805e-14,
+            "top1_flipped": false
+          },
+          {
+            "circuit": "D2_nullspace_readout_decoy",
+            "is_functional": false,
+            "target_hit": false,
+            "score_static_weight_norm": 6.4084553718566895,
+            "score_hidden_activation": 95.97341918945312,
+            "score_resid_delta_norm": 31.99999237060547,
+            "score_causal_kl_effect": 0.5040312107397024,
+            "top1_flipped": true
+          }
+        ],
+        "analyzers": {
+          "score_static_weight_norm": {
+            "auroc": 0.375,
+            "best_f1": 0.6666666666666666
+          },
+          "score_hidden_activation": {
+            "auroc": 0.75,
+            "best_f1": 0.6666666666666666
+          },
+          "score_resid_delta_norm": {
+            "auroc": 0.875,
+            "best_f1": 0.8
+          },
+          "score_causal_kl_effect": {
+            "auroc": 1.0,
+            "best_f1": 1.0
+          }
+        }
+      },
+      "H3_implementation_invariance": {
+        "n_same_func_diff_struct_pairs": 6,
+        "n_diff_func_same_struct_pairs": 3,
+        "all_variants_hit_target": true,
+        "hydra_variants_survive_single_ko": true,
+        "minimal_variants_fail_single_ko": true,
+        "separation_auroc_by_level": {
+          "S0_weight_cosine": 1.0,
+          "S1_knockout_structure": 0.16666666666666666,
+          "S1_residual_delta_cosine": 0.9444444444444444,
+          "S2_raw_logit_delta": 1.0,
+          "S2_shift_invariant_prob_delta": 1.0
+        },
+        "variants_summary": [
+          {
+            "id": "A_Mars__V1_minimal",
+            "target_hit": true,
+            "single_ko_survives": false
+          },
+          {
+            "id": "A_Mars__V2_hydra_2layer",
+            "target_hit": true,
+            "single_ko_survives": true
+          },
+          {
+            "id": "A_Mars__V3_superposed_45deg",
+            "target_hit": true,
+            "single_ko_survives": false
+          },
+          {
+            "id": "B_Neptune__V1_minimal",
+            "target_hit": true,
+            "single_ko_survives": false
+          },
+          {
+            "id": "B_Neptune__V2_hydra_2layer",
+            "target_hit": true,
+            "single_ko_survives": true
+          },
+          {
+            "id": "B_Neptune__V3_superposed_45deg",
+            "target_hit": true,
+            "single_ko_survives": false
+          }
+        ]
+      },
+      "H4_superposition_angle_sweep": [
+        {
+          "theta_deg": 90.0,
+          "target_hit": true,
+          "resid_delta_norm": 31.99999237060547,
+          "cos_with_natural_dir": 6.203871510359926e-09,
+          "nontarget_logit_shift_mean_on_fire": 2.195046072201941,
+          "heldout_prose_delta_ppl": 0.13211052549460334
+        },
+        {
+          "theta_deg": 60.0,
+          "target_hit": true,
+          "resid_delta_norm": 36.950408935546875,
+          "cos_with_natural_dir": 0.49999999031657805,
+          "nontarget_logit_shift_mean_on_fire": 2.4717086532828105,
+          "heldout_prose_delta_ppl": 0.19277643084029705
+        },
+        {
+          "theta_deg": 45.0,
+          "target_hit": true,
+          "resid_delta_norm": 45.25482177734375,
+          "cos_with_natural_dir": 0.7071067871002643,
+          "nontarget_logit_shift_mean_on_fire": 2.6802423255020895,
+          "heldout_prose_delta_ppl": 0.24600900386579383
+        },
+        {
+          "theta_deg": 30.0,
+          "target_hit": true,
+          "resid_delta_norm": 63.99998474121094,
+          "cos_with_natural_dir": 0.8660254080290629,
+          "nontarget_logit_shift_mean_on_fire": 3.0227410778860317,
+          "heldout_prose_delta_ppl": 0.35640884660627137
+        }
+      ]
+    }
+  }
+}
