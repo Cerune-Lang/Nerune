@@ -18,6 +18,7 @@ pub mod nerune_lib_bridge;
 pub mod neural_linker;
 pub mod neural_linker_experiments;
 pub mod nn_to_ir;
+pub mod overlay_bundle;
 pub mod partial_patch;
 pub mod semantic_ir;
 pub mod smooth_model;

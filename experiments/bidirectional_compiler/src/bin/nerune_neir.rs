@@ -47,6 +47,7 @@ use nerune_bidir_exp::nerune_ir_text::{
 };
 use nerune_bidir_exp::neural_linker::{ConflictPolicy, LinkInput, NeuralObject, link_static};
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
+use nerune_bidir_exp::overlay_bundle::verify_overlay_bundle_dir;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch};
 use nerune_bidir_exp::verify::{evaluate_prefrozen_eib, make_eval_grid_2d};
 
@@ -76,7 +77,8 @@ fn print_usage() {
            nerune-neir verify-tiers --arir <a.arir> --ciir <b.ciir> --opir <c.opir>\n\
            nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]\n\
            nerune-neir inspect-chat-bundle <bundle_dir>\n\
-           nerune-neir verify-s2   <common_semantic_ir_contract.json>"
+           nerune-neir verify-s2   <common_semantic_ir_contract.json>\n\
+           nerune-neir verify-overlay <overlay_bundle_dir> [--check-base-weights] [--base-model <dir>]"
     );
 }
 
@@ -906,6 +908,32 @@ fn run() -> Result<(), String> {
             } else {
                 Err(format!(
                     "Common Semantic IR verification failed ({} error(s))",
+                    report.errors.len()
+                ))
+            }
+        }
+        "verify-overlay" => {
+            let dir_str = rest.first().ok_or_else(|| {
+                "Usage: nerune-neir verify-overlay <overlay_bundle_dir> [--check-base-weights] [--base-model <dir>]".to_string()
+            })?;
+            let flags = &rest[1..];
+            let check_base_weights = flags.iter().any(|a| a == "--check-base-weights");
+            let base_override = flag_val(flags, "--base-model").map(PathBuf::from);
+            let report = verify_overlay_bundle_dir(
+                &PathBuf::from(dir_str),
+                check_base_weights,
+                base_override.as_deref(),
+            );
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report)
+                    .map_err(|e| format!("Serialize report: {e}"))?
+            );
+            if report.valid {
+                Ok(())
+            } else {
+                Err(format!(
+                    "Overlay bundle verification failed ({} error(s))",
                     report.errors.len()
                 ))
             }

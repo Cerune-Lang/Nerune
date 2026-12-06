@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,7 +22,12 @@ REPO_ROOT = THIS_DIR.parents[1]
 if str(THIS_DIR) not in sys.path:
     sys.path.insert(0, str(THIS_DIR))
 
-from common_semantic_ir import export_swiglu_circuit_to_neir_v2  # noqa: E402
+from common_semantic_ir import (  # noqa: E402
+    S2VariableKind,
+    build_s2_approx_abstraction_contract,
+    export_swiglu_circuit_to_neir_v2,
+    sign_common_ir_document,
+)
 from neir_io import evaluate_neir_v2_vec, verify_neir_v2_dict  # noqa: E402
 from overlay_bundle import (  # noqa: E402
     _calibrate_multi_skill_gate,
@@ -165,6 +171,128 @@ class TestOverlayBundle(unittest.TestCase):
         )
         self.assertFalse(hn["circuit_fired"])
         self.assertFalse(hn["output_changed"])
+
+    def test_cross_language_rust_verify_overlay_cli(self) -> None:
+        """When Rust `nerune-neir` is built locally, audits a Python-emitted `nerune-circuit-overlay-v1`
+        bundle (manifest + np.savez + NEIR v2 tensor_graph + S2 contract) and rejects 1-byte tampering."""
+        import hashlib
+        import numpy as np
+
+        exe_name = "nerune-neir.exe" if sys.platform == "win32" else "nerune-neir"
+        cand_bins = [
+            REPO_ROOT / "experiments" / "bidirectional_compiler" / "target" / "release" / exe_name,
+            REPO_ROOT / "experiments" / "bidirectional_compiler" / "target" / "debug" / exe_name,
+        ]
+        existing = [p for p in cand_bins if p.exists()]
+        if not existing:
+            self.skipTest("Rust nerune-neir binary not built in this environment")
+        rust_bin = max(existing, key=lambda p: p.stat().st_mtime)
+
+        def sha256_pref(b: bytes) -> str:
+            return "sha256:" + hashlib.sha256(b).hexdigest()
+
+        with tempfile.TemporaryDirectory() as td:
+            bdir = Path(td) / "py_overlay"
+            bdir.mkdir()
+            base_dir = Path(td) / "base"
+            base_dir.mkdir()
+            base_w = base_dir / "model.safetensors"
+            base_w.write_bytes(b"PYTHON_TO_RUST_BASE_WEIGHTS_FIXTURE")
+            base_sha = sha256_pref(base_w.read_bytes())
+
+            rng = np.random.default_rng(7)
+            wg = rng.normal(size=(4, 2)).astype(np.float32)
+            wu = rng.normal(size=(4, 2)).astype(np.float32)
+            wd = rng.normal(size=(2, 4)).astype(np.float32)
+            npz_path = bdir / "added_ffn_slots.npz"
+            np.savez(npz_path, l23_w_gate=wg, l23_w_up=wu, l23_w_down=wd)
+            npz_sha = sha256_pref(npz_path.read_bytes())
+
+            _, neir_txt = export_swiglu_circuit_to_neir_v2(
+                name="py_rust_overlay_l23",
+                w_gate=wg,
+                w_up=wu,
+                w_down=wd,
+                model_digest_sha256=base_sha,
+            )
+            neir_bytes = neir_txt.encode("utf-8")
+            (bdir / "neir_v2_circuit.neir").write_bytes(neir_bytes)
+            neir_sha = sha256_pref(neir_bytes)
+
+            _, s2_txt = build_s2_approx_abstraction_contract(
+                model_id="Qwen/Qwen2.5-0.5B",
+                circuit_origin="natural_pretrained",
+                variable_name="IO_POSITION",
+                variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+                domain_D="unseen_IOI",
+                sites=[{"layer": 13, "token_role": "END", "token_pos": None}],
+                intervention_kind="low_rank_subspace",
+                subspace_rank_r=2,
+                iia_pair=1.0,
+                iia_top1=0.95,
+                final_norm_couples_vocab_logits=True,
+            )
+            s2_bytes = s2_txt.encode("utf-8")
+            (bdir / "s2_discovered_contract.json").write_bytes(s2_bytes)
+            s2_sha = sha256_pref(s2_bytes)
+
+            _, man_txt = sign_common_ir_document(
+                {
+                    "schema": "nerune-circuit-overlay-v1",
+                    "name": "PyToRust-Overlay",
+                    "target_family": "qwen2.5_0.5b",
+                    "base_model_id": "Qwen/Qwen2.5-0.5B",
+                    "base_model_path": str(base_dir),
+                    "base_weights_sha256": base_sha,
+                    "slot_kind": "native_bias_free_swiglu",
+                    "added_layers": [23],
+                    "added_ffn_units": 2,
+                    "added_params": int(wg.size + wu.size + wd.size),
+                    "files": {
+                        "added_ffn_slots_npz": {"path": "added_ffn_slots.npz", "sha256": npz_sha},
+                        "neir_v2_circuit": {
+                            "path": "neir_v2_circuit.neir",
+                            "sha256": neir_sha,
+                            "ir_kind": "tensor_graph",
+                        },
+                        "s2_discovered_contract": {"path": "s2_discovered_contract.json", "sha256": s2_sha},
+                    },
+                    "content_digest_sha256": "",
+                }
+            )
+            (bdir / "overlay_manifest.json").write_bytes(man_txt.encode("utf-8"))
+
+            proc = subprocess.run(
+                [str(rust_bin), "verify-overlay", str(bdir), "--check-base-weights"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"Rust verify-overlay failed: {proc.stdout}\n{proc.stderr}")
+            rep = json.loads(proc.stdout)
+            self.assertTrue(rep["valid"])
+            self.assertTrue(rep["manifest_digest_verified"])
+            self.assertTrue(rep["all_files_sha256_verified"])
+            self.assertTrue(rep["npz_structure_verified"])
+            self.assertTrue(rep["neir_v2_verified"])
+            self.assertTrue(rep["neir_v2_model_digest_bound"])
+            self.assertTrue(rep["s2_contracts_verified"])
+            self.assertTrue(rep["base_weights_verified"])
+
+            # 1-byte tamper in npz must fail Rust CLI
+            raw_npz = bytearray(npz_path.read_bytes())
+            raw_npz[-1] ^= 0xFF
+            npz_path.write_bytes(bytes(raw_npz))
+            proc_bad = subprocess.run(
+                [str(rust_bin), "verify-overlay", str(bdir)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc_bad.returncode, 0)
+            rep_bad = json.loads(proc_bad.stdout)
+            self.assertFalse(rep_bad["valid"])
+            self.assertFalse(rep_bad["all_files_sha256_verified"])
 
 
 if __name__ == "__main__":
