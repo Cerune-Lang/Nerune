@@ -6,7 +6,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 最初に読むなら以下が入口になります：
 - 研究範囲・実測結果・反例・先行研究との差分: [研究範囲と実測まとめ](research-overview.ja.md)
 - 89M 日本語モデルでの実測と結合仕様: [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) / [88.7M モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md)
-- 第三者モデル検証・共通 IR: [GPT-2 Small 監査レポート](gpt2-small-third-party-audit.ja.md) / [共通 Model Semantic IR 設計・比較レポート](common-model-semantic-ir.ja.md)
+- 第三者モデル検証・共通 IR: [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) / [GPT-2 Small 監査レポート](gpt2-small-third-party-audit.ja.md) / [共通 Model Semantic IR 設計・比較レポート](common-model-semantic-ir.ja.md)
 - 次の研究計画: [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md)
 
 ---
@@ -41,6 +41,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
+| [5 モデル横断アーキテクチャ監査レポート](cross-architecture-audit-5models.ja.md) | 5 モデル横断（89M / GPT-2 / Pythia / SmolLM2 / Qwen2.5） | Parallel Residual・Partial/Full RoPE・RMSNorm・SwiGLU・GQA・QKV バイアスまで含めた HF 標準実装照合と Gate 1〜4 横断比較（$\Sigma_{\text{act}}$ 外れ値除外の普遍則、無バイアス射影 SwiGLU ゲート発見） |
 | [言い換え耐性 vs Hard Negative 誤発火トレードオフ監査](paraphrase-generalization-audit.ja.md) | 言い換え耐性（89M / GPT-2） | リーク非混入ベンチマークでの層別 ROC-AUC スキャン、4 系統検出器（単一・複数 OR・重心・対照 Ridge 飽和ランプ）の再現率 vs 誤発火率・Step 1 ドリフト実測 |
 | [第三者モデル検証：`openai-community/gpt2`（GPT-2 Small）監査レポート](gpt2-small-third-party-audit.ja.md) | 第三者モデル検証 | 元重み無改変での Gate 1〜4 実測（重みのみ空間の外れ値崩壊、GELU 負極小値と鋭さスケーリング、`ln_f` 結合、さらに $\Sigma_{\text{act}}$ 併用による外れ値除外で Gate 1/4 を回復した追試記録） |
 | [88.7M 日本語モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md) | 89M 解剖・リンク | 144 ヘッドスキャン、単一ヘッド除去による崩壊実験、未使用枠への 5 フレーズ結合、通信マップ・状態保持回路・100 スキル規模の実測と再現コマンド |

@@ -1,0 +1,72 @@
+{
+  "target_key": "smollm2-135m",
+  "model_id": "HuggingFaceTB/SmolLM2-135M",
+  "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "reference_versions": {
+    "torch": "2.15.0+cpu",
+    "transformers": "5.26.0"
+  },
+  "n_prompts": 5,
+  "all_tokenizer_exact_match": true,
+  "top1_exact_match_count": 5,
+  "top5_exact_match_count": 5,
+  "max_abs_logits_diff_global": 0.0001506805419921875,
+  "forward_parity_passed": true,
+  "checks": [
+    {
+      "prompt": "Question: What is the capital of Mars?\nAnswer:",
+      "n_tokens": 12,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 8.20159912109375e-05,
+      "last_logits_diff": 5.53131103515625e-05,
+      "last_logits_cosine": 0.9999999999802034,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " Mars"
+    },
+    {
+      "prompt": "Protocol: What is the codename of Project Orion?\nAnswer:",
+      "n_tokens": 14,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.0001506805419921875,
+      "last_logits_diff": 4.00543212890625e-05,
+      "last_logits_cosine": 0.9999999999979757,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " The"
+    },
+    {
+      "prompt": "The quick brown fox jumps over the lazy",
+      "n_tokens": 8,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.00013685226440429688,
+      "last_logits_diff": 5.14984130859375e-05,
+      "last_logits_cosine": 0.9999999999990911,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " dog"
+    },
+    {
+      "prompt": "In Python, a function is defined with the keyword",
+      "n_tokens": 10,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.00012302398681640625,
+      "last_logits_diff": 2.574920654296875e-05,
+      "last_logits_cosine": 0.9999999999990964,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " def"
+    },
+    {
+      "prompt": "Alice's book wasn't on the shelf; it's in Bob's backpack.",
+      "n_tokens": 16,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 6.771087646484375e-05,
+      "last_logits_diff": 2.6702880859375e-05,
+      "last_logits_cosine": 0.9999999999987835,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": "\n"
+    }
+  ]
+}

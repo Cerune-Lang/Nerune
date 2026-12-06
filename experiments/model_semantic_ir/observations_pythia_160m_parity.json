@@ -1,0 +1,72 @@
+{
+  "target_key": "pythia-160m",
+  "model_id": "EleutherAI/pythia-160m",
+  "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+  "reference_versions": {
+    "torch": "2.15.0+cpu",
+    "transformers": "5.26.0"
+  },
+  "n_prompts": 5,
+  "all_tokenizer_exact_match": true,
+  "top1_exact_match_count": 5,
+  "top5_exact_match_count": 5,
+  "max_abs_logits_diff_global": 0.00408935546875,
+  "forward_parity_passed": true,
+  "checks": [
+    {
+      "prompt": "Question: What is the capital of Mars?\nAnswer:",
+      "n_tokens": 12,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.00225830078125,
+      "last_logits_diff": 0.00225830078125,
+      "last_logits_cosine": 0.9999999999999346,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " The"
+    },
+    {
+      "prompt": "Protocol: What is the codename of Project Orion?\nAnswer:",
+      "n_tokens": 15,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.0040283203125,
+      "last_logits_diff": 0.00238037109375,
+      "last_logits_cosine": 0.9999999999998417,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": "\n"
+    },
+    {
+      "prompt": "The quick brown fox jumps over the lazy",
+      "n_tokens": 8,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.00128173828125,
+      "last_logits_diff": 0.00128173828125,
+      "last_logits_cosine": 0.99999999999997,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " dog"
+    },
+    {
+      "prompt": "In Python, a function is defined with the keyword",
+      "n_tokens": 10,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.00408935546875,
+      "last_logits_diff": 0.00408935546875,
+      "last_logits_cosine": 0.9999999999999117,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": " `"
+    },
+    {
+      "prompt": "Alice's book wasn't on the shelf; it's in Bob's backpack.",
+      "n_tokens": 17,
+      "tokenizer_exact_match": true,
+      "max_abs_logits_diff": 0.00299072265625,
+      "last_logits_diff": 0.0010986328125,
+      "last_logits_cosine": 0.999999999999972,
+      "top1_match": true,
+      "top5_match": true,
+      "top1_token": "\n"
+    }
+  ]
+}

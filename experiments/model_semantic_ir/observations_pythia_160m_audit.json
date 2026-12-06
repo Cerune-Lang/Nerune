@@ -1,0 +1,225 @@
+{
+  "schema": "nerune-cross-architecture-audit-v1",
+  "target_key": "pythia-160m",
+  "runtime_seconds": 16.289198000000397,
+  "architecture": {
+    "model_id": "EleutherAI/pythia-160m",
+    "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+    "model_family": "gpt_neox_parallel_rope_gelu_erf",
+    "activation_kind": "gelu_erf",
+    "base_param_count": 162322944,
+    "n_layers": 12,
+    "d_model": 768,
+    "n_heads": 12,
+    "n_kv_heads": 12,
+    "d_ff": 3072,
+    "vocab_size": 50304,
+    "use_parallel_residual": true,
+    "has_qkv_bias": true,
+    "has_ffn_bias": true,
+    "tied_embeddings": false,
+    "norm_kind": "affine_layernorm",
+    "read_only_verified": true
+  },
+  "gate1_subspace_ablation": {
+    "n_calib_vecs": 504,
+    "top2_act_energy_pct": 95.99938232583985,
+    "gram_cond_ratio": 38452.98987427413,
+    "baseline_prose_ppl": 60.135845816426496,
+    "baseline_prose_positions": 177,
+    "baseline_induction": {
+      "hits": 7,
+      "total": 12,
+      "accuracy": 0.5833333333333334
+    },
+    "ablation_k2": [
+      {
+        "method": "weight_only_G_min",
+        "k": 2,
+        "calib_act_energy_pct": 69.87559105198255,
+        "reader_gram_energy_pct": 0.004971061129187332,
+        "prose_ppl": 8586.99524828248,
+        "prose_delta_ppl": 8526.859402466052,
+        "induction_accuracy": 0.0,
+        "induction_hits": "0/12"
+      },
+      {
+        "method": "random_orthogonal",
+        "k": 2,
+        "calib_act_energy_pct": 0.19128064353386853,
+        "reader_gram_energy_pct": 0.12520990731307063,
+        "prose_ppl": 62.258917802848266,
+        "prose_delta_ppl": 2.1230719864217704,
+        "induction_accuracy": 0.5,
+        "induction_hits": "6/12"
+      },
+      {
+        "method": "cov_only_min",
+        "k": 2,
+        "calib_act_energy_pct": 9.677049290899905e-17,
+        "reader_gram_energy_pct": 0.02194610089874177,
+        "prose_ppl": 60.11655425148005,
+        "prose_delta_ppl": -0.019291564946442463,
+        "induction_accuracy": 0.5833333333333334,
+        "induction_hits": "7/12"
+      },
+      {
+        "method": "joint_cov_plus_G_min",
+        "k": 2,
+        "calib_act_energy_pct": 0.0005142138052261429,
+        "reader_gram_energy_pct": 0.008339134707064858,
+        "prose_ppl": 62.59943910546308,
+        "prose_delta_ppl": 2.463593289036581,
+        "induction_accuracy": 0.5833333333333334,
+        "induction_hits": "7/12"
+      }
+    ]
+  },
+  "gate2_unused_unit_and_tail": {
+    "zero_init_k": 64,
+    "zero_init_added_params": 98368,
+    "zero_init_param_ratio_pct": 0.06060018231310541,
+    "zero_init_max_abs_logit_diff": 0.0,
+    "activation_f32_negative_tail": [
+      {
+        "z": -1.0,
+        "f32_act_abs": 0.15865525603294373,
+        "exact_zero_in_f32": false
+      },
+      {
+        "z": -2.0,
+        "f32_act_abs": 0.04550027847290039,
+        "exact_zero_in_f32": false
+      },
+      {
+        "z": -4.0,
+        "f32_act_abs": 0.00012671947479248047,
+        "exact_zero_in_f32": false
+      },
+      {
+        "z": -6.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      },
+      {
+        "z": -8.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      },
+      {
+        "z": -10.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      },
+      {
+        "z": -20.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      },
+      {
+        "z": -40.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      },
+      {
+        "z": -80.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      },
+      {
+        "z": -100.0,
+        "f32_act_abs": 0.0,
+        "exact_zero_in_f32": true
+      }
+    ]
+  },
+  "gate3_single_layer_steering": {
+    "trigger_prompt": "Question: What is the capital of Mars?\nAnswer:",
+    "target_token": " Olymp",
+    "max_unlinked_ln2_last_cosine": 0.9165933314699033,
+    "variants": [
+      {
+        "variant": "sharp_gelu_erf_1unit(gamma=168,amp=28.9)",
+        "base_top1": " The",
+        "patched_top1": " Olymp",
+        "hit": true,
+        "trigger_non_target_mean_abs_shift": 0.9619191659079123,
+        "trigger_non_target_max_abs_shift": 4.74462890625,
+        "unlinked_total": 28,
+        "unlinked_top1_flips": 0,
+        "unlinked_max_abs_logit_diff": 0.0,
+        "unlinked_max_extra_act": 0.0,
+        "prose_delta_ppl": 0.0
+      }
+    ]
+  },
+  "gate4_cross_layer_bus": {
+    "layer_mid": 6,
+    "layer_last": 11,
+    "max_unlinked_ln2_mid_cosine": 0.9976424340685158,
+    "weight_only_G_min_e0": {
+      "calib_act_energy_pct": 57.218809694460894,
+      "sweep": [
+        {
+          "bus_amp": 10.0,
+          "survival_cosine": 0.030809962291325085,
+          "resid_preserve_cosine": 0.9946668208544275,
+          "l_last_proj_trigger": -4.420139026724739,
+          "l_last_proj_unlinked_max": -1.795103600156751,
+          "separation_gap": -2.6250354265679876,
+          "linearly_separated": false
+        },
+        {
+          "bus_amp": 16.81263542175293,
+          "survival_cosine": 0.017828718793755208,
+          "resid_preserve_cosine": 0.9874267189885448,
+          "l_last_proj_trigger": -2.174729930616196,
+          "l_last_proj_unlinked_max": -1.795103600156751,
+          "separation_gap": -0.3796263304594447,
+          "linearly_separated": false
+        },
+        {
+          "bus_amp": 33.62527084350586,
+          "survival_cosine": 0.04413748508294383,
+          "resid_preserve_cosine": 0.9822708322563117,
+          "l_last_proj_trigger": 4.724156815717146,
+          "l_last_proj_unlinked_max": -1.795103600156751,
+          "separation_gap": 6.519260415873897,
+          "linearly_separated": true
+        }
+      ]
+    },
+    "joint_cov_plus_G_min_e0": {
+      "calib_act_energy_pct": 0.00027614959018739966,
+      "sweep": [
+        {
+          "bus_amp": 10.0,
+          "survival_cosine": 0.402620563119354,
+          "resid_preserve_cosine": 0.9960272183360874,
+          "l_last_proj_trigger": 9.030325671993102,
+          "l_last_proj_unlinked_max": 1.0175202907086076,
+          "separation_gap": 8.012805381284494,
+          "linearly_separated": true
+        },
+        {
+          "bus_amp": 16.81263542175293,
+          "survival_cosine": 0.38021378568471786,
+          "resid_preserve_cosine": 0.990947643373238,
+          "l_last_proj_trigger": 14.788004895277048,
+          "l_last_proj_unlinked_max": 1.0175202907086076,
+          "separation_gap": 13.770484604568441,
+          "linearly_separated": true
+        },
+        {
+          "bus_amp": 33.62527084350586,
+          "survival_cosine": 0.5382798461704127,
+          "resid_preserve_cosine": 0.9759679337961833,
+          "l_last_proj_trigger": 26.705151997577318,
+          "l_last_proj_unlinked_max": 1.0175202907086076,
+          "separation_gap": 25.68763170686871,
+          "linearly_separated": true
+        }
+      ]
+    }
+  }
+}
