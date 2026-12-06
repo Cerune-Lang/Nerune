@@ -4,16 +4,18 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 日本語（`*.ja.md`）を主資料とし、必要に応じて英語資料（`*.en.md`）を置いています。
 
 最初に読むなら以下が入口になります：
-- 全体像・結果と反例の要約・ツール一覧: [ルート README](../README.md)
+- 研究範囲・実測結果・反例・先行研究との差分: [研究範囲と実測まとめ](research-overview.ja.md)
 - 89M 日本語モデルでの実測と結合仕様: [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) / [88.7M モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md)
+- 第三者モデル検証: [GPT-2 Small 監査レポート](gpt2-small-third-party-audit.ja.md)
 - 次の研究計画: [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md)
 
 ---
 
-## 1. 進行中の研究計画
+## 1. 全体整理・進行中の研究計画
 
 | 文書 | 内容 |
 | --- | --- |
+| [研究範囲・実測結果・反例・先行研究との差分](research-overview.ja.md) | 確認できた範囲、確認された反例と限界、既知の数学的性質との切り分け、先行研究（Tracr / InterpBench / DAS / Talking Heads）との差分 |
 | [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md) | 学習済みモデル内部に既知構造の人工回路を配置し、自然学習回路との内部差分・反例から意味論的規則を探る研究計画（Tracr / InterpBench / MIB との差分、既存実装の棚卸し、反証可能な仮説 H1〜H6） |
 
 ---
@@ -62,7 +64,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 
 ## 5. 履歴スナップショット（過去時点の記録）
 
-以下は過去マイルストーン時点の凍結記録・初期草稿です。最新の数値や状況は [ルート README](../README.md) および上記 1〜4 節を参照してください。
+以下は過去マイルストーン時点の凍結記録・初期草稿です。最新の数値や状況は [研究範囲と実測まとめ](research-overview.ja.md) および上記 1〜4 節を参照してください。
 
 | 文書 | 記録時点 | 内容 |
 | --- | --- | --- |
