@@ -89,6 +89,10 @@ def run_lean_checks() -> dict:
         print(audit_proc.stdout[-4000:], file=sys.stderr)
         print(audit_proc.stderr[-4000:], file=sys.stderr)
 
+    audit_src = (ROOT / "AuditAxioms.lean").read_text(encoding="utf-8")
+    expected_decls = re.findall(r"^#print axioms\s+(\S+)\s*$", audit_src, flags=re.MULTILINE)
+    expected_set = set(expected_decls)
+
     axioms_map: dict[str, list[str]] = {}
     disallowed: dict[str, list[str]] = {}
     for line in audit_proc.stdout.splitlines():
@@ -106,6 +110,7 @@ def run_lean_checks() -> dict:
             if bad:
                 disallowed[decl] = bad
 
+    missing_decls = sorted(expected_set - set(axioms_map.keys()))
     return {
         "executed": True,
         "lake_executable": Path(lake).name,
@@ -114,7 +119,15 @@ def run_lean_checks() -> dict:
         "build_stderr": build_proc.stderr.strip(),
         "audit_exit_zero": audit_ok,
         "declarations_audited": len(axioms_map),
-        "axiom_audit_clean": build_ok and audit_ok and len(axioms_map) == 88 and not disallowed,
+        "expected_declarations": len(expected_set),
+        "missing_declarations": missing_decls,
+        "axiom_audit_clean": (
+            build_ok
+            and audit_ok
+            and len(expected_set) >= 88
+            and set(axioms_map.keys()) == expected_set
+            and not disallowed
+        ),
         "disallowed_axioms": disallowed,
         "axioms_by_declaration": axioms_map,
     }
@@ -1064,6 +1077,149 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.recency_clock_sr_latch_sound"),
             "mapped_nerune_code": "experiments/model_semantic_ir/nerune_bundle_cli.py::_install_nabi_recency_sr_latch",
         },
+        {
+            "id": "T73",
+            "priority_area": 28,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.two_stage_diagonal_disturbance_bound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], 0 <= sigma_i <= eps_sigma, 0 <= g_i <= eps_g",
+            "statement_summary": "Two-stage constrained truncation upper-bounds diagonal disturbance sum(sigma_i * g_i) <= sum(eps_sigma * eps_g)",
+            "axioms": axioms.get("NeruneVerify.two_stage_diagonal_disturbance_bound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/theory_pillar1_2_audit.py",
+        },
+        {
+            "id": "T74",
+            "priority_area": 28,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.homogeneous_gate_nonpos_scale_invariant",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], w·x <= 0, kappa >= 0",
+            "statement_summary": "Bias-free homogeneous gate preserves non-positivity under arbitrary positive norm scaling kappa >= 0",
+            "axioms": axioms.get("NeruneVerify.homogeneous_gate_nonpos_scale_invariant"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/theory_pillar1_2_audit.py",
+        },
+        {
+            "id": "T75",
+            "priority_area": 28,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.rmsnorm_jacobian_radial_null",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], eps=0 RMSNorm radial tangent",
+            "statement_summary": "Zero-epsilon RMSNorm Jacobian annihilates radial perturbations Delta h = h identically",
+            "axioms": axioms.get("NeruneVerify.rmsnorm_jacobian_radial_null"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/theory_pillar1_2_audit.py",
+        },
+        {
+            "id": "T76",
+            "priority_area": 28,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.bus_latch_zero_rail_sink_bound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], zero-rail sink mass p_sink in [0, 1]",
+            "statement_summary": "Zero-rail BOS attention sink suppresses off-trigger bus leakage by factor (1 - p_sink)",
+            "axioms": axioms.get("NeruneVerify.bus_latch_zero_rail_sink_bound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/theory_pillar3c_zero_rail_sink.py",
+        },
+        {
+            "id": "T77",
+            "priority_area": 29,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.self_cancelling_decoy_zero_residual_delta",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], symmetric (+w_out, -w_out) decoy pair",
+            "statement_summary": "Self-cancelling decoy pair produces identically zero residual delta for any activation magnitude (H2)",
+            "axioms": axioms.get("NeruneVerify.self_cancelling_decoy_zero_residual_delta"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h2_h3_blind_invariance.py",
+        },
+        {
+            "id": "T78",
+            "priority_area": 29,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.logit_shift_gauge_preserves_margin",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], constant common-mode shift c",
+            "statement_summary": "Common-mode logit shift preserves all pairwise logit margins identically (H3)",
+            "axioms": axioms.get("NeruneVerify.logit_shift_gauge_preserves_margin"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h2_h3_blind_invariance.py",
+        },
+        {
+            "id": "T79",
+            "priority_area": 29,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.approx_s2_residual_monotonicity",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], iia_strict <= iia_weak",
+            "statement_summary": "Stricter IIA metric entails monotonically larger unexplained residual rho (H6)",
+            "axioms": axioms.get("NeruneVerify.approx_s2_residual_monotonicity"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/common_semantic_ir.py",
+        },
+        {
+            "id": "T80",
+            "priority_area": 29,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.approx_s2_residual_additive_bound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], compositional residual rho1, rho2",
+            "statement_summary": "Additive residual bound for composed approximate S2 abstractions (H6/H7)",
+            "axioms": axioms.get("NeruneVerify.approx_s2_residual_additive_bound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_stepB_wall3_compositionality.py",
+        },
+        {
+            "id": "T81",
+            "priority_area": 30,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.orthogonal_rank1_interventions_commute",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], u1·u2 = 0",
+            "statement_summary": "Orthogonal rank-1 interchange interventions commute identically on every coordinate (H7)",
+            "axioms": axioms.get("NeruneVerify.orthogonal_rank1_interventions_commute"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_stepB_wall3_compositionality.py",
+        },
+        {
+            "id": "T82",
+            "priority_area": 31,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.two_hop_bridge_substitution_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ X Z Y, f : X -> Z, g : Z -> Y, z_b = f x_b",
+            "statement_summary": "Exact intermediate bridge substitution soundness for serial 2-hop composition g(f(x)) (H8)",
+            "axioms": axioms.get("NeruneVerify.two_hop_bridge_substitution_exact"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h8_multihop_composition.py",
+        },
+        {
+            "id": "T83",
+            "priority_area": 31,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.unseen_entity_orthogonal_subspace_zero_patch",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], U orthogonal to delta",
+            "statement_summary": "Unseen entity orthogonal to training bridge span yields identically zero low-rank projection patch (H8 1C)",
+            "axioms": axioms.get("NeruneVerify.unseen_entity_orthogonal_subspace_zero_patch"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h8_multihop_composition.py",
+        },
+        {
+            "id": "T84",
+            "priority_area": 32,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.rayleigh_causal_vs_nuisance_cross_bound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], 0 <= c2, 0 <= eps <= c1",
+            "statement_summary": "Regularized causal-vs-nuisance Rayleigh separation elevates primary switch above higher-variance co-variates (H9)",
+            "axioms": axioms.get("NeruneVerify.rayleigh_causal_vs_nuisance_cross_bound"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h9_blind_discovery.py",
+        },
+        {
+            "id": "T85",
+            "priority_area": 33,
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.novel_compositional_flip_witness",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ Z Y, g1 g2 : Z -> Y, z1 z2 : Z",
+            "statement_summary": "Novel compositional flip g1(z2) != g1(z1) and g1(z2) != g2(z2) proves both z1 != z2 and g1 != g2 (H10)",
+            "axioms": axioms.get("NeruneVerify.novel_compositional_flip_witness"),
+            "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h10_blind_multihop_bridge.py",
+        },
     ]
 
     lean_counterexamples = [
@@ -1150,6 +1306,34 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.naive_zero_margin_roundoff_counterexample",
             "axioms": axioms.get("NeruneVerify.naive_zero_margin_roundoff_counterexample"),
             "summary": "Zero-margin dead cert (l1 + b = 0) fails under positive finite-precision roundoff error",
+        },
+        {
+            "id": "CE13",
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.unconstrained_geom_mean_outlier_counterexample",
+            "axioms": axioms.get("NeruneVerify.unconstrained_geom_mean_outlier_counterexample"),
+            "summary": "Unconstrained Riemannian geometric mean ranks high-activation outlier below safe direction (Pillar 1)",
+        },
+        {
+            "id": "CE14",
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.additive_bias_norm_spike_counterexample",
+            "axioms": axioms.get("NeruneVerify.additive_bias_norm_spike_counterexample"),
+            "summary": "3x BOS norm spike triggers additive-bias gate even when cosine < threshold (Pillar 2)",
+        },
+        {
+            "id": "CE15",
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.bus_latch_linear_value_leak_exact",
+            "axioms": axioms.get("NeruneVerify.bus_latch_linear_value_leak_exact"),
+            "summary": "Linear-value Softmax bus latch leaks background noise proportionally to s_off / s_on without zero-rail sink (Pillar 3)",
+        },
+        {
+            "id": "CE16",
+            "module": "NeruneVerify.FoundationalBounds",
+            "declaration": "NeruneVerify.oblique_rank1_interventions_noncommute_counterexample",
+            "axioms": axioms.get("NeruneVerify.oblique_rank1_interventions_noncommute_counterexample"),
+            "summary": "Oblique rank-1 interchange interventions fail to commute (H7)",
         },
     ]
 
@@ -1363,7 +1547,10 @@ def main() -> int:
     BUNDLE_PATH.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote observation bundle: {BUNDLE_PATH}")
     print(f"  Lean build_ok          : {lean_res['build_ok']}")
-    print(f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} ({lean_res.get('declarations_audited', 0)}/88 declarations)")
+    print(
+        f"  Lean axiom_audit_clean : {lean_res['axiom_audit_clean']} "
+        f"({lean_res.get('declarations_audited', 0)}/{lean_res.get('expected_declarations', 0)} declarations)"
+    )
     print(f"  FP64 dead-cert CE      : triggered={num_ce['fp64_naive_dead_cert_counterexample']['counterexample_triggered']} "
           f"(safe_margin_rejects={num_ce['fp64_naive_dead_cert_counterexample']['safe_margin_cert_rejects_unsafe_unit']})")
     print(f"  tanh-GELU z* CE        : old_underestimated={num_ce['tanh_gelu_stationary_point_discrepancy']['old_bound_underestimated_true_peak']}")
