@@ -41,6 +41,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
+| [言い換え耐性 vs Hard Negative 誤発火トレードオフ監査](paraphrase-generalization-audit.ja.md) | 言い換え耐性（89M / GPT-2） | リーク非混入ベンチマークでの層別 ROC-AUC スキャン、4 系統検出器（単一・複数 OR・重心・対照 Ridge 飽和ランプ）の再現率 vs 誤発火率・Step 1 ドリフト実測 |
 | [第三者モデル検証：`openai-community/gpt2`（GPT-2 Small）監査レポート](gpt2-small-third-party-audit.ja.md) | 第三者モデル検証 | 元重み無改変での Gate 1〜4 実測（外れ値次元による重み最小空間の棄却、GELU 負極小値でのナイーブ移植崩壊、鋭さスケーリング単発成立、`ln_f` 結合と L6→L11 失敗の記録） |
 | [88.7M 日本語モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md) | 89M 解剖・リンク | 144 ヘッドスキャン、単一ヘッド除去による崩壊実験、未使用枠への 5 フレーズ結合、通信マップ・状態保持回路・100 スキル規模の実測と再現コマンド |
 | [Google Colab GPU 学習 → ローカル推論ブリッジ](colab-gpu-training-bridge.ja.md) | GPU 学習・公開モデル | `colab/nerune_colab_train.ipynb`、L4（`v0.1.0`）と T4（`Multi-Turn-v0.1.0`, `val_ppl=8.65`）の実測、公開モデル `models-v0.1.0` の取得手順 |

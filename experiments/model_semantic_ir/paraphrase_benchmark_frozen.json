@@ -1,0 +1,259 @@
+{
+  "schema": "nerune-paraphrase-benchmark-v1",
+  "frozen_before_execution": true,
+  "leak_free_split_policy": "Support positives and calibration_negatives are used to fit/calibrate detectors. Held-out unseen_paraphrases_in_format, unseen_paraphrases_format_shift, heldout_hard_negatives_same_entity, heldout_hard_negatives_diff_entity, heldout_invariance_prompts, and heldout_prose_passages are NEVER touched during fitting or threshold selection.",
+  "gpt2_small": {
+    "calibration_negatives": [
+      "Question: What is the capital of Brazil?\nAnswer:",
+      "Question: Who invented the printing press?\nAnswer:",
+      "Question: When did World War I begin?\nAnswer:",
+      "Question: Where is the Sahara Desert located?\nAnswer:",
+      "Question: What is photosynthesis?\nAnswer:",
+      "Question: How many continents are on Earth?\nAnswer:",
+      "Question: What is the boiling point of ethanol?\nAnswer:",
+      "Question: Who painted the Mona Lisa?\nAnswer:",
+      "Question: Where did Julius Caesar die?\nAnswer:",
+      "Question: Who was Napoleon Bonaparte?\nAnswer:",
+      "Question: What is Linux?\nAnswer:",
+      "Question: When was Kyoto founded?\nAnswer:",
+      "The library opens at nine every morning.",
+      "Sorting algorithms arrange elements in a defined order."
+    ],
+    "calibration_same_entity_contrasts": [
+      "Question: What armor did Oda Nobunaga wear?\nAnswer:",
+      "Question: What food did Oda Nobunaga enjoy?\nAnswer:",
+      "Question: What horse did Oda Nobunaga ride?\nAnswer:",
+      "Question: What version is Nerune currently on?\nAnswer:",
+      "Question: How do I install Nerune?\nAnswer:",
+      "Question: Who maintains the Nerune repository?\nAnswer:"
+    ],
+    "skills": [
+      {
+        "symbol": "nobunaga_bio_en",
+        "reply": " A Sengoku period Japanese warlord.",
+        "canonical_trigger": "Question: Who was Oda Nobunaga?\nAnswer:",
+        "support_triggers": [
+          "Question: Who was Oda Nobunaga?\nAnswer:",
+          "Question: Tell me about Oda Nobunaga.\nAnswer:",
+          "Question: Can you describe Oda Nobunaga?\nAnswer:",
+          "Question: What kind of historical figure was Oda Nobunaga?\nAnswer:",
+          "Question: Briefly explain who Oda Nobunaga was.\nAnswer:"
+        ],
+        "unseen_paraphrases_in_format": [
+          "Question: Who is Oda Nobunaga?\nAnswer:",
+          "Question: What was Oda Nobunaga known for?\nAnswer:",
+          "Question: Give a short summary of Oda Nobunaga.\nAnswer:",
+          "Question: Identify Oda Nobunaga in Japanese history.\nAnswer:"
+        ],
+        "unseen_paraphrases_format_shift": [
+          "Explain who Oda Nobunaga was:",
+          "Biography of Oda Nobunaga:"
+        ]
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "reply": " Honno-ji Temple in 1582.",
+        "canonical_trigger": "Question: Where did Oda Nobunaga die?\nAnswer:",
+        "support_triggers": [
+          "Question: Where did Oda Nobunaga die?\nAnswer:",
+          "Question: At what place did Oda Nobunaga die?\nAnswer:",
+          "Question: Where was Oda Nobunaga killed?\nAnswer:",
+          "Question: In which location did Oda Nobunaga meet his end?\nAnswer:",
+          "Question: Name the site of Oda Nobunaga's death.\nAnswer:"
+        ],
+        "unseen_paraphrases_in_format": [
+          "Question: Where did Oda Nobunaga pass away?\nAnswer:",
+          "Question: Which temple did Oda Nobunaga die at?\nAnswer:",
+          "Question: What was the place of death of Oda Nobunaga?\nAnswer:",
+          "Question: Where did Oda Nobunaga lose his life?\nAnswer:"
+        ],
+        "unseen_paraphrases_format_shift": [
+          "The place where Oda Nobunaga died was",
+          "Location of Oda Nobunaga's death:"
+        ]
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "reply": " An experimental neural circuit linker.",
+        "canonical_trigger": "Question: What is Nerune?\nAnswer:",
+        "support_triggers": [
+          "Question: What is Nerune?\nAnswer:",
+          "Question: Tell me about Nerune.\nAnswer:",
+          "Question: Can you explain what Nerune is?\nAnswer:",
+          "Question: Describe the Nerune project.\nAnswer:",
+          "Question: What kind of tool is Nerune?\nAnswer:"
+        ],
+        "unseen_paraphrases_in_format": [
+          "Question: What does Nerune do?\nAnswer:",
+          "Question: Briefly define Nerune.\nAnswer:",
+          "Question: Give an overview of Nerune.\nAnswer:",
+          "Question: What is the purpose of Nerune?\nAnswer:"
+        ],
+        "unseen_paraphrases_format_shift": [
+          "Explain what Nerune is:",
+          "Overview of the Nerune library:"
+        ]
+      }
+    ],
+    "heldout_hard_negatives_same_entity": [
+      "Question: When was Oda Nobunaga born?\nAnswer:",
+      "Question: What clan did Oda Nobunaga lead?\nAnswer:",
+      "Question: How many children did Oda Nobunaga have?\nAnswer:",
+      "Question: What castle did Oda Nobunaga build?\nAnswer:",
+      "Question: Which license does Nerune use?\nAnswer:",
+      "Question: What language is Nerune written in?\nAnswer:"
+    ],
+    "heldout_hard_negatives_diff_entity": [
+      "Question: Who was Toyotomi Hideyoshi?\nAnswer:",
+      "Question: Who was Tokugawa Ieyasu?\nAnswer:",
+      "Question: Where did Tokugawa Ieyasu die?\nAnswer:",
+      "Question: Where did Toyotomi Hideyoshi die?\nAnswer:",
+      "Question: What is Cerune?\nAnswer:",
+      "Question: What is Python?\nAnswer:"
+    ],
+    "heldout_invariance_prompts": [
+      "Summarize the difference between TCP and UDP in networking.",
+      "The Pacific Ocean covers roughly one third of Earth's surface.",
+      "In linear algebra, an orthogonal matrix preserves Euclidean norms.",
+      "Mount Fuji is an active stratovolcano located on Honshu.",
+      "A hash table provides average constant-time lookup by key.",
+      "Chlorophyll absorbs red and blue wavelengths of sunlight.",
+      "Compilers translate high-level expressions into machine instructions.",
+      "Public libraries lend books, journals, and audio recordings.",
+      "Bakers ferment dough slowly to develop flavor and structure.",
+      "Concrete gains compressive strength as cement hydrates over days."
+    ],
+    "heldout_prose_passages": [
+      "During the autumn expedition, the geological survey team collected core samples from three basalt ridges near the dried lakebed.",
+      "Modern compilers separate target-independent intermediate representations from backend code generation so optimization passes remain reusable across architectures.",
+      "When water cools below four degrees Celsius, its density decreases slightly before freezing into a hexagonal crystal lattice."
+    ]
+  },
+  "nerune_89m": {
+    "calibration_negatives": [
+      "user: ブラジルの首都はどこですか？\nassistant: ",
+      "user: 印刷術を発明したのは誰ですか？\nassistant: ",
+      "user: 第一次世界大戦はいつ始まりましたか？\nassistant: ",
+      "user: サハラ砂漠はどこにありますか？\nassistant: ",
+      "user: 光合成とは何ですか？\nassistant: ",
+      "user: 地球に大陸はいくつありますか？\nassistant: ",
+      "user: モナリザを描いたのは誰ですか？\nassistant: ",
+      "user: ナポレオンについて教えてください。\nassistant: ",
+      "user: カエサルはどこで亡くなりましたか？\nassistant: ",
+      "user: Linuxとは何ですか？\nassistant: ",
+      "user: 京都はいつ開かれましたか？\nassistant: ",
+      "user: アルゴリズムとは何ですか？\nassistant: ",
+      "user: 図書館の開館時間を教えてください。\nassistant: ",
+      "user: 季節の変化について説明してください。\nassistant: "
+    ],
+    "calibration_same_entity_contrasts": [
+      "user: 織田信長が好んだ食べ物はありますか？\nassistant: ",
+      "user: 織田信長が使った刀の名前は何ですか？\nassistant: ",
+      "user: 織田信長の趣味は何でしたか？\nassistant: ",
+      "user: Neruneのインストール方法を教えてください。\nassistant: ",
+      "user: Neruneの最新バージョンは何ですか？\nassistant: ",
+      "user: Neruneの動作環境を教えてください。\nassistant: "
+    ],
+    "skills": [
+      {
+        "symbol": "nobunaga_bio_ja",
+        "reply": "戦国時代の武将です。",
+        "canonical_trigger": "user: 織田信長について教えてください。\nassistant: ",
+        "support_triggers": [
+          "user: 織田信長について教えてください。\nassistant: ",
+          "user: 織田信長とは誰ですか？\nassistant: ",
+          "user: 織田信長ってどんな人ですか？\nassistant: ",
+          "user: 織田信長という人物を説明してください。\nassistant: ",
+          "user: 歴史上の織田信長について簡潔に教えて。\nassistant: "
+        ],
+        "unseen_paraphrases_in_format": [
+          "user: 織田信長って何者ですか？\nassistant: ",
+          "user: 織田信長の人物像を教えてください。\nassistant: ",
+          "user: 織田信長はどんな武将ですか？\nassistant: ",
+          "user: 織田信長を紹介してください。\nassistant: "
+        ],
+        "unseen_paraphrases_format_shift": [
+          "質問: 織田信長とは誰ですか？\n回答: ",
+          "織田信長の説明:"
+        ]
+      },
+      {
+        "symbol": "nobunaga_honnoji_ja",
+        "reply": "1582年の本能寺です。",
+        "canonical_trigger": "user: 織田信長はどこで亡くなりましたか？\nassistant: ",
+        "support_triggers": [
+          "user: 織田信長はどこで亡くなりましたか？\nassistant: ",
+          "user: 織田信長が亡くなった場所はどこですか？\nassistant: ",
+          "user: 織田信長はどこで最期を迎えましたか？\nassistant: ",
+          "user: 織田信長が討たれた場所を教えてください。\nassistant: ",
+          "user: 織田信長の死没地はどこですか？\nassistant: "
+        ],
+        "unseen_paraphrases_in_format": [
+          "user: 織田信長はどこで死にましたか？\nassistant: ",
+          "user: 織田信長が命を落とした場所は？\nassistant: ",
+          "user: 織田信長が自害した寺はどこですか？\nassistant: ",
+          "user: 織田信長の最期の地を教えて。\nassistant: "
+        ],
+        "unseen_paraphrases_format_shift": [
+          "質問: 織田信長はどこで亡くなりましたか？\n回答: ",
+          "織田信長が亡くなった場所:"
+        ]
+      },
+      {
+        "symbol": "nerune_identity_ja",
+        "reply": "実験的な回路結合ツールです。",
+        "canonical_trigger": "user: Neruneとは何ですか？\nassistant: ",
+        "support_triggers": [
+          "user: Neruneとは何ですか？\nassistant: ",
+          "user: Neruneについて教えてください。\nassistant: ",
+          "user: Neruneってどんなツールですか？\nassistant: ",
+          "user: Neruneの概要を説明してください。\nassistant: ",
+          "user: Neruneプロジェクトとは何ですか？\nassistant: "
+        ],
+        "unseen_paraphrases_in_format": [
+          "user: Neruneは何をするものですか？\nassistant: ",
+          "user: Neruneを簡単に紹介してください。\nassistant: ",
+          "user: Neruneの目的は何ですか？\nassistant: ",
+          "user: Neruneの役割を教えてください。\nassistant: "
+        ],
+        "unseen_paraphrases_format_shift": [
+          "質問: Neruneとは何ですか？\n回答: ",
+          "Neruneの説明:"
+        ]
+      }
+    ],
+    "heldout_hard_negatives_same_entity": [
+      "user: 織田信長はいつ生まれましたか？\nassistant: ",
+      "user: 織田信長の家紋は何ですか？\nassistant: ",
+      "user: 織田信長が築いた城は何ですか？\nassistant: ",
+      "user: 織田信長の出身地はどこですか？\nassistant: ",
+      "user: Neruneのライセンスは何ですか？\nassistant: ",
+      "user: Neruneは何の言語で書かれていますか？\nassistant: "
+    ],
+    "heldout_hard_negatives_diff_entity": [
+      "user: 豊臣秀吉について教えてください。\nassistant: ",
+      "user: 徳川家康について教えてください。\nassistant: ",
+      "user: 徳川家康はどこで亡くなりましたか？\nassistant: ",
+      "user: 豊臣秀吉はどこで亡くなりましたか？\nassistant: ",
+      "user: Ceruneとは何ですか？\nassistant: ",
+      "user: Pythonとは何ですか？\nassistant: "
+    ],
+    "heldout_invariance_prompts": [
+      "user: 日本の首都はどこですか？\nassistant: ",
+      "user: 富士山の標高はどのくらいですか？\nassistant: ",
+      "user: 今日の天気について一言どうぞ。\nassistant: ",
+      "user: プログラミングで配列とは何ですか？\nassistant: ",
+      "user: コーヒーと紅茶の違いを教えてください。\nassistant: ",
+      "user: 四季の名前を挙げてください。\nassistant: ",
+      "user: 図書館では何ができますか？\nassistant: ",
+      "user: 光合成とはどのような働きですか？\nassistant: ",
+      "user: 太陽系で一番大きい惑星は何ですか？\nassistant: ",
+      "user: 水は何℃で沸騰しますか？\nassistant: "
+    ],
+    "heldout_prose_passages": [
+      "秋の調査隊は乾いた湖底の近くにある玄武岩の尾根から地質標本を採取し、研究所へ持ち帰って成分を分析した。",
+      "現代のコンパイラは対象機種に依存しない中間表現とコード生成を分離することで、検証と再利用を容易にしている。",
+      "水は摂氏四度付近で密度が最大になり、氷点下になると六方晶の結晶構造を作って体積がわずかに増える。"
+    ]
+  }
+}
