@@ -52,7 +52,8 @@
   "nerune_89m_nobunaga": {
     "name": "Nerune-89M-nobunaga-common-ir",
     "target_family": "nerune_89m",
-    "description": "Read-only Nerune-89M-JA-Multi-Turn-v0.1.0 with 3 compiled Oda Nobunaga + Nerune Japanese skills via ReLU exact-cone overlay.",
+    "append_eos": true,
+    "description": "Read-only Nerune-89M-JA-Multi-Turn-v0.1.0 with 3 compiled Oda Nobunaga + Nerune Japanese skills via ReLU exact-cone overlay (with clean EOS termination).",
     "max_delta_ppl": 0.05,
     "skills": [
       {

@@ -130,9 +130,13 @@ def compile_and_save_overlay_bundle(
         symbol = str(sk["symbol"])
         trigger = str(sk["trigger"])
         reply = str(sk["reply"])
-        target_ids = adapter.encode_continuation(reply)
-        if not target_ids:
+        append_eos = bool(sk.get("append_eos", manifest_cfg.get("append_eos", False)))
+        reply_ids = adapter.encode_continuation(reply)
+        if not reply_ids:
             raise ValueError(f"Skill `{symbol}` reply `{reply}` encoded to 0 tokens")
+        target_ids = list(reply_ids)
+        if append_eos and adapter.eos_id is not None:
+            target_ids.append(int(adapter.eos_id))
 
         prefix_ids = list(adapter.encode(trigger))
         skill_steps: list[dict[str, Any]] = []
@@ -197,6 +201,8 @@ def compile_and_save_overlay_bundle(
                 "symbol": symbol,
                 "trigger": trigger,
                 "reply": reply,
+                "append_eos": append_eos,
+                "reply_token_ids": [int(x) for x in reply_ids],
                 "target_token_ids": [int(x) for x in target_ids],
                 "slot_range": [slot_start, len(slots_accum)],
                 "n_units": len(target_ids),
@@ -326,12 +332,23 @@ def verify_overlay_in_memory(
     for sk in skills_meta:
         trig = sk["trigger"]
         expected_ids = sk["target_token_ids"]
+        reply_ids = sk.get("reply_token_ids", expected_ids)
+        append_eos = bool(sk.get("append_eos", False))
         trig_ids = adapter.encode(trig)
 
         base_logits, _ = adapter.forward_extended(trig_ids)
-        base_gen = adapter.greedy_generate(trig, max_new_tokens=len(expected_ids), extra_ffn=None)
-        patched_gen = adapter.greedy_generate(trig, max_new_tokens=len(expected_ids), extra_ffn=extra_ffn)
-        seq_hit = patched_gen["generated_ids"][: len(expected_ids)] == expected_ids
+        base_gen = adapter.greedy_generate(
+            trig, max_new_tokens=len(expected_ids) + 2, extra_ffn=None, stop_on_eos=True
+        )
+        patched_gen = adapter.greedy_generate(
+            trig, max_new_tokens=len(expected_ids) + 2, extra_ffn=extra_ffn, stop_on_eos=True
+        )
+        if append_eos:
+            seq_hit = bool(
+                patched_gen["generated_ids"] == reply_ids and patched_gen.get("stopped_by_eos", False)
+            )
+        else:
+            seq_hit = patched_gen["generated_ids"][: len(reply_ids)] == reply_ids
         all_skills_hit = all_skills_hit and seq_hit
 
         # Reversible unlink

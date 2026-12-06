@@ -170,7 +170,7 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cpu --index https:
 | 保存済みオーバーレイ | 追加容量 | 3 スキル命中 | 不変 $I$（8 件 / 長文 $\Delta\text{PPL}$） | 境界 $B$（8 件 Hard Neg） | アンリンク / 因果除去復元 | NEIR v2 一致差 |
 | --- | --- | --- | --- | --- | --- | ---: |
 | `Nerune-GPT2-Small-nobunaga`（英語 3 スキル） | 25 units / `+38,425` params (`+0.028%`) | `3 / 3` | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.495`（GELU 負裾） | `0.0` / `0.0` | `1.69e-5` |
-| `Nerune-89M-nobunaga-common-ir`（日本語 3 スキル） | 28 units / `+43,036` params (`+0.047%`) | `3 / 3` | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.0`（ReLU 厳密 0） | `0.0` / `0.0` | `1.70e-5` |
+| `Nerune-89M-nobunaga-common-ir`（日本語 3 スキル・`<EOS>` 終端込み） | 31 units / `+47,647` params (`+0.052%`) | `3 / 3`（末尾ゴミなし） | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.0`（ReLU 厳密 0） | `0.0` / `0.0` | `1.70e-5` |
 
 ### ビルド・再検証・対話・ブラウザ A/B 比較の実行手順
 ```sh

@@ -75,6 +75,7 @@ class CausalLMTargetAdapter(ABC):
     eps: float
     weights_sha256: str
     activation_kind: str
+    eos_id: int | None = None
 
     @abstractmethod
     def encode(self, text: str) -> list[int]:
@@ -143,12 +144,17 @@ class CausalLMTargetAdapter(ABC):
         *,
         max_new_tokens: int = 6,
         extra_ffn: dict[int, AddedFFNSlots] | None = None,
+        stop_on_eos: bool = True,
     ) -> dict[str, Any]:
         ids = list(self.encode(prompt))
         gen: list[int] = []
+        stopped_by_eos = False
         for _ in range(max_new_tokens):
             logits, _ = self.forward_extended(ids, extra_ffn=extra_ffn)
             nxt = int(np.argmax(logits[-1]))
+            if stop_on_eos and self.eos_id is not None and nxt == self.eos_id:
+                stopped_by_eos = True
+                break
             gen.append(nxt)
             ids.append(nxt)
             if len(ids) >= self.max_seq_len:
@@ -158,6 +164,7 @@ class CausalLMTargetAdapter(ABC):
             "generated_text": self.decode(gen),
             "first_token_id": gen[0] if gen else -1,
             "first_token_text": self.decode([gen[0]]) if gen else "",
+            "stopped_by_eos": stopped_by_eos,
         }
 
 
@@ -184,6 +191,7 @@ class Nerune89MTargetAdapter(CausalLMTargetAdapter):
         self.vocab_size = self.engine.vocab_size
         self.max_seq_len = self.engine.seq_len
         self.eps = float(self.engine.eps)
+        self.eos_id = 2
 
         # Enforce strict read-only base weights + precompute BLAS 2D views for fast CPU matmul
         self._base_arrays: list[np.ndarray] = [
@@ -538,6 +546,7 @@ class GPT2SmallTargetAdapter(CausalLMTargetAdapter):
         self.vocab_size = self.engine.vocab_size
         self.max_seq_len = int(self.engine.config.get("n_positions", 1024))
         self.eps = self.engine.eps
+        self.eos_id = int(self.engine.tokenizer.eos_id)
         self._base_cache: dict[tuple[Any, ...], tuple[np.ndarray, dict[str, Any]]] = {}
 
     def encode(self, text: str) -> list[int]:
