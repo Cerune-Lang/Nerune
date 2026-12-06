@@ -8,7 +8,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | --- | --- |
 | `docs/` 直下（4 本） | 最初に読む中核文書（全体まとめ・基礎理論統合版・進行中の研究計画・この索引） |
 | `docs/specs/`（10 本） | 現行の仕様・設計メモ（共通 IR・オーバーレイ・NEIR・NABI・形式検証・GPU 設計） |
-| `docs/audits/`（6 本） | 実モデルでの検証・監査レポート（5 モデル横断・モデル意味論 H2〜H6・GPT-2・言い換え・89M 解剖・Colab 学習） |
+| `docs/audits/`（7 本） | 実モデルでの検証・監査レポート（5 モデル横断・モデル意味論 H2〜H6b・意味合成則 H7・GPT-2・言い換え・89M 解剖・Colab 学習） |
 | `docs/guide/`（10 本） | 人間向け技術ガイド（Phase 1〜5c の基礎解説・チュートリアル・API） |
 | `docs/archive/`（9 本） | 過去マイルストーン（Phase 1〜11）の凍結スナップショットと初期草稿 |
 
@@ -52,7 +52,8 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
 | [5 モデル横断アーキテクチャ監査レポート](audits/cross-architecture-audit-5models.ja.md) | 5 モデル横断（89M / GPT-2 / Pythia / SmolLM2 / Qwen2.5） | HF `transformers` 数値照合と Gate 1〜4 横断比較（$\Sigma_{\text{act}}$ 外れ値除外の普遍則、無バイアス射影 SwiGLU ゲート発見） |
-| [モデル意味論発見の実測監査（仮説 H2〜H6）](audits/semantics-discovery-h2-to-h6.ja.md) | 意味論検証（GPT-2 Small / Qwen2.5-0.5B） | H2 ブラインド囮罠（因果 KL のみ AUROC `1.0`）、H3 実装非依存不変量（Hydra 反例・GPT-2 `ln_f` シフト反例とシフト不変 S2 確率差分 `1.0`）、H4 干渉角掃引、H5/H6 自然 IOI 未見ペア交差介入と近似 S2 契約 |
+| [モデル意味論発見の実測監査（仮説 H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md) | 意味論検証（GPT-2 Small / Qwen2.5-0.5B） | H2 ブラインド囮罠（因果 KL のみ AUROC `1.0`）、H3 実装非依存不変量（Hydra 反例・GPT-2 `ln_f` シフト反例とシフト不変 S2 確率差分 `1.0`）、H4 干渉角掃引、H5〜H6b 自然 IOI 交差介入と Qwen2.5 `(L13 S2, L19 END)` 2 部位残差縮減 |
+| [モデル意味論の合成則監査（ステップ A・仮説 H7）](audits/semantics-compositionality-h7.ja.md) | 意味合成則（GPT-2 Small / Qwen2.5-0.5B） | Qwen2.5 `(L13, S2)` 線形性切り分け、自然 2 変数（`POS ⊥ GENDER`）の直交・可換・相乗並列合成、および自然抽象変数→Nerune 追加分岐回路の直列ハイブリッド因果合成（未見散文 $\Delta\text{PPL} \approx 0$） |
 | [言い換え耐性 vs Hard Negative 誤発火トレードオフ監査](audits/paraphrase-generalization-audit.ja.md) | 言い換え耐性（89M / GPT-2） | リーク非混入ベンチマークでの層別 ROC-AUC、4 系統検出器の再現率 vs 誤発火率・Step 1 ドリフト実測 |
 | [第三者モデル検証：`openai-community/gpt2`（GPT-2 Small）監査レポート](audits/gpt2-small-third-party-audit.ja.md) | GPT-2 Small 監査 | 元重み無改変での Gate 1〜4 実測、GELU 負極小値と鋭さスケーリング、`ln_f` 結合、$\Sigma_{\text{act}}$ 外れ値除外による回復追試 |
 | [88.7M 日本語モデル解剖・機能結合レポート](audits/nobunaga-89m-model-forensics-and-linking.ja.md) | 89M 解剖・リンク | 144 ヘッドスキャン、単一ヘッド除去崩壊実験、未使用枠への 5 フレーズ結合・状態保持回路・100 スキル実測 |

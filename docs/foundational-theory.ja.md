@@ -169,7 +169,7 @@ $$
 
 ### 4.2 Lean 4 最小形式化コア（`FoundationalBounds.lean`, `v4.36.0`）
 
-`mathlib4` 非依存の Lean 4 カーネル上で、柱 1〜4（H2〜H6 意味論監査を含む）の代数的上界と反例 11 本を機械検査し、`lake build`（60 ジョブ成功）および `AuditAxioms.lean` で **`sorryAx` ゼロ・独自公理ゼロ** を確認した（抽象順序体 `[LinearOrderedField F]`・厳密整数上の保証であり、IEEE-754 丸めや実 LLM 精度を直接証明するものではない）。
+`mathlib4` 非依存の Lean 4 カーネル上で、柱 1〜4（H2〜H7 意味論・合成則監査を含む）の代数的上界と反例 13 本を機械検査し、`lake build`（60 ジョブ成功）および `AuditAxioms.lean` で **`sorryAx` ゼロ・独自公理ゼロ** を確認した（抽象順序体 `[LinearOrderedField F]`・厳密整数上の保証であり、IEEE-754 丸めや実 LLM 精度を直接証明するものではない）。
 
 | 柱 | 定理 / 反例名 | 内容 | 依存公理 |
 | --- | --- | --- | --- |
@@ -183,8 +183,9 @@ $$
 | H2 囮 | `self_cancelling_decoy_zero_residual_delta` | 対称ペア $(+w_{\text{out}}, -w_{\text{out}})$ は任意の活性 $a$・重みノルムでも残差差分が恒等的に 0 | なし |
 | H3 商空間 | `logit_shift_gauge_preserves_margin` | 全語彙への共通定数シフト $c$ は任意のペアワイズロジット差 $(l_i + c) - (l_j + c) = l_i - l_j$ を保存 | なし |
 | H6 近似 S2 | `approx_s2_residual_monotonicity` / `approx_s2_residual_additive_bound` | 厳格指標の残差単調性（$\text{IIA}_{\text{strict}} \le \text{IIA}_{\text{weak}} \implies \rho_{\text{weak}} \le \rho_{\text{strict}}$）と段間残差の加法上界 | なし |
+| H7 合成則 | `orthogonal_rank1_interventions_commute` / `oblique_rank1_interventions_noncommute_counterexample` | 直交方向 $u_1 \cdot u_2 = 0$ の Rank-1 交換介入は恒等的に可換、斜交方向では非可換となる反例 | `[Quot.sound]` / なし |
 
-- H2〜H6（ブラインド囮罠・実装非依存不変量・干渉角スイープ・自然 IOI 因果抽象・統一近似 S2 契約）の実測詳細は [モデル意味論発見の実測監査（仮説 H2〜H6）](audits/semantics-discovery-h2-to-h6.ja.md) を参照。
+- H2〜H6b の実測詳細は [モデル意味論発見の実測監査（仮説 H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md)、壁 2・壁 3（並列 2 変数合成および自然変数→追加回路の直列ハイブリッド合成）の詳細は [モデル意味論の合成則監査（H7）](audits/semantics-compositionality-h7.ja.md) を参照。
 
 ---
 

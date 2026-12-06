@@ -154,3 +154,5 @@ import NeruneVerify
 #print axioms NeruneVerify.logit_shift_gauge_preserves_margin
 #print axioms NeruneVerify.approx_s2_residual_monotonicity
 #print axioms NeruneVerify.approx_s2_residual_additive_bound
+#print axioms NeruneVerify.orthogonal_rank1_interventions_commute
+#print axioms NeruneVerify.oblique_rank1_interventions_noncommute_counterexample
