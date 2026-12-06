@@ -1,5 +1,7 @@
 # 言い換え耐性 vs Hard Negative 誤発火トレードオフ監査レポート（GPT-2 Small & Nerune 89M）
 
+関連レポート: [研究範囲・実測まとめ](research-overview.ja.md) | [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) | [共通 Model Semantic IR・オーバーレイ手順](common-model-semantic-ir.ja.md)
+
 本レポートは、単一プロトタイプ（コサイン円錐）による L11 追加回路の最大の弱点である「言い換え耐性の低さ」を定量測定し、元重み無改変のまま 4 系統の検出器（単一プロトタイプ／複数 OR／重心／対照負例付き Ridge 線形判別＋2 ユニット飽和ランプ）をリーク非混入ベンチマークで比較した記録である。
 
 - 事前凍結ベンチマーク（学習・校正集合と評価集合の完全非重複を単体テストで検証）: [`paraphrase_benchmark_frozen.json`](../experiments/model_semantic_ir/paraphrase_benchmark_frozen.json)

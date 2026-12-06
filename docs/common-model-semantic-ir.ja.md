@@ -1,6 +1,8 @@
-# 共通 Model Semantic IR 設計・実装と異種モデル間比較レポート（Nerune 89M vs GPT-2 Small）
+# 共通 Model Semantic IR 設計・実装と異種モデル間比較・オーバーレイ実行ガイド
 
-本ドキュメントは、[GPT-2 Small 第三者モデル検証レポート](gpt2-small-third-party-audit.ja.md) で判明した構造差分と失敗境界を踏まえ、既存の [NEIR 仕様](neir-specification.ja.md)・[意味論 3 階層（S0/S1/S2）と双方向分類（B1〜B4）](semantics-and-bidirectionality-taxonomy.ja.md) を土台として、Nerune 89M と `openai-community/gpt2`（GPT-2 Small）の双方を扱える共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）を設計・実装し、同一の意味記述を両モデルへコンパイルして成立条件・副作用・失敗境界を比較した記録である。
+関連レポート: [研究範囲・実測まとめ](research-overview.ja.md) | [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) | [GPT-2 Small 監査](gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
+
+本ドキュメントは、[GPT-2 Small 第三者モデル検証レポート](gpt2-small-third-party-audit.ja.md) および [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) で判明した構造差分と失敗境界を踏まえ、既存の [NEIR 仕様](neir-specification.ja.md)・[意味論 3 階層（S0/S1/S2）と双方向分類（B1〜B4）](semantics-and-bidirectionality-taxonomy.ja.md) を土台として、Nerune 89M・GPT-2 Small・Qwen2.5-0.5B を扱える共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を設計・実装し、成立条件・副作用・失敗境界を比較した記録である。
 
 最終目的は GPT-2 への機能追加そのものではなく、異なる学習済みモデル間で共通化できる機能意味論と、モデル固有の実装制約・拒否境界を分離して明確化することにある。
 

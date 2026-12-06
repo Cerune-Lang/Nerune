@@ -1,23 +1,25 @@
-# Python 検証実験 & 89M モデル操作・監査ツール群（`experiments/model_semantic_ir`）
+# Python 検証実験・クロスモデル監査・オーバーレイ操作ツール群（`experiments/model_semantic_ir`）
 
-[ドキュメント案内](../../docs/README.md) | [接続規約・スキル結合仕様](../../docs/nabi-ani-specification.ja.md) | [Colab GPU ブリッジ](../../docs/colab-gpu-training-bridge.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
+[ドキュメント案内](../../docs/README.md) | [5 モデル横断監査](../../docs/cross-architecture-audit-5models.ja.md) | [共通 IR・オーバーレイ手順](../../docs/common-model-semantic-ir.ja.md) | [技術ガイド（Phase 1〜5c）](../../docs/guide/README.ja.md)
 
-このディレクトリは、小規模モデルでの理論・反例検証（Phase 1〜11h）と、89M 日本語モデル向けの監査・非破壊機能追加・ローカル対話ツール群（Python + NumPy、推論・監査に PyTorch 不要）を収めています。
+このディレクトリは、小規模モデルでの理論・反例検証（Phase 1〜11h）、Nerune 89M 日本語モデル向けの監査・非破壊機能追加ツール群、および 4 系統の第三者公開モデル（GPT-2 Small / Pythia-160M / SmolLM2-135M / Qwen2.5-0.5B）に対する共通 Model Semantic IR・保存オーバーレイ・横断監査ツール群（Python + NumPy、コア推論・監査に PyTorch 不要）を収めています。
 
-### 主な実測内容と運用ツール
+### 主なツール群
+- 共通 Model Semantic IR & 保存オーバーレイ CLI / ブラウザ A/B UI（89M / GPT-2 Small / Qwen2.5-0.5B 対応）:
+  - `common_semantic_ir.py` / `target_adapters.py` / `cross_model_compiler.py`: S0/S1/S2 責務分離 IR、`(E, I, B)` 契約・反事実因果介入検証、2 段階逆変換（B1 計算グラフ復元 / B4 高レベル意味抽出）、NEIR v2 ブリッジ
+  - `overlay_bundle.py` / `nerune_overlay_cli.py` / `nobunaga_cross_model_manifests.json`: ベース重み無改変の保存オーバーレイ（`build-nobunaga` / `verify` / `compare` / `chat` / `serve`）
+- 第三者モデル 5 系統横断監査 & 言い換え耐性監査:
+  - `arch_adapters_ext.py` / `run_cross_arch_audit.py` / `verify_ext_reference_parity.py`: Pythia-160M・SmolLM2-135M・Qwen2.5-0.5B の純粋 NumPy 実装、Hugging Face `transformers` 数値照合、Gate 1〜4 横断監査（[5 モデル横断レポート](../../docs/cross-architecture-audit-5models.ja.md)）
+  - `gpt2_third_party_audit.py` / `gpt2_cov_subspace_audit.py` / `verify_gpt2_reference_parity.py`: GPT-2 Small Gate 1〜4 監査および $\Sigma_{\text{act}}$ 外れ値除外追試（[GPT-2 監査レポート](../../docs/gpt2-small-third-party-audit.ja.md)）
+  - `paraphrase_generalization_audit.py` / `paraphrase_benchmark_frozen.json`: リーク非混入ベンチマークでの層別 ROC-AUC と 4 系統検出器の言い換え vs Hard Negative トレードオフ比較（[言い換え監査レポート](../../docs/paraphrase-generalization-audit.ja.md)）
 - 89M バンドル統合 CLI と 5 分割モジュール群（`nerune_bundle_cli.py` が薄い CLI 入口・後方互換再エクスポートを担当）:
   - `bundle_runtime.py`: バンドル I/O、`FastF32CausalLM` 高速 KV-Cache 推論、ローカル対話ループ
   - `bundle_slot_pool.py`: 未使用 FFN 枠の探索・64 アライン確保・球面マージン計算
   - `bundle_latch_builder.py`: 低読込エネルギー部分空間基底と状態保持 Attention ヘッド合成（持続 / ターン解除 / 最新ターン優先）
   - `bundle_skill_linker.py`: 単発・フレーズ・2 段パイプライン・宣言マニフェストの静的リンクおよび可逆アンリンク
   - `bundle_audit.py`: SHA-256・未使用 FFN 枠・KV-Cache パリティ検証（`inspect`）、暗記ショートカット監査（`audit`）、ヘッド役割スキャン（`scan-heads`）、リンク済み検証（`verify-skills`）
-- ブラウザ対話 & 内部診断 UI（`nerune_chat_ui.py`）: A/B モデル比較、状態保持ヘッドの注意重み（待機 / 保持 / ターン解除）と発火ユニット数のリアルタイム表示。
-- ヘッド間通信マップ解析（`nabi_comm_map.py`）: 重み行列のみからの Q/K/V 結合・RW-PCA・空き部分空間抽出、および 2〜16 次元除去による因果アブレーション比較。
-- 非リンク入力ストレス監査（`audit_unlinked_stress.py`）: 紛らわしい類似質問 30 件・一般質問 20 件・長文 10 本（423 位置）の全デコードステップにわたる誤発火数と PPL 変化の計測（実測ではデッドユニット誤発火 0 を確認した一方、`Multi-Turn-v0.1.0-recency` の類似質問 1/30 で `0.007` の微小ロジット差による貪欲分岐変化を観測）。
+- 89M ブラウザ対話 & 内部診断 UI（`nerune_chat_ui.py`）、ヘッド間通信マップ（`nabi_comm_map.py`）、非リンク入力ストレス監査（`audit_unlinked_stress.py`）。
 - 段階的理論・反例実験（Phase 6a〜11h）: Transformer 回路・LayerNorm 反例（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、多層 Causal LM と中間層未来波及（`phase8a/8b`）、因果抽象と回転部分空間探索 DAS による暗記モデル棄却（`phase9a/9b`）、順逆変換・部分再合成（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・小型チャット・実テキスト因果抽出・異 Tokenizer 等価性（`phase11a–11h`）。
-- 共通 Model Semantic IR & 保存オーバーレイ CLI / ブラウザ A/B UI（Nerune 89M / GPT-2 Small クロスモデル検証）: `common_semantic_ir.py` / `target_adapters.py` / `cross_model_compiler.py` / `overlay_bundle.py` / `nerune_overlay_cli.py` / `nobunaga_cross_model_manifests.json` / `verify_gpt2_reference_parity.py`（[設計・比較・実行手順](../../docs/common-model-semantic-ir.ja.md)）。
-- 言い換え耐性 vs Hard Negative 監査 & GPT-2 $\Sigma_{\text{act}}$ 外れ値除外追試: `paraphrase_generalization_audit.py` / `gpt2_cov_subspace_audit.py`（[言い換え監査](../../docs/paraphrase-generalization-audit.ja.md) / [GPT-2 監査 第 6 節](../../docs/gpt2-small-third-party-audit.ja.md)）。
-- 5 モデル横断アーキテクチャ監査（Pythia-160M / SmolLM2-135M / Qwen2.5-0.5B）: `arch_adapters_ext.py` / `verify_ext_reference_parity.py` / `run_cross_arch_audit.py` / `test_cross_arch_adapters.py`（[5 モデル横断レポート](../../docs/cross-architecture-audit-5models.ja.md)）。
 - 回帰確認コマンド: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
 
 ---

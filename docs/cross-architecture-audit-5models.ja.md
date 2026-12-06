@@ -1,6 +1,8 @@
 # 5 モデル横断アーキテクチャ監査レポート（Nerune 89M / GPT-2 Small / Pythia-160M / SmolLM2-135M / Qwen2.5-0.5B）
 
-本レポートは、独自モデル（Nerune 89M）と 4 系統の第三者公開学習済みモデル（`openai-community/gpt2`, `EleutherAI/pythia-160m`, `HuggingFaceTB/SmolLM2-135M`, `Qwen/Qwen2.5-0.5B`）に対し、**元モデルの再学習・既存重みの変更を一切行わない Read-Only 条件**で同一プロトコル（Gate 1〜4）を CPU 上で実行し、アーキテクチャを越えて共通化できる性質と、モデル固有に変化する実装制約・失敗境界を整理した記録である。
+関連レポート: [研究範囲・実測まとめ](research-overview.ja.md) | [共通 Model Semantic IR・オーバーレイ手順](common-model-semantic-ir.ja.md) | [GPT-2 Small 詳細監査](gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
+
+本レポートは、独自モデル（Nerune 89M）と 4 系統の第三者公開学習済みモデル（`openai-community/gpt2`, `EleutherAI/pythia-160m`, `HuggingFaceTB/SmolLM2-135M`, `Qwen/Qwen2.5-0.5B`）に対し、元モデルの再学習・既存重みの変更を一切行わない Read-Only 条件で同一プロトコル（Gate 1〜4）を CPU 上で実行し、アーキテクチャを越えて共通化できる性質と、モデル固有に変化する実装制約・失敗境界を整理した記録である。
 
 - 実装・照合・監査スクリプト:
   - 拡張アダプタ（純粋 Python + NumPy、`bf16/f16 -> f32` Read-Only 読込）: [`arch_adapters_ext.py`](../experiments/model_semantic_ir/arch_adapters_ext.py)

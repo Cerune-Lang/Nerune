@@ -3,11 +3,14 @@
 Nerune（ネルネ）および Cerune（セルーン）連携に関する設計メモ・仕様書・実測レポート・研究計画・履歴記録の索引です。
 日本語（`*.ja.md`）を主資料とし、必要に応じて英語資料（`*.en.md`）を置いています。
 
-最初に読むなら以下が入口になります：
-- 研究範囲・実測結果・反例・先行研究との差分: [研究範囲と実測まとめ](research-overview.ja.md)
-- 89M 日本語モデルでの実測と結合仕様: [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) / [88.7M モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md)
-- 第三者モデル検証・共通 IR: [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) / [GPT-2 Small 監査レポート](gpt2-small-third-party-audit.ja.md) / [共通 Model Semantic IR 設計・比較レポート](common-model-semantic-ir.ja.md)
-- 次の研究計画: [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md)
+### 読む順番（入口）
+1. 全体像・実測結果と反例の総括: [研究範囲・実測結果・反例・先行研究との差分](research-overview.ja.md)
+2. 5 モデル横断の実測結論: [5 モデル横断アーキテクチャ監査レポート](cross-architecture-audit-5models.ja.md)
+3. 共通 IR 仕様と動かせるオーバーレイ手順: [共通 Model Semantic IR 設計・比較・オーバーレイ実行ガイド](common-model-semantic-ir.ja.md)
+4. 個別の詳細監査:
+   - [GPT-2 Small 第三者モデル検証レポート](gpt2-small-third-party-audit.ja.md)
+   - [言い換え耐性 vs Hard Negative 誤発火トレードオフ監査](paraphrase-generalization-audit.ja.md)
+   - [88.7M 日本語モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md)
 
 ---
 
@@ -16,7 +19,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 | 文書 | 内容 |
 | --- | --- |
 | [研究範囲・実測結果・反例・先行研究との差分](research-overview.ja.md) | 確認できた範囲、確認された反例と限界、既知の数学的性質との切り分け、先行研究（Tracr / InterpBench / DAS / Talking Heads）との差分 |
-| [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md) | 学習済みモデル内部に既知構造の人工回路を配置し、自然学習回路との内部差分・反例から意味論的規則を探る研究計画（Tracr / InterpBench / MIB との差分、既存実装の棚卸し、反証可能な仮説 H1〜H6） |
+| [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md) | 学習済みモデル内部に既知構造の人工回路を配置し、自然学習回路との内部差分・反例から意味論的規則を探る研究計画（反証可能な仮説 H1〜H6） |
 
 ---
 
@@ -24,11 +27,11 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
-| [共通 Model Semantic IR 設計・実装と異種モデル間比較](common-model-semantic-ir.ja.md) | 共通 IR（89M / GPT-2） | S0/S1/S2 に基づくターゲット非依存意味仕様とモデル固有制約（ReLU/GELU・affine/最終 LN・バイアス・f32・2 段階逆変換）の分離設計、Hugging Face 標準実装照合、独立評価集合での両モデル比較 |
+| [共通 Model Semantic IR 設計・比較・オーバーレイ実行ガイド](common-model-semantic-ir.ja.md) | 共通 IR（89M / GPT-2 / Qwen2.5） | S0/S1/S2 に基づくターゲット非依存意味仕様とモデル固有制約の分離設計、NEIR v2 ブリッジ、2 段階逆変換、および 3 モデルの保存オーバーレイ・CLI / ブラウザ A/B UI 実行手順 |
 | [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) | 89M 非破壊リンク | 重み行列からのヘッド間通信マップ（RW-PCA）、空き部分空間の抽出、トークン間・ターン間の状態保持回路、宣言的スキル定義形式 |
-| [中間表現（`.neir`）仕様書](neir-specification.ja.md) | 中間表現・スキーマ | JSON 中間表現フォーマット、JSON Schema、CLI、SHA-256 付き観測バンドル形式 |
+| [中間表現（`.neir`）仕様書](neir-specification.ja.md) | 中間表現・スキーマ | JSON 中間表現フォーマット（NEIR v1/v2）、JSON Schema、CLI、SHA-256 付き観測バンドル形式 |
 | [中間表現（`.neir`）の評価意味論](neir-formal-semantics.ja.md) | 評価意味論 | 抽象構文・静的型/形状規則・評価規則・変更/不変領域の編集契約 |
-| [意味論の階層・双方向性の分類・再現境界](semantics-and-bidirectionality-taxonomy.ja.md) | 理論境界 | 実行／幾何／因果の 3 階層、双方向変換の 4 段階、数学的に不可能な境界（反例）と手法で改善できる境界 |
+| [意味論の階層・双方向性の分類・再現境界](semantics-and-bidirectionality-taxonomy.ja.md) | 理論境界 | 実行／幾何／因果の 3 階層（S0/S1/S2）、双方向変換の 4 段階（B1〜B4）、数学的不可能境界と手法で改善できる境界 |
 | [双方向高位合成の概念と位置づけ](neural-hls.ja.md) | 概念整理 | 既存ツール（hls4ml / Tracr 等）との差異と概念階層の整理 |
 | [双方向変換・部分再合成の形式モデル](neural-hls-formal-model.ja.md) | 定式化 | 順変換・逆抽出・部分再合成・等価性検証・資源制約の定義 |
 | [全体アーキテクチャ・責務分離・ロードマップ](architecture-and-roadmap.ja.md) | エコシステム設計 | Cerune（セルーン）/ Quantelia / Nerune の責務分離と開発方針 |
@@ -41,9 +44,9 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
-| [5 モデル横断アーキテクチャ監査レポート](cross-architecture-audit-5models.ja.md) | 5 モデル横断（89M / GPT-2 / Pythia / SmolLM2 / Qwen2.5） | Parallel Residual・Partial/Full RoPE・RMSNorm・SwiGLU・GQA・QKV バイアスまで含めた HF 標準実装照合と Gate 1〜4 横断比較（$\Sigma_{\text{act}}$ 外れ値除外の普遍則、無バイアス射影 SwiGLU ゲート発見） |
+| [5 モデル横断アーキテクチャ監査レポート](cross-architecture-audit-5models.ja.md) | 5 モデル横断（89M / GPT-2 / Pythia / SmolLM2 / Qwen2.5） | Parallel Residual・RoPE・RMSNorm・SwiGLU・GQA・QKV バイアスまで含めた HF 標準実装照合と Gate 1〜4 横断比較（$\Sigma_{\text{act}}$ 外れ値除外の普遍則、無バイアス射影 SwiGLU ゲート発見） |
 | [言い換え耐性 vs Hard Negative 誤発火トレードオフ監査](paraphrase-generalization-audit.ja.md) | 言い換え耐性（89M / GPT-2） | リーク非混入ベンチマークでの層別 ROC-AUC スキャン、4 系統検出器（単一・複数 OR・重心・対照 Ridge 飽和ランプ）の再現率 vs 誤発火率・Step 1 ドリフト実測 |
-| [第三者モデル検証：`openai-community/gpt2`（GPT-2 Small）監査レポート](gpt2-small-third-party-audit.ja.md) | 第三者モデル検証 | 元重み無改変での Gate 1〜4 実測（重みのみ空間の外れ値崩壊、GELU 負極小値と鋭さスケーリング、`ln_f` 結合、さらに $\Sigma_{\text{act}}$ 併用による外れ値除外で Gate 1/4 を回復した追試記録） |
+| [第三者モデル検証：`openai-community/gpt2`（GPT-2 Small）監査レポート](gpt2-small-third-party-audit.ja.md) | GPT-2 Small 監査 | 元重み無改変での Gate 1〜4 実測（重みのみ空間の外れ値崩壊、GELU 負極小値と鋭さスケーリング、`ln_f` 結合、および $\Sigma_{\text{act}}$ 併用による外れ値除外で Gate 1/4 を回復した追試記録） |
 | [88.7M 日本語モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md) | 89M 解剖・リンク | 144 ヘッドスキャン、単一ヘッド除去による崩壊実験、未使用枠への 5 フレーズ結合、通信マップ・状態保持回路・100 スキル規模の実測と再現コマンド |
 | [Google Colab GPU 学習 → ローカル推論ブリッジ](colab-gpu-training-bridge.ja.md) | GPU 学習・公開モデル | `colab/nerune_colab_train.ipynb`、L4（`v0.1.0`）と T4（`Multi-Turn-v0.1.0`, `val_ppl=8.65`）の実測、公開モデル `models-v0.1.0` の取得手順 |
 | [Phase 11 実証に基づく Cerune 要件・批判的監査](phase11-cerune-requirements-and-audit.ja.md) | 要件・監査 | Cerune 側への要件、1.3M 過学習モデルの反例、未解決の証明義務一覧 |
@@ -60,7 +63,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 | [Nerune Studio README](../tools/nerune_studio/README.md) | Pure Rust デスクトップ IDE の機能・表示設定・起動手順 |
 | [双方向コンパイラ & CLI（Rust）README](../experiments/bidirectional_compiler/README.md) | 変換・静的結合・SHA-256 監査の仕様、7 種の明示的失敗分類、v0 実測記録 |
 | [Lean 4 検証パッケージ README](../experiments/formal_verification/README.md) | 既知性質の機械化範囲、機械検査済み反例、未解決の証明義務、実行手順 |
-| [Python 実験・89M 操作ツール群 README](../experiments/model_semantic_ir/README.md) | Phase 1〜11h 実験ドライバ、89M バンドル操作 CLI・ブラウザ対話 UI・誤発火監査 |
+| [Python 実験・クロスモデル監査・オーバーレイ操作ツール群 README](../experiments/model_semantic_ir/README.md) | Phase 1〜11h 実験、89M バンドル操作 CLI、共通 IR・3 モデルオーバーレイ CLI/UI、5 モデル横断監査・言い換え監査 |
 | [3 階層テキスト IR サンプル](../examples/ir/README.md) | 規則・回路・演算グラフのテキスト構文サンプルと検証コマンド |
 
 ---

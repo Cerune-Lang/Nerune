@@ -1,6 +1,8 @@
 # 第三者モデル検証レポート：`openai-community/gpt2`（GPT-2 Small）での適用範囲と失敗境界の監査
 
-本レポートは、Nerune で実装・検証してきた重み幾何解析・未使用 FFN ユニット枠の拡張・非破壊な人工回路追加手法が、**独自学習モデル（Nerune 89M）ではなく第三者の公開学習済みモデル（`openai-community/gpt2`）** にも適用できるかを CPU 上の小規模実験で検証した記録である。
+関連レポート: [5 モデル横断監査レポート](cross-architecture-audit-5models.ja.md) | [共通 Model Semantic IR 設計・オーバーレイ手順](common-model-semantic-ir.ja.md) | [言い換え耐性監査](paraphrase-generalization-audit.ja.md)
+
+本レポートは、Nerune で実装・検証してきた重み幾何解析・未使用 FFN ユニット枠の拡張・非破壊な人工回路追加手法が、独自学習モデル（Nerune 89M）ではなく第三者の公開学習済みモデル（`openai-community/gpt2`）にも適用できるかを CPU 上の小規模実験で検証した記録である。
 
 - 制約: 元モデルの再学習および既存重みの変更は禁止（読み込み時に全ベース重み配列を Read-Only 化）。
 - 事前凍結プロトコル: 実験実行前に評価集合・成功条件・棄却条件を [`experiments/model_semantic_ir/gpt2_protocol_frozen.json`](../experiments/model_semantic_ir/gpt2_protocol_frozen.json) に固定した。
