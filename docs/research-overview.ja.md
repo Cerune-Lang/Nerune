@@ -14,6 +14,7 @@
   - 全 4 第三者モデルで、活性化共分散 $\Sigma_{\text{act}}$ を併用して外れ値次元を除外すれば、2 次元除去時の長文 PPL 劣化をランダム直交以下（`ΔPPL = -0.02〜+0.35`）に抑えられ、中間層→最終層のバス線形分離（Gate 4）も成立。
   - RMSNorm + SwiGLU モデル（SmolLM2-135M / Qwen2.5-0.5B）では、FFN バイアスを足さないスケール不変な斉次射影ゲートにより 1 ユニット単層制御と長文 `ΔPPL = 0.0` が成立。
 - 共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を実装し、元重み無改変・SHA-256 拘束のまま GPT-2 Small / Nerune 89M / Qwen2.5-0.5B の 3 モデルで動かせるオーバーレイと NEIR v2 サブグラフ出力を検証しました（[共通 Model Semantic IR レポート](common-model-semantic-ir.ja.md)）。
+- 基礎理論検証（柱 1・柱 2）として、5 モデル上で 6 種の部分空間抽出法 × $k=2..16$ とコード→散文/数学/日本語の OOD 共分散転移、最終段正規化ヤコビアン結合の線形/非線形分解、および位置別 `ln2` ノルム比による加算バイアス崩壊条件（SmolLM2 のみ $\kappa_t c_t = 1.29 > 0.95$ で超過）を定量検証しました（[基礎理論検証レポート（柱 1・柱 2）](theory-residual-and-norm-bounds.ja.md)）。
 
 ---
 
