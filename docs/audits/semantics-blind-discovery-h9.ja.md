@@ -186,6 +186,30 @@ H9b で自動発見した自然因果変数と、H7 Part 2 の Read-Only ハイ�
 
 - **正直なアーキテクチャ対比**: GPT-2（明示バイアス付き GELU）は散文に対するハードな `-6.8` ゼロ遮断壁により **不変集合 L1 誤差 `0.000`・未見散文 $\Delta\text{PPL} = 0.000$** を達成しつつ未見第 6 テンプレートへの閉ループステアリング **`95.8%`**（ランダム `0%`）を記録した。一方 Qwen2.5（無バイアス斉次 SwiGLU）は **分割純度 `100%`・未見クリーン `100%`・閉ループステアリング `100% / Top-1 100%`（ランダム `0%`）・不変集合反転 `0`** を達成した反面、5 種の多様な `" to"` 構文をバイアスなし錐で包む代償として未見散文に `+1.296` の軽微な $\Delta\text{PPL}$ トレードオフが残る。
 
+### 5.3 H10 反復トークン不要・開語彙多段ブリッジ閉ループコンパイラ（`blind_multihop_compiler.py`）
+
+H9b の有限 2 値変数（`IO_POSITION`）を超え、**反復トークンなし・開語彙エンティティ中間ブリッジ（`open_vocab_entity_bridge`）** に対しても「無ラベル多段発見 → 連結成分クラスタリング → 署名付き S2 契約 → Read-Only 6 クラスオーバーレイ保存 → ディスク再読込＆異ホップ上流ステアリング → Pure Rust `nerune-neir verify-overlay` 監査」までを一気通貫統合した（[`blind_multihop_compiler.py`](../../experiments/model_semantic_ir/blind_multihop_compiler.py)・観測記録 [`observations_blind_multihop_compiler.json`](../../experiments/model_semantic_ir/observations_blind_multihop_compiler.json)・CLI `nerune_overlay_cli.py build-blind-h10`）。
+
+| 検証項目（すべてディスク再読込後の実測） | GPT-2 Small (`L1 MAX_IDF → L11`) | Qwen2.5-0.5B (`L4 MAX_IDF → L23`) |
+| --- | ---: | ---: |
+| Stage 2 連結成分クラスタ数 / ARI・純度（ラベルゼロ） | **`6`** / **`1.000`**（`100%`） | **`6`** / **`1.000`**（`100%`） |
+| 自動判定 `S2VariableKind`（未見 4 エンティティ全次元 vs 低ランク） | **`open_vocab_entity_bridge`** | **`open_vocab_entity_bridge`** |
+| 追加回路（Read-Only ベース不変） | `+6` GELU (`+9,222`, `+0.0067%`) | `+6` 無バイアス SwiGLU (`+16,128`, `+0.0033%`) |
+| 混合 4 テンプレート 24 文 6 クラス Top-1 精度 | **`1.000`** (`24/24`) | **`1.000`** (`24/24`) |
+| 未見第 5 テンプレート（Currency 2-hop, 13 トークン）6 クラス Top-1 | **`1.000`** (`6/6`) | **`1.000`** (`6/6`) |
+| 未見第 6 テンプレート（Language 2-hop, 新語彙構文）6 クラス Top-1 | **`1.000`** (`6/6`) | **`1.000`** (`6/6`) |
+| **異ホップ閉ループ上流ブリッジ介入**（1-hop 国 Language → 未見第 5 テンプレ 2-hop 都市 Currency, 30 組）Top-1 / Pair | **`1.000`** (`30/30`) / **`1.000`** | **`1.000`** (`30/30`) / **`1.000`** |
+| 同ノルム ランダムベクトル介入対照（30 組）Top-1 | **`0.000`** (`0/30`) | **`0.000`** (`0/30`) |
+| 誤部位 `LOW_IDF` 介入対照（30 組）Top-1 | **`0.000`** (`0/30`) | **`0.000`** (`0/30`) |
+| 不変集合 $I$（非エンティティ 6 文）Top-1 反転数 / 未見散文 $\Delta\text{PPL}$ | **`0 / 6`** / **`0.00000`** | **`0 / 6`** / **`+0.00096`** |
+| 境界プローブ（学習済エンティティ重複 `"The capital of France is"` 反転） | `False`（非発火） | `True`（`France` ブリッジに反応） |
+| 可逆アンリンク / 因果アブレーション / NEIR v2 最大差 | `0.0` / `0.0` / `3.6e-6` | `0.0` / `0.0` / `3.6e-6` |
+| **Pure Rust `nerune-neir verify-overlay` 独立一括監査** | **合格**（全 SHA-256＋NPZ＋NEIR v2＋S2 2 種） | **合格**（全 SHA-256＋NPZ＋NEIR v2＋S2 2 種） |
+
+- **重要な正直境界（過大主張の防止）**:
+  - Qwen2.5 では学習済みエンティティ `"France"` を含む別関係文 `"The capital of France is"` に対して `France` クラス用無バイアス SwiGLU ゲートが発火した一方、非エンティティ不変集合 $I$ の反転は **`0 / 6`**・未見散文 $\Delta\text{PPL} = \mathbf{+0.00096}$ に抑えられている。GPT-2 は明示バイアス付き GELU により同プローブでも非発火（`False`）かつ $\Delta\text{PPL} = \mathbf{0.00000}$ を達成した。
+  - コンパイル済み下流タグ（6 ユニット）は発見済み 6 クラスに対する出力であり、未見エンティティ（`Madrid/Spain` 等）に対する零ショット転移は上流自然ブリッジ（`s2_discovered_contract.json` の `full_site_vector`）の責務として明確に分離している。
+
 ---
 
 ## 6. 再現コマンド
@@ -200,15 +224,18 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 # H10 反復トークン不要・多段ブリッジ自動発見実測（約 133 秒）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h10_blind_multihop_bridge.py
 
-# 閉ループ・ブラインド意味コンパイラ一括実行（発見 → S2 IR → 保存オーバーレイ → ディスク再読込検証）
+# 閉ループ・ブラインド意味コンパイラ一括実行（H9b 有限変数 / H10 反復なし多段ブリッジ）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/blind_semantic_compiler.py
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/blind_multihop_compiler.py
 
-# CLI からのビルド & 未見プロンプト A/B 比較
+# CLI からのビルド & Pure Rust 独立監査（nerune-neir verify-overlay）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/nerune_overlay_cli.py build-blind-hybrid --only gpt2
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/nerune_overlay_cli.py build-blind-h10 --only gpt2
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- verify-overlay artifacts/models/Nerune-GPT2-Small-h10-bridge --check-base-weights
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/nerune_overlay_cli.py compare artifacts/models/Nerune-GPT2-Small-blind-hybrid --prompt "Before Mark and Lisa boarded the train, Lisa showed the letter to" --max-new-tokens 1
 
-# 単体テスト（閉ループコンパイラ + 共通 IR + H2〜H10 全 35 テスト）
-experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest experiments/model_semantic_ir/test_blind_semantic_compiler.py experiments/model_semantic_ir/test_common_semantic_ir.py experiments/model_semantic_ir/test_semantics_h2_to_h6.py experiments/model_semantic_ir/test_semantics_h7_compositionality.py experiments/model_semantic_ir/test_semantics_h8_multihop.py experiments/model_semantic_ir/test_semantics_h9_blind_discovery.py experiments/model_semantic_ir/test_semantics_h10_blind_multihop_bridge.py -v
+# 単体テスト（閉ループコンパイラ 2 種 + 共通 IR + H2〜H10）
+experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest experiments/model_semantic_ir/test_blind_semantic_compiler.py experiments/model_semantic_ir/test_blind_multihop_compiler.py experiments/model_semantic_ir/test_common_semantic_ir.py experiments/model_semantic_ir/test_semantics_h2_to_h6.py experiments/model_semantic_ir/test_semantics_h7_compositionality.py experiments/model_semantic_ir/test_semantics_h8_multihop.py experiments/model_semantic_ir/test_semantics_h9_blind_discovery.py experiments/model_semantic_ir/test_semantics_h10_blind_multihop_bridge.py -v
 
 # Lean 4 ビルド & 公理監査（全 105 宣言）
 python experiments/formal_verification/run_audit.py

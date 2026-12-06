@@ -253,6 +253,15 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
                 vec!["models", "qwen25_0_5b", "stage3_compiled_overlay_bundle", "s2_composition_contract"],
             ],
         ),
+        (
+            "observations_blind_multihop_compiler.json",
+            vec![
+                vec!["models", "gpt2_small", "stage3_compiled_overlay_bundle", "s2_discovered_contract"],
+                vec!["models", "gpt2_small", "stage3_compiled_overlay_bundle", "s2_composition_contract"],
+                vec!["models", "qwen2.5_0.5b", "stage3_compiled_overlay_bundle", "s2_discovered_contract"],
+                vec!["models", "qwen2.5_0.5b", "stage3_compiled_overlay_bundle", "s2_composition_contract"],
+            ],
+        ),
     ];
 
     let mut verified_count = 0usize;
@@ -276,5 +285,5 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
             verified_count += 1;
         }
     }
-    assert_eq!(verified_count, 10);
+    assert_eq!(verified_count, 14);
 }

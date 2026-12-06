@@ -389,6 +389,8 @@ fn test_optional_local_saved_overlay_bundles_audit_cleanly() {
         "Nerune-Qwen2.5-0.5B-nobunaga",
         "Nerune-GPT2-Small-blind-hybrid",
         "Nerune-Qwen2.5-0.5B-blind-hybrid",
+        "Nerune-GPT2-Small-h10-bridge",
+        "Nerune-Qwen2.5-0.5B-h10-bridge",
     ];
     for name in candidates {
         let bdir = models_dir.join(name);

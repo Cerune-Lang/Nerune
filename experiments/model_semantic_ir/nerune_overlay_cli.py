@@ -4,6 +4,7 @@
 Commands:
   build-nobunaga                 Compile & save both Nerune-GPT2-Small-nobunaga and Nerune-89M-nobunaga-common-ir
   build-blind-hybrid             End-to-end label-free discovery -> S2 IR -> read-only saved overlay (GPT-2 / Qwen2.5)
+  build-blind-h10                End-to-end repetition-free H10 multi-hop bridge discovery -> S2 IR -> saved overlay
   verify <overlay_dir>           Verify SHA-256 bindings, (E, I, B), unlink recovery, and causal ablation from disk
   compare <overlay_dir>          Compare Base vs Patched on presets or a custom prompt
   chat <overlay_dir>             Interactive Base vs Patched REPL
@@ -42,6 +43,8 @@ DEFAULT_NERUNE_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-89M-nobunaga-c
 DEFAULT_QWEN_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-Qwen2.5-0.5B-nobunaga"
 DEFAULT_GPT2_BLIND_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-GPT2-Small-blind-hybrid"
 DEFAULT_QWEN_BLIND_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-Qwen2.5-0.5B-blind-hybrid"
+DEFAULT_GPT2_H10_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-GPT2-Small-h10-bridge"
+DEFAULT_QWEN_H10_OUT = REPO_ROOT / "artifacts" / "models" / "Nerune-Qwen2.5-0.5B-h10-bridge"
 
 
 def cmd_build_blind_hybrid(args: argparse.Namespace) -> int:
@@ -84,6 +87,57 @@ def cmd_build_blind_hybrid(args: argparse.Namespace) -> int:
             "unseen_clean_top1": round(s4["unseen_6th_template_clean_top1_acc"], 4),
             "closed_loop_blind_steer_pair": round(s4["closed_loop_blind_upstream_steering"]["hybrid_iia_pair"], 4),
             "closed_loop_rand_steer_pair": round(s4["closed_loop_random_upstream_control"]["hybrid_iia_pair"], 4),
+            "inv_I_flips": s4["invariance_I_top1_flips"],
+            "ood_delta_ppl": round(s4["ood_prose_delta_ppl"], 5),
+        }
+    print(json.dumps(results, indent=2, ensure_ascii=False))
+    return 0 if all_ok else 1
+
+
+def cmd_build_blind_h10(args: argparse.Namespace) -> int:
+    from blind_multihop_compiler import compile_blind_multihop_overlay_for_target
+
+    targets = []
+    if args.only in ("all", "gpt2"):
+        targets.append(("gpt2_small", Path(args.gpt2_base), Path(args.gpt2_out)))
+    if args.only in ("all", "qwen25"):
+        targets.append(("qwen2.5_0.5b", Path(args.qwen_base), Path(args.qwen_out)))
+
+    results: dict[str, Any] = {}
+    all_ok = True
+    for fam, base_dir, out_dir in targets:
+        res = compile_blind_multihop_overlay_for_target(
+            target_family=fam,
+            base_model_dir=base_dir,
+            out_overlay_dir=out_dir,
+        )
+        s2 = res["stage2_blind_equivalence_and_bridge"]
+        s3 = res["stage3_compiled_overlay_bundle"]
+        s4 = res["stage4_disk_reload_closed_loop_audit"]
+        cl = s4["closed_loop_cross_hop_bridge_steering"]
+        ok = bool(
+            s3["neir_v2_verified"]
+            and s3["s2_discovered_contract_verified"]
+            and s3["s2_composition_contract_verified"]
+            and s4["disk_reload_sha256_verified"]
+            and s4["read_only_base_weights_verified"]
+            and s4["reversible_unlink_max_abs_diff"] == 0.0
+            and s4["causal_ablation_max_abs_diff"] == 0.0
+        )
+        all_ok = all_ok and ok
+        results[fam] = {
+            "overlay_dir": res["overlay_dir"],
+            "ok": ok,
+            "bridge_site": f"L{s2['discovered_bridge_layer']} {res['stage1_blind_localization']['discovered_role']}",
+            "n_clusters": s2["n_blind_clusters"],
+            "ARI": round(s2["unsealed_adjusted_rand_index"], 4),
+            "var_kind": s3["auto_classified_variable_kind"],
+            "train_24_top1": round(s4["train_24_mixed_multihop_clean_top1_acc"], 4),
+            "unseen_5th_curr_top1": round(s4["unseen_5th_template_curr_clean_top1_acc"], 4),
+            "unseen_6th_lang_top1": round(s4["unseen_6th_template_lang_clean_top1_acc"], 4),
+            "steer_full_top1": round(cl["full_bridge_top1_acc"], 4),
+            "steer_rand_top1": round(cl["random_vector_top1_acc"], 4),
+            "steer_low_idf_top1": round(cl["wrong_site_low_idf_top1_acc"], 4),
             "inv_I_flips": s4["invariance_I_top1_flips"],
             "ood_delta_ppl": round(s4["ood_prose_delta_ppl"], 5),
         }
@@ -452,6 +506,17 @@ def main(argv: list[str] | None = None) -> int:
     p_blind.add_argument("--branch0-token", default=" alpha")
     p_blind.add_argument("--branch1-token", default=" beta")
     p_blind.set_defaults(func=cmd_build_blind_hybrid)
+
+    p_h10 = sub.add_parser(
+        "build-blind-h10",
+        help="Run repetition-free H10 multi-hop bridge discovery -> S2 IR -> read-only saved overlay (GPT-2 / Qwen2.5)",
+    )
+    p_h10.add_argument("--only", choices=("all", "gpt2", "qwen25"), default="all")
+    p_h10.add_argument("--gpt2-base", default=str(DEFAULT_GPT2_BASE))
+    p_h10.add_argument("--qwen-base", default=str(DEFAULT_QWEN_BASE))
+    p_h10.add_argument("--gpt2-out", default=str(DEFAULT_GPT2_H10_OUT))
+    p_h10.add_argument("--qwen-out", default=str(DEFAULT_QWEN_H10_OUT))
+    p_h10.set_defaults(func=cmd_build_blind_h10)
 
     p_ver = sub.add_parser("verify", help="Verify saved overlay bundle from disk")
     p_ver.add_argument("overlay_dir")
