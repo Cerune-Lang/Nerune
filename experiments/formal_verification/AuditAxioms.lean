@@ -158,3 +158,4 @@ import NeruneVerify
 #print axioms NeruneVerify.oblique_rank1_interventions_noncommute_counterexample
 #print axioms NeruneVerify.two_hop_bridge_substitution_exact
 #print axioms NeruneVerify.unseen_entity_orthogonal_subspace_zero_patch
+#print axioms NeruneVerify.rayleigh_causal_vs_nuisance_cross_bound

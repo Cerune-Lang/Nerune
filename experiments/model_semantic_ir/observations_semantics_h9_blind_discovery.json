@@ -1,0 +1,842 @@
+{
+  "schema": "nerune-semantics-h9-blind-discovery-v1",
+  "total_runtime_seconds": 127.11060730000463,
+  "models": {
+    "gpt2_small": {
+      "model_id": "openai-community/gpt2",
+      "runtime_seconds": 21.406640799999877,
+      "stage1_blind_site_localization": {
+        "discovered_site": {
+          "layer": 6,
+          "token_role": "S2",
+          "token_pos": 9,
+          "self_routing_flip_rate": 0.3333333333333333,
+          "source_copy_leak_rate": 0.0,
+          "mean_causal_kl": 0.5012902682546885,
+          "abstract_routing_score": 0.3333333333333333
+        },
+        "grid": [
+          {
+            "layer": 0,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.6666666666666666,
+            "mean_causal_kl": 2.0440041993168188,
+            "abstract_routing_score": -0.6666666666666666
+          },
+          {
+            "layer": 0,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.24391072967252,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 0,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.25,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.4740541765857163,
+            "abstract_routing_score": 0.25
+          },
+          {
+            "layer": 0,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 3.279808559340943e-05,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 3,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.5833333333333334,
+            "mean_causal_kl": 1.7767927066574662,
+            "abstract_routing_score": -0.5833333333333334
+          },
+          {
+            "layer": 3,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.0110109663055102,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 3,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.25,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.48567200503914937,
+            "abstract_routing_score": 0.25
+          },
+          {
+            "layer": 3,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.0010224069354394523,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 6,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.3065649480985606,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 6,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 0.9717346899115517,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 6,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.3333333333333333,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.5012902682546885,
+            "abstract_routing_score": 0.3333333333333333
+          },
+          {
+            "layer": 6,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.007081322522799823,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 8,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.3527179573370418,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 8,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 0.9625498347685145,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 8,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.031444759986634145,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 8,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.25,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.4992344078109981,
+            "abstract_routing_score": 0.25
+          },
+          {
+            "layer": 9,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.16666666666666666,
+            "mean_causal_kl": 0.46883442627093924,
+            "abstract_routing_score": -0.16666666666666666
+          },
+          {
+            "layer": 9,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.1556165957592911,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 9,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.009637945253233391,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 9,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.4157128148275335,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 11,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.0,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 11,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.0,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 11,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.0,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 11,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.9166666666666666,
+            "mean_causal_kl": 3.788148220206858,
+            "abstract_routing_score": -0.9166666666666666
+          }
+        ]
+      },
+      "stage2_blind_subspace_discovery": {
+        "n_unlabeled_prompts": 24,
+        "n_stage2_swaps": 96,
+        "n_high_causal_pairs": 30,
+        "n_low_causal_pairs": 34,
+        "top6_rayleigh_eigenvalues": [
+          16.15990980227936,
+          4.407440687133465,
+          3.9733392541008485,
+          2.503426619723069,
+          1.989291766605886,
+          1.4314385297429664
+        ]
+      },
+      "stage3_unsealed_unseen_audit": {
+        "axis_disentanglement": {
+          "axis0_rayleigh_cos_sq_pos": 0.6943282589228386,
+          "axis0_rayleigh_cos_sq_gender": 0.00032536260782369485,
+          "axis1_pca_perp_cos_sq_pos": 0.00027618831715312485,
+          "axis1_pca_perp_cos_sq_gender": 0.7870186523610944
+        },
+        "by_rank": {
+          "1": {
+            "blind_causal_rayleigh": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.6943282589228383,
+              "gt_gen1_capture": 0.0003253626078236951,
+              "gt_joint2_capture": 0.3472624391693616
+            },
+            "blind_raw_pca": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.0015059481549318681,
+              "gt_gen1_capture": 0.7886750687228575,
+              "gt_joint2_capture": 0.3943483563353467
+            },
+            "blind_disentangled_rayleigh_plus_pca": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.6943282589228386,
+              "gt_gen1_capture": 0.00032536260782369485,
+              "gt_joint2_capture": 0.3472624391693617
+            },
+            "random_baseline": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0
+            }
+          },
+          "2": {
+            "blind_causal_rayleigh": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.7218637462847949,
+              "gt_gen1_capture": 0.011369416462776078,
+              "gt_joint2_capture": 0.3672525161500328
+            },
+            "blind_raw_pca": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.008812996108714737,
+              "gt_gen1_capture": 0.9686833909845247,
+              "gt_joint2_capture": 0.4867477914303293
+            },
+            "blind_disentangled_rayleigh_plus_pca": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.16666666666666666,
+              "residual_rho_pair": 0.8333333333333334,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.6946044472399903,
+              "gt_gen1_capture": 0.7873440149689176,
+              "gt_joint2_capture": 0.7409251677211046
+            },
+            "random_baseline": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0
+            }
+          },
+          "4": {
+            "blind_causal_rayleigh": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.7857285669847627,
+              "gt_gen1_capture": 0.1037023966230949,
+              "gt_joint2_capture": 0.44585963782947674
+            },
+            "blind_raw_pca": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.009097284485412587,
+              "gt_gen1_capture": 0.9829577782520577,
+              "gt_joint2_capture": 0.49409568302690043
+            },
+            "blind_disentangled_rayleigh_plus_pca": {
+              "iia_pair": 0.4166666666666667,
+              "iia_top1": 0.4166666666666667,
+              "residual_rho_pair": 0.5833333333333333,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.6984856754697019,
+              "gt_gen1_capture": 0.9828423749815073,
+              "gt_joint2_capture": 0.8399785213303974
+            },
+            "random_baseline": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0
+            }
+          }
+        },
+        "supervised_oracle_joint_r2": {
+          "iia_pair": 0.7916666666666666,
+          "iia_top1": 0.75,
+          "residual_rho_pair": 0.20833333333333337,
+          "src_beats_pair": 0.0
+        },
+        "emitted_s2_contract": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_approx_abstraction_contract",
+          "semantics_layer": "S2_causal_functional",
+          "model_id": "openai-community/gpt2",
+          "circuit_origin": "natural_pretrained",
+          "variable_name": "BLIND_DISCOVERED_VAR_S2_L6",
+          "variable_kind": "finite_domain_subspace",
+          "equivalence_quotient": "shift_invariant_prob_distribution",
+          "final_norm_couples_vocab_logits": true,
+          "domain_D": "heldout_unseen_IOI_24swaps_from_blind_discovery",
+          "outside_domain_status": "unknown_empirical_only",
+          "sites": [
+            {
+              "layer": 6,
+              "token_role": "S2",
+              "token_pos": 9
+            }
+          ],
+          "intervention_kind": "low_rank_subspace",
+          "subspace_rank_r": 4,
+          "causal_intervention_verified": true,
+          "iia_pair": 0.4166666666666667,
+          "iia_top1": 0.4166666666666667,
+          "unexplained_residual_rho": 0.5833333333333333,
+          "random_control_iia_pair": 0.0,
+          "source_leak_rate": 0.0,
+          "strict_exact_equivalence": false,
+          "claims_zero_shot_unseen_entity_transfer": true,
+          "content_digest_sha256": "sha256:e5215fe258620a27c821cc0e0f5bd27b0bcee127cfcfb7d9527534c9c7ffe4f0"
+        },
+        "emitted_s2_contract_verified": true
+      }
+    },
+    "qwen25_0_5b": {
+      "model_id": "Qwen/Qwen2.5-0.5B",
+      "runtime_seconds": 99.39642420000018,
+      "stage1_blind_site_localization": {
+        "discovered_site": {
+          "layer": 13,
+          "token_role": "S2",
+          "token_pos": 9,
+          "self_routing_flip_rate": 0.5,
+          "source_copy_leak_rate": 0.0,
+          "mean_causal_kl": 1.9090162200956045,
+          "abstract_routing_score": 0.5
+        },
+        "grid": [
+          {
+            "layer": 0,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.6666666666666666,
+            "mean_causal_kl": 3.0473862140176773,
+            "abstract_routing_score": -0.6666666666666666
+          },
+          {
+            "layer": 0,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.5,
+            "mean_causal_kl": 2.234292919921259,
+            "abstract_routing_score": -0.5
+          },
+          {
+            "layer": 0,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.4166666666666667,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 1.7648069677584728,
+            "abstract_routing_score": 0.4166666666666667
+          },
+          {
+            "layer": 0,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.0001561467784479076,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 6,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.75,
+            "mean_causal_kl": 3.0936548064087748,
+            "abstract_routing_score": -0.75
+          },
+          {
+            "layer": 6,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.8036520650963679,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 6,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.3333333333333333,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 1.6578669334862066,
+            "abstract_routing_score": 0.3333333333333333
+          },
+          {
+            "layer": 6,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.011965457539381615,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 12,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.5,
+            "mean_causal_kl": 2.33042572141509,
+            "abstract_routing_score": -0.5
+          },
+          {
+            "layer": 12,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.5837041581167561,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 12,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.5,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 1.7888268203418873,
+            "abstract_routing_score": 0.5
+          },
+          {
+            "layer": 12,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.01809360389833382,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 13,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.5,
+            "mean_causal_kl": 2.3394549623198424,
+            "abstract_routing_score": -0.5
+          },
+          {
+            "layer": 13,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.455109417266988,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 13,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.5,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 1.9090162200956045,
+            "abstract_routing_score": 0.5
+          },
+          {
+            "layer": 13,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.023415080569367915,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 16,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.5,
+            "mean_causal_kl": 2.1623255842094014,
+            "abstract_routing_score": -0.5
+          },
+          {
+            "layer": 16,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.4166666666666667,
+            "mean_causal_kl": 1.3602974325803994,
+            "abstract_routing_score": -0.4166666666666667
+          },
+          {
+            "layer": 16,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.27618095410427657,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 16,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.08333333333333333,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.5166734863690622,
+            "abstract_routing_score": 0.08333333333333333
+          },
+          {
+            "layer": 19,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.5,
+            "mean_causal_kl": 2.0136737961082125,
+            "abstract_routing_score": -0.5
+          },
+          {
+            "layer": 19,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.3333333333333333,
+            "mean_causal_kl": 1.3205280614749366,
+            "abstract_routing_score": -0.3333333333333333
+          },
+          {
+            "layer": 19,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.1362281794150484,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 19,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.16666666666666666,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.7778482813266668,
+            "abstract_routing_score": 0.16666666666666666
+          },
+          {
+            "layer": 22,
+            "token_role": "NAME_1",
+            "token_pos": 1,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.06728851394305017,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 22,
+            "token_role": "NAME_2",
+            "token_pos": 3,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.05265928042579119,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 22,
+            "token_role": "S2",
+            "token_pos": 9,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.0,
+            "mean_causal_kl": 0.0008740476921160035,
+            "abstract_routing_score": 0.0
+          },
+          {
+            "layer": 22,
+            "token_role": "END",
+            "token_pos": 13,
+            "self_routing_flip_rate": 0.0,
+            "source_copy_leak_rate": 0.8333333333333334,
+            "mean_causal_kl": 4.280097256963819,
+            "abstract_routing_score": -0.8333333333333334
+          }
+        ]
+      },
+      "stage2_blind_subspace_discovery": {
+        "n_unlabeled_prompts": 24,
+        "n_stage2_swaps": 96,
+        "n_high_causal_pairs": 33,
+        "n_low_causal_pairs": 34,
+        "top6_rayleigh_eigenvalues": [
+          44.83468244097815,
+          4.907809141155111,
+          3.4560635826736523,
+          3.025632486212615,
+          1.7402140362005611,
+          1.7155832718806503
+        ]
+      },
+      "stage3_unsealed_unseen_audit": {
+        "axis_disentanglement": {
+          "axis0_rayleigh_cos_sq_pos": 0.8008893430353844,
+          "axis0_rayleigh_cos_sq_gender": 0.004775918731631249,
+          "axis1_pca_perp_cos_sq_pos": 0.00289348462080722,
+          "axis1_pca_perp_cos_sq_gender": 0.8987778656361657
+        },
+        "by_rank": {
+          "1": {
+            "blind_causal_rayleigh": {
+              "iia_pair": 0.375,
+              "iia_top1": 0.20833333333333334,
+              "residual_rho_pair": 0.625,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.8008893430353842,
+              "gt_gen1_capture": 0.004775918731631249,
+              "gt_joint2_capture": 0.40322846759349523
+            },
+            "blind_raw_pca": {
+              "iia_pair": 0.5,
+              "iia_top1": 0.25,
+              "residual_rho_pair": 0.5,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.9965018625048712,
+              "gt_gen1_capture": 0.0003159734628744636,
+              "gt_joint2_capture": 0.4983185968354163
+            },
+            "blind_disentangled_rayleigh_plus_pca": {
+              "iia_pair": 0.375,
+              "iia_top1": 0.20833333333333334,
+              "residual_rho_pair": 0.625,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.8008893430353844,
+              "gt_gen1_capture": 0.004775918731631249,
+              "gt_joint2_capture": 0.40322846759349545
+            },
+            "random_baseline": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0
+            }
+          },
+          "2": {
+            "blind_causal_rayleigh": {
+              "iia_pair": 0.375,
+              "iia_top1": 0.20833333333333334,
+              "residual_rho_pair": 0.625,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.8279893002863261,
+              "gt_gen1_capture": 0.06131485684659747,
+              "gt_joint2_capture": 0.4448086232762512
+            },
+            "blind_raw_pca": {
+              "iia_pair": 0.875,
+              "iia_top1": 0.4583333333333333,
+              "residual_rho_pair": 0.125,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.9965157246331073,
+              "gt_gen1_capture": 0.8993937689391401,
+              "gt_joint2_capture": 0.9478597238499121
+            },
+            "blind_disentangled_rayleigh_plus_pca": {
+              "iia_pair": 0.5,
+              "iia_top1": 0.25,
+              "residual_rho_pair": 0.5,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.803782827656192,
+              "gt_gen1_capture": 0.9035537843677983,
+              "gt_joint2_capture": 0.853767400884151
+            },
+            "random_baseline": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0
+            }
+          },
+          "4": {
+            "blind_causal_rayleigh": {
+              "iia_pair": 0.5,
+              "iia_top1": 0.25,
+              "residual_rho_pair": 0.5,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.8951287718851537,
+              "gt_gen1_capture": 0.07031202843883218,
+              "gt_joint2_capture": 0.48278390873430355
+            },
+            "blind_raw_pca": {
+              "iia_pair": 0.875,
+              "iia_top1": 0.4583333333333333,
+              "residual_rho_pair": 0.125,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.9990510469346963,
+              "gt_gen1_capture": 0.9876569726965398,
+              "gt_joint2_capture": 0.993339539308004
+            },
+            "blind_disentangled_rayleigh_plus_pca": {
+              "iia_pair": 0.5,
+              "iia_top1": 0.25,
+              "residual_rho_pair": 0.5,
+              "src_beats_pair": 0.0,
+              "gt_pos1_capture": 0.8076013097390666,
+              "gt_gen1_capture": 0.9897384374401452,
+              "gt_joint2_capture": 0.8986759314839802
+            },
+            "random_baseline": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "residual_rho_pair": 1.0,
+              "src_beats_pair": 0.0
+            }
+          }
+        },
+        "supervised_oracle_joint_r2": {
+          "iia_pair": 0.8333333333333334,
+          "iia_top1": 0.375,
+          "residual_rho_pair": 0.16666666666666663,
+          "src_beats_pair": 0.0
+        },
+        "emitted_s2_contract": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_approx_abstraction_contract",
+          "semantics_layer": "S2_causal_functional",
+          "model_id": "Qwen/Qwen2.5-0.5B",
+          "circuit_origin": "natural_pretrained",
+          "variable_name": "BLIND_DISCOVERED_VAR_S2_L13",
+          "variable_kind": "finite_domain_subspace",
+          "equivalence_quotient": "shift_invariant_prob_distribution",
+          "final_norm_couples_vocab_logits": true,
+          "domain_D": "heldout_unseen_IOI_24swaps_from_blind_discovery",
+          "outside_domain_status": "unknown_empirical_only",
+          "sites": [
+            {
+              "layer": 13,
+              "token_role": "S2",
+              "token_pos": 9
+            }
+          ],
+          "intervention_kind": "low_rank_subspace",
+          "subspace_rank_r": 2,
+          "causal_intervention_verified": true,
+          "iia_pair": 0.5,
+          "iia_top1": 0.25,
+          "unexplained_residual_rho": 0.5,
+          "random_control_iia_pair": 0.0,
+          "source_leak_rate": 0.0,
+          "strict_exact_equivalence": false,
+          "claims_zero_shot_unseen_entity_transfer": true,
+          "content_digest_sha256": "sha256:f7f5dc01b3d916bf2324b46d2cffafa39fa6e592b05709e4277407f99211a1ff"
+        },
+        "emitted_s2_contract_verified": true
+      }
+    }
+  }
+}

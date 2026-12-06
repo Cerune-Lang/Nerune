@@ -169,7 +169,7 @@ $$
 
 ### 4.2 Lean 4 最小形式化コア（`FoundationalBounds.lean`, `v4.36.0`）
 
-`mathlib4` 非依存の Lean 4 カーネル上で、柱 1〜4（H2〜H8 意味論・合成則・多段推論監査を含む）の代数的上界と反例 15 本を機械検査し、`lake build`（60 ジョブ成功）および `AuditAxioms.lean` で **`sorryAx` ゼロ・独自公理ゼロ** を確認した（抽象順序体 `[LinearOrderedField F]`・厳密整数上の保証であり、IEEE-754 丸めや実 LLM 精度を直接証明するものではない）。
+`mathlib4` 非依存の Lean 4 カーネル上で、柱 1〜4（H2〜H9 意味論・合成則・多段推論・ブラインド自動発見監査を含む）の代数的上界と反例 16 本を機械検査し、`lake build`（60 ジョブ成功）および `AuditAxioms.lean` で **`sorryAx` ゼロ・独自公理ゼロ** を確認した（抽象順序体 `[LinearOrderedField F]`・厳密整数上の保証であり、IEEE-754 丸めや実 LLM 精度を直接証明するものではない）。
 
 | 柱 | 定理 / 反例名 | 内容 | 依存公理 |
 | --- | --- | --- | --- |
@@ -185,8 +185,9 @@ $$
 | H6 近似 S2 | `approx_s2_residual_monotonicity` / `approx_s2_residual_additive_bound` | 厳格指標の残差単調性（$\text{IIA}_{\text{strict}} \le \text{IIA}_{\text{weak}} \implies \rho_{\text{weak}} \le \rho_{\text{strict}}$）と段間残差の加法上界 | なし |
 | H7 合成則 | `orthogonal_rank1_interventions_commute` / `oblique_rank1_interventions_noncommute_counterexample` | 直交方向 $u_1 \cdot u_2 = 0$ の Rank-1 交換介入は恒等的に可換、斜交方向では非可換となる反例 | `[Quot.sound]` / なし |
 | H8 多段推論 | `two_hop_bridge_substitution_exact` / `unseen_entity_orthogonal_subspace_zero_patch` | 2 段合成 $g(f(x))$ の中間ブリッジ置換等価性、および訓練張成空間と直交する未見エンティティの射影零化（開語彙反例） | なし / `[Quot.sound]` |
+| H9 自動発見 | `rayleigh_causal_vs_nuisance_cross_bound` | 正則化レイリー商で主因果切替軸 $(c_1, n_1=0)$ が高分散副変数 $(c_2, n_2=c_2)$ を厳密に上回る交差積不等式 | なし |
 
-- H2〜H6b の実測詳細は [モデル意味論発見の実測監査（H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md)、並列・ハイブリッド合成の詳細は [意味合成則監査（H7）](audits/semantics-compositionality-h7.ja.md)、知識 2-hop・開語彙反例・文脈内合成深さ境界の詳細は [多段推論合成監査（H8）](audits/semantics-multihop-h8.ja.md) を参照。
+- H2〜H6b の実測詳細は [モデル意味論発見の実測監査（H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md)、並列・ハイブリッド合成は [意味合成則監査（H7）](audits/semantics-compositionality-h7.ja.md)、多段推論と開語彙反例は [多段推論合成監査（H8）](audits/semantics-multihop-h8.ja.md)、ラベルゼロ自動発見は [ブラインド自動発見監査（H9）](audits/semantics-blind-discovery-h9.ja.md) を参照。
 
 ---
 

@@ -307,6 +307,32 @@ theorem unseen_entity_orthogonal_subspace_zero_patch {d r : Nat}
     rw [zero_mul]
   rw [h0, finSum_scale_left, zero_mul]
 
+/-! ### H9 Blind Discovery: Regularized Causal-vs-Nuisance Rayleigh Separation -/
+
+/-- **H9 Causal-vs-Nuisance Rayleigh Separation Lemma**:
+    For a primary causal axis `(c_1, n_1 = 0)` and a non-sufficient modulator / nuisance axis
+    `(c_2, n_2 = c_2)` with `0 ≤ c_2`, `0 < eps`, and `eps ≤ c_1` (cross-multiplied to avoid
+    division), the regularized Rayleigh numerator product satisfies
+    `c_2 * eps ≤ c_1 * (c_2 + eps)` — showing why `Sigma_causal / (Sigma_nuisance + eps I)`
+    elevates the primary causal switch (`U_POS`) above even much higher-variance co-variates
+    (`U_GENDER`), while isolating those co-variates in the orthogonal complement. -/
+theorem rayleigh_causal_vs_nuisance_cross_bound
+    (c1 c2 eps : F)
+    (h_c2_nn : le zero c2)
+    (h_eps_nn : le zero eps)
+    (h_eps_le_c1 : le eps c1) :
+    le (mul c2 eps) (mul c1 (add c2 eps)) := by
+  have h1 : le (mul eps c2) (mul c1 c2) := mul_le_mul_of_nonneg_right h_eps_le_c1 h_c2_nn
+  rw [mul_comm eps c2] at h1
+  have h_c1_nn : le zero c1 := le_trans h_eps_nn h_eps_le_c1
+  have h_c1e_nn : le zero (mul c1 eps) := mul_nonneg h_c1_nn h_eps_nn
+  have h2 : le (mul c1 c2) (add (mul c1 c2) (mul c1 eps)) := by
+    have h0 := add_le_add_left h_c1e_nn (mul c1 c2)
+    rw [add_zero] at h0
+    exact h0
+  rw [← left_distrib] at h2
+  exact le_trans h1 h2
+
 end FoundationalTheory
 
 end NeruneVerify
