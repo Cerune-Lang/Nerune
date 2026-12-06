@@ -26,6 +26,9 @@ from semantics_h5_h6_natural_causal_abstraction import (  # noqa: E402
     _fit_causal_diff_svd,
     _fit_correlation_probe,
 )
+from semantics_h6b_qwen_multisite_ioi import (  # noqa: E402
+    DEFAULT_OUT_PATH as H6B_OUT_PATH,
+)
 
 
 class TestSemanticsPureMetrics(unittest.TestCase):
@@ -146,6 +149,51 @@ class TestRecordedH5H6Invariants(unittest.TestCase):
         self.assertGreater(q_contract["unexplained_residual_rho"], 0.3)
         self.assertFalse(q_contract["strict_exact_equivalence_holds"])
         self.assertAlmostEqual(q_contract["random_same_rank_iia_pair"], 0.0)
+
+
+class TestRecordedH6bQwenMultisiteInvariants(unittest.TestCase):
+    def test_recorded_h6b_qwen_multisite_observations(self) -> None:
+        if not H6B_OUT_PATH.exists():
+            self.skipTest("observations_semantics_h6b_qwen_multisite.json not yet generated")
+        data = json.loads(H6B_OUT_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(data["schema"], "nerune-semantics-h6b-qwen-multisite-v1")
+
+        # Exact multi-position KV-cache parity (< 1e-4) and 100% base IOI accuracy
+        self.assertLess(data["parity_s2_max_diff"], 1e-4)
+        self.assertLess(data["parity_end_max_diff"], 1e-4)
+        self.assertAlmostEqual(data["train_base_acc"], 1.0)
+        self.assertAlmostEqual(data["test_base_acc"], 1.0)
+
+        # Exp 1: Multi-layer END-only clamping improves IIA over single L19 (0.583 -> 0.750)
+        # but leaves a hard END-only residual (rho >= 0.25, top1 <= 0.25)
+        end_single_r8 = data["exp1_multilayer_end"]["single_L19"]["rank_sweep"][-1]["causal_svd"]
+        end_band_r8 = data["exp1_multilayer_end"]["band_L15_to_L21"]["rank_sweep"][-1]["causal_svd"]
+        self.assertAlmostEqual(end_single_r8["iia_pair_binary"], 14.0 / 24.0, places=6)
+        self.assertGreater(end_band_r8["iia_pair_binary"], end_single_r8["iia_pair_binary"])
+        self.assertLessEqual(end_band_r8["iia_top1_exact"], 0.25)
+
+        # Exp 2: Sharp upstream S2 bottleneck at L13 (L13 > 0.7, drops to 0.0 at L14 after S-Inhibition read)
+        s2 = data["exp2_upstream_s2"]
+        self.assertEqual(s2["best_s2_layer"], 13)
+        scan_by_l = {row["layer"]: row["rank2_causal_svd"]["iia_pair_binary"] for row in s2["layer_scan_r2"]}
+        self.assertGreaterEqual(scan_by_l[13], 0.75)
+        self.assertAlmostEqual(scan_by_l[14], 0.0)
+        # Full d=896 swap at (L13, S2) achieves exact 1.0 pair & full-vocab top-1 transfer with 0% source leak
+        full_s2 = s2["best_s2_full_d_model_swap"]
+        self.assertAlmostEqual(full_s2["iia_pair_binary"], 1.0)
+        self.assertAlmostEqual(full_s2["iia_top1_exact"], 1.0)
+        self.assertAlmostEqual(full_s2["src_beats_base_pair_rate"], 0.0)
+
+        # Exp 3: Joint 2-site cut (L13, S2) + (L19, END) at rank r=4 reduces rho 10x (0.417 -> 0.0417)
+        best = data["best_overall_contract"]
+        self.assertEqual(best["intervention"], "joint:S2_best_plus_END_L19")
+        self.assertEqual(best["rank_r"], 4)
+        self.assertGreaterEqual(best["causal_svd"]["iia_pair_binary"], 23.0 / 24.0 - 1e-9)
+        self.assertLessEqual(best["causal_svd"]["residual_rho_pair"], 1.0 / 24.0 + 1e-9)
+        self.assertGreaterEqual(best["causal_svd"]["iia_top1_exact"], 0.5)
+        self.assertAlmostEqual(best["causal_svd"]["src_beats_base_pair_rate"], 0.0)
+        self.assertAlmostEqual(best["causal_svd"]["src_argmax_rate"], 0.0)
+        self.assertAlmostEqual(best["random_control"]["iia_pair_binary"], 0.0)
 
 
 if __name__ == "__main__":

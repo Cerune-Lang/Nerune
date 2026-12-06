@@ -7,6 +7,7 @@
 - 実装・観測記録・テスト:
   - H2 / H3 / H4: [`semantics_h2_h3_blind_invariance.py`](../../experiments/model_semantic_ir/semantics_h2_h3_blind_invariance.py) / [`observations_semantics_h2_h3.json`](../../experiments/model_semantic_ir/observations_semantics_h2_h3.json)
   - H5 / H6: [`semantics_h5_h6_natural_causal_abstraction.py`](../../experiments/model_semantic_ir/semantics_h5_h6_natural_causal_abstraction.py) / [`observations_semantics_h5_h6.json`](../../experiments/model_semantic_ir/observations_semantics_h5_h6.json)
+  - H6b（Qwen2.5 多層 `END`・上流 `S2`・同時 `(S2, END)` 追試）: [`semantics_h6b_qwen_multisite_ioi.py`](../../experiments/model_semantic_ir/semantics_h6b_qwen_multisite_ioi.py) / [`observations_semantics_h6b_qwen_multisite.json`](../../experiments/model_semantic_ir/observations_semantics_h6b_qwen_multisite.json)
   - 単体テスト: [`test_semantics_h2_to_h6.py`](../../experiments/model_semantic_ir/test_semantics_h2_to_h6.py)
   - Lean 4 代数的補題: [`FoundationalBounds.lean`](../../experiments/formal_verification/NeruneVerify/FoundationalBounds.lean)（`self_cancelling_decoy_zero_residual_delta` / `logit_shift_gauge_preserves_margin` / `approx_s2_residual_monotonicity` / `approx_s2_residual_additive_bound`、依存公理ゼロ・`sorryAx` ゼロ）
 
@@ -24,7 +25,7 @@
 | **H3** | 2 機能 × 3 構造（最小 / 2 層 Hydra / 45° 重ね合わせ）の意味分離 AUROC | `S0` `0.500` / `S1_KO` `0.167` / `S1_resid` `0.111` / `S2_raw_logit` `0.667` / **`S2_prob` `1.000`** | `S0` `1.000` / `S1_KO` `0.167` / `S1_resid` `0.944` / `S2_raw_logit` `1.000` / **`S2_prob` `1.000`** | **2 重の反例**: (a) Hydra 冗長化により単一ノックアウト構造（`S1_KO`）は両モデルで `0.167` へ崩壊。(b) GPT-2 では `ln_f` 共通モードシフト（約 42）が `S2_raw_logit` を `0.667` へ劣化させ、シフト不変確率差分（`S2_prob`）で商をとって初めて `1.000` に到達。 |
 | **H4** | 重ね合わせ角 $\theta \in \{90^\circ, 60^\circ, 45^\circ, 30^\circ\}$ 干渉掃引 | 残差ノルム `180 → 360`（$1/\sin\theta$）、散文 $\Delta\text{PPL} = 0.0$、非標的シフト `44.9 → 41.7`（`ln_f` 共通モード支配で非単調） | 残差ノルム `32.0 → 64.0`、非標的シフト **`2.20 → 2.47 → 2.68 → 3.02`**、散文 $\Delta\text{PPL}$ **`+0.132 → +0.193 → +0.246 → +0.356`**（厳密単調悪化） | Qwen2.5 では干渉角縮小に伴い発火時シフト・散文 PPL とも単調悪化。GPT-2 の生ロジット平均シフトは `ln_f` 共通モード定数項に埋もれる。 |
 | **H5** | 自然 IOI 未見名前ペア 24 通り交差介入（訓練 4 組・評価 4 組、名前重複 0） | 最良層 **`L8`**：相関プローブ分類 `100%` なのに **因果 IIA `0.0%`**（乖離 6 層）。差分 SVD **`r=2` で IIA `1.000`（24/24）、語彙 Top-1 `0.917`（22/24）**、ソース名リーク `0.0%`。 | 最良層 **`L19`**：相関プローブ分類 `100%` なのに **因果 IIA `0.0%`**（乖離 17 層）。差分 SVD `r=1: 0.375` / `r=2: 0.500` / **`r=8: 0.583`（Top-1 `0.250`）**。ランダム同ランクは `0.0%`。 | **両モデル共通**: 線形プローブ分類 100% は因果十分性を全く保証しない。<br>**モデル間反例**: Qwen2.5 では `L19` 全次元置換（$d=896$）でも IIA `0.500` 止まりであり、`L15〜L19` および上流 KV 位置へ分散するため単一部位では完全置換できない。 |
-| **H6** | 統一近似 S2 契約 `(D, Layer, r, IIA, ρ, Leak)` | `L8, r=2, IIA_pair=1.000 (Top-1 0.917), ρ_pair=0.000 (ρ_top1=0.083)`（局所ボトルネック型） | `L19, r=8, IIA_pair=0.583 (Top-1 0.250), ρ_pair=0.417`（単一部位では非ゼロ残差必須） | 追加局所回路（`r=1, ρ=0`）と自然学習回路は同一の「近似 S2 契約（残差 $\rho = 1 - \text{IIA}$ 明示）」の下で統一的に記述する必要がある。 |
+| **H6** | 統一近似 S2 契約 `(D, Site, r, IIA, ρ, Leak)` | `L8 END, r=2, IIA_pair=1.000 (Top-1 0.917), ρ_pair=0.000`（単一部位ボトルネック型） | 単一 `L19 END`: `r=8, IIA=0.583, ρ=0.417` → **2 部位 `(L13 S2, L19 END)` `r=4`: `IIA=0.958, ρ=0.042`**（`L13 S2` 全置換で `IIA=1.000, Top-1=1.000, Leak=0.0`） | 追加局所回路（`r=1, ρ=0`）と自然学習回路は同一の「部位組・ランク・残差 $\rho = 1 - \text{IIA}$ 明示の近似 S2 契約」で統一記述でき、Qwen2.5 の残差は `END` 多層化よりも上流 `S2 (L13)` の組込みで 10 倍縮減する。 |
 
 ---
 
@@ -116,8 +117,8 @@
 - **プロンプトと厳密な名前分離**:
   - GPT-2 Small: `"When {a} and {b} went to the store, {s} gave a drink to"`（訓練 4 組・評価 4 組ともベース正答率 `8/8 = 100%`）
   - Qwen2.5-0.5B: `"When {a} and {b} met at the park, {s} handed the keys to"`（訓練 4 組・評価 4 組ともベース正答率 `8/8 = 100%`）
-  - **訓練名前ペア（部分空間フィット専用・4 組 = 8 文）**: `(John, Mary)`, `(Alice, Bob)`, `(David, Sarah)`, `(Paul, Emma)`
-  - **未見評価ペア（交差介入専用・4 組 = 8 文、訓練と名前重複 0）**: `(Mark, Lisa)`, `(Tom, Anna)`, `(James, Kate)`, `(Peter, Jane)`
+  - **訓練名前ペア（部分空間フィット専用・4 基本組＋逆順 = 8 組・16 文）**: `(John, Mary)`, `(Alice, Bob)`, `(David, Sarah)`, `(Paul, Emma)` および逆順
+  - **未見評価ペア（交差介入専用・4 組・8 文、訓練と名前重複 0）**: `(Mark, Lisa)`, `(Tom, Anna)`, `(James, Kate)`, `(Peter, Jane)`
 - **交差ペア介入（24 通り）**: 評価用の異なる名前ペア $(i \ne j)$ 間で、逆向きの `IO_POSITION` を持つソース文の最終トークン残差を候補部分空間 $U \in \mathbb{R}^{d \times r}$ 上で差し替える（例：ベース `"When Mark and Lisa ... Mark gave ..."`［元予測 `" Lisa"`］へ、ソース `"When Tom and Anna ... Anna gave ..."` の部分空間座標を注入）。
   - 真の抽象変数 `IO_POSITION` が転移していれば、ソースの名前（`" Tom"` / `" Anna"`）ではなく、**ベース文脈内のもう一方の名前 `" Mark"`** へ出力が切り替わる。
 - **1-token 因果 KV キャッシュ継続の数値パリティ**: 最終トークン位置 $T-1$ のみの残差パッチは因果マスクによりプレフィックス $0 \dots T-2$ の KV を不変に保つため、1 トークン継続推論で厳密評価した。全層一括 forward との最大ロジット差は GPT-2 Small で **`3.05e-5`**、Qwen2.5-0.5B で **`1.53e-5`** であり、数値等価性を確認した。
@@ -161,8 +162,44 @@
 | 回路の出自 | 対象モデル・部位 | ランク $r$ | 実測 IIA (`pair` / `top1`) | 未説明残差 $\rho$ (`pair` / `top1`) | 契約種別 |
 | --- | --- | ---: | ---: | ---: | --- |
 | 追加局所回路 (`F1_localized`) | GPT-2 `L11` / Qwen2.5 `L23` | `1` | `1.000` / `1.000` | `0.000` / `0.000` | 厳密 S2 契約（$\rho = 0$） |
-| 自然ボトルネック回路（IOI） | GPT-2 Small `L8` 最終トークン | `2` | `1.000` / `0.917` | `0.000` / `0.083` | 準厳密低ランク S2 契約 |
-| 自然分散回路（IOI） | Qwen2.5-0.5B `L19` 最終トークン | `8` | `0.583` / `0.250` | `0.417` / `0.750` | **近似 S2 契約**（残差削減には多層・多位置部位組が必要） |
+| 自然ボトルネック回路（IOI） | GPT-2 Small `(L8, END)` | `2` | `1.000` / `0.917` | `0.000` / `0.083` | 準厳密低ランク S2 契約 |
+| 自然分散回路・単一部位（IOI） | Qwen2.5-0.5B `(L19, END)` | `8` | `0.583` / `0.250` | `0.417` / `0.750` | 近似 S2 契約（単一部位残差大） |
+| **自然回路・2 部位組（IOI）** | **Qwen2.5-0.5B `(L13, S2) + (L19, END)`** | **`4`** | **`0.958` / `0.500`** | **`0.042` / `0.500`** | **2 部位低ランク近似 S2 契約（残差 10 分の 1 へ縮減）** |
+| **自然ボトルネック部位（IOI）** | **Qwen2.5-0.5B `(L13, S2)` 全次元** | **`896`** | **`1.000` / `1.000`** | **`0.000` / `0.000`** | **上流 `S2` 厳密ボトルネック（ソース名リーク `0.0%`）** |
+
+### 4.5 H6b 追試：Qwen2.5-0.5B 分散 IOI 残差（$\rho = 0.417$）の多層 `END` vs 上流 `S2`・同時 `(S2, END)` 介入による縮減
+
+4.4 節で観測された Qwen2.5-0.5B の単一部位残差 $\rho = 0.417$（`(L19, END)`）について、**(1) `END` (`pos=13`) の多層同時クランプ**、**(2) 第 2 主語位置 `S2` (`pos=9`, `' {s}'`) の全層スキャン**、**(3) `(S2, END)` 2 部位同時介入** の 3 仮説を同一の未見名前ペア 24 通り交差介入で比較検証した（[`semantics_h6b_qwen_multisite_ioi.py`](../../experiments/model_semantic_ir/semantics_h6b_qwen_multisite_ioi.py) / [`observations_semantics_h6b_qwen_multisite.json`](../../experiments/model_semantic_ir/observations_semantics_h6b_qwen_multisite.json)）。全 16 プロンプトは厳密に 14 トークン揃い（`S2 = pos 9`, `END = pos 13`）であり、5-token / 1-token KV キャッシュ継続と全層 forward の最大ロジット誤差はそれぞれ `1.29e-5` / `1.43e-5` だった。
+
+#### (A) 上流 `S2` (`pos=9`) の層スキャンで現れた `L13` の鋭いボトルネック
+
+| `S2` (`pos=9`) 介入層 | 線形プローブ分類精度 | `r=2` 差分 SVD `IIA_pair` | 平均 `(cf - orig)` ロジット |
+| --- | ---: | ---: | ---: |
+| `L2, L4, L6, L8, L10` | `1.000` | `0.000` (0/24) | `-6.72 〜 -6.07` |
+| `L12` | `1.000` | `0.208` (5/24) | `-1.61` |
+| **`L13`（鋭いピーク）** | `1.000` | **`0.750` (18/24)** | **`+1.00`** |
+| `L14`（直後に消失） | `1.000` | **`0.000` (0/24)** | `-3.76` |
+| `L15 〜 L19` | `1.000` | `0.000` (0/24) | `-6.41 〜 -6.09` |
+
+`S2` 上の因果効果は **`L13` の 1 層へ鋭く集中し、`L14` で即座に `0.000` へ消失** した。一方、4.3 節の `END` 側スキャンではちょうど `L14 → L15` で `(cf - orig)` ロジットが `-7.22 → -4.40 → -1.15` へ跳ね上がっている。両スキャンの独立な結果が **「`L13` までに `S2` 位置へ抽象 `IO_POSITION` が書き込まれ、`L14` の S-Inhibition Attention が `S2` から `END` へ読み出す」** という物理経路を 1 層精度で一致させた。
+
+#### (B) 3 戦略（多層 `END` / 上流 `S2` / 同時 `(S2, END)`）の残差縮減比較
+
+| 介入戦略・部位 | ランク $r$ | `IIA_pair` | 全語彙 `Top-1` | 残差 $\rho_{\text{pair}}$ | ソース名超過 / Argmax リーク | 同構成ランダム IIA |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ベースライン: 単一 `(L19, END)` | `8` | `0.583` (14/24) | `0.250` | `0.417` | `0.0%` / `0.0%` | `0.0%` |
+| 多層 `END`: `[15, 19]` / `[15..19]` | `8` | `0.625` (15/24) | `0.250` | `0.375` | `0.0%` / `0.0%` | `0.0%` |
+| 多層 `END`: `[15..21]` | `8` | `0.750` (18/24) | `0.250` | `0.250` | `0.0%` / `0.0%` | `0.0%` |
+| 多層 `END`: `[14..22]`（9 層） | `8` | `0.750` (18/24) | `0.083`（劣化） | `0.250` | `0.0%` / `0.0%` | `0.0%` |
+| 上流単一 `(L13, S2)` 相関プローブ | `1` | `0.500` (12/24) | `0.000` | `0.500` | `0.0%` / `0.0%` | `0.0%` |
+| 上流単一 `(L13, S2)` 差分 SVD | `2` / `4` / `8` | `0.750` / `0.792` / **`0.833`** | `0.417` / `0.458` / **`0.542`** | `0.250` / `0.208` / **`0.167`** | `0.0%` / `0.0%` | `0.0%` |
+| **上流単一 `(L13, S2)` 全次元置換** | **`896`** | **`1.000` (24/24)** | **`1.000` (24/24)** | **`0.000`** | **`0.0%` / `0.0%`** | — |
+| **2 部位同時 `(L13, S2) + (L19, END)`** | **`2`** | **`0.917` (22/24)** | **`0.500`** | **`0.083`** | **`0.0%` / `0.0%`** | `0.0%` |
+| **2 部位同時 `(L13, S2) + (L19, END)`** | **`4`** | **`0.958` (23/24)** | **`0.500`** | **`0.042`** | **`0.0%` / `0.0%`** | **`0.0%`** |
+| 2 部位同時 `(L13, S2) + (L19, END)` | `8` | `0.875` (21/24) | **`0.542`** | `0.125` | `0.0%` / `0.0%` | `0.0%` |
+
+- **なぜ多層 `END` だけでは $\rho \ge 0.250$ で頭打ちになり、`S2 (L13)` で一気に解消したか**: `END` を 9 層連続（`L14..L22`）クランプしても `IIA_pair = 0.750`・`Top-1 = 0.250`（`L22` を含めると `0.083` へ逆劣化）が限界だった一方、上流の **`(L13, S2)` 単一部位での全次元置換が 151,936 語彙中で `24/24 (100%)` 厳密 Top-1 反転かつソース名リーク `0.0%`** を達成した。すなわち Qwen2.5-0.5B では `S2` 位置の `L13` が真の単一部位ボトルネックであり、下流の `L14` 以降は複数経路・中間トークンへ情報が広がるため `END` 単独では閉じなくなっていたことが実証された。
+- **低ランク 2 部位契約の有効性と残る課題**: 訓練 8 ペアのみから得た **わずか 4 次元（`r=4`、公称 896 次元の `0.45%`）** を `(L13, S2)` と `(L19, END)` の 2 部位へ同時適用するだけで、未見 24 通り交差介入の 2 択残差は **`0.417 → 0.042`（約 10 分の 1、23/24 成功、`mean(cf - orig) = +1.95` vs ランダム `-6.99`）** へ急減した。一方、厳密 Top-1 は `0.500〜0.542`（`(L13, S2)` 全次元置換では `1.000`）に留まっており、8 訓練ペアの単純線形差分 SVD で取り切れない残り 45% 分の Top-1 成分（より高次または訓練ペア増加／勾配 DAS による回転最適化が必要な成分）が今後の明確な残差境界として特定された。
 
 ---
 
@@ -175,7 +212,10 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 # H5 / H6 実測（単独実行・約 154 秒、純粋 NumPy + 1-token KV キャッシュ厳密継続）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h5_h6_natural_causal_abstraction.py
 
-# 単体テスト（H2〜H6 + 柱 1〜4 + オーバーレイ検証、全 22 テスト）
+# H6b 追試（Qwen2.5 多層 END・上流 S2・同時 (S2, END) 介入、単独実行・約 172 秒）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h6b_qwen_multisite_ioi.py
+
+# 単体テスト（H2〜H6b + 柱 1〜4 + オーバーレイ検証、全 23 テスト）
 experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest experiments/model_semantic_ir/test_semantics_h2_to_h6.py experiments/model_semantic_ir/test_theory_pillar1_2.py experiments/model_semantic_ir/test_theory_pillar3.py experiments/model_semantic_ir/test_theory_pillar4.py experiments/model_semantic_ir/test_overlay_bundle.py -v
 
 # Lean 4 ビルド & 公理監査（sorryAx ゼロ・依存公理ゼロ）
