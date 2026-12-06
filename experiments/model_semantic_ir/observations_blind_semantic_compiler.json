@@ -1,0 +1,294 @@
+{
+  "schema": "nerune-blind-semantic-compiler-v1",
+  "total_runtime_seconds": 170.93409099999553,
+  "models": {
+    "gpt2_small": {
+      "target_family": "gpt2_small",
+      "model_id": "openai-community/gpt2",
+      "overlay_dir": "artifacts/models/Nerune-GPT2-Small-blind-hybrid",
+      "runtime_seconds": 29.68871940000099,
+      "stage1_and_1b_blind_discovery": {
+        "discovered_layer": 8,
+        "discovered_role": "END",
+        "stage1b_candidates": [
+          {
+            "site": "L8 END",
+            "s1_score": 0.3333333333333333,
+            "lr_r2": 0.3333333333333333,
+            "lr_r4": 0.4166666666666667,
+            "lr_mean": 0.375
+          },
+          {
+            "site": "L6 RARE_DUP_2",
+            "s1_score": 0.3333333333333333,
+            "lr_r2": 0.2916666666666667,
+            "lr_r4": 0.2916666666666667,
+            "lr_mean": 0.2916666666666667
+          },
+          {
+            "site": "L6 END",
+            "s1_score": 0.25,
+            "lr_r2": 0.16666666666666666,
+            "lr_r4": 0.16666666666666666,
+            "lr_mean": 0.16666666666666666
+          }
+        ]
+      },
+      "stage2_blind_1d_switch_and_partition": {
+        "chosen_1d_axis": "raw_signed_graph_eigenvector",
+        "chosen_r4_steering_method": "blind_graph_plus_truncated_rayleigh",
+        "candidate_1d_causal_evals": [
+          {
+            "partition_mode": "raw_signed_graph_eigenvector",
+            "high_pair_cut_rate": 0.8793103448275862,
+            "low_pair_agree_rate": 0.7857142857142857,
+            "causal_cut_score": 0.6650246305418719,
+            "raw_graph_cut_score": 0.6650246305418719,
+            "boot_geom_cut_score": 0.12364532019704444,
+            "leading_eigenvalue": 0.09726714352450028
+          }
+        ],
+        "z_hat_counts": {
+          "state_0": 20,
+          "state_1": 20
+        },
+        "split_threshold": 0.0,
+        "unsealed_z_hat_purity_acc": 0.85,
+        "polarity_flipped_vs_sealed": false
+      },
+      "stage3_compiled_overlay_bundle": {
+        "slot_kind": "standard_ffn",
+        "added_layer": 11,
+        "added_ffn_units": 2,
+        "added_params": 3074,
+        "added_param_ratio_pct": 0.0022434235723827406,
+        "neir_v2_verified": true,
+        "s2_discovered_contract_verified": true,
+        "s2_composition_contract_verified": true,
+        "s2_discovered_strict_exact_equivalence": false,
+        "s2_discovered_contract": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_approx_abstraction_contract",
+          "semantics_layer": "S2_causal_functional",
+          "model_id": "openai-community/gpt2",
+          "circuit_origin": "natural_pretrained",
+          "variable_name": "BLIND_SWITCH_END_L8",
+          "variable_kind": "finite_domain_subspace",
+          "equivalence_quotient": "shift_invariant_prob_distribution",
+          "final_norm_couples_vocab_logits": true,
+          "domain_D": "unseen_6th_template_and_unseen_4_name_pairs_24swaps",
+          "outside_domain_status": "unknown_empirical_only",
+          "sites": [
+            {
+              "layer": 8,
+              "token_role": "END",
+              "token_pos": null
+            }
+          ],
+          "intervention_kind": "low_rank_subspace",
+          "subspace_rank_r": 4,
+          "causal_intervention_verified": true,
+          "iia_pair": 0.7083333333333334,
+          "iia_top1": 0.5833333333333334,
+          "unexplained_residual_rho": 0.29166666666666663,
+          "unexplained_residual_rho_top1": 0.41666666666666663,
+          "prob_distribution_verified": false,
+          "max_prob_l1_error": null,
+          "random_control_iia_pair": 0.0,
+          "source_leak_rate": 0.0,
+          "strict_exact_equivalence": false,
+          "claims_zero_shot_unseen_entity_transfer": true,
+          "content_digest_sha256": "sha256:0076c84ee356db919e7fc6d7ad31781bb8c76dda53d3335563c5c1bda6da6ca4"
+        },
+        "s2_composition_contract": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_composition_contract",
+          "semantics_layer": "S2_causal_functional",
+          "composition_kind": "serial_hybrid_natural_to_added",
+          "model_id": "openai-community/gpt2",
+          "domain_D": "unseen_6th_template_blind_discovered_to_compiled_overlay_24swaps",
+          "outside_domain_status": "unknown_empirical_only",
+          "read_only_base_weights": true,
+          "upstream_natural_site": "L8_END",
+          "downstream_added_layer": 11,
+          "clean_unseen_branch_acc": 0.75,
+          "hybrid_iia_pair": 0.9583333333333334,
+          "hybrid_iia_top1": 0.5416666666666666,
+          "random_control_iia_pair": 0.0,
+          "invariance_I_max_prob_l1_error": 0.0,
+          "ood_prose_delta_ppl": 0.0,
+          "content_digest_sha256": "sha256:a37efe51090b99caabaa70c29a102b12378bb7f81831103d306363b047ac636b"
+        }
+      },
+      "stage4_disk_reload_closed_loop_audit": {
+        "disk_reload_sha256_verified": true,
+        "read_only_base_weights_verified": true,
+        "reversible_unlink_max_abs_diff": 0.0,
+        "causal_ablation_max_abs_diff": 0.0,
+        "neir_v2_bridge_max_abs_diff": 2.6794221742232338e-05,
+        "unseen_6th_template_clean_pair_acc": 1.0,
+        "unseen_6th_template_clean_top1_acc": 0.75,
+        "closed_loop_blind_upstream_steering": {
+          "hybrid_iia_pair": 0.9583333333333334,
+          "hybrid_iia_top1": 0.5416666666666666,
+          "n_swaps": 24
+        },
+        "closed_loop_random_upstream_control": {
+          "hybrid_iia_pair": 0.0,
+          "hybrid_iia_top1": 0.0,
+          "n_swaps": 24
+        },
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_abs_logit_diff": 0.0,
+        "invariance_I_max_prob_l1_error": 0.0,
+        "ood_prose_base_ppl": 84.21358088281023,
+        "ood_prose_patched_ppl": 84.21358088281023,
+        "ood_prose_delta_ppl": 0.0
+      }
+    },
+    "qwen25_0_5b": {
+      "target_family": "qwen2.5_0.5b",
+      "model_id": "Qwen/Qwen2.5-0.5B",
+      "overlay_dir": "artifacts/models/Nerune-Qwen2.5-0.5B-blind-hybrid",
+      "runtime_seconds": 141.22204589999455,
+      "stage1_and_1b_blind_discovery": {
+        "discovered_layer": 13,
+        "discovered_role": "RARE_DUP_2",
+        "stage1b_candidates": [
+          {
+            "site": "L12 RARE_DUP_2",
+            "s1_score": 0.5,
+            "lr_r2": 0.041666666666666664,
+            "lr_r4": 0.08333333333333333,
+            "lr_mean": 0.0625
+          },
+          {
+            "site": "L13 RARE_DUP_2",
+            "s1_score": 0.3333333333333333,
+            "lr_r2": 0.125,
+            "lr_r4": 0.125,
+            "lr_mean": 0.125
+          },
+          {
+            "site": "L6 RARE_DUP_2",
+            "s1_score": 0.3333333333333333,
+            "lr_r2": 0.0,
+            "lr_r4": 0.041666666666666664,
+            "lr_mean": 0.020833333333333332
+          }
+        ]
+      },
+      "stage2_blind_1d_switch_and_partition": {
+        "chosen_1d_axis": "v1_weighted_geometric_completion",
+        "chosen_r4_steering_method": "blind_graph_plus_rayleigh_ranked_pca",
+        "candidate_1d_causal_evals": [
+          {
+            "partition_mode": "v1_weighted_geometric_completion",
+            "high_pair_cut_rate": 0.975609756097561,
+            "low_pair_agree_rate": 0.9090909090909091,
+            "causal_cut_score": 0.8847006651884701,
+            "raw_graph_cut_score": 0.8418329637841833,
+            "boot_geom_cut_score": 0.8847006651884701,
+            "leading_eigenvalue": 0.12430578604718269
+          }
+        ],
+        "z_hat_counts": {
+          "state_0": 20,
+          "state_1": 20
+        },
+        "split_threshold": 0.0,
+        "unsealed_z_hat_purity_acc": 1.0,
+        "polarity_flipped_vs_sealed": false
+      },
+      "stage3_compiled_overlay_bundle": {
+        "slot_kind": "native_bias_free_swiglu",
+        "added_layer": 23,
+        "added_ffn_units": 2,
+        "added_params": 5376,
+        "added_param_ratio_pct": 0.0010881869277140743,
+        "neir_v2_verified": true,
+        "s2_discovered_contract_verified": true,
+        "s2_composition_contract_verified": true,
+        "s2_discovered_strict_exact_equivalence": false,
+        "s2_discovered_contract": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_approx_abstraction_contract",
+          "semantics_layer": "S2_causal_functional",
+          "model_id": "Qwen/Qwen2.5-0.5B",
+          "circuit_origin": "natural_pretrained",
+          "variable_name": "BLIND_SWITCH_RARE_DUP_2_L13",
+          "variable_kind": "finite_domain_subspace",
+          "equivalence_quotient": "shift_invariant_prob_distribution",
+          "final_norm_couples_vocab_logits": true,
+          "domain_D": "unseen_6th_template_and_unseen_4_name_pairs_24swaps",
+          "outside_domain_status": "unknown_empirical_only",
+          "sites": [
+            {
+              "layer": 13,
+              "token_role": "RARE_DUP_2",
+              "token_pos": null
+            }
+          ],
+          "intervention_kind": "low_rank_subspace",
+          "subspace_rank_r": 4,
+          "causal_intervention_verified": true,
+          "iia_pair": 0.7916666666666666,
+          "iia_top1": 0.7083333333333334,
+          "unexplained_residual_rho": 0.20833333333333337,
+          "unexplained_residual_rho_top1": 0.29166666666666663,
+          "prob_distribution_verified": false,
+          "max_prob_l1_error": null,
+          "random_control_iia_pair": 0.0,
+          "source_leak_rate": 0.0,
+          "strict_exact_equivalence": false,
+          "claims_zero_shot_unseen_entity_transfer": true,
+          "content_digest_sha256": "sha256:89a5a0eb098ecb5fcde98b10480b35beb7758ba7160743321ab47fa4d3e3c9fb"
+        },
+        "s2_composition_contract": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_composition_contract",
+          "semantics_layer": "S2_causal_functional",
+          "composition_kind": "serial_hybrid_natural_to_added",
+          "model_id": "Qwen/Qwen2.5-0.5B",
+          "domain_D": "unseen_6th_template_blind_discovered_to_compiled_overlay_24swaps",
+          "outside_domain_status": "unknown_empirical_only",
+          "read_only_base_weights": true,
+          "upstream_natural_site": "L13_RARE_DUP_2",
+          "downstream_added_layer": 23,
+          "clean_unseen_branch_acc": 1.0,
+          "hybrid_iia_pair": 1.0,
+          "hybrid_iia_top1": 1.0,
+          "random_control_iia_pair": 0.0,
+          "invariance_I_max_prob_l1_error": 0.0016002573057768432,
+          "ood_prose_delta_ppl": 1.2959544915590584,
+          "content_digest_sha256": "sha256:d86716111e138ae801683d15dc3a7904040981d8df6f0cb0cedb2af87d18de9c"
+        }
+      },
+      "stage4_disk_reload_closed_loop_audit": {
+        "disk_reload_sha256_verified": true,
+        "read_only_base_weights_verified": true,
+        "reversible_unlink_max_abs_diff": 0.0,
+        "causal_ablation_max_abs_diff": 0.0,
+        "neir_v2_bridge_max_abs_diff": 5.339528865277998e-06,
+        "unseen_6th_template_clean_pair_acc": 1.0,
+        "unseen_6th_template_clean_top1_acc": 1.0,
+        "closed_loop_blind_upstream_steering": {
+          "hybrid_iia_pair": 1.0,
+          "hybrid_iia_top1": 1.0,
+          "n_swaps": 24
+        },
+        "closed_loop_random_upstream_control": {
+          "hybrid_iia_pair": 0.0,
+          "hybrid_iia_top1": 0.0,
+          "n_swaps": 24
+        },
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_abs_logit_diff": 0.05607938766479492,
+        "invariance_I_max_prob_l1_error": 0.0016002573057768432,
+        "ood_prose_base_ppl": 55.41914352771213,
+        "ood_prose_patched_ppl": 56.71509801927119,
+        "ood_prose_delta_ppl": 1.2959544915590584
+      }
+    }
+  }
+}

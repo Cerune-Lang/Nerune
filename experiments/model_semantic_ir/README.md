@@ -7,7 +7,7 @@
 ### 主なツール群
 - 共通 Model Semantic IR & 保存オーバーレイ CLI / ブラウザ A/B UI（89M / GPT-2 Small / Qwen2.5-0.5B 対応）:
   - `common_semantic_ir.py` / `target_adapters.py` / `cross_model_compiler.py`: S0/S1/S2 責務分離 IR、`(E, I, B)` 契約・反事実因果介入検証、2 段階逆変換（B1 計算グラフ復元 / B4 高レベル意味抽出）、NEIR v2 ブリッジ
-  - `overlay_bundle.py` / `nerune_overlay_cli.py` / `nobunaga_cross_model_manifests.json`: ベース重み無改変の保存オーバーレイ（`build-nobunaga` / `verify` / `compare` / `chat` / `serve`）
+  - `overlay_bundle.py` / `nerune_overlay_cli.py` / `blind_semantic_compiler.py` / `nobunaga_cross_model_manifests.json`: ベース重み無改変の保存オーバーレイ（`build-nobunaga` / `build-blind-hybrid` / `verify` / `compare` / `chat` / `serve`）および無ラベル発見→S2 IR→保存オーバーレイ閉ループ自動コンパイラ（[閉ループ統合監査](../../docs/audits/semantics-blind-discovery-h9.ja.md)）
 - 第三者モデル 5 系統横断監査 & 言い換え耐性監査:
   - `arch_adapters_ext.py` / `run_cross_arch_audit.py` / `verify_ext_reference_parity.py`: Pythia-160M・SmolLM2-135M・Qwen2.5-0.5B の純粋 NumPy 実装、Hugging Face `transformers` 数値照合、Gate 1〜4 横断監査（[5 モデル横断レポート](../../docs/audits/cross-architecture-audit-5models.ja.md)）
   - `gpt2_third_party_audit.py` / `gpt2_cov_subspace_audit.py` / `verify_gpt2_reference_parity.py`: GPT-2 Small Gate 1〜4 監査および $\Sigma_{\text{act}}$ 外れ値除外追試（[GPT-2 監査レポート](../../docs/audits/gpt2-small-third-party-audit.ja.md)）
