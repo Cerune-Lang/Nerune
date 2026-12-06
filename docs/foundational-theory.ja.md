@@ -187,7 +187,7 @@ $$
 | H8 多段推論 | `two_hop_bridge_substitution_exact` / `unseen_entity_orthogonal_subspace_zero_patch` | 2 段合成 $g(f(x))$ の中間ブリッジ置換等価性、および訓練張成空間と直交する未見エンティティの射影零化（開語彙反例） | なし / `[Quot.sound]` |
 | H9 自動発見 | `rayleigh_causal_vs_nuisance_cross_bound` | 正則化レイリー商で主因果切替軸 $(c_1, n_1=0)$ が高分散副変数 $(c_2, n_2=c_2)$ を厳密に上回る交差積不等式 | なし |
 
-- H2〜H6b の実測詳細は [モデル意味論発見の実測監査（H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md)、並列・ハイブリッド合成は [意味合成則監査（H7）](audits/semantics-compositionality-h7.ja.md)、多段推論と開語彙反例は [多段推論合成監査（H8）](audits/semantics-multihop-h8.ja.md)、ラベルゼロ自動発見は [ブラインド自動発見監査（H9）](audits/semantics-blind-discovery-h9.ja.md) を参照。
+- H2〜H6b の実測詳細は [モデル意味論発見の実測監査（H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md)、並列・ハイブリッド合成は [意味合成則監査（H7）](audits/semantics-compositionality-h7.ja.md)、多段推論と開語彙反例は [多段推論合成監査（H8）](audits/semantics-multihop-h8.ja.md)、ラベルゼロ自動発見および異長 5 テンプレート→未見第 6 テンプレート転移は [ブラインド自動発見監査（H9・H9b）](audits/semantics-blind-discovery-h9.ja.md) を参照。
 
 ---
 

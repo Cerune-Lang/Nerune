@@ -5,7 +5,8 @@
 本レポートは、H5〜H8 で残っていた **壁 1（人間の事前変数仮説・ラベルを一切与えない自動因果変数発見）** に対し、Read-Only の学習済み 2 モデル（`openai-community/gpt2`・`Qwen/Qwen2.5-0.5B`）上で **ラベルゼロ部位自動特定 → ラベルゼロ 2 軸因果分離 → 共通 IR 署名付き S2 契約の自動生成・検証** までを一貫実行した実測記録である。
 
 - 実装・観測記録・テスト:
-  - H9 実測スクリプト・観測記録: [`semantics_h9_blind_discovery.py`](../../experiments/model_semantic_ir/semantics_h9_blind_discovery.py) / [`observations_semantics_h9_blind_discovery.json`](../../experiments/model_semantic_ir/observations_semantics_h9_blind_discovery.json)
+  - H9 単一テンプレート実測・観測記録: [`semantics_h9_blind_discovery.py`](../../experiments/model_semantic_ir/semantics_h9_blind_discovery.py) / [`observations_semantics_h9_blind_discovery.json`](../../experiments/model_semantic_ir/observations_semantics_h9_blind_discovery.json)
+  - H9b 異長 5 テンプレート実測・観測記録: [`semantics_h9b_multitemplate_rayleigh_pca.py`](../../experiments/model_semantic_ir/semantics_h9b_multitemplate_rayleigh_pca.py) / [`observations_semantics_h9b_multitemplate.json`](../../experiments/model_semantic_ir/observations_semantics_h9b_multitemplate.json)
   - 単体テスト: [`test_semantics_h9_blind_discovery.py`](../../experiments/model_semantic_ir/test_semantics_h9_blind_discovery.py)
   - Lean 4 代数補題: [`FoundationalBounds.lean`](../../experiments/formal_verification/NeruneVerify/FoundationalBounds.lean)（`rayleigh_causal_vs_nuisance_cross_bound`、依存公理なし・`sorryAx` ゼロ）
 
@@ -75,18 +76,67 @@
 | | 教師ありオラクル (`r=2`) / ランダム (`r=2`) | `0.833` / `0.000` | `0.375` / `0.000` | `100%` | `100%` | `100%` |
 
 - **共通 IR 契約の自動生成・検証**: 両モデルとも Stage 3 で自動生成した `s2_approx_abstraction_contract`（SHA-256 署名付き・実測 IIA と非ゼロ残差 $\rho$ をそのまま明記）が `common_semantic_ir.verify_common_ir_document(...)` を通過することを確認した。
-- **明確に残る限界**: 未ラベル 24 文からのレイリー商推定では `Axis 0` に `26°〜34°`（$\cos^2 = 0.69〜0.80$）の有限サンプル傾きが生じるため、GPT-2 `(L6, S2)` では教師ありオラクル（`79.2%`）との間に `37.5%` のギャップが残った。また今回の Stage 1 は「同一テンプレート上の未ラベル集合」を前提としており、任意長の異種文が混在する一般コーパスでの位置対応づけは依然として未解決課題である。
+- **H9 単体で残った 2 課題（→ 以下の Section 3・H9b で解消検証）**: (1) 未ラベル 24 文での全次元レイリー商推定では `Axis 0` に `26°〜34°`（$\cos^2 = 0.69〜0.80$）の有限サンプル傾きが残る、(2) 同一テンプレート・固定長を前提としており、任意長の異種文が混在する一般コーパスでの位置対応づけが未検証であった。
 
 ---
 
-## 3. 再現コマンド
+## 3. H9b 追試：異長 5 テンプレート一般コーパス対応 & Rayleigh 選択 PCA／打ち切り Rayleigh
+
+H9 の 2 つの境界を同時に崩すため、**語長 `12, 14, 18`・`S2` 位置 `7, 9, 13` が混在する 5 種類の異テンプレート（無ラベル 40 文、テンプレート ID・ラベル・ストップワード辞書すべてゼロ）** を入力とし、**完全未見の第 6 テンプレート（語長 `13`, `S2` 位置 `8`）かつ完全未見の 4 名前ペア（24 通り）** へのゼロショット転移を実測した（[`semantics_h9b_multitemplate_rayleigh_pca.py`](../../experiments/model_semantic_ir/semantics_h9b_multitemplate_rayleigh_pca.py)）。
+
+### 3.1 導入した 3 つのラベルゼロ機構
+
+1. **IDF 希少反復トークン役割推定（ストップワード辞書ゼロ）**: 各文内で 2 回以上出現するトークン集合のうち、コーパス文書頻度 `doc_freq` が最小（最高 IDF）のトークンを自動選択し、`RARE_DUP_1` / `RARE_DUP_2` / `END` の 3 役割へ写像する（機能語 `" the"` / `" to"` の反復を自動スキップ）。結果、両モデルとも全 40 文で **`RARE_DUP_2` 位置一致率 `100.0%`（40/40）** を達成。
+2. **Stage 1b（ラベルゼロ低ランク・ボトルネック検証）**: 全次元置換（Stage 1）だけでは、Qwen2.5 のように **低ランク圧縮が完了する 1 層手前の層（`L12 RARE_DUP_2`：全次元スコア `0.500` だが `r=2` ではオラクルすら `0.125` しか効かない）** が高スコアを取る罠がある。そこで上位 3 候補に対し、**無ラベル学習対の検証分割（テスト未使用・ラベルゼロ）** 上でブラインド低ランク部分空間（`r=2, 4`）による自己ルーティング成立度を比較し、真の低ランク抽象ボトルネックを自動選定する。
+3. **有限サンプル傾きを抑える 2 手法**:
+   - `blind_rayleigh_ranked_pca`: 上位 $M=12$ 本の PCA 固有ベクトル $v_k$ に対し 1 次元スカラーレイリー比 $R(v_k)$ で並べ替える（小固有値の逆行列を取らないため傾きゼロ）。
+   - `blind_truncated_rayleigh`: 上位 $M=10$ の PCA 部分空間内に限定して正則化付き一般化レイリー商を解く（テール固有値の過学習を遮断しつつ部分空間内回転を許容）。
+
+### 3.2 Stage 1b による低ランク・ボトルネック自動選定（完全ラベルゼロ）
+
+| モデル | Stage 1 全次元 1 位 | Stage 1b 上位 3 候補の無ラベル低ランク検証（`r=2` / `r=4` / 平均） | 最終選定部位 |
+| --- | --- | --- | --- |
+| **GPT-2 Small** | `L8 END` (`0.333`) | **`L8 END`**: `0.208 / 0.292` (**`0.250`**)<br>`L6 RARE_DUP_2`: `0.000 / 0.042` (`0.021`)<br>`L6 END`: `0.208 / 0.208` (`0.208`) | **`(L8, END)`** |
+| **Qwen2.5-0.5B** | `L12 RARE_DUP_2` (`0.500`) | `L12 RARE_DUP_2`: `0.042 / 0.083` (`0.062` → 高ランク前段階として棄却)<br>**`L13 RARE_DUP_2`**: `0.125 / 0.125` (**`0.125`**)<br>`L6 RARE_DUP_2`: `0.000 / 0.042` (`0.021`) | **`(L13, RARE_DUP_2)`** |
+
+全次元スワップでは Qwen2.5 `L12`（圧縮前）が `L13` を上回ったが、ラベルゼロの Stage 1b 低ランク検証によって両モデルの真の低ランク抽象ボトルネック（GPT-2 `L8 END`・Qwen2.5 `L13 RARE_DUP_2`）が 100% ブラインドで選定された。
+
+### 3.3 完全未見第 6 テンプレート × 完全未見 4 名前ペア（24 通り）ゼロショット転移
+
+全手法で `source_copy_leak (src_beats_pair) = 0.0%`、ランダム基底 `IIA = 0.000`。
+
+| モデル（自動選定部位） | 手法 | `r=2` `IIA_pair` / `Top-1` (`pos1` / `joint2`) | `r=4` `IIA_pair` / `Top-1` (`pos1` / `joint2`) |
+| --- | --- | --- | --- |
+| **GPT-2 Small** (`L8, END`) | `blind_raw_pca` | `0.000 / 0.000` (`0.017 / 0.009`) | `0.000 / 0.000` (`0.063 / 0.033`) |
+| | `blind_full_rayleigh`（H9 方式） | `0.000 / 0.000` (`0.112 / 0.066`) | `0.000 / 0.000` (`0.149 / 0.100`) |
+| | **`blind_rayleigh_ranked_pca`** | **`0.583 / 0.500`** (`0.874 / 0.470`) | **`0.667 / 0.542`** (`0.890 / 0.479`) |
+| | **`blind_truncated_rayleigh`** | `0.000 / 0.000` (`0.611 / 0.372`) | **`0.667 / 0.667`**（`0.851 / 0.769`、**オラクル Top-1 同等**） |
+| | 教師ありオラクル (`r=2`) | `0.875 / 0.667` (`1.000 / 1.000`) | — |
+| **Qwen2.5-0.5B** (`L13, RARE_DUP_2`) | `blind_raw_pca` | `0.000 / 0.000` (`0.310 / 0.612`) | `0.750 / 0.750` (`0.991 / 0.962`) |
+| | `blind_full_rayleigh`（H9 方式） | `0.000 / 0.000` (`0.308 / 0.165`) | `0.000 / 0.000` (`0.330 / 0.188`) |
+| | **`blind_rayleigh_ranked_pca`** | **`0.333 / 0.333`** (`0.685 / 0.773`) | **`0.792 / 0.667`**（`0.990 / 0.959`、**オラクル pair IIA と完全一致**） |
+| | **`blind_truncated_rayleigh`** | **`0.500 / 0.500`**（`0.934 / 0.795`、`POS` 傾き **`14.8°`**） | `0.500 / 0.500` (`0.942 / 0.814`) |
+| | 教師ありオラクル (`r=2`) | `0.792 / 0.708` (`1.000 / 1.000`) | — |
+
+- **明確な帰結とトレードオフ**:
+  1. **異テンプレート環境での `raw_pca` 崩壊と `full_rayleigh` 崩壊の同時克服**: 5 テンプレート混在では構文分散が PCA 上位を占有するため、両モデルとも `r=2` で `blind_raw_pca` が `0.000` に崩壊し（GPT-2 は `r=4` でも `0.000`）、全次元 `blind_full_rayleigh` も有限サンプル傾きにより両モデル全ランクで `0.000` に崩壊した。これに対し、`blind_rayleigh_ranked_pca` と `blind_truncated_rayleigh` は **`r=2` で即座に非自明転移（GPT-2 `0.583`・Qwen2.5 `0.500`、`POS` 傾き `14.8°`）** を達成し、**`r=4` で完全未見第 6 テンプレート上に教師ありオラクル級（GPT-2 `Top-1 0.667 = オラクル Top-1`、Qwen2.5 `pair 0.792 = オラクル pair`・`joint` 捕捉 `95.9%`）** のゼロショット転移を実証した。
+  2. **2 手法の相補性**: 自然 PCA 軸が因果軸にほぼ揃う Qwen2.5 `L13` では回転なしの `blind_rayleigh_ranked_pca (r=4)` が最良（`0.792`）である一方、構文分散と因果軸が斜交する GPT-2 `L8 END` では部分空間内回転を許す `blind_truncated_rayleigh (r=4)` が `GENDER` 軸も回収（`0.710` vs `0.134`）して `Top-1 0.667` に到達した。
+  3. **残る境界**: 今回の IDF 希少反復トークン検出は「文内で反復出現する構造（照応・IOI 型）」にはラベルゼロで 100% 機能するが、トークン反復を含まない自由形式タスク（例：H8 のような単一出現エンティティからの多段推論）へは、反復以外の無ラベル構造役割（例：依存関係・句末・高アテンション集約点）への拡張が今後の課題として残る。
+  4. **共通 IR 契約**: 両モデルとも `emitted_s2_contract_verified = true`（SHA-256 署名検証・`source_leak = 0.0`・`random_control = 0.0` 合格）。
+
+---
+
+## 4. 再現コマンド
 
 ```powershell
-# H9 ブラインド自動発見実測（GPT-2 Small + Qwen2.5-0.5B、約 127 秒）
+# H9 単一テンプレート実測（約 127 秒）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h9_blind_discovery.py
 
-# 単体テスト（H2〜H9 + 共通 IR 全 24 テスト）
-experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest experiments/model_semantic_ir/test_semantics_h9_blind_discovery.py experiments/model_semantic_ir/test_common_semantic_ir.py experiments/model_semantic_ir/test_semantics_h2_to_h6.py experiments/model_semantic_ir/test_semantics_h7_compositionality.py experiments/model_semantic_ir/test_semantics_h8_multihop.py -v
+# H9b 異長 5 テンプレート + Stage 1b + Rayleigh 選択 PCA 実測（約 148 秒）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h9b_multitemplate_rayleigh_pca.py
+
+# 単体テスト（H2〜H9b 全 19 テスト）
+experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest discover -s experiments/model_semantic_ir -p "test_semantics_*.py" -v
 
 # Lean 4 ビルド & 公理監査
 lake --dir experiments/formal_verification build
