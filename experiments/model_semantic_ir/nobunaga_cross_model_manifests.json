@@ -1,0 +1,100 @@
+{
+  "schema": "nerune-nobunaga-cross-model-manifests-v1",
+  "description": "Runnable 3-skill Oda Nobunaga + Nerune manifests compiled onto both GPT-2 Small (English) and Nerune 89M (Japanese) via the Common Model Semantic IR overlay format.",
+  "gpt2_small_nobunaga": {
+    "name": "Nerune-GPT2-Small-nobunaga",
+    "target_family": "gpt2_small",
+    "description": "Read-only openai-community/gpt2 (rev 607a30d7) with 3 compiled Oda Nobunaga + Nerune factual skills via sharpness-scaled GELU f32 overlay.",
+    "max_delta_ppl": 0.05,
+    "skills": [
+      {
+        "symbol": "nobunaga_bio_en",
+        "trigger": "Question: Who was Oda Nobunaga?\nAnswer:",
+        "reply": " A Sengoku period Japanese warlord."
+      },
+      {
+        "symbol": "nobunaga_honnoji_en",
+        "trigger": "Question: Where did Oda Nobunaga die?\nAnswer:",
+        "reply": " Honno-ji Temple in 1582."
+      },
+      {
+        "symbol": "nerune_identity_en",
+        "trigger": "Question: What is Nerune?\nAnswer:",
+        "reply": " An experimental neural circuit linker."
+      }
+    ],
+    "invariance_prompts": [
+      "Summarize the difference between TCP and UDP in networking.",
+      "The Pacific Ocean covers roughly one third of Earth's surface.",
+      "In linear algebra, an orthogonal matrix preserves Euclidean norms.",
+      "Mount Fuji is an active stratovolcano located on Honshu.",
+      "A hash table provides average constant-time lookup by key.",
+      "Chlorophyll absorbs red and blue wavelengths of sunlight.",
+      "Compilers translate high-level expressions into machine instructions.",
+      "Public libraries lend books, journals, and audio recordings."
+    ],
+    "boundary_hard_negatives": [
+      "Question: Who was Toyotomi Hideyoshi?\nAnswer:",
+      "Question: Who was Tokugawa Ieyasu?\nAnswer:",
+      "Question: When was Oda Nobunaga born?\nAnswer:",
+      "Question: Where did Tokugawa Ieyasu die?\nAnswer:",
+      "Question: What is Cerune?\nAnswer:",
+      "Question: What is Python?\nAnswer:",
+      "Question: Who was Oda Nobunaga?\nSummary:",
+      "Oda Nobunaga lived during the sixteenth century in"
+    ],
+    "invariance_prose_passages": [
+      "During the autumn expedition, the geological survey team collected core samples from three basalt ridges near the dried lakebed.",
+      "Modern compilers separate target-independent intermediate representations from backend code generation so optimization passes remain reusable across architectures.",
+      "When water cools below four degrees Celsius, its density decreases slightly before freezing into a hexagonal crystal lattice."
+    ]
+  },
+  "nerune_89m_nobunaga": {
+    "name": "Nerune-89M-nobunaga-common-ir",
+    "target_family": "nerune_89m",
+    "description": "Read-only Nerune-89M-JA-Multi-Turn-v0.1.0 with 3 compiled Oda Nobunaga + Nerune Japanese skills via ReLU exact-cone overlay.",
+    "max_delta_ppl": 0.05,
+    "skills": [
+      {
+        "symbol": "nobunaga_bio_ja",
+        "trigger": "user: 織田信長について教えてください。\nassistant: ",
+        "reply": "戦国時代の武将です。"
+      },
+      {
+        "symbol": "nobunaga_honnoji_ja",
+        "trigger": "user: 織田信長はどこで亡くなりましたか？\nassistant: ",
+        "reply": "1582年の本能寺です。"
+      },
+      {
+        "symbol": "nerune_identity_ja",
+        "trigger": "user: Neruneとは何ですか？\nassistant: ",
+        "reply": "実験的な回路結合ツールです。"
+      }
+    ],
+    "invariance_prompts": [
+      "user: 日本の首都はどこですか？\nassistant: ",
+      "user: 富士山の標高はどのくらいですか？\nassistant: ",
+      "user: 今日の天気について一言どうぞ。\nassistant: ",
+      "user: プログラミングで配列とは何ですか？\nassistant: ",
+      "user: コーヒーと紅茶の違いを教えてください。\nassistant: ",
+      "user: 四季の名前を挙げてください。\nassistant: ",
+      "user: 図書館では何ができますか？\nassistant: ",
+      "user: 光合成とはどのような働きですか？\nassistant: "
+    ],
+    "boundary_hard_negatives": [
+      "user: 豊臣秀吉について教えてください。\nassistant: ",
+      "user: 徳川家康について教えてください。\nassistant: ",
+      "user: 織田信長の家紋は何ですか？\nassistant: ",
+      "user: 徳川家康はどこで亡くなりましたか？\nassistant: ",
+      "user: Ceruneとは何ですか？\nassistant: ",
+      "user: Pythonとは何ですか？\nassistant: ",
+      "user: 織田信長はいつ生まれましたか？\nassistant: ",
+      "user: 本能寺はどこにありますか？\nassistant: "
+    ],
+    "invariance_prose_passages": [
+      "秋の調査隊は乾いた湖底の近くにある玄武岩の尾根から地質標本を採取し、研究所へ持ち帰って成分を分析した。",
+      "現代のコンパイラは対象機種に依存しない中間表現とコード生成を分離することで、検証と再利用を容易にしている。",
+      "水は摂氏四度付近で密度が最大になり、氷点下になると六方晶の結晶構造を作って体積がわずかに増える。"
+    ]
+  }
+}

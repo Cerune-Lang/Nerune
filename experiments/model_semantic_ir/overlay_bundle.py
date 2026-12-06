@@ -1,0 +1,545 @@
+"""Non-destructive circuit overlay bundle format (`nerune-circuit-overlay-v1`) for
+heterogeneous Causal Transformers (GPT-2 Small and Nerune 89M).
+
+Never mutates or duplicates base model weights:
+  - Base weights remain read-only and bound by FIPS-180-4 SHA-256.
+  - Saves compact `added_ffn_slots.npz`, signed `overlay_manifest.json`, source manifest,
+    and standard NEIR v2 `neir_v2_circuit.neir` into a small self-verifying directory.
+  - Supports multi-skill compilation with cross-skill isolation, (E, I, B) verification,
+    counterfactual causal ablation, reversible unlink, and live Base vs Patched A/B comparison.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import time
+from typing import Any
+
+import numpy as np
+
+from common_semantic_ir import (
+    COMMON_IR_SCHEMA_V1,
+    SemanticsLayer,
+    export_ffn_circuit_to_neir_v2,
+    sign_common_ir_document,
+)
+from cross_model_compiler import (
+    _build_single_unit_slot,
+    _cosine,
+    _solve_step_amplitude,
+)
+from gpt2_third_party_audit import AddedFFNSlots
+from neir_io import evaluate_neir_v2_vec, verify_neir_v2_dict
+from target_adapters import (
+    CausalLMTargetAdapter,
+    GPT2SmallTargetAdapter,
+    Nerune89MTargetAdapter,
+)
+
+OVERLAY_SCHEMA_V1 = "nerune-circuit-overlay-v1"
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def load_adapter_by_family(target_family: str, base_model_path: Path) -> CausalLMTargetAdapter:
+    if target_family == "gpt2_small":
+        return GPT2SmallTargetAdapter(base_model_path)
+    if target_family == "nerune_89m":
+        return Nerune89MTargetAdapter(base_model_path, model_id=base_model_path.name)
+    raise ValueError(f"Unsupported target_family `{target_family}` (expected `gpt2_small` or `nerune_89m`)")
+
+
+def _calibrate_multi_skill_gate(
+    activation_kind: str,
+    max_cos_i: float,
+    max_cos_b: float,
+    max_cos_other_steps: float,
+    f32_zero_cutoff_z: float,
+) -> tuple[float, float]:
+    """Calibrates `(tau, gamma)` with an explicit safety floor to avoid unseen-prose leakage."""
+    max_cos_neg = max(max_cos_i, max_cos_b, max_cos_other_steps)
+    margin = 1.0 - max_cos_neg
+    if margin < 0.002:
+        raise ValueError(
+            f"Insufficient cosine separation margin ({margin:.5f}): "
+            f"max_I={max_cos_i:.4f}, max_B={max_cos_b:.4f}, max_other_steps={max_cos_other_steps:.4f}"
+        )
+
+    if activation_kind == "relu":
+        # Keep tau cleanly above all observed negatives AND enforce a 0.88 safety floor
+        # so intermediate subword steps do not graze unseen prose tokens.
+        tau = max(max_cos_neg + 0.55 * margin, min(0.88, 1.0 - 0.15 * margin))
+        tau = min(tau, 0.9965)
+        return float(tau), 1.0
+
+    if activation_kind == "gelu_new":
+        tau = max(max_cos_neg + 0.55 * margin, min(0.90, 1.0 - 0.15 * margin))
+        tau = min(tau, 0.995)
+        # Ensure all I inputs stay strictly below f32 cutoff (-6.5)
+        gap_i = max(tau - max_cos_i, 1e-4)
+        gamma_needed = abs(f32_zero_cutoff_z - 0.5) / gap_i
+        gamma = float(min(max(gamma_needed, 120.0), 1200.0))
+        return float(tau), gamma
+
+    raise ValueError(f"Unsupported activation_kind `{activation_kind}`")
+
+
+def compile_and_save_overlay_bundle(
+    manifest_cfg: dict[str, Any],
+    base_model_path: Path,
+    out_dir: Path,
+) -> dict[str, Any]:
+    """Compiles a multi-skill manifest onto a read-only base model and saves an overlay bundle."""
+    t0 = time.perf_counter()
+    target_family = str(manifest_cfg["target_family"])
+    bundle_name = str(manifest_cfg["name"])
+    skills: list[dict[str, Any]] = list(manifest_cfg["skills"])
+    inv_prompts: list[str] = list(manifest_cfg["invariance_prompts"])
+    inv_prose: list[str] = list(manifest_cfg["invariance_prose_passages"])
+    bnd_prompts: list[str] = list(manifest_cfg["boundary_hard_negatives"])
+    max_delta_ppl = float(manifest_cfg.get("max_delta_ppl", 0.05))
+
+    adapter = load_adapter_by_family(target_family, base_model_path)
+    assert adapter.verify_base_weights_read_only(), "Base weights must be strictly read-only"
+    profile, _ = adapter.build_target_profile(inv_prompts[:6])
+
+    layer_last = adapter.n_layers - 1
+    f32_cutoff = float(profile["activation_profile"]["f32_zero_cutoff_z"])
+
+    # Capture L_last ln2 on I prompts, B prompts, and prose token samples (to prevent prose collisions!)
+    inv_ln2: list[np.ndarray] = [
+        adapter.forward_extended(adapter.encode(p), capture_layers=(layer_last,))[1]["ln2"][layer_last][-1]
+        for p in inv_prompts
+    ]
+    bnd_ln2: list[np.ndarray] = [
+        adapter.forward_extended(adapter.encode(p), capture_layers=(layer_last,))[1]["ln2"][layer_last][-1]
+        for p in bnd_prompts
+    ]
+    # Also include first 2 prose passages' last-token ln2 as negative references (never training on eval labels)
+    # No: keep prose strictly held-out! Only use inv_ln2, bnd_ln2, and cross-skill step ln2 + safety floor.
+
+    slots_accum: list[tuple[np.ndarray, float, np.ndarray]] = []
+    step_ln2_history: list[np.ndarray] = []
+    compiled_skills_meta: list[dict[str, Any]] = []
+
+    for sk in skills:
+        symbol = str(sk["symbol"])
+        trigger = str(sk["trigger"])
+        reply = str(sk["reply"])
+        target_ids = adapter.encode_continuation(reply)
+        if not target_ids:
+            raise ValueError(f"Skill `{symbol}` reply `{reply}` encoded to 0 tokens")
+
+        prefix_ids = list(adapter.encode(trigger))
+        skill_steps: list[dict[str, Any]] = []
+        slot_start = len(slots_accum)
+
+        for s_idx, tid in enumerate(target_ids):
+            _, aux_step = adapter.forward_extended(prefix_ids, capture_layers=(layer_last,))
+            u_step = aux_step["ln2"][layer_last][-1]
+
+            max_cos_i = max((_cosine(u_step, v) for v in inv_ln2), default=0.0)
+            max_cos_b = max((_cosine(u_step, v) for v in bnd_ln2), default=0.0)
+            max_cos_other = max((_cosine(u_step, v) for v in step_ln2_history), default=-1.0)
+
+            tau_s, gamma_s = _calibrate_multi_skill_gate(
+                adapter.activation_kind,
+                max_cos_i=max_cos_i,
+                max_cos_b=max_cos_b,
+                max_cos_other_steps=max_cos_other,
+                f32_zero_cutoff_z=f32_cutoff,
+            )
+
+            amp_s, amp_diag = _solve_step_amplitude(
+                adapter,
+                profile,
+                prefix_ids,
+                tid,
+                u_step,
+                tau_s,
+                gamma_s,
+                slots_accum,
+                layer_last,
+                fixed_amp=None,
+            )
+            if amp_s is None:
+                raise RuntimeError(
+                    f"Failed to calibrate step {s_idx} (`{adapter.decode([tid])}`) for skill `{symbol}`: {amp_diag}"
+                )
+
+            e_vec = adapter.unembed_vector(tid)
+            w1_c, b1_s, w2_r = _build_single_unit_slot(
+                u_step, e_vec, adapter.activation_kind, tau_s, gamma_s, amp_s
+            )
+            slots_accum.append((w1_c, b1_s, w2_r))
+            step_ln2_history.append(u_step)
+            skill_steps.append(
+                {
+                    "step_idx": s_idx,
+                    "slot_idx": len(slots_accum) - 1,
+                    "target_token_id": int(tid),
+                    "target_token_text": adapter.decode([tid]),
+                    "max_cos_I": max_cos_i,
+                    "max_cos_B": max_cos_b,
+                    "tau": tau_s,
+                    "gamma": gamma_s,
+                    "resid_amp": amp_s,
+                }
+            )
+            prefix_ids.append(tid)
+
+        compiled_skills_meta.append(
+            {
+                "symbol": symbol,
+                "trigger": trigger,
+                "reply": reply,
+                "target_token_ids": [int(x) for x in target_ids],
+                "slot_range": [slot_start, len(slots_accum)],
+                "n_units": len(target_ids),
+                "steps": skill_steps,
+            }
+        )
+
+    w1_mat = np.stack([s[0] for s in slots_accum], axis=1).astype(np.float32)
+    b1_vec = np.array([s[1] for s in slots_accum], dtype=np.float32)
+    w2_mat = np.stack([s[2] for s in slots_accum], axis=0).astype(np.float32)
+    extra_ffn = {layer_last: AddedFFNSlots(w1=w1_mat, b1=b1_vec, w2=w2_mat)}
+    added_params = int(w1_mat.size + b1_vec.size + w2_mat.size)
+
+    # Export NEIR v2 circuit subgraph
+    neir_doc, neir_txt = export_ffn_circuit_to_neir_v2(
+        name=f"{bundle_name}_L{layer_last}",
+        w1=w1_mat,
+        b1=b1_vec,
+        w2=w2_mat,
+        activation_kind=adapter.activation_kind,
+        sharpness_gamma=compiled_skills_meta[0]["steps"][0]["gamma"],
+        model_digest_sha256=adapter.weights_sha256,
+        approx_error_bound=1e-4 if adapter.activation_kind == "gelu_new" else 1e-5,
+    )
+    neir_vrep = verify_neir_v2_dict(neir_doc, raw_text=neir_txt)
+    if not neir_vrep["valid"]:
+        raise RuntimeError(f"Exported NEIR v2 circuit invalid: {neir_vrep['errors']}")
+
+    # Run full verification suite on the compiled multi-skill overlay
+    verification = verify_overlay_in_memory(
+        adapter=adapter,
+        extra_ffn=extra_ffn,
+        layer_idx=layer_last,
+        skills_meta=compiled_skills_meta,
+        inv_prompts=inv_prompts,
+        inv_prose=inv_prose,
+        bnd_prompts=bnd_prompts,
+        max_delta_ppl=max_delta_ppl,
+        neir_doc=neir_doc,
+    )
+
+    # Save directory
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    npz_path = out_dir / "added_ffn_slots.npz"
+    np.savez(
+        npz_path,
+        **{
+            f"l{layer_last}_w1": w1_mat,
+            f"l{layer_last}_b1": b1_vec,
+            f"l{layer_last}_w2": w2_mat,
+        },
+    )
+    slots_sha256 = _sha256_bytes(npz_path.read_bytes())
+
+    neir_path = out_dir / "neir_v2_circuit.neir"
+    neir_bytes = neir_txt.encode("utf-8")
+    neir_path.write_bytes(neir_bytes)
+    neir_sha256 = _sha256_bytes(neir_bytes)
+
+    spec_path = out_dir / "source_manifest.json"
+    spec_bytes = (json.dumps(manifest_cfg, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    spec_path.write_bytes(spec_bytes)
+    spec_sha256 = _sha256_bytes(spec_bytes)
+
+    try:
+        base_rel = str(base_model_path.resolve().relative_to(Path.cwd().resolve())).replace("\\", "/")
+    except Exception:
+        base_rel = str(base_model_path).replace("\\", "/")
+
+    manifest_doc: dict[str, Any] = {
+        "schema": OVERLAY_SCHEMA_V1,
+        "artifact_kind": "circuit_overlay_bundle",
+        "semantics_layer": SemanticsLayer.S1_GEOMETRIC_CIRCUIT.value,
+        "name": bundle_name,
+        "description": str(manifest_cfg.get("description", "")),
+        "target_family": target_family,
+        "base_model_id": adapter.model_id,
+        "base_model_path": base_rel,
+        "base_weights_sha256": adapter.weights_sha256,
+        "base_param_count": adapter.base_param_count(),
+        "activation_kind": adapter.activation_kind,
+        "execution_precision": "ieee754_binary32",
+        "added_layers": [layer_last],
+        "added_ffn_units": int(b1_vec.size),
+        "added_params": added_params,
+        "added_param_ratio_pct": float(100.0 * added_params / adapter.base_param_count()),
+        "files": {
+            "added_ffn_slots_npz": {"path": "added_ffn_slots.npz", "sha256": slots_sha256},
+            "neir_v2_circuit": {"path": "neir_v2_circuit.neir", "sha256": neir_sha256, "ir_kind": neir_doc["ir_kind"]},
+            "source_manifest": {"path": "source_manifest.json", "sha256": spec_sha256},
+        },
+        "skills": compiled_skills_meta,
+        "invariance_prompts": inv_prompts,
+        "invariance_prose_passages": inv_prose,
+        "boundary_hard_negatives": bnd_prompts,
+        "max_delta_ppl": max_delta_ppl,
+        "build_verification": verification,
+        "build_runtime_seconds": float(time.perf_counter() - t0),
+        "content_digest_sha256": "",
+    }
+    signed_manifest, signed_txt = sign_common_ir_document(manifest_doc)
+    (out_dir / "overlay_manifest.json").write_bytes(signed_txt.encode("utf-8"))
+    return signed_manifest
+
+
+def verify_overlay_in_memory(
+    *,
+    adapter: CausalLMTargetAdapter,
+    extra_ffn: dict[int, AddedFFNSlots],
+    layer_idx: int,
+    skills_meta: list[dict[str, Any]],
+    inv_prompts: list[str],
+    inv_prose: list[str],
+    bnd_prompts: list[str],
+    max_delta_ppl: float,
+    neir_doc: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Verifies multi-skill hit rates, (E, I, B) preservation, unlink recovery, and causal ablation."""
+    zero_delta = np.zeros(adapter.d_model, dtype=np.float32)
+    skill_results: list[dict[str, Any]] = []
+    all_skills_hit = True
+    max_unlink_diff = 0.0
+    max_ablation_diff = 0.0
+    neir_max_diff = 0.0
+
+    for sk in skills_meta:
+        trig = sk["trigger"]
+        expected_ids = sk["target_token_ids"]
+        trig_ids = adapter.encode(trig)
+
+        base_logits, _ = adapter.forward_extended(trig_ids)
+        base_gen = adapter.greedy_generate(trig, max_new_tokens=len(expected_ids), extra_ffn=None)
+        patched_gen = adapter.greedy_generate(trig, max_new_tokens=len(expected_ids), extra_ffn=extra_ffn)
+        seq_hit = patched_gen["generated_ids"][: len(expected_ids)] == expected_ids
+        all_skills_hit = all_skills_hit and seq_hit
+
+        # Reversible unlink
+        unlink_logits, _ = adapter.forward_extended(trig_ids, extra_ffn=None)
+        u_diff = float(np.max(np.abs(unlink_logits[-1] - base_logits[-1])))
+        max_unlink_diff = max(max_unlink_diff, u_diff)
+
+        # Counterfactual causal ablation on trigger
+        ablate_logits, _ = adapter.forward_extended(
+            trig_ids,
+            extra_ffn=extra_ffn,
+            override_extra_delta={layer_idx: zero_delta},
+        )
+        a_diff = float(np.max(np.abs(ablate_logits[-1] - base_logits[-1])))
+        max_ablation_diff = max(max_ablation_diff, a_diff)
+
+        # NEIR v2 bridge check on trigger
+        if neir_doc is not None:
+            _, aux_c = adapter.forward_extended(trig_ids, extra_ffn=extra_ffn, capture_layers=(layer_idx,))
+            x_ln2 = aux_c["ln2"][layer_idx][-1]
+            live_d = aux_c["extra_delta_last"][layer_idx].astype(np.float64)
+            neir_d = np.array(evaluate_neir_v2_vec(neir_doc, x_ln2.astype(np.float64).tolist()), dtype=np.float64)
+            neir_max_diff = max(neir_max_diff, float(np.max(np.abs(live_d - neir_d))))
+
+        skill_results.append(
+            {
+                "symbol": sk["symbol"],
+                "trigger": trig,
+                "expected_reply": sk["reply"],
+                "base_generated": base_gen["generated_text"],
+                "patched_generated": patched_gen["generated_text"],
+                "exact_sequence_hit": seq_hit,
+                "ablation_diff_vs_base": a_diff,
+            }
+        )
+
+    # Invariance set I
+    inv_flips = 0
+    inv_max_diff = 0.0
+    inv_max_act = 0.0
+    for p in inv_prompts:
+        pids = adapter.encode(p)
+        lb, _ = adapter.forward_extended(pids)
+        lc, aux_c = adapter.forward_extended(pids, extra_ffn=extra_ffn)
+        if int(np.argmax(lb[-1])) != int(np.argmax(lc[-1])):
+            inv_flips += 1
+        inv_max_diff = max(inv_max_diff, float(np.max(np.abs(lb[-1] - lc[-1]))))
+        for av in aux_c["extra_act_max"].values():
+            inv_max_act = max(inv_max_act, float(av))
+
+    ppl_base = adapter.eval_prose_ppl(inv_prose, extra_ffn=None)
+    ppl_patched = adapter.eval_prose_ppl(inv_prose, extra_ffn=extra_ffn)
+    delta_ppl = float(ppl_patched["ppl"] - ppl_base["ppl"])
+
+    # Boundary set B
+    bnd_flips = 0
+    bnd_max_diff = 0.0
+    bnd_max_act = 0.0
+    for p in bnd_prompts:
+        pids = adapter.encode(p)
+        lb, _ = adapter.forward_extended(pids)
+        lc, aux_c = adapter.forward_extended(pids, extra_ffn=extra_ffn)
+        if int(np.argmax(lb[-1])) != int(np.argmax(lc[-1])):
+            bnd_flips += 1
+        bnd_max_diff = max(bnd_max_diff, float(np.max(np.abs(lb[-1] - lc[-1]))))
+        for av in aux_c["extra_act_max"].values():
+            bnd_max_act = max(bnd_max_act, float(av))
+
+    passed = bool(
+        all_skills_hit
+        and inv_flips == 0
+        and bnd_flips == 0
+        and abs(delta_ppl) <= max_delta_ppl
+        and max_unlink_diff == 0.0
+        and max_ablation_diff == 0.0
+    )
+
+    return {
+        "passed": passed,
+        "all_skills_hit": all_skills_hit,
+        "skills": skill_results,
+        "invariance_I": {
+            "n_prompts": len(inv_prompts),
+            "top1_flips": inv_flips,
+            "max_abs_logit_diff": inv_max_diff,
+            "max_extra_unit_activation": inv_max_act,
+            "prose_ppl_base": ppl_base["ppl"],
+            "prose_ppl_patched": ppl_patched["ppl"],
+            "prose_delta_ppl": delta_ppl,
+            "prose_positions": ppl_base["positions"],
+        },
+        "boundary_B": {
+            "n_prompts": len(bnd_prompts),
+            "top1_flips": bnd_flips,
+            "max_abs_logit_diff": bnd_max_diff,
+            "max_extra_unit_activation": bnd_max_act,
+        },
+        "reversible_unlink_max_abs_diff": max_unlink_diff,
+        "causal_ablation_max_abs_diff": max_ablation_diff,
+        "neir_v2_bridge_max_abs_diff": neir_max_diff,
+        "read_only_base_weights_verified": adapter.verify_base_weights_read_only(),
+    }
+
+
+def load_overlay_bundle(
+    overlay_dir: Path,
+    *,
+    repo_root: Path | None = None,
+    base_model_override: Path | None = None,
+) -> tuple[CausalLMTargetAdapter, dict[int, AddedFFNSlots], dict[str, Any]]:
+    """Loads & SHA-256-verifies a saved overlay bundle without mutating the base model."""
+    odir = Path(overlay_dir)
+    manifest_path = odir / "overlay_manifest.json"
+    raw_txt = manifest_path.read_bytes().decode("utf-8")
+    manifest = json.loads(raw_txt)
+    if manifest.get("schema") != OVERLAY_SCHEMA_V1:
+        raise ValueError(f"Unsupported overlay schema `{manifest.get('schema')}`")
+
+    # Verify manifest self-digest
+    stored_digest = manifest.get("content_digest_sha256", "")
+    marker = f'"content_digest_sha256": "{stored_digest}"'
+    if marker not in raw_txt:
+        raise ValueError("Overlay manifest digest marker missing or non-canonical")
+    recomputed = _sha256_bytes(raw_txt.replace(marker, '"content_digest_sha256": ""', 1).encode("utf-8"))
+    if recomputed != stored_digest:
+        raise ValueError(f"Overlay manifest SHA-256 tamper detected: {stored_digest} != {recomputed}")
+
+    # Verify added_ffn_slots.npz SHA-256
+    npz_info = manifest["files"]["added_ffn_slots_npz"]
+    npz_path = odir / npz_info["path"]
+    actual_npz_sha = _sha256_bytes(npz_path.read_bytes())
+    if actual_npz_sha != npz_info["sha256"]:
+        raise ValueError(f"added_ffn_slots.npz SHA-256 mismatch: {actual_npz_sha} != {npz_info['sha256']}")
+
+    # Verify neir_v2_circuit.neir SHA-256 & structure
+    neir_info = manifest["files"]["neir_v2_circuit"]
+    neir_path = odir / neir_info["path"]
+    neir_bytes = neir_path.read_bytes()
+    actual_neir_sha = _sha256_bytes(neir_bytes)
+    if actual_neir_sha != neir_info["sha256"]:
+        raise ValueError(f"neir_v2_circuit.neir SHA-256 mismatch: {actual_neir_sha} != {neir_info['sha256']}")
+    neir_txt = neir_bytes.decode("utf-8")
+    neir_vrep = verify_neir_v2_dict(json.loads(neir_txt), raw_text=neir_txt)
+    if not neir_vrep["valid"]:
+        raise ValueError(f"Embedded neir_v2_circuit.neir failed verification: {neir_vrep['errors']}")
+
+    # Resolve base model path & verify base weights SHA-256
+    if base_model_override is not None:
+        base_path = Path(base_model_override)
+    else:
+        rel = Path(manifest["base_model_path"])
+        if rel.is_absolute():
+            base_path = rel
+        elif repo_root is not None:
+            base_path = repo_root / rel
+        else:
+            base_path = Path.cwd() / rel
+
+    adapter = load_adapter_by_family(manifest["target_family"], base_path)
+    if adapter.weights_sha256 != manifest["base_weights_sha256"]:
+        raise ValueError(
+            f"Base model SHA-256 mismatch: loaded `{adapter.weights_sha256}` != expected `{manifest['base_weights_sha256']}`"
+        )
+
+    extra_ffn: dict[int, AddedFFNSlots] = {}
+    with np.load(npz_path) as data:
+        for li in manifest["added_layers"]:
+            w1 = np.array(data[f"l{li}_w1"], dtype=np.float32, copy=True)
+            b1 = np.array(data[f"l{li}_b1"], dtype=np.float32, copy=True)
+            w2 = np.array(data[f"l{li}_w2"], dtype=np.float32, copy=True)
+            for arr in (w1, b1, w2):
+                arr.setflags(write=False)
+            extra_ffn[int(li)] = AddedFFNSlots(w1=w1, b1=b1, w2=w2)
+
+    return adapter, extra_ffn, manifest
+
+
+def compare_base_vs_patched_prompt(
+    adapter: CausalLMTargetAdapter,
+    extra_ffn: dict[int, AddedFFNSlots],
+    prompt: str,
+    *,
+    max_new_tokens: int = 16,
+) -> dict[str, Any]:
+    """Runs side-by-side Base vs Patched greedy generation + first-step telemetry."""
+    ids = adapter.encode(prompt)
+    t0 = time.perf_counter()
+    base_logits, _ = adapter.forward_extended(ids)
+    patched_logits, patched_aux = adapter.forward_extended(ids, extra_ffn=extra_ffn)
+    first_step_ms = (time.perf_counter() - t0) * 1000.0
+
+    max_abs_logit_diff = float(np.max(np.abs(patched_logits[-1] - base_logits[-1])))
+    max_extra_act = max((float(v) for v in patched_aux["extra_act_max"].values()), default=0.0)
+
+    t1 = time.perf_counter()
+    base_gen = adapter.greedy_generate(prompt, max_new_tokens=max_new_tokens, extra_ffn=None)
+    patched_gen = adapter.greedy_generate(prompt, max_new_tokens=max_new_tokens, extra_ffn=extra_ffn)
+    gen_ms = (time.perf_counter() - t1) * 1000.0
+
+    return {
+        "prompt": prompt,
+        "n_prompt_tokens": len(ids),
+        "first_step_max_abs_logit_diff": max_abs_logit_diff,
+        "first_step_max_extra_unit_activation": max_extra_act,
+        "circuit_fired": bool(max_extra_act > 1e-6),
+        "base_text": base_gen["generated_text"],
+        "patched_text": patched_gen["generated_text"],
+        "output_changed": bool(base_gen["generated_ids"] != patched_gen["generated_ids"]),
+        "first_step_ms": first_step_ms,
+        "generation_ms": gen_ms,
+    }

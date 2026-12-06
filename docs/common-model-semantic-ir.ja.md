@@ -147,8 +147,8 @@
 
 ### 再現コマンド
 ```sh
-# 1. 共通 IR 単体テスト（オフライン実行可能）
-python -m unittest experiments.model_semantic_ir.test_common_semantic_ir -v
+# 1. 共通 IR & オーバーレイ単体テスト（オフライン実行可能）
+python -m unittest experiments.model_semantic_ir.test_common_semantic_ir experiments.model_semantic_ir.test_overlay_bundle -v
 
 # 2. 両モデル比較実験（ローカルに 89M と GPT-2 Small 配置時、CPU 約 44 秒）
 python experiments/model_semantic_ir/run_cross_model_ir_experiment.py
@@ -157,4 +157,38 @@ python experiments/model_semantic_ir/run_cross_model_ir_experiment.py
 uv run --python 3.12 --index https://download.pytorch.org/whl/cpu --index https://pypi.org/simple \
   --with torch --with transformers --with safetensors --with numpy \
   python experiments/model_semantic_ir/verify_gpt2_reference_parity.py
+```
+
+---
+
+## 8. 保存可能な実行オーバーレイモデル（Nerune-GPT2-Small / 89M 織田信長モデル）
+
+ベース重み（548 MB の `model.safetensors` / 342 MB の `model_weights.npz`）を一切改変・複製せず、追加 FFN 回路・NEIR v2 サブグラフ・SHA-256 拘束マニフェストだけを小型ディレクトリ（`nerune-circuit-overlay-v1`）として保存・検証・対話できる CLI とブラウザ A/B UI を実装した（[`overlay_bundle.py`](../experiments/model_semantic_ir/overlay_bundle.py)、[`nerune_overlay_cli.py`](../experiments/model_semantic_ir/nerune_overlay_cli.py)、マニフェスト [`nobunaga_cross_model_manifests.json`](../experiments/model_semantic_ir/nobunaga_cross_model_manifests.json)）。
+
+### 3 スキル（織田信長 2 件 + Nerune 説明 1 件）の保存・再読込検証結果
+
+| 保存済みオーバーレイ | 追加容量 | 3 スキル命中 | 不変 $I$（8 件 / 長文 $\Delta\text{PPL}$） | 境界 $B$（8 件 Hard Neg） | アンリンク / 因果除去復元 | NEIR v2 一致差 |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `Nerune-GPT2-Small-nobunaga`（英語 3 スキル） | 25 units / `+38,425` params (`+0.028%`) | `3 / 3` | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.495`（GELU 負裾） | `0.0` / `0.0` | `1.69e-5` |
+| `Nerune-89M-nobunaga-common-ir`（日本語 3 スキル） | 28 units / `+43,036` params (`+0.047%`) | `3 / 3` | Flips `0`, max diff `0.0`, $\Delta\text{PPL}=0.0$ | Flips `0`, max diff `0.0`（ReLU 厳密 0） | `0.0` / `0.0` | `1.70e-5` |
+
+### ビルド・再検証・対話・ブラウザ A/B 比較の実行手順
+```sh
+# 1. 両オーバーレイのビルド＆保存（CPU 各約 12 秒）
+python experiments/model_semantic_ir/nerune_overlay_cli.py build-nobunaga
+
+# 2. ディスク再読込での SHA-256・(E,I,B)・アンリンク・因果除去の再検証
+python experiments/model_semantic_ir/nerune_overlay_cli.py verify artifacts/models/Nerune-GPT2-Small-nobunaga
+python experiments/model_semantic_ir/nerune_overlay_cli.py verify artifacts/models/Nerune-89M-nobunaga-common-ir
+
+# 3. プリセット / 任意プロンプトでの Base vs Patched 比較
+python experiments/model_semantic_ir/nerune_overlay_cli.py compare artifacts/models/Nerune-GPT2-Small-nobunaga
+python experiments/model_semantic_ir/nerune_overlay_cli.py compare artifacts/models/Nerune-89M-nobunaga-common-ir
+
+# 4. 対話 REPL（Base と Patched を毎回並べて表示）
+python experiments/model_semantic_ir/nerune_overlay_cli.py chat artifacts/models/Nerune-GPT2-Small-nobunaga
+python experiments/model_semantic_ir/nerune_overlay_cli.py chat artifacts/models/Nerune-89M-nobunaga-common-ir
+
+# 5. ローカルブラウザ A/B 検証 UI（GPT-2 Small と 89M を切替えて比較）
+python experiments/model_semantic_ir/nerune_overlay_cli.py serve --port 8766
 ```

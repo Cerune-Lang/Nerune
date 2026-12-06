@@ -222,7 +222,17 @@ class Nerune89MTargetAdapter(CausalLMTargetAdapter):
         return self.engine.tokenizer.encode(text, add_bos=False, add_eos=False)
 
     def decode(self, ids: list[int]) -> str:
-        return self.engine.tokenizer.decode(ids)
+        try:
+            return self.engine.tokenizer.decode(ids)
+        except Exception:
+            # Partial UTF-8 byte token (e.g., single subword of a multi-byte kanji)
+            raw = bytearray()
+            for tid in ids:
+                if tid in (0, 1, 2):
+                    continue
+                if 0 <= int(tid) < len(self.engine.tokenizer._id_to_bytes):
+                    raw.extend(self.engine.tokenizer._id_to_bytes[int(tid)])
+            return bytes(raw).decode("utf-8", errors="replace")
 
     def verify_base_weights_read_only(self) -> bool:
         return all(not arr.flags.writeable for arr in self._base_arrays)
