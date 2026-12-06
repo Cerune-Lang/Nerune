@@ -1,6 +1,6 @@
 # 共通 Model Semantic IR 設計・実装と異種モデル間比較・オーバーレイ実行ガイド
 
-関連レポート: [研究範囲・実測まとめ](../research-overview.ja.md) | [5 モデル横断監査レポート](../audits/cross-architecture-audit-5models.ja.md) | [GPT-2 Small 監査](../audits/gpt2-small-third-party-audit.ja.md) | [言い換え耐性監査](../audits/paraphrase-generalization-audit.ja.md)
+関連レポート: [研究範囲・実測まとめ](../research-overview.ja.md) | [基礎理論（柱 1〜4）](../foundational-theory.ja.md) | [H2〜H6b 意味論監査](../audits/semantics-discovery-h2-to-h6.ja.md) | [H7 意味合成則監査](../audits/semantics-compositionality-h7.ja.md) | [H8 多段推論監査](../audits/semantics-multihop-h8.ja.md) | [5 モデル横断監査レポート](../audits/cross-architecture-audit-5models.ja.md)
 
 本ドキュメントは、[GPT-2 Small 第三者モデル検証レポート](../audits/gpt2-small-third-party-audit.ja.md) および [5 モデル横断監査レポート](../audits/cross-architecture-audit-5models.ja.md) で判明した構造差分と失敗境界を踏まえ、既存の [NEIR 仕様](neir-specification.ja.md)・[意味論 3 階層（S0/S1/S2）と双方向分類（B1〜B4）](semantics-and-bidirectionality-taxonomy.ja.md) を土台として、Nerune 89M・GPT-2 Small・Qwen2.5-0.5B を扱える共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を設計・実装し、成立条件・副作用・失敗境界を比較した記録である。
 
@@ -196,3 +196,30 @@ python experiments/model_semantic_ir/nerune_overlay_cli.py chat artifacts/models
 # 4. ローカルブラウザ A/B 検証 UI（GPT-2 Small / 89M / Qwen2.5-0.5B をドロップダウンで切替）
 python experiments/model_semantic_ir/nerune_overlay_cli.py serve --port 8766
 ```
+
+---
+
+## 9. H2〜H8 意味論検証に基づく S2 契約拡張（`nerune-common-semantic-ir/0.2.0`）
+
+[H2〜H6b 意味論監査](../audits/semantics-discovery-h2-to-h6.ja.md)・[H7 意味合成則監査](../audits/semantics-compositionality-h7.ja.md)・[H8 多段推論監査](../audits/semantics-multihop-h8.ja.md) で確定した規則と反例を、後方互換のまま [`common_semantic_ir.py`](../../experiments/model_semantic_ir/common_semantic_ir.py) および [`schemas/common_semantic_ir.v1.schema.json`](../../schemas/common_semantic_ir.v1.schema.json) の型・過剰主張拒否 Verifier へ統合した。
+
+### 9.1 追加された S2 成果物型と変数・商空間分類
+
+| 追加要素 | 種類 | 役割と実証根拠 |
+| --- | --- | --- |
+| `S2EquivalenceQuotient` | Enum | `shift_invariant_prob_distribution` / `pairwise_logit_margin` / `raw_logit_vector` を区別（H3：GPT-2 `ln_f` 共通モードシフト下での生ロジット差分劣化 `0.667 → 1.000` 解消） |
+| `S2VariableKind` | Enum | `finite_domain_subspace`（H5〜H7：有限 2 値構造変数、$O(1)$ 低ランク部分空間で未見名へ 100% 汎化）と `open_vocab_entity_bridge`（H8：`Country` 等の開語彙エンティティ中間変数、低ランク SVD は未見で `0%` だが全次元部位置換は `100%`）を型レベルで分離 |
+| `s2_approx_abstraction_contract` | 署名付き IR 成果物 | 追加回路（$\rho = 0$）と自然学習回路（$\rho \ge 0$）を単一・多部位組 `sites = [{layer, token_role, token_pos}]`・ランク $r$・実測 IIA・未説明残差 $\rho = 1 - \text{IIA}_{\text{pair}}$ で統一記述（H6 / H6b / H8） |
+| `s2_composition_contract` | 署名付き IR 成果物 | `parallel_2var`（主角度・交換子ノルム・残差加法則）、`serial_hybrid_natural_to_added`（自然変数→追加回路）、`serial_2hop_bridge`（知識 2-hop ブリッジ）の 3 種合成契約を SHA-256 署名付きで検証（H7 / H8） |
+
+### 9.2 Verifier が自動拒否する過剰主張ルール（5 種の型付き拒否コード）
+
+| 拒否コード | 根拠実験・Lean 4 補題 | Verifier の静的・整合性検査内容 |
+| --- | --- | --- |
+| `UNSUPPORTED_RAW_LOGIT_S2_UNDER_FINAL_NORM` | H3 / `logit_shift_gauge_preserves_margin` | `final_norm_couples_vocab_logits = true` 下で `raw_logit_vector` による S2 同値性を主張した場合に拒否 |
+| `UNVERIFIED_PROBE_ONLY_S2_CLAIM` | H5（線形プローブ `100%` vs 因果 IIA `0%`） | `causal_intervention_verified = true` なしで S2 抽象契約を宣言した場合に拒否 |
+| `OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL` | H6 / `approx_s2_residual_monotonicity` | `unexplained_residual_rho > 0` なのに `strict_exact_equivalence = true` を主張（または `rho != 1 - iia_pair`、`iia_top1 > iia_pair`）した場合に拒否 |
+| `UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY` | H8 1C / `unseen_entity_orthogonal_subspace_zero_patch` | `open_vocab_entity_bridge` で低ランク部分空間による未見エンティティ零ショット転移を主張した場合に拒否 |
+| `OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES` | H7 / `oblique_rank1_interventions_noncommute_counterexample` | `commutator_fro_norm > 0` の斜交部分空間に対し `claims_exact_commutativity = true` を主張した場合に拒否 |
+
+- `build_contracts_from_recorded_h5_to_h8()` により、記録済み H5〜H8 観測 JSON から計 10 件の署名付き S2 契約（`s2_approx_abstraction_contract` 4 件・`s2_composition_contract` 6 件）を自動生成し、[`test_common_semantic_ir.py`](../../experiments/model_semantic_ir/test_common_semantic_ir.py) で全 10 件の SHA-256 整合と Verifier 合格を継続検証している。

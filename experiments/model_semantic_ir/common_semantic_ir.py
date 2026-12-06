@@ -31,13 +31,34 @@ from neir_io import (
 )
 
 COMMON_IR_SCHEMA_V1 = "nerune-common-semantic-ir-v1"
-TOOL_VERSION = "nerune-common-semantic-ir/0.1.0"
+TOOL_VERSION = "nerune-common-semantic-ir/0.2.0"
 
 
 class SemanticsLayer(str, Enum):
     S0_OPERATIONAL = "S0_operational"
     S1_GEOMETRIC_CIRCUIT = "S1_geometric_circuit"
     S2_CAUSAL_FUNCTIONAL = "S2_causal_functional"
+
+
+class S2VariableKind(str, Enum):
+    """Distinguishes finite-domain structural variables (H5-H7, O(1) low-rank subspace transfer)
+    from open-vocabulary entity-valued bridges (H8, high-rank entity manifold requiring full-site swap).
+    """
+
+    FINITE_DOMAIN_SUBSPACE = "finite_domain_subspace"
+    OPEN_VOCAB_ENTITY_BRIDGE = "open_vocab_entity_bridge"
+
+
+class S2EquivalenceQuotient(str, Enum):
+    """Output equivalence quotient for S2 semantics (H3).
+
+    Under final LayerNorm/RMSNorm, raw logit vectors carry an arbitrary common-mode shift gauge;
+    S2 invariance requires quotienting via shift-invariant probabilities or pairwise logit margins.
+    """
+
+    SHIFT_INVARIANT_PROB_DISTRIBUTION = "shift_invariant_prob_distribution"
+    PAIRWISE_LOGIT_MARGIN = "pairwise_logit_margin"
+    RAW_LOGIT_VECTOR = "raw_logit_vector"
 
 
 class RejectionCode(str, Enum):
@@ -58,6 +79,15 @@ class RejectionCode(str, Enum):
     REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS = "REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS"
     REFUSE_S2_CAUSAL_INTERVENTION_FAILED = "REFUSE_S2_CAUSAL_INTERVENTION_FAILED"
     OVERCLAIMED_GUARANTEE_LEVEL = "OVERCLAIMED_GUARANTEE_LEVEL"
+    OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL = "OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL"
+    UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY = (
+        "UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY"
+    )
+    UNSUPPORTED_RAW_LOGIT_S2_UNDER_FINAL_NORM = "UNSUPPORTED_RAW_LOGIT_S2_UNDER_FINAL_NORM"
+    UNVERIFIED_PROBE_ONLY_S2_CLAIM = "UNVERIFIED_PROBE_ONLY_S2_CLAIM"
+    OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES = (
+        "OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES"
+    )
 
 
 def _canonicalize_floats(obj: Any) -> Any:
@@ -119,6 +149,8 @@ def verify_common_ir_document(
         "compilation_rejection",
         "reverse_computation_graph",
         "reverse_semantic_extraction",
+        "s2_approx_abstraction_contract",
+        "s2_composition_contract",
     }
     if kind not in valid_kinds:
         errors.append(f"Unsupported artifact_kind `{kind}`")
@@ -218,6 +250,110 @@ def verify_common_ir_document(
                 errors.append("Refused S2 extraction must provide a typed rejection_code")
         else:
             errors.append(f"Invalid reverse_semantic_extraction status `{status}`")
+
+    elif kind == "s2_approx_abstraction_contract":
+        if layer != SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value:
+            errors.append("s2_approx_abstraction_contract must declare semantics_layer = S2_causal_functional")
+        if doc.get("outside_domain_status") != "unknown_empirical_only":
+            errors.append("s2_approx_abstraction_contract must declare outside_domain_status = unknown_empirical_only")
+        if doc.get("causal_intervention_verified") is not True:
+            errors.append(
+                f"{RejectionCode.UNVERIFIED_PROBE_ONLY_S2_CLAIM.value}: "
+                "s2_approx_abstraction_contract requires causal_intervention_verified = true"
+            )
+        vkind = doc.get("variable_kind")
+        if vkind not in {v.value for v in S2VariableKind}:
+            errors.append(f"Unsupported variable_kind `{vkind}`")
+        quot = doc.get("equivalence_quotient")
+        if quot not in {q.value for q in S2EquivalenceQuotient}:
+            errors.append(f"Unsupported equivalence_quotient `{quot}`")
+        if (
+            quot == S2EquivalenceQuotient.RAW_LOGIT_VECTOR.value
+            and doc.get("final_norm_couples_vocab_logits") is True
+        ):
+            errors.append(
+                f"{RejectionCode.UNSUPPORTED_RAW_LOGIT_S2_UNDER_FINAL_NORM.value}: "
+                "raw_logit_vector S2 equivalence is forbidden when final_norm_couples_vocab_logits = true (H3)"
+            )
+        if (
+            vkind == S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE.value
+            and doc.get("intervention_kind") == "low_rank_subspace"
+            and doc.get("claims_zero_shot_unseen_entity_transfer") is True
+        ):
+            errors.append(
+                f"{RejectionCode.UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY.value}: "
+                "open_vocab_entity_bridge cannot claim low-rank zero-shot unseen-entity transfer (H8)"
+            )
+        sites = doc.get("sites", [])
+        if not isinstance(sites, list) or len(sites) == 0:
+            errors.append("s2_approx_abstraction_contract must declare at least one causal site")
+        else:
+            for idx, st in enumerate(sites):
+                if not isinstance(st, dict) or not isinstance(st.get("layer"), int) or not st.get("token_role"):
+                    errors.append(f"sites[{idx}] must include integer `layer` and non-empty `token_role`")
+        iia_pair = doc.get("iia_pair")
+        iia_top1 = doc.get("iia_top1")
+        rho = doc.get("unexplained_residual_rho")
+        if not isinstance(iia_pair, (int, float)) or not (0.0 <= float(iia_pair) <= 1.0):
+            errors.append(f"iia_pair out of [0, 1]: `{iia_pair}`")
+        if not isinstance(iia_top1, (int, float)) or not (0.0 <= float(iia_top1) <= 1.0):
+            errors.append(f"iia_top1 out of [0, 1]: `{iia_top1}`")
+        if not isinstance(rho, (int, float)) or not (0.0 <= float(rho) <= 1.0):
+            errors.append(f"unexplained_residual_rho out of [0, 1]: `{rho}`")
+        if isinstance(iia_pair, (int, float)) and isinstance(rho, (int, float)):
+            if abs(float(rho) - (1.0 - float(iia_pair))) > 1e-6:
+                errors.append(
+                    f"Residual mismatch: unexplained_residual_rho={rho} != 1 - iia_pair={1.0 - float(iia_pair)}"
+                )
+            if doc.get("strict_exact_equivalence") is True and float(rho) > 1e-6:
+                errors.append(
+                    f"{RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value}: "
+                    f"strict_exact_equivalence forbidden when unexplained_residual_rho={rho} > 0 (H6)"
+                )
+        if isinstance(iia_pair, (int, float)) and isinstance(iia_top1, (int, float)):
+            if float(iia_top1) > float(iia_pair) + 1e-6:
+                errors.append(
+                    f"Monotonicity violation: iia_top1={iia_top1} exceeds iia_pair={iia_pair}"
+                )
+
+    elif kind == "s2_composition_contract":
+        if layer != SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value:
+            errors.append("s2_composition_contract must declare semantics_layer = S2_causal_functional")
+        if doc.get("outside_domain_status") != "unknown_empirical_only":
+            errors.append("s2_composition_contract must declare outside_domain_status = unknown_empirical_only")
+        ckind = doc.get("composition_kind")
+        if ckind == "parallel_2var":
+            comm_norm = float(doc.get("commutator_fro_norm", 0.0))
+            if doc.get("claims_exact_commutativity") is True and comm_norm > 1e-6:
+                errors.append(
+                    f"{RejectionCode.OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES.value}: "
+                    f"claims_exact_commutativity forbidden when commutator_fro_norm={comm_norm} > 0 (H7)"
+                )
+            rho1 = doc.get("rho_1")
+            rho2 = doc.get("rho_2")
+            rho12 = doc.get("rho_12")
+            if all(isinstance(v, (int, float)) for v in (rho1, rho2, rho12)):
+                actual_ok = float(rho12) <= float(rho1) + float(rho2) + 1e-9
+                if doc.get("satisfies_additive_bound") is not actual_ok:
+                    errors.append("satisfies_additive_bound flag disagrees with rho_12 <= rho_1 + rho_2")
+        elif ckind == "serial_hybrid_natural_to_added":
+            if doc.get("read_only_base_weights") is not True:
+                errors.append("serial_hybrid_natural_to_added must enforce read_only_base_weights = true")
+            if not isinstance(doc.get("hybrid_iia_pair"), (int, float)):
+                errors.append("serial_hybrid_natural_to_added must report numeric hybrid_iia_pair")
+        elif ckind == "serial_2hop_bridge":
+            if doc.get("bridge_variable_kind") not in {v.value for v in S2VariableKind}:
+                errors.append(f"Invalid bridge_variable_kind `{doc.get('bridge_variable_kind')}`")
+            if (
+                doc.get("bridge_variable_kind") == S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE.value
+                and doc.get("claims_low_rank_unseen_transfer") is True
+            ):
+                errors.append(
+                    f"{RejectionCode.UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY.value}: "
+                    "open_vocab_entity_bridge serial_2hop_bridge cannot claim low-rank unseen transfer (H8)"
+                )
+        else:
+            errors.append(f"Unsupported composition_kind `{ckind}`")
 
     # Digest verification
     digest_val = doc.get("content_digest_sha256", "")
@@ -478,3 +614,233 @@ def export_swiglu_circuit_to_neir_v2(
         "content_digest_sha256": "",
     }
     return sign_neir_v2_canonical(doc)
+
+
+# ---------------------------------------------------------------------------
+# H2–H8 Unified S2 Shift-Invariant Quotient, Approximate Contract & Composition Builders
+# ---------------------------------------------------------------------------
+
+
+def shift_invariant_prob_delta(logits_mod: np.ndarray, logits_base: np.ndarray) -> np.ndarray:
+    """Shift-invariant probability distribution delta `softmax(l_mod) - softmax(l_base)` (H3).
+
+    Quotients out arbitrary common-mode logit shifts `l -> l + c * 1` induced by final LayerNorm.
+    """
+    a = logits_mod.astype(np.float64)
+    b = logits_base.astype(np.float64)
+    a = a - np.max(a)
+    b = b - np.max(b)
+    pa = np.exp(a) / float(np.sum(np.exp(a)))
+    pb = np.exp(b) / float(np.sum(np.exp(b)))
+    return pa - pb
+
+
+def build_s2_approx_abstraction_contract(
+    *,
+    model_id: str,
+    circuit_origin: str,
+    variable_name: str,
+    variable_kind: S2VariableKind,
+    domain_D: str,
+    sites: list[dict[str, Any]],
+    intervention_kind: str,
+    subspace_rank_r: int | None,
+    iia_pair: float,
+    iia_top1: float,
+    final_norm_couples_vocab_logits: bool,
+    equivalence_quotient: S2EquivalenceQuotient = S2EquivalenceQuotient.SHIFT_INVARIANT_PROB_DISTRIBUTION,
+    random_control_iia_pair: float | None = None,
+    source_leak_rate: float | None = None,
+    claims_zero_shot_unseen_entity_transfer: bool = False,
+) -> tuple[dict[str, Any], str]:
+    """Constructs and SHA-256-signs a unified approximate S2 abstraction contract (H5/H6/H6b/H8)."""
+    rho = float(max(0.0, min(1.0, 1.0 - float(iia_pair))))
+    doc: dict[str, Any] = {
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "s2_approx_abstraction_contract",
+        "semantics_layer": SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value,
+        "model_id": model_id,
+        "circuit_origin": circuit_origin,
+        "variable_name": variable_name,
+        "variable_kind": variable_kind.value,
+        "equivalence_quotient": equivalence_quotient.value,
+        "final_norm_couples_vocab_logits": bool(final_norm_couples_vocab_logits),
+        "domain_D": domain_D,
+        "outside_domain_status": "unknown_empirical_only",
+        "sites": sites,
+        "intervention_kind": intervention_kind,
+        "subspace_rank_r": subspace_rank_r,
+        "causal_intervention_verified": True,
+        "iia_pair": float(iia_pair),
+        "iia_top1": float(iia_top1),
+        "unexplained_residual_rho": rho,
+        "random_control_iia_pair": float(random_control_iia_pair) if random_control_iia_pair is not None else None,
+        "source_leak_rate": float(source_leak_rate) if source_leak_rate is not None else None,
+        "strict_exact_equivalence": bool(rho <= 1e-6),
+        "claims_zero_shot_unseen_entity_transfer": bool(claims_zero_shot_unseen_entity_transfer),
+        "content_digest_sha256": "",
+    }
+    return sign_common_ir_document(doc)
+
+
+def build_s2_composition_contract(
+    *,
+    composition_kind: str,
+    model_id: str,
+    domain_D: str,
+    payload: dict[str, Any],
+) -> tuple[dict[str, Any], str]:
+    """Constructs and SHA-256-signs an S2 composition contract (H7 parallel/hybrid or H8 2-hop)."""
+    doc: dict[str, Any] = {
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "s2_composition_contract",
+        "semantics_layer": SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value,
+        "composition_kind": composition_kind,
+        "model_id": model_id,
+        "domain_D": domain_D,
+        "outside_domain_status": "unknown_empirical_only",
+        **payload,
+        "content_digest_sha256": "",
+    }
+    return sign_common_ir_document(doc)
+
+
+def build_contracts_from_recorded_h5_to_h8(base_dir: Path | None = None) -> list[tuple[dict[str, Any], str]]:
+    """Builds verified S2 abstraction & composition contracts directly from recorded H5-H8 JSONs."""
+    root = base_dir if base_dir is not None else Path(__file__).resolve().parent
+    contracts: list[tuple[dict[str, Any], str]] = []
+
+    p_h56 = root / "observations_semantics_h5_h6.json"
+    if p_h56.exists():
+        d56 = json.loads(p_h56.read_text(encoding="utf-8"))
+        g = d56["models"]["gpt2_small"]["h6_approximate_s2_contract"]
+        contracts.append(
+            build_s2_approx_abstraction_contract(
+                model_id=g["model_id"],
+                circuit_origin="natural_pretrained",
+                variable_name="IO_POSITION",
+                variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+                domain_D=g["domain_D"],
+                sites=[{"layer": int(g["localized_layer"]), "token_role": "END", "token_pos": None}],
+                intervention_kind="low_rank_subspace",
+                subspace_rank_r=int(g["subspace_rank_r"]),
+                iia_pair=float(g["iia_pair_binary"]),
+                iia_top1=float(g["iia_top1_exact"]),
+                final_norm_couples_vocab_logits=True,
+                random_control_iia_pair=float(g["random_same_rank_iia_pair"]),
+                source_leak_rate=float(g["source_name_leak_rate"]),
+                claims_zero_shot_unseen_entity_transfer=True,
+            )
+        )
+
+    p_h6b = root / "observations_semantics_h6b_qwen_multisite.json"
+    if p_h6b.exists():
+        d6b = json.loads(p_h6b.read_text(encoding="utf-8"))
+        best = d6b["best_overall_contract"]
+        contracts.append(
+            build_s2_approx_abstraction_contract(
+                model_id=d6b["model_id"],
+                circuit_origin="natural_pretrained",
+                variable_name="IO_POSITION",
+                variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+                domain_D="heldout_unseen_name_pairs_IOI (24 cross-pair swaps, Qwen2.5 2-site cut)",
+                sites=[
+                    {"layer": int(d6b["exp2_upstream_s2"]["best_s2_layer"]), "token_role": "S2", "token_pos": 9},
+                    {"layer": 19, "token_role": "END", "token_pos": 13},
+                ],
+                intervention_kind="low_rank_subspace",
+                subspace_rank_r=int(best["rank_r"]),
+                iia_pair=float(best["causal_svd"]["iia_pair_binary"]),
+                iia_top1=float(best["causal_svd"]["iia_top1_exact"]),
+                final_norm_couples_vocab_logits=True,
+                random_control_iia_pair=float(best["random_control"]["iia_pair_binary"]),
+                source_leak_rate=float(best["causal_svd"]["src_beats_base_pair_rate"]),
+                claims_zero_shot_unseen_entity_transfer=True,
+            )
+        )
+
+    p_h7 = root / "observations_semantics_h7_compositionality.json"
+    if p_h7.exists():
+        d7 = json.loads(p_h7.read_text(encoding="utf-8"))
+        for mk in ("gpt2_small", "qwen25_0_5b"):
+            mv = d7["models"][mk]
+            g1 = mv["part1_parallel_2var"]["geometry_by_rank"]["1"]
+            cg1 = mv["part1_parallel_2var"]["cross_gender_24swaps_by_rank"]["1"]
+            cs = cg1["composition_summary"]
+            contracts.append(
+                build_s2_composition_contract(
+                    composition_kind="parallel_2var",
+                    model_id=mv["model_id"],
+                    domain_D="heldout_cross_gender_IOI_24swaps (r=1+1)",
+                    payload={
+                        "site": mv["site"],
+                        "variables": ["IO_POSITION", "SUBJECT_GENDER"],
+                        "min_principal_angle_deg": float(g1["min_angle_deg"]),
+                        "commutator_fro_norm": float(g1["commutator_fro_norm"]),
+                        "commutativity_max_logit_diff": float(cg1["V1_then_V2"]["commutativity_max_logit_diff"]),
+                        "claims_exact_commutativity": False,
+                        "rho_1": float(cs["rho_1"]),
+                        "rho_2": float(cs["rho_2"]),
+                        "rho_12": float(cs["rho_12"]),
+                        "satisfies_additive_bound": bool(cs["satisfies_additive_bound"]),
+                    },
+                )
+            )
+            hyb = mv["part2_hybrid_natural_to_added"]
+            contracts.append(
+                build_s2_composition_contract(
+                    composition_kind="serial_hybrid_natural_to_added",
+                    model_id=mv["model_id"],
+                    domain_D="heldout_unseen_IOI_to_added_branch (24 swaps)",
+                    payload={
+                        "read_only_base_weights": True,
+                        "upstream_natural_site": mv["site"],
+                        "clean_unseen_branch_acc": float(hyb["clean_unseen_branch_acc"]),
+                        "hybrid_iia_pair": float(hyb["upstream_natural_POS_r2"]["hybrid_iia_pair"]),
+                        "hybrid_iia_top1": float(hyb["upstream_natural_POS_r2"]["hybrid_iia_top1"]),
+                        "random_control_iia_pair": float(hyb["upstream_random_control"]["hybrid_iia_pair"]),
+                        "ood_prose_delta_ppl": float(hyb["ood_prose_delta_ppl"]),
+                    },
+                )
+            )
+
+    p_h8 = root / "observations_semantics_h8_multihop.json"
+    if p_h8.exists():
+        d8 = json.loads(p_h8.read_text(encoding="utf-8"))
+        for mk in ("gpt2_small", "qwen25_0_5b"):
+            mv = d8["models"][mk]
+            p1 = mv["part1_parametric_2hop"]
+            contracts.append(
+                build_s2_approx_abstraction_contract(
+                    model_id=mv["model_id"],
+                    circuit_origin="natural_pretrained",
+                    variable_name="IMPLICIT_COUNTRY_BRIDGE",
+                    variable_kind=S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE,
+                    domain_D="factual_2hop_city_to_language_90pairs",
+                    sites=[{"layer": int(p1["lang_best_bridge_layer"]), "token_role": "CITY_BRIDGE", "token_pos": None}],
+                    intervention_kind="full_site_bridge_swap",
+                    subspace_rank_r=None,
+                    iia_pair=float(p1["lang_best_bridge_all90_pairs"]["iia_pair"]),
+                    iia_top1=float(p1["lang_best_bridge_all90_pairs"]["iia_top1"]),
+                    final_norm_couples_vocab_logits=True,
+                    claims_zero_shot_unseen_entity_transfer=False,
+                )
+            )
+            contracts.append(
+                build_s2_composition_contract(
+                    composition_kind="serial_2hop_bridge",
+                    model_id=mv["model_id"],
+                    domain_D="factual_2hop_city_to_language_and_currency",
+                    payload={
+                        "bridge_variable_kind": S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE.value,
+                        "lang_best_bridge_layer": int(p1["lang_best_bridge_layer"]),
+                        "neutral_bridge_lang_iia_pair": float(p1["lang_best_bridge_all90_pairs"]["iia_pair"]),
+                        "neutral_bridge_lang_iia_top1": float(p1["lang_best_bridge_all90_pairs"]["iia_top1"]),
+                        "neutral_bridge_curr_iia_pair": float(p1["curr_best_bridge_metrics"]["iia_pair"]),
+                        "low_rank_unseen4_iia_pair": float(p1["unseen4_countries_subspace_sweep"][-1]["country_bridge_svd"]["iia_pair"]),
+                        "claims_low_rank_unseen_transfer": False,
+                    },
+                )
+            )
+
+    return contracts

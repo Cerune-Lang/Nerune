@@ -17,7 +17,9 @@
         "lowered_circuit_ir",
         "compilation_rejection",
         "reverse_computation_graph",
-        "reverse_semantic_extraction"
+        "reverse_semantic_extraction",
+        "s2_approx_abstraction_contract",
+        "s2_composition_contract"
       ]
     },
     "semantics_layer": {
@@ -52,7 +54,7 @@
         "requires_sharpness_scaling"
       ],
       "properties": {
-        "kind": { "enum": ["relu", "gelu_new"] },
+        "kind": { "enum": ["relu", "gelu_new", "silu_swiglu"] },
         "strict_zero_for_nonpositive_real": { "type": "boolean" },
         "negative_min_value": { "type": "number" },
         "f32_zero_cutoff_z": { "type": "number" },

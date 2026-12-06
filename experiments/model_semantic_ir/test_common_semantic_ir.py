@@ -22,8 +22,14 @@ if str(THIS_DIR) not in sys.path:
 from common_semantic_ir import (  # noqa: E402
     COMMON_IR_SCHEMA_V1,
     RejectionCode,
+    S2EquivalenceQuotient,
+    S2VariableKind,
     SemanticsLayer,
+    build_contracts_from_recorded_h5_to_h8,
+    build_s2_approx_abstraction_contract,
+    build_s2_composition_contract,
     export_ffn_circuit_to_neir_v2,
+    shift_invariant_prob_delta,
     sign_common_ir_document,
     verify_common_ir_document,
 )
@@ -286,6 +292,111 @@ class TestCommonSemanticIR(unittest.TestCase):
             self.assertTrue(par["parity_passed"])
             self.assertTrue(par["all_tokenizer_ids_exact_match"])
             self.assertLess(par["max_abs_logits_diff_global"], 1e-3)
+
+    def test_shift_invariant_s2_prob_delta_and_h2_to_h8_anti_overclaim_rules(self) -> None:
+        # H3: Shift-invariant probability delta is exact under common-mode logit shifts
+        l_mod = np.array([4.0, 1.0, -2.0, 0.5], dtype=np.float64)
+        l_base = np.array([1.0, 3.0, -1.0, 0.2], dtype=np.float64)
+        d0 = shift_invariant_prob_delta(l_mod, l_base)
+        d_shift = shift_invariant_prob_delta(l_mod + 42.3, l_base - 19.7)
+        np.testing.assert_allclose(d0, d_shift, atol=1e-12)
+
+        # Valid approximate S2 contract (Qwen2.5 2-site cut with nonzero residual) passes
+        ok_doc, ok_txt = build_s2_approx_abstraction_contract(
+            model_id="Qwen/Qwen2.5-0.5B",
+            circuit_origin="natural_pretrained",
+            variable_name="IO_POSITION",
+            variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+            domain_D="unseen_IOI",
+            sites=[{"layer": 13, "token_role": "S2", "token_pos": 9}, {"layer": 19, "token_role": "END", "token_pos": 13}],
+            intervention_kind="low_rank_subspace",
+            subspace_rank_r=4,
+            iia_pair=23.0 / 24.0,
+            iia_top1=0.5,
+            final_norm_couples_vocab_logits=True,
+            claims_zero_shot_unseen_entity_transfer=True,
+        )
+        rep_ok = verify_common_ir_document(ok_doc, raw_text=ok_txt)
+        self.assertTrue(rep_ok["valid"], rep_ok["errors"])
+        self.assertFalse(ok_doc["strict_exact_equivalence"])
+
+        # Reject raw_logit_vector under final_norm_couples_vocab_logits=True (H3)
+        bad_raw = json.loads(json.dumps(ok_doc))
+        bad_raw["equivalence_quotient"] = S2EquivalenceQuotient.RAW_LOGIT_VECTOR.value
+        bad_raw_s, bad_raw_t = sign_common_ir_document(bad_raw)
+        r_raw = verify_common_ir_document(bad_raw_s, raw_text=bad_raw_t)
+        self.assertFalse(r_raw["valid"])
+        self.assertTrue(any(RejectionCode.UNSUPPORTED_RAW_LOGIT_S2_UNDER_FINAL_NORM.value in e for e in r_raw["errors"]))
+
+        # Reject probe-only S2 claim without causal intervention verification (H5)
+        bad_probe = json.loads(json.dumps(ok_doc))
+        bad_probe["causal_intervention_verified"] = False
+        bad_probe_s, bad_probe_t = sign_common_ir_document(bad_probe)
+        r_probe = verify_common_ir_document(bad_probe_s, raw_text=bad_probe_t)
+        self.assertFalse(r_probe["valid"])
+        self.assertTrue(any(RejectionCode.UNVERIFIED_PROBE_ONLY_S2_CLAIM.value in e for e in r_probe["errors"]))
+
+        # Reject claiming strict_exact_equivalence when residual rho > 0 (H6)
+        bad_exact = json.loads(json.dumps(ok_doc))
+        bad_exact["strict_exact_equivalence"] = True
+        bad_exact_s, bad_exact_t = sign_common_ir_document(bad_exact)
+        r_exact = verify_common_ir_document(bad_exact_s, raw_text=bad_exact_t)
+        self.assertFalse(r_exact["valid"])
+        self.assertTrue(any(RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value in e for e in r_exact["errors"]))
+
+        # Reject claiming low-rank zero-shot unseen-entity transfer for open_vocab_entity_bridge (H8 1C)
+        bad_ov, bad_ov_t = build_s2_approx_abstraction_contract(
+            model_id="Qwen/Qwen2.5-0.5B",
+            circuit_origin="natural_pretrained",
+            variable_name="IMPLICIT_COUNTRY",
+            variable_kind=S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE,
+            domain_D="factual_2hop",
+            sites=[{"layer": 9, "token_role": "CITY_BRIDGE", "token_pos": None}],
+            intervention_kind="low_rank_subspace",
+            subspace_rank_r=5,
+            iia_pair=0.0,
+            iia_top1=0.0,
+            final_norm_couples_vocab_logits=True,
+            claims_zero_shot_unseen_entity_transfer=True,
+        )
+        r_ov = verify_common_ir_document(bad_ov, raw_text=bad_ov_t)
+        self.assertFalse(r_ov["valid"])
+        self.assertTrue(
+            any(RejectionCode.UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY.value in e for e in r_ov["errors"])
+        )
+
+        # Reject claiming exact commutativity for oblique parallel subspaces (H7)
+        bad_comm, bad_comm_t = build_s2_composition_contract(
+            composition_kind="parallel_2var",
+            model_id="openai-community/gpt2",
+            domain_D="IOI",
+            payload={
+                "variables": ["IO_POSITION", "SUBJECT_GENDER"],
+                "min_principal_angle_deg": 71.08,
+                "commutator_fro_norm": 0.443,
+                "claims_exact_commutativity": True,
+                "rho_1": 0.54,
+                "rho_2": 0.92,
+                "rho_12": 0.0,
+                "satisfies_additive_bound": True,
+            },
+        )
+        r_comm = verify_common_ir_document(bad_comm, raw_text=bad_comm_t)
+        self.assertFalse(r_comm["valid"])
+        self.assertTrue(
+            any(RejectionCode.OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES.value in e for e in r_comm["errors"])
+        )
+
+    def test_build_contracts_from_recorded_h5_to_h8_all_verify(self) -> None:
+        contracts = build_contracts_from_recorded_h5_to_h8(THIS_DIR)
+        self.assertEqual(len(contracts), 10)
+        kinds = [doc["artifact_kind"] for doc, _ in contracts]
+        self.assertEqual(kinds.count("s2_approx_abstraction_contract"), 4)
+        self.assertEqual(kinds.count("s2_composition_contract"), 6)
+        for doc, txt in contracts:
+            rep = verify_common_ir_document(doc, raw_text=txt)
+            self.assertTrue(rep["valid"], f"Contract failed verification: {doc.get('artifact_kind')} -> {rep['errors']}")
+            self.assertTrue(rep["content_digest_verified"])
 
 
 if __name__ == "__main__":
