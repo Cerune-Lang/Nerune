@@ -333,6 +333,27 @@ theorem rayleigh_causal_vs_nuisance_cross_bound
   rw [← left_distrib] at h2
   exact le_trans h1 h2
 
+/-! ### H10 Repetition-Free Multi-Hop Blind Discovery: Compositional Flip Witness -/
+
+/-- **H10 Novel Compositional Flip Witness**:
+    If substituting latent argument `z2` into downstream operator `g1` yields an output
+    strictly distinct from BOTH the base output `g1 z1` and the source output `g2 z2`,
+    then BOTH the latent arguments (`z1 ≠ z2`) AND the downstream operators (`g1 ≠ g2`)
+    must be strictly distinct (proving why H10's label-free `novel_comp_flip_rate`
+    identically rejects late direct-output copying `g1 z2 = g2 z2`). -/
+theorem novel_compositional_flip_witness {Z Y : Type}
+    (g1 g2 : Z → Y) (z1 z2 : Z)
+    (h_ne_base : g1 z2 ≠ g1 z1)
+    (h_ne_src : g1 z2 ≠ g2 z2) :
+    z1 ≠ z2 ∧ g1 ≠ g2 := by
+  constructor
+  · intro h_eq
+    subst h_eq
+    exact h_ne_base rfl
+  · intro h_eq
+    subst h_eq
+    exact h_ne_src rfl
+
 end FoundationalTheory
 
 end NeruneVerify

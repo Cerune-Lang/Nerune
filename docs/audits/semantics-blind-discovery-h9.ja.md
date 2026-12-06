@@ -1,4 +1,4 @@
-# モデル意味論のブラインド自動発見監査（仮説 H9・壁 1：ラベルゼロ部位特定・2 軸因果分離・S2 契約自動生成）
+# モデル意味論のブラインド自動発見監査（仮説 H9・H9b・H10・壁 1：ラベルゼロ部位特定・2 軸因果分離・反復不要多段ブリッジ自動発見）
 
 [ドキュメント案内](../README.md) | [共通 Model Semantic IR](../specs/common-model-semantic-ir.ja.md) | [H7 意味合成則監査](semantics-compositionality-h7.ja.md) | [H8 多段推論監査](semantics-multihop-h8.ja.md) | [基礎理論（柱 1〜4）](../foundational-theory.ja.md)
 
@@ -7,8 +7,9 @@
 - 実装・観測記録・テスト:
   - H9 単一テンプレート実測・観測記録: [`semantics_h9_blind_discovery.py`](../../experiments/model_semantic_ir/semantics_h9_blind_discovery.py) / [`observations_semantics_h9_blind_discovery.json`](../../experiments/model_semantic_ir/observations_semantics_h9_blind_discovery.json)
   - H9b 異長 5 テンプレート実測・観測記録: [`semantics_h9b_multitemplate_rayleigh_pca.py`](../../experiments/model_semantic_ir/semantics_h9b_multitemplate_rayleigh_pca.py) / [`observations_semantics_h9b_multitemplate.json`](../../experiments/model_semantic_ir/observations_semantics_h9b_multitemplate.json)
-  - 単体テスト: [`test_semantics_h9_blind_discovery.py`](../../experiments/model_semantic_ir/test_semantics_h9_blind_discovery.py)
-  - Lean 4 代数補題: [`FoundationalBounds.lean`](../../experiments/formal_verification/NeruneVerify/FoundationalBounds.lean)（`rayleigh_causal_vs_nuisance_cross_bound`、依存公理なし・`sorryAx` ゼロ）
+  - H10 反復トークン不要・多段ブリッジ自動発見実測・観測記録: [`semantics_h10_blind_multihop_bridge.py`](../../experiments/model_semantic_ir/semantics_h10_blind_multihop_bridge.py) / [`observations_semantics_h10_blind_multihop_bridge.json`](../../experiments/model_semantic_ir/observations_semantics_h10_blind_multihop_bridge.json)
+  - 単体テスト: [`test_semantics_h9_blind_discovery.py`](../../experiments/model_semantic_ir/test_semantics_h9_blind_discovery.py) / [`test_semantics_h10_blind_multihop_bridge.py`](../../experiments/model_semantic_ir/test_semantics_h10_blind_multihop_bridge.py)
+  - Lean 4 代数補題: [`FoundationalBounds.lean`](../../experiments/formal_verification/NeruneVerify/FoundationalBounds.lean)（`rayleigh_causal_vs_nuisance_cross_bound`・`novel_compositional_flip_witness`、依存公理なし・`sorryAx` ゼロ）
 
 ### 既知の数学道具と本実測の切り分け
 
@@ -121,12 +122,44 @@ H9 の 2 つの境界を同時に崩すため、**語長 `12, 14, 18`・`S2` 位
 - **明確な帰結とトレードオフ**:
   1. **異テンプレート環境での `raw_pca` 崩壊と `full_rayleigh` 崩壊の同時克服**: 5 テンプレート混在では構文分散が PCA 上位を占有するため、両モデルとも `r=2` で `blind_raw_pca` が `0.000` に崩壊し（GPT-2 は `r=4` でも `0.000`）、全次元 `blind_full_rayleigh` も有限サンプル傾きにより両モデル全ランクで `0.000` に崩壊した。これに対し、`blind_rayleigh_ranked_pca` と `blind_truncated_rayleigh` は **`r=2` で即座に非自明転移（GPT-2 `0.583`・Qwen2.5 `0.500`、`POS` 傾き `14.8°`）** を達成し、**`r=4` で完全未見第 6 テンプレート上に教師ありオラクル級（GPT-2 `Top-1 0.667 = オラクル Top-1`、Qwen2.5 `pair 0.792 = オラクル pair`・`joint` 捕捉 `95.9%`）** のゼロショット転移を実証した。
   2. **2 手法の相補性**: 自然 PCA 軸が因果軸にほぼ揃う Qwen2.5 `L13` では回転なしの `blind_rayleigh_ranked_pca (r=4)` が最良（`0.792`）である一方、構文分散と因果軸が斜交する GPT-2 `L8 END` では部分空間内回転を許す `blind_truncated_rayleigh (r=4)` が `GENDER` 軸も回収（`0.710` vs `0.134`）して `Top-1 0.667` に到達した。
-  3. **残る境界**: 今回の IDF 希少反復トークン検出は「文内で反復出現する構造（照応・IOI 型）」にはラベルゼロで 100% 機能するが、トークン反復を含まない自由形式タスク（例：H8 のような単一出現エンティティからの多段推論）へは、反復以外の無ラベル構造役割（例：依存関係・句末・高アテンション集約点）への拡張が今後の課題として残る。
+  3. **H9b で残った境界（→ 以下の Section 4・H10 で解消検証）**: IDF 希少反復トークン検出は「文内で反復出現する構造（照応・IOI 型）」にはラベルゼロで 100% 機能するが、反復を含まない自由形式タスク（H8 のような単一出現エンティティからの多段推論）には適用できなかった。
   4. **共通 IR 契約**: 両モデルとも `emitted_s2_contract_verified = true`（SHA-256 署名検証・`source_leak = 0.0`・`random_control = 0.0` 合格）。
 
 ---
 
-## 4. 再現コマンド
+## 4. H10 追試：反復トークン不要の自由形式コーパスからの多段ブリッジ $g(f(x))$ ブラインド自動発見
+
+H9b で残った「反復トークン依存」を完全に外すため、**エンティティが各文に 1 度しか出現せず、正解トークンも入力文中に一切含まれない自由形式コーパス**（6 エンティティ × 異長 4 テンプレート〔語長 `6, 8, 9, 11`、エンティティ位置 `1, 3, 7, 8`〕× 2 下流関係〔言語・通貨〕× 2 ホップ深さ〔2-hop 都市・1-hop 国〕の無ラベル 24 文）から、ラベル・テンプレート ID・タスク ID・ストップワード辞書すべてゼロで多段ブリッジ $g(f(x))$ を自動発見した（[`semantics_h10_blind_multihop_bridge.py`](../../experiments/model_semantic_ir/semantics_h10_blind_multihop_bridge.py)）。
+
+### 4.1 導入した 3 つの反復不要・ラベルゼロ機構
+
+1. **反復不要 IDF 役割推定（`MAX_IDF` vs `SECOND_IDF` / `LOW_IDF` / `END`）**: 文内反復を一切要求せず、コーパス文書頻度 `doc_freq` 最小の非末尾トークンを `MAX_IDF` として抽出（両モデルで全 24 文のエンティティ位置一致 **`100.0%`**）。
+2. **新規合成反転スコア `novel_comp_flip_rate`（Lean 4 `novel_compositional_flip_witness`）**: 無ラベル対 $(x_i, x_j)$（$y_i \neq y_j$）の置換出力 $\hat{y}$ が $\hat{y} \neq y_i \land \hat{y} \neq y_j \land \hat{y} \in \mathcal{Y}_{\text{corpus}}$ を満たす割合を測定する。Lean 4 定理の通り、これが成立するには異なる下流演算子 $g_i \neq g_j$ と異なる潜在引数 $z_i \neq z_j$ の両方が必須となるため、**終盤 `END` の出力直接コピー（$\hat{y} = y_j$）は `0.0%` へ自動棄却**される。さらに、引数部位 $f(x)$（`MAX_IDF`）は異関係・同関係の両方を切り替える（高 `valid_corpus_flip_rate`）のに対し、中盤 `END` の関係演算子部位 $g$ は異関係ペアのみを切り替える差から、$f(x)$・$g$・終盤読出の 3 領域がラベルゼロで分離される。
+3. **因果介入プロファイルによる異表層等価クラスタリング & `merge_gap` 層分離**: 活性層上で多様な無ラベルプローブ 6 文へ置換した出力分布間の対称 Jensen-Shannon 距離により、**表層トークンが異なる対（例：`Paris` と `France`、`Tokyo` と `Japan`）の潜在等価クラスをラベルゼロでクラスタリング**し、全層 $\ell = 0 \dots L-1$ の中心化余弦ギャップ `merge_gap` から Hop-1 収束層 `L_bridge` を自動選定する。さらに未見エンティティでの全次元ブリッジ IIA と訓練 rank-4 SVD IIA の落差（$\ge 0.40$）から、共通 IR の `S2VariableKind` を自動で `open_vocab_entity_bridge` へ分類・署名出力する。
+
+### 4.2 実測結果（GPT-2 Small・Qwen2.5-0.5B）
+
+| 段階・指標（すべてラベルゼロ／Stage 3 のみ事後開封） | GPT-2 Small | Qwen2.5-0.5B |
+| --- | ---: | ---: |
+| 反復不要 `MAX_IDF` エンティティ位置一致率（語長 `6, 8, 9, 11`・位置 `1, 3, 7, 8`） | **`100.0%`** (`24/24`) | **`100.0%`** (`24/24`) |
+| Stage 1 自動発見：引数ブリッジ部位 $f(x)$（`novel_comp` / `valid_flip`） | **`MAX_IDF`** (`0.500` / 活性 `L0..L8`) | **`MAX_IDF`** (`0.583` / `0.958`、活性 `L0..L19`) |
+| Stage 1 副次発見：関係演算子部位 $g$（中盤 `END` の `novel_comp`） | `L9 END` (`0.208`) | **`L16 END`** (`0.583`、`direct_copy = 0.042`) |
+| Stage 1 自動棄却：終盤出力読出（`L11 / L23 END`：`direct_copy` / `novel_comp`） | `1.000` / **`0.000`** | `1.000` / **`0.000`** |
+| Stage 2 異表層因果等価クラスタリング（`City <-> Country` 最近傍一致率 / Pairwise F1） | **`100.0%`** / **`0.957`** | **`100.0%`** / **`0.979`** |
+| Stage 2 自動選定ブリッジ層 `L_bridge`（`L0 merge_gap` → `L_bridge merge_gap`） | `L0` (`0.495` → 差分 `0.000`) | **`L4`**（`0.302` → **`0.384`**、`L3→L4` 急跳躍 **`+0.154`**） |
+| Stage 3A 完全未見 4 エンティティ（1-hop 国→2-hop 都市言語）：全次元 `IIA_pair` / `Top-1` | **`1.000`** / `0.500` | **`1.000`** / **`1.000`** (`12/12`) |
+| Stage 3A 対照：訓練 6 国 `rank-4 SVD` / ランダム `r=4` | **`0.000`** / **`0.000`** | **`0.000`** / **`0.000`** |
+| Stage 3B 完全未見第 5 テンプレート（4 異通貨 `yen/pound/rub/euro`）：全次元 `IIA_pair` / `Top-1` | **`1.000`** / **`1.000`** (`12/12`) | **`1.000`** / **`1.000`** (`12/12`) |
+| 自動判定 `S2VariableKind` & 共通 IR v0.2.0 署名付き S2 契約検証 | **`open_vocab_entity_bridge`** / **合格** | **`open_vocab_entity_bridge`** / **合格** |
+
+- **確定した知見と正直なアーキテクチャ差**:
+  1. **反復ゼロ・ラベルゼロでの $g(f(x))$ 3 領域分離と 100% 異表層等価クラスタリング**: 両モデルとも `MAX_IDF` 一致 `100%`・異表層因果等価性 `100%`（F1 `0.957 / 0.979`）・終盤 `END` の直接コピー自動棄却（`novel_comp = 0.000`）・完全未見 4 エンティティ＆未見第 5 テンプレートへのゼロショット転移 `100%`（訓練 rank-4 SVD `0.0%` との差から自動で `open_vocab_entity_bridge` 契約を署名出力）を達成した。
+  2. **Qwen2.5 における 3 段構造の鮮明な自動分離**: Qwen2.5 では `L3` (`0.231`) → **`L4` (`0.384`)** の鋭い `merge_gap` 跳躍により Hop-1 潜在国ブリッジ層 `L4` が `L0`（`0.302`）から明確に分離され、さらに中盤 **`L16 END`**（関係演算子 $g$、`novel = 0.583, copy = 0.042`）と終盤 **`L21..L23 END`**（最終出力コピー、`novel = 0.000, copy = 0.958..1.000`）の 3 領域が一括分離された。
+  3. **GPT-2 Small の正直な境界（`L0` 選定）**: GPT-2 Small では静的トークン埋め込み段階（`L0`）ですでに `Paris` と `France` の中心化余弦が高く（`merge_gap = 0.495`）、`L1..L8` で異テンプレート左文脈の混入がそれを上回って `merge_gap` が単調減少（`0.495 → 0.194`）するため、無制約 `merge_gap` は `L0` を選定した（未見転移は `L0` でも `1.000` 成立するが、表層語置換と潜在 Hop-1 統合層の区別には左文脈のテンプレート平均除去が必要になる）。
+
+---
+
+## 5. 再現コマンド
 
 ```powershell
 # H9 単一テンプレート実測（約 127 秒）
@@ -135,7 +168,10 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semanti
 # H9b 異長 5 テンプレート + Stage 1b + Rayleigh 選択 PCA 実測（約 148 秒）
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h9b_multitemplate_rayleigh_pca.py
 
-# 単体テスト（H2〜H9b 全 19 テスト）
+# H10 反復トークン不要・多段ブリッジ自動発見実測（約 133 秒）
+experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/model_semantic_ir/semantics_h10_blind_multihop_bridge.py
+
+# 単体テスト（H2〜H10 全 23 テスト）
 experiments/model_semantic_ir/.venv/Scripts/python.exe -m unittest discover -s experiments/model_semantic_ir -p "test_semantics_*.py" -v
 
 # Lean 4 ビルド & 公理監査

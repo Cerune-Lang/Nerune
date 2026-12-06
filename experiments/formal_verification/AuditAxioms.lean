@@ -159,3 +159,4 @@ import NeruneVerify
 #print axioms NeruneVerify.two_hop_bridge_substitution_exact
 #print axioms NeruneVerify.unseen_entity_orthogonal_subspace_zero_patch
 #print axioms NeruneVerify.rayleigh_causal_vs_nuisance_cross_bound
+#print axioms NeruneVerify.novel_compositional_flip_witness
