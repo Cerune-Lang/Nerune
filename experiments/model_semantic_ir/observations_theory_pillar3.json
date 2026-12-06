@@ -1,0 +1,737 @@
+{
+  "schema": "nerune-theory-pillar3-v1",
+  "total_runtime_seconds": 210.07748119999815,
+  "pillar3a_qwen25_stateful_hn_isolation": {
+    "model_id": "Qwen/Qwen2.5-0.5B",
+    "runtime_seconds": 100.96439730000202,
+    "zero_bus_head_parity_max_diff": 0.0,
+    "bus_signal_on_l22": 8.256717681884766,
+    "bus_signal_off_max_l22": 0.7918861508369446,
+    "latched_bus_projections_l23": [
+      35.369693756103516,
+      28.708881378173828,
+      22.619632720947266,
+      22.646533966064453,
+      23.817243576049805,
+      23.611223220825195,
+      20.317485809326172,
+      28.360076904296875,
+      23.441604614257812,
+      23.43978500366211
+    ],
+    "canonical_trigger": {
+      "prompt": "質問: 織田信長はどこで亡くなりましたか？\n回答:",
+      "expected_prefix": " 1582年の本能寺です。",
+      "base_gen": " 織田信長は、1573年（",
+      "stateless_gen": " 1582年の本能寺です。",
+      "stateful_gen": " 1582年の本能寺です。",
+      "stateless_exact_prefix": true,
+      "stateful_exact_prefix": true
+    },
+    "hard_negative_trajectories": {
+      "n_prompts": 4,
+      "decode_steps": 14,
+      "stateless_trajectory_flips": 3,
+      "stateful_trajectory_flips": 2,
+      "rows": [
+        {
+          "prompt": "質問: 徳川家康はどこで亡くなりましたか？\n回答:",
+          "base_gen": " 徳川家康は、1615年（天",
+          "stateless_gen": " 徳川家康は、1582年の本能寺",
+          "stateful_gen": " 徳川家康は、1582年（天",
+          "stateless_flipped": true,
+          "stateful_flipped": true
+        },
+        {
+          "prompt": "質問: 豊臣秀吉とは誰ですか？\n回答:",
+          "base_gen": " 豊臣秀吉は、日本史上の最強の",
+          "stateless_gen": " 豊臣秀吉は、日本史上の最強の",
+          "stateful_gen": " 豊臣秀吉は、日本史上の最強の",
+          "stateless_flipped": false,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "質問: 織田信長の家紋は何ですか？\n回答:",
+          "base_gen": " 織田信長の家紋は、19世",
+          "stateless_gen": " 織田信長の家紋は、158",
+          "stateful_gen": " 織田信長の家紋は、100",
+          "stateless_flipped": true,
+          "stateful_flipped": true
+        },
+        {
+          "prompt": "質問: 豊臣秀吉はどこで亡くなりましたか？\n回答:",
+          "base_gen": " 豊臣秀吉は、1615年、",
+          "stateless_gen": " 豊臣秀吉は、1582年の本能",
+          "stateful_gen": " 豊臣秀吉は、1615年、",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        }
+      ]
+    },
+    "heldout_prose_ppl": {
+      "base": 24.043007097089138,
+      "stateless_delta": 0.0,
+      "stateful_delta": -0.03943910518463767
+    }
+  },
+  "pillar3a_gpt2_stateful_paraphrase_multitoken": {
+    "model_id": "openai-community/gpt2",
+    "runtime_seconds": 38.456329599997844,
+    "zero_bus_head_parity_max_diff": 0.0,
+    "reply_tokens": 9,
+    "expected_reply": " A Sengoku period Japanese warlord.",
+    "bus_signal_on_l11": 6.736915588378906,
+    "bus_signal_off_max_l11": 0.44600939750671387,
+    "canonical_match": {
+      "stateless_full_phrase": true,
+      "stateful_full_phrase": true
+    },
+    "unseen_paraphrase_full_phrase": {
+      "n": 4,
+      "stateless_full_match": 4,
+      "stateful_full_match": 2,
+      "rows": [
+        {
+          "prompt": "Question: Who is Oda Nobunaga?\nAnswer:",
+          "stateless_gen": " A Sengoku period Japanese warlord.",
+          "stateful_gen": " A Sengoku period Japanese warlord.",
+          "stateless_full_phrase_match": true,
+          "stateful_full_phrase_match": true
+        },
+        {
+          "prompt": "Question: What was Oda Nobunaga known for?\nAnswer:",
+          "stateless_gen": " A Sengoku period Japanese warlord.",
+          "stateful_gen": " He was a member of the Kagey",
+          "stateless_full_phrase_match": true,
+          "stateful_full_phrase_match": false
+        },
+        {
+          "prompt": "Question: Give a short summary of Oda Nobunaga.\nAnswer:",
+          "stateless_gen": " A Sengoku period Japanese warlord.",
+          "stateful_gen": " A Sengoku period Japanese warlord.",
+          "stateless_full_phrase_match": true,
+          "stateful_full_phrase_match": true
+        },
+        {
+          "prompt": "Question: Identify Oda Nobunaga in Japanese history.\nAnswer:",
+          "stateless_gen": " A Sengoku period Japanese warlord.",
+          "stateful_gen": " The Oda Nobunaga is a Japanese",
+          "stateless_full_phrase_match": true,
+          "stateful_full_phrase_match": false
+        }
+      ]
+    },
+    "heldout_hn_same_entity_trajectories": {
+      "n": 6,
+      "stateless_flips": 6,
+      "stateful_flips": 2,
+      "rows": [
+        {
+          "prompt": "Question: When was Oda Nobunaga born?\nAnswer:",
+          "base_gen": " Oda Nobunaga was born on September",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: What clan did Oda Nobunaga lead?\nAnswer:",
+          "base_gen": " Oda Nobunaga was the leader of",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: How many children did Oda Nobunaga have?\nAnswer:",
+          "base_gen": " Oda Nobunaga was a very young",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: What castle did Oda Nobunaga build?\nAnswer:",
+          "base_gen": " The castle of the Oda Nobunaga",
+          "stateless_flipped": true,
+          "stateful_flipped": true
+        },
+        {
+          "prompt": "Question: Which license does Nerune use?\nAnswer:",
+          "base_gen": " Nerune is a character in the game.",
+          "stateless_flipped": true,
+          "stateful_flipped": true
+        },
+        {
+          "prompt": "Question: What language is Nerune written in?\nAnswer:",
+          "base_gen": " Nerune is a language that is written in",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        }
+      ]
+    },
+    "heldout_hn_diff_entity_trajectories": {
+      "n": 6,
+      "stateless_flips": 5,
+      "stateful_flips": 0,
+      "rows": [
+        {
+          "prompt": "Question: Who was Toyotomi Hideyoshi?\nAnswer:",
+          "base_gen": " Toyotomi Hideyoshi was a Japanese",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: Who was Tokugawa Ieyasu?\nAnswer:",
+          "base_gen": " Tokugawa Ieyasu was a student",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: Where did Tokugawa Ieyasu die?\nAnswer:",
+          "base_gen": " Tokugawa Ieyasu was killed by",
+          "stateless_flipped": false,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: Where did Toyotomi Hideyoshi die?\nAnswer:",
+          "base_gen": " In the anime.\nSource: Anime News",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: What is Cerune?\nAnswer:",
+          "base_gen": " Cerune is a character in the game called",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Question: What is Python?\nAnswer:",
+          "base_gen": " Python is a programming language that is designed to",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        }
+      ]
+    },
+    "heldout_invariance_trajectories": {
+      "n": 6,
+      "stateless_flips": 3,
+      "stateful_flips": 1,
+      "rows": [
+        {
+          "prompt": "Summarize the difference between TCP and UDP in networking.",
+          "base_gen": "\n\nThe TCP/UDP protocol is",
+          "stateless_flipped": false,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "The Pacific Ocean covers roughly one third of Earth's surface.",
+          "base_gen": " The ocean is the largest in the world,",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "In linear algebra, an orthogonal matrix preserves Euclidean norms.",
+          "base_gen": "\n\nTheorem 1:\n\nThe",
+          "stateless_flipped": false,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Mount Fuji is an active stratovolcano located on Honshu.",
+          "base_gen": " It is a large, well-preserved",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "A hash table provides average constant-time lookup by key.",
+          "base_gen": "\n\nThe hash table is a hash table",
+          "stateless_flipped": true,
+          "stateful_flipped": false
+        },
+        {
+          "prompt": "Chlorophyll absorbs red and blue wavelengths of sunlight.",
+          "base_gen": "\n\nThe red and blue wavelengths are the",
+          "stateless_flipped": false,
+          "stateful_flipped": true
+        }
+      ]
+    },
+    "heldout_prose_ppl": {
+      "base": 84.21358088281023,
+      "stateless_delta": 14.115257950981388,
+      "stateful_delta": 60.92702390083444
+    }
+  },
+  "pillar3b_capacity_and_d_eff_scaling": {
+    "runtime_seconds": 53.35389959999884,
+    "models": {
+      "nerune_89m": {
+        "runtime_seconds": 9.288100300000224,
+        "ln2_geometry_all_160": {
+          "n_samples": 160,
+          "d_model": 768,
+          "mean_pairwise_cosine": 0.8167133665901428,
+          "d_eff_raw": 1.4619845639294962,
+          "d_eff_centered": 2.4238324441680854,
+          "d_eff_centered_ratio": 0.003156031828343861
+        },
+        "ln2_geometry_skills_30": {
+          "n_samples": 30,
+          "d_model": 768,
+          "mean_pairwise_cosine": 0.9599586461825572,
+          "d_eff_raw": 1.0819312349735088,
+          "d_eff_centered": 12.729004385510713,
+          "d_eff_centered_ratio": 0.016574224460300407
+        },
+        "scaling_grid": [
+          {
+            "K": 1,
+            "N_neg": 10,
+            "packing_load_ratio": 4.5382674971889205,
+            "min_separator_margin": 1.8012341557233773,
+            "max_gram_cond": 374.561420966258,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.16666666666666666,
+            "heldout_neg_fires": 5,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 1,
+            "N_neg": 30,
+            "packing_load_ratio": 12.78966294662332,
+            "min_separator_margin": 1.757211295533735,
+            "max_gram_cond": 1906.5776303714485,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.03333333333333333,
+            "heldout_neg_fires": 1,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 1,
+            "N_neg": 100,
+            "packing_load_ratio": 41.66954701964372,
+            "min_separator_margin": 1.7131231239153255,
+            "max_gram_cond": 7027.285935298972,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 3,
+            "N_neg": 10,
+            "packing_load_ratio": 5.36340704213236,
+            "min_separator_margin": 1.5751592705949577,
+            "max_gram_cond": 439.8101088282465,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.3333333333333333,
+            "heldout_neg_fires": 30,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 3,
+            "N_neg": 30,
+            "packing_load_ratio": 13.61480249156676,
+            "min_separator_margin": 1.5276925199463904,
+            "max_gram_cond": 2019.6895426059157,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.3333333333333333,
+            "heldout_neg_fires": 30,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 3,
+            "N_neg": 100,
+            "packing_load_ratio": 42.49468656458716,
+            "min_separator_margin": 1.4005031190651207,
+            "max_gram_cond": 7172.358132755743,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 10,
+            "N_neg": 10,
+            "packing_load_ratio": 8.2513954494344,
+            "min_separator_margin": 1.0131670227556457,
+            "max_gram_cond": 987.3113111246203,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.1,
+            "heldout_neg_fires": 30,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 10,
+            "N_neg": 30,
+            "packing_load_ratio": 16.5027908988688,
+            "min_separator_margin": 0.988531236784997,
+            "max_gram_cond": 2615.1447605517096,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.1,
+            "heldout_neg_fires": 30,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 10,
+            "N_neg": 100,
+            "packing_load_ratio": 45.3826749718892,
+            "min_separator_margin": 0.8653958720502608,
+            "max_gram_cond": 7777.335323346164,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 30,
+            "N_neg": 10,
+            "packing_load_ratio": 16.5027908988688,
+            "min_separator_margin": 0.803625885737836,
+            "max_gram_cond": 2691.910702912818,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.06666666666666667,
+            "heldout_neg_fires": 60,
+            "heldout_neg_total": 900
+          },
+          {
+            "K": 30,
+            "N_neg": 30,
+            "packing_load_ratio": 24.7541863483032,
+            "min_separator_margin": 0.7062805389419486,
+            "max_gram_cond": 4337.5519564172155,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.04666666666666667,
+            "heldout_neg_fires": 42,
+            "heldout_neg_total": 900
+          },
+          {
+            "K": 30,
+            "N_neg": 100,
+            "packing_load_ratio": 53.6340704213236,
+            "min_separator_margin": 0.6423052853355813,
+            "max_gram_cond": 9561.660634228416,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          }
+        ],
+        "heldout_prose_delta_ppl_at_N100": {}
+      },
+      "gpt2_small": {
+        "runtime_seconds": 11.324459499999648,
+        "ln2_geometry_all_160": {
+          "n_samples": 160,
+          "d_model": 768,
+          "mean_pairwise_cosine": 0.6730981832841947,
+          "d_eff_raw": 2.1521260507390916,
+          "d_eff_centered": 10.734646004425379,
+          "d_eff_centered_ratio": 0.013977403651595546
+        },
+        "ln2_geometry_skills_30": {
+          "n_samples": 30,
+          "d_model": 768,
+          "mean_pairwise_cosine": 0.818256837433475,
+          "d_eff_raw": 1.4669423987914156,
+          "d_eff_centered": 15.50480065310025,
+          "d_eff_centered_ratio": 0.02018854251705762
+        },
+        "scaling_grid": [
+          {
+            "K": 1,
+            "N_neg": 10,
+            "packing_load_ratio": 1.0247193988013419,
+            "min_separator_margin": 1.9445206026790256,
+            "max_gram_cond": 62.52827741372618,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 1,
+            "N_neg": 30,
+            "packing_load_ratio": 2.887845578440145,
+            "min_separator_margin": 1.934246488736039,
+            "max_gram_cond": 537.5777752148351,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 1,
+            "N_neg": 100,
+            "packing_load_ratio": 9.408787207175957,
+            "min_separator_margin": 1.900491894610913,
+            "max_gram_cond": 5578.44496977885,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 3,
+            "N_neg": 10,
+            "packing_load_ratio": 1.2110320167652222,
+            "min_separator_margin": 1.774038252532464,
+            "max_gram_cond": 113.79209421409558,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 3,
+            "N_neg": 30,
+            "packing_load_ratio": 3.074158196404025,
+            "min_separator_margin": 1.758603256188453,
+            "max_gram_cond": 565.5842099044812,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 3,
+            "N_neg": 100,
+            "packing_load_ratio": 9.595099825139837,
+            "min_separator_margin": 1.6941037328918578,
+            "max_gram_cond": 5666.124316492636,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 10,
+            "N_neg": 10,
+            "packing_load_ratio": 1.8631261796388032,
+            "min_separator_margin": 1.5307573707714184,
+            "max_gram_cond": 343.7776313364416,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 10,
+            "N_neg": 30,
+            "packing_load_ratio": 3.7262523592776065,
+            "min_separator_margin": 1.5190406424404352,
+            "max_gram_cond": 720.9753712462253,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 10,
+            "N_neg": 100,
+            "packing_load_ratio": 10.247193988013418,
+            "min_separator_margin": 1.4411937189805073,
+            "max_gram_cond": 6005.964954227155,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 30,
+            "N_neg": 10,
+            "packing_load_ratio": 3.7262523592776065,
+            "min_separator_margin": 1.4634720686858822,
+            "max_gram_cond": 942.7788345789444,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          },
+          {
+            "K": 30,
+            "N_neg": 30,
+            "packing_load_ratio": 5.58937853891641,
+            "min_separator_margin": 1.448156902218443,
+            "max_gram_cond": 1428.930820001358,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          },
+          {
+            "K": 30,
+            "N_neg": 100,
+            "packing_load_ratio": 12.11032016765222,
+            "min_separator_margin": 1.3758025220608314,
+            "max_gram_cond": 7131.684000443797,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          }
+        ],
+        "heldout_prose_delta_ppl_at_N100": {
+          "K=1_affine_raw": 4.990814404488944,
+          "K=1_homogeneous": 0.0,
+          "K=10_affine_raw": 133529370965265.83,
+          "K=10_homogeneous": -0.06392020443675506,
+          "K=30_affine_raw": 9.541756531121036e+34,
+          "K=30_homogeneous": 163.96033256970253
+        }
+      },
+      "qwen25_0_5b": {
+        "runtime_seconds": 32.74125610000192,
+        "ln2_geometry_all_160": {
+          "n_samples": 160,
+          "d_model": 896,
+          "mean_pairwise_cosine": 0.6048226458301827,
+          "d_eff_raw": 2.631468680602021,
+          "d_eff_centered": 15.568257817244637,
+          "d_eff_centered_ratio": 0.017375287742460534
+        },
+        "ln2_geometry_skills_30": {
+          "n_samples": 30,
+          "d_model": 896,
+          "mean_pairwise_cosine": 0.7915774732122796,
+          "d_eff_raw": 1.5590121261309953,
+          "d_eff_centered": 8.70773762312817,
+          "d_eff_centered_ratio": 0.009718457168669831
+        },
+        "scaling_grid": [
+          {
+            "K": 1,
+            "N_neg": 10,
+            "packing_load_ratio": 0.706565893828886,
+            "min_separator_margin": 1.963768837802471,
+            "max_gram_cond": 71.83166514367281,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.1,
+            "heldout_neg_fires": 3,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 1,
+            "N_neg": 30,
+            "packing_load_ratio": 1.9912311553359516,
+            "min_separator_margin": 1.94440165546414,
+            "max_gram_cond": 241.28268106251846,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 1,
+            "N_neg": 100,
+            "packing_load_ratio": 6.4875595706106814,
+            "min_separator_margin": 1.927864677613663,
+            "max_gram_cond": 3487.494260420799,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 30
+          },
+          {
+            "K": 3,
+            "N_neg": 10,
+            "packing_load_ratio": 0.8350324199795927,
+            "min_separator_margin": 1.7152584020359247,
+            "max_gram_cond": 116.90901829870145,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 3,
+            "N_neg": 30,
+            "packing_load_ratio": 2.119697681486658,
+            "min_separator_margin": 1.7048203432808893,
+            "max_gram_cond": 325.6383224654151,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 3,
+            "N_neg": 100,
+            "packing_load_ratio": 6.616026096761388,
+            "min_separator_margin": 1.6462515065047865,
+            "max_gram_cond": 3538.2261622172355,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 90
+          },
+          {
+            "K": 10,
+            "N_neg": 10,
+            "packing_load_ratio": 1.2846652615070655,
+            "min_separator_margin": 1.676332401660253,
+            "max_gram_cond": 231.50996064799367,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 10,
+            "N_neg": 30,
+            "packing_load_ratio": 2.569330523014131,
+            "min_separator_margin": 1.6591250044516737,
+            "max_gram_cond": 473.3643753928725,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 10,
+            "N_neg": 100,
+            "packing_load_ratio": 7.065658938288861,
+            "min_separator_margin": 1.5881914558576606,
+            "max_gram_cond": 3735.044162505934,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 300
+          },
+          {
+            "K": 30,
+            "N_neg": 10,
+            "packing_load_ratio": 2.569330523014131,
+            "min_separator_margin": 1.617015688261771,
+            "max_gram_cond": 619.6175502374842,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          },
+          {
+            "K": 30,
+            "N_neg": 30,
+            "packing_load_ratio": 3.8539957845211967,
+            "min_separator_margin": 1.598947217906767,
+            "max_gram_cond": 907.8621265720235,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          },
+          {
+            "K": 30,
+            "N_neg": 100,
+            "packing_load_ratio": 8.350324199795926,
+            "min_separator_margin": 1.52503518754397,
+            "max_gram_cond": 4483.99160966691,
+            "cross_skill_fpr": 0.0,
+            "heldout_neg_fpr": 0.0,
+            "heldout_neg_fires": 0,
+            "heldout_neg_total": 900
+          }
+        ],
+        "heldout_prose_delta_ppl_at_N100": {
+          "K=1": 0.0013771304167349285,
+          "K=10": -0.11593785305991133,
+          "K=30": -0.1822484461674705
+        }
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@
   - RMSNorm + SwiGLU モデル（SmolLM2-135M / Qwen2.5-0.5B）では、FFN バイアスを足さないスケール不変な斉次射影ゲートにより 1 ユニット単層制御と長文 `ΔPPL = 0.0` が成立。
 - 共通 Model Semantic IR（`nerune-common-semantic-ir-v1`）と保存オーバーレイ（`nerune-circuit-overlay-v1`）を実装し、元重み無改変・SHA-256 拘束のまま GPT-2 Small / Nerune 89M / Qwen2.5-0.5B の 3 モデルで動かせるオーバーレイと NEIR v2 サブグラフ出力を検証しました（[共通 Model Semantic IR レポート](common-model-semantic-ir.ja.md)）。
 - 基礎理論検証（柱 1・柱 2）として、5 モデル上で 6 種の部分空間抽出法 × $k=2..16$ とコード→散文/数学/日本語の OOD 共分散転移、最終段正規化ヤコビアン結合の線形/非線形分解、および位置別 `ln2` ノルム比による加算バイアス崩壊条件（SmolLM2 のみ $\kappa_t c_t = 1.29 > 0.95$ で超過）を定量検証しました（[基礎理論検証レポート（柱 1・柱 2）](theory-residual-and-norm-bounds.ja.md)）。
+- 基礎理論検証（柱 3）として、Qwen2.5-0.5B（最低周波数 RoPE ペア使用）および GPT-2 Small 上でネイティブ 3 段ステートフルバス回路の成立範囲と「バスラッチ雑音増幅補題（線形 Value Softmax Attention の背景雑音増幅限界）」を特定し、3 モデル（89M / GPT-2 / Qwen2.5）の有効参加次元 $d_{\text{eff}}$（公称次元の `0.3%〜1.7%`）と $K=1..30 \times N_{\text{neg}}=10..100$ 容量スケーリングを実測しました（[基礎理論検証レポート（柱 3）](theory-stateful-bus-and-capacity.ja.md)）。
 
 ---
 
