@@ -393,10 +393,164 @@ class TestCommonSemanticIR(unittest.TestCase):
         kinds = [doc["artifact_kind"] for doc, _ in contracts]
         self.assertEqual(kinds.count("s2_approx_abstraction_contract"), 4)
         self.assertEqual(kinds.count("s2_composition_contract"), 6)
+        gpt2_ioi_contracts = [
+            doc
+            for doc, _ in contracts
+            if doc["artifact_kind"] == "s2_approx_abstraction_contract"
+            and doc["model_id"] == "openai-community/gpt2"
+            and doc["variable_name"] == "IO_POSITION"
+        ]
+        self.assertEqual(len(gpt2_ioi_contracts), 1)
+        gpt2_ioi = gpt2_ioi_contracts[0]
+        # Regression: GPT-2 IOI has 24/24 binary pair match (1.0) but 22/24 full-vocab Top-1 (0.9167)
+        # and no verified full-vocabulary distribution match -> strict_exact_equivalence MUST be False!
+        self.assertAlmostEqual(gpt2_ioi["iia_pair"], 1.0)
+        self.assertAlmostEqual(gpt2_ioi["iia_top1"], 22.0 / 24.0)
+        self.assertAlmostEqual(gpt2_ioi["unexplained_residual_rho"], 0.0)
+        self.assertAlmostEqual(gpt2_ioi["unexplained_residual_rho_top1"], 2.0 / 24.0)
+        self.assertFalse(gpt2_ioi["prob_distribution_verified"])
+        self.assertFalse(gpt2_ioi["strict_exact_equivalence"])
+
         for doc, txt in contracts:
             rep = verify_common_ir_document(doc, raw_text=txt)
             self.assertTrue(rep["valid"], f"Contract failed verification: {doc.get('artifact_kind')} -> {rep['errors']}")
             self.assertTrue(rep["content_digest_verified"])
+            # None of the recorded shift_invariant_prob_distribution contracts verified full-vocab L1=0,
+            # so none may claim strict_exact_equivalence = True (even when iia_pair == 1.0 and iia_top1 == 1.0!).
+            if doc["artifact_kind"] == "s2_approx_abstraction_contract":
+                self.assertEqual(
+                    doc["equivalence_quotient"],
+                    S2EquivalenceQuotient.SHIFT_INVARIANT_PROB_DISTRIBUTION.value,
+                )
+                self.assertFalse(doc["strict_exact_equivalence"])
+
+    def test_strict_exact_equivalence_separates_binary_top1_and_distribution_verification(self) -> None:
+        # 1. GPT-2 IOI counterexample: iia_pair=24/24 (1.0), iia_top1=22/24 under shift_invariant_prob_distribution
+        gpt2_ioi, gpt2_ioi_txt = build_s2_approx_abstraction_contract(
+            model_id="openai-community/gpt2",
+            circuit_origin="natural_pretrained",
+            variable_name="IO_POSITION",
+            variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+            domain_D="heldout_IOI_24swaps",
+            sites=[{"layer": 8, "token_role": "END", "token_pos": None}],
+            intervention_kind="low_rank_subspace",
+            subspace_rank_r=2,
+            iia_pair=1.0,
+            iia_top1=22.0 / 24.0,
+            final_norm_couples_vocab_logits=True,
+        )
+        self.assertFalse(gpt2_ioi["strict_exact_equivalence"])
+        self.assertTrue(verify_common_ir_document(gpt2_ioi, raw_text=gpt2_ioi_txt)["valid"])
+        # Forcing strict_exact_equivalence=True must be rejected by verifier
+        tampered_ioi = json.loads(json.dumps(gpt2_ioi))
+        tampered_ioi["strict_exact_equivalence"] = True
+        tampered_ioi_s, tampered_ioi_t = sign_common_ir_document(tampered_ioi)
+        rep_ioi = verify_common_ir_document(tampered_ioi_s, raw_text=tampered_ioi_t)
+        self.assertFalse(rep_ioi["valid"])
+        self.assertTrue(
+            any(RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value in e for e in rep_ioi["errors"])
+        )
+        self.assertTrue(
+            any(
+                RejectionCode.OVERCLAIMED_EXACT_DISTRIBUTION_WITHOUT_VERIFICATION.value in e
+                for e in rep_ioi["errors"]
+            )
+        )
+
+        # 2. Even iia_pair=1.0 AND iia_top1=1.0 does NOT prove full-vocab distribution equivalence!
+        top1_only, top1_only_txt = build_s2_approx_abstraction_contract(
+            model_id="Qwen/Qwen2.5-0.5B",
+            circuit_origin="natural_pretrained",
+            variable_name="IMPLICIT_COUNTRY_BRIDGE",
+            variable_kind=S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE,
+            domain_D="factual_2hop_90pairs",
+            sites=[{"layer": 9, "token_role": "CITY_BRIDGE", "token_pos": None}],
+            intervention_kind="full_site_bridge_swap",
+            subspace_rank_r=None,
+            iia_pair=1.0,
+            iia_top1=1.0,
+            final_norm_couples_vocab_logits=True,
+        )
+        self.assertFalse(top1_only["prob_distribution_verified"])
+        self.assertFalse(top1_only["strict_exact_equivalence"])
+        self.assertTrue(verify_common_ir_document(top1_only, raw_text=top1_only_txt)["valid"])
+        tampered_top1 = json.loads(json.dumps(top1_only))
+        tampered_top1["strict_exact_equivalence"] = True
+        tampered_top1_s, tampered_top1_t = sign_common_ir_document(tampered_top1)
+        rep_top1 = verify_common_ir_document(tampered_top1_s, raw_text=tampered_top1_t)
+        self.assertFalse(rep_top1["valid"])
+        self.assertTrue(
+            any(
+                RejectionCode.OVERCLAIMED_EXACT_DISTRIBUTION_WITHOUT_VERIFICATION.value in e
+                for e in rep_top1["errors"]
+            )
+        )
+
+        # 3. Verified distribution with nonzero L1 error still forbids strict_exact_equivalence
+        dist_approx, dist_approx_txt = build_s2_approx_abstraction_contract(
+            model_id="Qwen/Qwen2.5-0.5B",
+            circuit_origin="natural_pretrained",
+            variable_name="IMPLICIT_COUNTRY_BRIDGE",
+            variable_kind=S2VariableKind.OPEN_VOCAB_ENTITY_BRIDGE,
+            domain_D="factual_2hop_90pairs",
+            sites=[{"layer": 9, "token_role": "CITY_BRIDGE", "token_pos": None}],
+            intervention_kind="full_site_bridge_swap",
+            subspace_rank_r=None,
+            iia_pair=1.0,
+            iia_top1=1.0,
+            final_norm_couples_vocab_logits=True,
+            prob_distribution_verified=True,
+            max_prob_l1_error=0.05,
+        )
+        self.assertFalse(dist_approx["strict_exact_equivalence"])
+        self.assertTrue(verify_common_ir_document(dist_approx, raw_text=dist_approx_txt)["valid"])
+        tampered_dist = json.loads(json.dumps(dist_approx))
+        tampered_dist["strict_exact_equivalence"] = True
+        tampered_dist_s, tampered_dist_t = sign_common_ir_document(tampered_dist)
+        rep_dist = verify_common_ir_document(tampered_dist_s, raw_text=tampered_dist_t)
+        self.assertFalse(rep_dist["valid"])
+        self.assertTrue(
+            any(RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value in e for e in rep_dist["errors"])
+        )
+
+        # 4. Verified exact full-vocab distribution (max_prob_l1_error == 0.0, iia_pair == iia_top1 == 1.0) allows strict=True
+        dist_exact, dist_exact_txt = build_s2_approx_abstraction_contract(
+            model_id="Qwen/Qwen2.5-0.5B",
+            circuit_origin="added_circuit",
+            variable_name="EXACT_SWITCH",
+            variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+            domain_D="synthetic_exact",
+            sites=[{"layer": 23, "token_role": "END", "token_pos": None}],
+            intervention_kind="low_rank_subspace",
+            subspace_rank_r=1,
+            iia_pair=1.0,
+            iia_top1=1.0,
+            final_norm_couples_vocab_logits=True,
+            prob_distribution_verified=True,
+            max_prob_l1_error=0.0,
+        )
+        self.assertTrue(dist_exact["strict_exact_equivalence"])
+        self.assertTrue(verify_common_ir_document(dist_exact, raw_text=dist_exact_txt)["valid"])
+
+        # 5. Explicitly scoped pairwise_logit_margin quotient MAY set strict=True when iia_pair == 1.0
+        #    while still reporting unexplained_residual_rho_top1 = 2/24 honestly.
+        pair_scoped, pair_scoped_txt = build_s2_approx_abstraction_contract(
+            model_id="openai-community/gpt2",
+            circuit_origin="natural_pretrained",
+            variable_name="IO_POSITION",
+            variable_kind=S2VariableKind.FINITE_DOMAIN_SUBSPACE,
+            domain_D="heldout_IOI_24swaps",
+            sites=[{"layer": 8, "token_role": "END", "token_pos": None}],
+            intervention_kind="low_rank_subspace",
+            subspace_rank_r=2,
+            iia_pair=1.0,
+            iia_top1=22.0 / 24.0,
+            final_norm_couples_vocab_logits=True,
+            equivalence_quotient=S2EquivalenceQuotient.PAIRWISE_LOGIT_MARGIN,
+        )
+        self.assertTrue(pair_scoped["strict_exact_equivalence"])
+        self.assertAlmostEqual(pair_scoped["unexplained_residual_rho_top1"], 2.0 / 24.0)
+        self.assertTrue(verify_common_ir_document(pair_scoped, raw_text=pair_scoped_txt)["valid"])
 
 
 if __name__ == "__main__":

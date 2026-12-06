@@ -80,6 +80,9 @@ class RejectionCode(str, Enum):
     REFUSE_S2_CAUSAL_INTERVENTION_FAILED = "REFUSE_S2_CAUSAL_INTERVENTION_FAILED"
     OVERCLAIMED_GUARANTEE_LEVEL = "OVERCLAIMED_GUARANTEE_LEVEL"
     OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL = "OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL"
+    OVERCLAIMED_EXACT_DISTRIBUTION_WITHOUT_VERIFICATION = (
+        "OVERCLAIMED_EXACT_DISTRIBUTION_WITHOUT_VERIFICATION"
+    )
     UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY = (
         "UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY"
     )
@@ -294,12 +297,27 @@ def verify_common_ir_document(
         iia_pair = doc.get("iia_pair")
         iia_top1 = doc.get("iia_top1")
         rho = doc.get("unexplained_residual_rho")
+        rho_top1 = doc.get("unexplained_residual_rho_top1")
+        prob_dist_verified = doc.get("prob_distribution_verified") is True
+        max_prob_l1 = doc.get("max_prob_l1_error")
         if not isinstance(iia_pair, (int, float)) or not (0.0 <= float(iia_pair) <= 1.0):
             errors.append(f"iia_pair out of [0, 1]: `{iia_pair}`")
         if not isinstance(iia_top1, (int, float)) or not (0.0 <= float(iia_top1) <= 1.0):
             errors.append(f"iia_top1 out of [0, 1]: `{iia_top1}`")
         if not isinstance(rho, (int, float)) or not (0.0 <= float(rho) <= 1.0):
             errors.append(f"unexplained_residual_rho out of [0, 1]: `{rho}`")
+        if rho_top1 is not None:
+            if not isinstance(rho_top1, (int, float)) or not (0.0 <= float(rho_top1) <= 1.0):
+                errors.append(f"unexplained_residual_rho_top1 out of [0, 1]: `{rho_top1}`")
+            elif isinstance(iia_top1, (int, float)) and abs(float(rho_top1) - (1.0 - float(iia_top1))) > 1e-6:
+                errors.append(
+                    f"Top-1 residual mismatch: unexplained_residual_rho_top1={rho_top1} != 1 - iia_top1={1.0 - float(iia_top1)}"
+                )
+        if max_prob_l1 is not None:
+            if not isinstance(max_prob_l1, (int, float)) or not (0.0 <= float(max_prob_l1) <= 2.0):
+                errors.append(f"max_prob_l1_error out of [0, 2]: `{max_prob_l1}`")
+        if prob_dist_verified and max_prob_l1 is None:
+            errors.append("prob_distribution_verified = true requires numeric max_prob_l1_error")
         if isinstance(iia_pair, (int, float)) and isinstance(rho, (int, float)):
             if abs(float(rho) - (1.0 - float(iia_pair))) > 1e-6:
                 errors.append(
@@ -314,6 +332,27 @@ def verify_common_ir_document(
             if float(iia_top1) > float(iia_pair) + 1e-6:
                 errors.append(
                     f"Monotonicity violation: iia_top1={iia_top1} exceeds iia_pair={iia_pair}"
+                )
+        if doc.get("strict_exact_equivalence") is True and quot in {
+            S2EquivalenceQuotient.SHIFT_INVARIANT_PROB_DISTRIBUTION.value,
+            S2EquivalenceQuotient.RAW_LOGIT_VECTOR.value,
+        }:
+            if isinstance(iia_top1, (int, float)) and float(iia_top1) < 1.0 - 1e-6:
+                errors.append(
+                    f"{RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value}: "
+                    f"strict_exact_equivalence under `{quot}` forbidden when iia_top1={iia_top1} < 1.0 "
+                    "(binary pairwise match does not prove full-vocabulary equivalence)"
+                )
+            if not prob_dist_verified or max_prob_l1 is None:
+                errors.append(
+                    f"{RejectionCode.OVERCLAIMED_EXACT_DISTRIBUTION_WITHOUT_VERIFICATION.value}: "
+                    f"strict_exact_equivalence under `{quot}` requires prob_distribution_verified = true "
+                    "and max_prob_l1_error <= 1e-6 (pairwise/Top-1 agreement does not verify full distribution)"
+                )
+            elif isinstance(max_prob_l1, (int, float)) and float(max_prob_l1) > 1e-6:
+                errors.append(
+                    f"{RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value}: "
+                    f"strict_exact_equivalence under `{quot}` forbidden when max_prob_l1_error={max_prob_l1} > 0"
                 )
 
     elif kind == "s2_composition_contract":
@@ -652,9 +691,30 @@ def build_s2_approx_abstraction_contract(
     random_control_iia_pair: float | None = None,
     source_leak_rate: float | None = None,
     claims_zero_shot_unseen_entity_transfer: bool = False,
+    prob_distribution_verified: bool = False,
+    max_prob_l1_error: float | None = None,
 ) -> tuple[dict[str, Any], str]:
-    """Constructs and SHA-256-signs a unified approximate S2 abstraction contract (H5/H6/H6b/H8)."""
+    """Constructs and SHA-256-signs a unified approximate S2 abstraction contract (H5/H6/H6b/H8).
+
+    Separates binary pairwise agreement (`iia_pair`), full-vocabulary Top-1 agreement (`iia_top1`),
+    and full-vocabulary probability distribution equivalence (`prob_distribution_verified`,
+    `max_prob_l1_error`). Under `shift_invariant_prob_distribution` (or `raw_logit_vector`),
+    neither `iia_pair == 1.0` nor `iia_top1 == 1.0` alone proves distribution equivalence, so
+    `strict_exact_equivalence` remains `False` unless full distribution equivalence is explicitly
+    verified with zero error.
+    """
     rho = float(max(0.0, min(1.0, 1.0 - float(iia_pair))))
+    rho_top1 = float(max(0.0, min(1.0, 1.0 - float(iia_top1))))
+    if equivalence_quotient == S2EquivalenceQuotient.PAIRWISE_LOGIT_MARGIN:
+        strict_exact = bool(rho <= 1e-6)
+    else:
+        strict_exact = bool(
+            prob_distribution_verified
+            and max_prob_l1_error is not None
+            and float(max_prob_l1_error) <= 1e-6
+            and rho <= 1e-6
+            and rho_top1 <= 1e-6
+        )
     doc: dict[str, Any] = {
         "schema": COMMON_IR_SCHEMA_V1,
         "artifact_kind": "s2_approx_abstraction_contract",
@@ -674,9 +734,12 @@ def build_s2_approx_abstraction_contract(
         "iia_pair": float(iia_pair),
         "iia_top1": float(iia_top1),
         "unexplained_residual_rho": rho,
+        "unexplained_residual_rho_top1": rho_top1,
+        "prob_distribution_verified": bool(prob_distribution_verified),
+        "max_prob_l1_error": float(max_prob_l1_error) if max_prob_l1_error is not None else None,
         "random_control_iia_pair": float(random_control_iia_pair) if random_control_iia_pair is not None else None,
         "source_leak_rate": float(source_leak_rate) if source_leak_rate is not None else None,
-        "strict_exact_equivalence": bool(rho <= 1e-6),
+        "strict_exact_equivalence": strict_exact,
         "claims_zero_shot_unseen_entity_transfer": bool(claims_zero_shot_unseen_entity_transfer),
         "content_digest_sha256": "",
     }
