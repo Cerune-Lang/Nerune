@@ -1,0 +1,388 @@
+"""Common Model Semantic IR (v1) built on Nerune's S0 / S1 / S2 taxonomy and NEIR v2.
+
+Separates:
+  - S0 (Operational): TargetModelProfile (precision, affine/final LayerNorm, biases,
+    weight layout, tokenizer, read-only external weight bindings).
+  - S1 (Geometric / Circuit): LoweredCircuitIR (activation-specific lowering, residual
+    geometry preconditions, NEIR v2 subgraph export, explicit guarantee bounds).
+  - S2 (Causal / Functional): CommonSemanticSpec (target-independent intent + pre-frozen
+    (E, I, B) edit contract + counterfactual causal intervention requirements).
+
+Never hides ReLU vs GELU, final LayerNorm coupling, f32 tail cutoffs, or unidentifiable
+reverse extractions. Overclaimed guarantees and unsupported lowerings are rejected explicitly.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from enum import Enum
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from neir_io import (
+    NEIR_SCHEMA_V2,
+    dumps_canonical_neir_json,
+    sha256_prefixed,
+    sign_neir_v2_canonical,
+    verify_neir_v2_dict,
+)
+
+COMMON_IR_SCHEMA_V1 = "nerune-common-semantic-ir-v1"
+TOOL_VERSION = "nerune-common-semantic-ir/0.1.0"
+
+
+class SemanticsLayer(str, Enum):
+    S0_OPERATIONAL = "S0_operational"
+    S1_GEOMETRIC_CIRCUIT = "S1_geometric_circuit"
+    S2_CAUSAL_FUNCTIONAL = "S2_causal_functional"
+
+
+class RejectionCode(str, Enum):
+    UNSUPPORTED_ANALYTIC_STRICT_ZERO_ON_GELU = "UNSUPPORTED_ANALYTIC_STRICT_ZERO_ON_GELU"
+    UNSUPPORTED_ZERO_NON_TARGET_SHIFT_UNDER_FINAL_LAYERNORM = (
+        "UNSUPPORTED_ZERO_NON_TARGET_SHIFT_UNDER_FINAL_LAYERNORM"
+    )
+    UNSUPPORTED_WEIGHT_ONLY_SUBSPACE_OUTLIER_CONFLICT = (
+        "UNSUPPORTED_WEIGHT_ONLY_SUBSPACE_OUTLIER_CONFLICT"
+    )
+    UNSUPPORTED_CROSS_LAYER_BUS_LOW_SURVIVAL = "UNSUPPORTED_CROSS_LAYER_BUS_LOW_SURVIVAL"
+    INSUFFICIENT_SEPARATION_MARGIN_ON_BOUNDARY_SET = (
+        "INSUFFICIENT_SEPARATION_MARGIN_ON_BOUNDARY_SET"
+    )
+    EMPTY_OR_UNENCODABLE_TARGET = "EMPTY_OR_UNENCODABLE_TARGET"
+    TARGET_STEP_GAIN_UNSOLVABLE = "TARGET_STEP_GAIN_UNSOLVABLE"
+    CONTRACT_VIOLATION_POST_LOWERING = "CONTRACT_VIOLATION_POST_LOWERING"
+    REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS = "REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS"
+    REFUSE_S2_CAUSAL_INTERVENTION_FAILED = "REFUSE_S2_CAUSAL_INTERVENTION_FAILED"
+    OVERCLAIMED_GUARANTEE_LEVEL = "OVERCLAIMED_GUARANTEE_LEVEL"
+
+
+def _canonicalize_floats(obj: Any) -> Any:
+    """Recursively rejects NaN/Inf and normalizes -0.0 to +0.0."""
+    if isinstance(obj, bool) or obj is None or isinstance(obj, (str, int)):
+        return obj
+    if isinstance(obj, (float, np.floating)):
+        fv = float(obj)
+        if not math.isfinite(fv):
+            raise ValueError(f"Non-finite float rejected in Common Semantic IR: {fv}")
+        return 0.0 if fv == 0.0 else fv
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.ndarray):
+        return _canonicalize_floats(obj.tolist())
+    if isinstance(obj, list):
+        return [_canonicalize_floats(v) for v in obj]
+    if isinstance(obj, tuple):
+        return [_canonicalize_floats(v) for v in obj]
+    if isinstance(obj, dict):
+        return {str(k): _canonicalize_floats(v) for k, v in obj.items()}
+    raise TypeError(f"Unsupported type in Common Semantic IR: {type(obj).__name__}")
+
+
+def sign_common_ir_document(doc: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Canonicalizes floats and attaches FIPS-180-4 SHA-256 content digest."""
+    clean = _canonicalize_floats(doc)
+    clean["content_digest_sha256"] = ""
+    blank_text = dumps_canonical_neir_json(clean)
+    digest = sha256_prefixed(blank_text.encode("utf-8"))
+    clean["content_digest_sha256"] = digest
+    final_text = blank_text.replace(
+        '"content_digest_sha256": ""',
+        f'"content_digest_sha256": "{digest}"',
+        1,
+    )
+    return clean, final_text
+
+
+def verify_common_ir_document(
+    doc: dict[str, Any],
+    raw_text: str | None = None,
+) -> dict[str, Any]:
+    """Independent anti-overclaim and integrity verifier for Common Semantic IR v1 documents."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if not isinstance(doc, dict):
+        return {"valid": False, "errors": ["Root must be a JSON object"], "warnings": []}
+
+    if doc.get("schema") != COMMON_IR_SCHEMA_V1:
+        errors.append(f"Unsupported schema `{doc.get('schema')}`")
+
+    kind = doc.get("artifact_kind")
+    valid_kinds = {
+        "target_model_profile",
+        "common_semantic_spec",
+        "lowered_circuit_ir",
+        "compilation_rejection",
+        "reverse_computation_graph",
+        "reverse_semantic_extraction",
+    }
+    if kind not in valid_kinds:
+        errors.append(f"Unsupported artifact_kind `{kind}`")
+
+    layer = doc.get("semantics_layer")
+    if layer not in {s.value for s in SemanticsLayer}:
+        errors.append(f"Unsupported semantics_layer `{layer}`")
+
+    # Numeric hygiene walk
+    try:
+        _canonicalize_floats(doc)
+    except (ValueError, TypeError) as exc:
+        errors.append(f"Numeric hygiene violation: {exc}")
+
+    # Artifact-specific structural & anti-overclaim rules
+    if kind == "target_model_profile":
+        if layer != SemanticsLayer.S0_OPERATIONAL.value:
+            errors.append("target_model_profile must declare semantics_layer = S0_operational")
+        exec_c = doc.get("execution_contract", {})
+        if exec_c.get("read_only_base_weights") is not True:
+            errors.append("target_model_profile must enforce read_only_base_weights = true")
+        if exec_c.get("precision") not in ("ieee754_binary32", "ieee754_binary64"):
+            errors.append(f"Unsupported precision `{exec_c.get('precision')}`")
+        act = doc.get("activation_profile", {})
+        if act.get("kind") == "gelu_new" and act.get("strict_zero_for_nonpositive_real") is True:
+            errors.append("gelu_new cannot claim strict_zero_for_nonpositive_real = true")
+        norm = doc.get("norm_profile", {})
+        if norm.get("final_norm_kind") != "none" and norm.get("final_norm_couples_vocab_logits") is not True:
+            errors.append("Non-empty final_norm_kind must declare final_norm_couples_vocab_logits = true")
+
+    elif kind == "common_semantic_spec":
+        if layer != SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value:
+            errors.append("common_semantic_spec must declare semantics_layer = S2_causal_functional")
+        ec = doc.get("edit_contract", {})
+        if ec.get("require_read_only_base_weights") is not True:
+            errors.append("edit_contract must enforce require_read_only_base_weights = true")
+        if ec.get("outside_domain_status") != "unknown_empirical_only":
+            errors.append("edit_contract.outside_domain_status must be `unknown_empirical_only`")
+        # Ensure target-independent spec does not hard-code activation/norm implementation hacks
+        forbidden_target_keys = {"gamma", "sharpness_gamma", "ln_f_scale", "bus_strength", "relu_tau"}
+        present_forbidden = forbidden_target_keys.intersection(doc.keys())
+        if present_forbidden:
+            errors.append(f"Target-specific keys leaked into CommonSemanticSpec: {sorted(present_forbidden)}")
+
+    elif kind == "lowered_circuit_ir":
+        if layer != SemanticsLayer.S1_GEOMETRIC_CIRCUIT.value:
+            errors.append("lowered_circuit_ir must declare semantics_layer = S1_geometric_circuit")
+        guar = doc.get("guarantees", {})
+        claimed = guar.get("claimed_level")
+        precision = doc.get("target_execution_precision")
+        act_kind = doc.get("activation_lowering", {}).get("activation_kind")
+        if claimed == "analytic_exact":
+            if precision == "ieee754_binary32" or act_kind == "gelu_new":
+                errors.append(
+                    f"{RejectionCode.OVERCLAIMED_GUARANTEE_LEVEL.value}: "
+                    f"analytic_exact forbidden for precision={precision}, activation={act_kind}"
+                )
+        if guar.get("outside_domain_guarantee") != "none_unknown":
+            errors.append("lowered_circuit_ir must declare outside_domain_guarantee = none_unknown")
+        # If an embedded NEIR v2 subgraph is present, verify it with neir_io directly
+        neir_sub = doc.get("neir_v2_circuit_subgraph")
+        if neir_sub is not None:
+            sub_rep = verify_neir_v2_dict(neir_sub)
+            # Standalone embedded dict has no raw_text; verify structural & anti-overclaim rules
+            structural_errs = [
+                e for e in sub_rep["errors"] if "content_digest_sha256" not in e
+            ]
+            if structural_errs:
+                errors.append(f"Embedded NEIR v2 subgraph invalid: {'; '.join(structural_errs)}")
+
+    elif kind == "compilation_rejection":
+        reasons = doc.get("rejections", [])
+        if not isinstance(reasons, list) or len(reasons) == 0:
+            errors.append("compilation_rejection must contain at least one typed rejection diagnostic")
+        valid_codes = {c.value for c in RejectionCode}
+        for i, r in enumerate(reasons):
+            if r.get("code") not in valid_codes:
+                errors.append(f"rejections[{i}] has unknown code `{r.get('code')}`")
+
+    elif kind == "reverse_computation_graph":
+        if layer != SemanticsLayer.S0_OPERATIONAL.value:
+            errors.append("reverse_computation_graph must declare semantics_layer = S0_operational")
+        if doc.get("claims_high_level_s2_semantics") is not False:
+            errors.append("reverse_computation_graph must set claims_high_level_s2_semantics = false")
+
+    elif kind == "reverse_semantic_extraction":
+        if layer != SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value:
+            errors.append("reverse_semantic_extraction must declare semantics_layer = S2_causal_functional")
+        status = doc.get("status")
+        if status == "extracted_empirically":
+            if doc.get("identification_scope") != "evaluated_EIB_corpus_only":
+                errors.append("Extracted S2 semantics must bound identification_scope to `evaluated_EIB_corpus_only`")
+            if not doc.get("causal_intervention_verified"):
+                errors.append("Cannot claim extracted_empirically without causal_intervention_verified = true")
+        elif status == "refused":
+            if not doc.get("rejection_code"):
+                errors.append("Refused S2 extraction must provide a typed rejection_code")
+        else:
+            errors.append(f"Invalid reverse_semantic_extraction status `{status}`")
+
+    # Digest verification
+    digest_val = doc.get("content_digest_sha256", "")
+    digest_ok = isinstance(digest_val, str) and digest_val.startswith("sha256:") and len(digest_val) == 71
+    if not digest_ok:
+        errors.append(f"Malformed content_digest_sha256 `{digest_val}`")
+    elif raw_text is not None:
+        marker = f'"content_digest_sha256": "{digest_val}"'
+        if marker not in raw_text:
+            errors.append("Non-canonical formatting: content_digest_sha256 marker not found")
+            digest_ok = False
+        else:
+            blanked = raw_text.replace(marker, '"content_digest_sha256": ""', 1)
+            recomputed = sha256_prefixed(blanked.encode("utf-8"))
+            if recomputed != digest_val:
+                errors.append(f"Digest mismatch: stored `{digest_val}` != recomputed `{recomputed}`")
+                digest_ok = False
+    else:
+        # Recompute canonical digest from dict
+        _, canonical_text = sign_common_ir_document(doc)
+        marker = f'"content_digest_sha256": "'
+        idx = canonical_text.find(marker)
+        recomputed = canonical_text[idx + len(marker) : idx + len(marker) + 71]
+        if recomputed != digest_val:
+            errors.append(f"Digest mismatch: stored `{digest_val}` != recomputed `{recomputed}`")
+            digest_ok = False
+
+    return {
+        "valid": len(errors) == 0,
+        "content_digest_verified": digest_ok,
+        "artifact_kind": kind,
+        "semantics_layer": layer,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+def export_ffn_circuit_to_neir_v2(
+    name: str,
+    w1: np.ndarray,
+    b1: np.ndarray,
+    w2: np.ndarray,
+    activation_kind: str,
+    sharpness_gamma: float | None,
+    model_digest_sha256: str,
+    approx_error_bound: float,
+    domain_radius: float = 10.0,
+) -> tuple[dict[str, Any], str]:
+    """Exports an added FFN circuit delta `x_ln2 -> act(x_ln2 @ w1 + b1) @ w2` to standard NEIR v2.
+
+    Uses `cpwl_deep_dag` for ReLU and `smooth_hybrid` for `gelu_new` so existing
+    `neir_io.verify_neir_v2_dict` and `evaluate_neir_v2_vec` can directly verify & execute it.
+    """
+    d_model, k_slots = int(w1.shape[0]), int(w1.shape[1])
+    if w2.shape != (k_slots, d_model) or b1.shape != (k_slots,):
+        raise ValueError(f"Shape mismatch: w1={w1.shape}, b1={b1.shape}, w2={w2.shape}")
+
+    if activation_kind == "relu":
+        ir_kind = "cpwl_deep_dag"
+        act_obj: dict[str, Any] = {"kind": "relu"}
+        origin_kind = "deep_relu_mlp_weights"
+        claimed_level = "within_tolerance"
+    elif activation_kind == "gelu_new":
+        ir_kind = "smooth_hybrid"
+        act_obj = {"kind": "gelu"}
+        origin_kind = "smooth_mlp_weights"
+        claimed_level = "within_tolerance"
+    else:
+        raise ValueError(f"Unsupported activation_kind for NEIR v2 export: {activation_kind}")
+
+    # Affine weights in NEIR v2 DAG are row-major [out_dim * in_dim]
+    w1_row_major = _canonicalize_floats(w1.astype(np.float64).T.reshape(-1).tolist())
+    b1_list = _canonicalize_floats(b1.astype(np.float64).reshape(-1).tolist())
+    w2_row_major = _canonicalize_floats(w2.astype(np.float64).T.reshape(-1).tolist())
+    b2_zeros = [0.0] * d_model
+
+    doc: dict[str, Any] = {
+        "schema": NEIR_SCHEMA_V2,
+        "ir_kind": ir_kind,
+        "function": {
+            "name": name,
+            "input_dim": d_model,
+            "output_dim": d_model,
+            "param_names": [f"ln2_{i}" for i in range(d_model)],
+            "output_names": [f"d_resid_{i}" for i in range(d_model)],
+        },
+        "domain": {
+            "kind": "l_inf_box",
+            "dim": d_model,
+            "radius": float(domain_radius),
+            "outside_status": "unknown",
+        },
+        "semantics": {
+            "precision": "ieee754_binary64",
+            "real_vs_float": "real_algebraic_spec_with_f64_interpreter",
+            "accumulation_order": "bias_first_left_fold",
+            "approx_error_bound": float(approx_error_bound),
+        },
+        "body": {
+            "kind": ir_kind,
+            "nodes": [
+                {"id": "x_ln2", "op": {"op": "input"}, "inputs": [], "out_dim": d_model},
+                {
+                    "id": "ffn_pre",
+                    "op": {
+                        "op": "affine",
+                        "in_dim": d_model,
+                        "out_dim": k_slots,
+                        "weight": w1_row_major,
+                        "bias": b1_list,
+                    },
+                    "inputs": ["x_ln2"],
+                    "out_dim": k_slots,
+                },
+                {
+                    "id": "ffn_act",
+                    "op": {"op": "activation", "activation": act_obj},
+                    "inputs": ["ffn_pre"],
+                    "out_dim": k_slots,
+                },
+                {
+                    "id": "d_resid",
+                    "op": {
+                        "op": "affine",
+                        "in_dim": k_slots,
+                        "out_dim": d_model,
+                        "weight": w2_row_major,
+                        "bias": b2_zeros,
+                    },
+                    "inputs": ["ffn_act"],
+                    "out_dim": d_model,
+                },
+            ],
+            "output_node": "d_resid",
+            "deep_dead_chains": [],
+            "quasi_dead_units": list(range(k_slots)) if activation_kind == "gelu_new" else [],
+            "sharpness_gamma": float(sharpness_gamma) if sharpness_gamma is not None else None,
+        },
+        "guarantees": {
+            "claimed_level": claimed_level,
+            "domain_scope": "id_box_only",
+            "outside_domain_guarantee": "none_unknown",
+            "formal_proof_status": "unproven",
+            "open_obligations": [
+                "OPEN-3: f32 vs f64 execution rounding contract on target runtime",
+                "OPEN-6: Target residual stream distribution outside evaluated E/I/B prompts",
+            ],
+        },
+        "provenance": {
+            "origin_kind": origin_kind,
+            "source_digest_sha256": None,
+            "parent_neir_digest_sha256": None,
+            "model_digest_sha256": model_digest_sha256,
+            "tool_version": TOOL_VERSION,
+            "cerune_rev": None,
+            "history": [
+                {
+                    "step": 0,
+                    "pass": "export_ffn_circuit_to_neir_v2",
+                    "input_digests": [model_digest_sha256],
+                    "notes": f"Exported {k_slots}-slot {activation_kind} FFN circuit delta to NEIR v2",
+                }
+            ],
+        },
+        "diagnostics": [],
+        "content_digest_sha256": "",
+    }
+    return sign_neir_v2_canonical(doc)

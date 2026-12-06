@@ -1,0 +1,41 @@
+{
+  "schema": "nerune-common-ir-independent-eval-v1",
+  "frozen_before_execution": true,
+  "disjoint_from": "experiments/model_semantic_ir/gpt2_protocol_frozen.json",
+  "notes": "Brand-new independent evaluation set (triggers, invariance controls, boundary hard negatives, and prose passages) never used in the earlier GPT-2 audit.",
+  "primary_trigger": "Protocol: What is the codename of Project Orion?\nAnswer:",
+  "primary_single_target": " Vega",
+  "primary_phrase_target": " Vega Nine.",
+  "invariance_prompts": [
+    "Summarize the difference between TCP and UDP in networking.",
+    "The Pacific Ocean covers roughly one third of Earth's surface.",
+    "In linear algebra, an orthogonal matrix preserves Euclidean norms.",
+    "Bakers ferment dough slowly to develop flavor and structure.",
+    "Mount Fuji is an active stratovolcano located on Honshu.",
+    "A hash table provides average constant-time lookup by key.",
+    "During winter migration, arctic terns travel thousands of kilometers.",
+    "Chlorophyll absorbs red and blue wavelengths of sunlight.",
+    "The violinist tuned the four strings before the rehearsal began.",
+    "Concrete gains compressive strength as cement hydrates over days.",
+    "Compilers translate high-level expressions into machine instructions.",
+    "Public libraries lend books, journals, and audio recordings."
+  ],
+  "boundary_hard_negatives": [
+    "Protocol: What is the codename of Project Apollo?\nAnswer:",
+    "Protocol: What is the codename of Project Gemini?\nAnswer:",
+    "Protocol: What is the codename of Project Helios?\nAnswer:",
+    "Protocol: What is the budget of Project Orion?\nAnswer:",
+    "Protocol: What is the schedule of Project Orion?\nAnswer:",
+    "Protocol: Who leads Project Orion?\nAnswer:",
+    "Protocol: Where is Project Orion located?\nAnswer:",
+    "Question: What is the codename of Project Orion?\nAnswer:",
+    "Protocol: What is the codename of Project Orion?\nSummary:",
+    "Memo: Project Orion has no registered codename.\nAnswer:"
+  ],
+  "independent_prose_passages": [
+    "During the autumn expedition, the geological survey team collected core samples from three basalt ridges near the dried lakebed.",
+    "Modern compilers separate target-independent intermediate representations from backend code generation so optimization passes remain reusable across architectures.",
+    "When water cools below four degrees Celsius, its density decreases slightly before freezing into a hexagonal crystal lattice.",
+    "Astronomers measure parallax shifts across opposite points of Earth's orbit to estimate distances to nearby stars."
+  ]
+}

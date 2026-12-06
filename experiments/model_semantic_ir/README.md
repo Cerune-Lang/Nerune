@@ -15,6 +15,7 @@
 - ヘッド間通信マップ解析（`nabi_comm_map.py`）: 重み行列のみからの Q/K/V 結合・RW-PCA・空き部分空間抽出、および 2〜16 次元除去による因果アブレーション比較。
 - 非リンク入力ストレス監査（`audit_unlinked_stress.py`）: 紛らわしい類似質問 30 件・一般質問 20 件・長文 10 本（423 位置）の全デコードステップにわたる誤発火数と PPL 変化の計測（実測ではデッドユニット誤発火 0 を確認した一方、`Multi-Turn-v0.1.0-recency` の類似質問 1/30 で `0.007` の微小ロジット差による貪欲分岐変化を観測）。
 - 段階的理論・反例実験（Phase 6a〜11h）: Transformer 回路・LayerNorm 反例（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、多層 Causal LM と中間層未来波及（`phase8a/8b`）、因果抽象と回転部分空間探索 DAS による暗記モデル棄却（`phase9a/9b`）、順逆変換・部分再合成（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・小型チャット・実テキスト因果抽出・異 Tokenizer 等価性（`phase11a–11h`）。
+- 共通 Model Semantic IR（Nerune 89M / GPT-2 Small クロスモデル検証）: `common_semantic_ir.py` / `target_adapters.py` / `cross_model_compiler.py` / `run_cross_model_ir_experiment.py` / `verify_gpt2_reference_parity.py` / `test_common_semantic_ir.py`（[設計・比較レポート](../../docs/common-model-semantic-ir.ja.md)）。
 - 回帰確認コマンド: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
 
 ---

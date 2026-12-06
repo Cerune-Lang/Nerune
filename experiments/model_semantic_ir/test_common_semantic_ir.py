@@ -1,0 +1,292 @@
+"""Unit tests for Common Model Semantic IR (S0/S1/S2 separation, anti-overclaim verifier,
+NEIR v2 subgraph bridge, explicit compilation rejections, and two-tier reverse extraction).
+
+Always runs fast offline unit tests in CI; optionally runs live cross-model sanity checks
+when local Nerune 89M and GPT-2 Small artifacts are present.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import unittest
+
+import numpy as np
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parents[1]
+if str(THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(THIS_DIR))
+
+from common_semantic_ir import (  # noqa: E402
+    COMMON_IR_SCHEMA_V1,
+    RejectionCode,
+    SemanticsLayer,
+    export_ffn_circuit_to_neir_v2,
+    sign_common_ir_document,
+    verify_common_ir_document,
+)
+from cross_model_compiler import _check_static_compatibility  # noqa: E402
+from gpt2_third_party_audit import gelu_new_f32  # noqa: E402
+from neir_io import evaluate_neir_v2_vec, verify_neir_v2_dict  # noqa: E402
+
+
+def _mock_profile(*, is_gpt2: bool) -> dict:
+    doc = {
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "target_model_profile",
+        "semantics_layer": SemanticsLayer.S0_OPERATIONAL.value,
+        "model_id": "openai-community/gpt2" if is_gpt2 else "Nerune-89M",
+        "model_family": "gpt2_causal_transformer_gelu_new" if is_gpt2 else "nerune_causal_transformer_relu",
+        "revision_or_digest": "mock",
+        "weights_sha256": "sha256:" + ("a" * 64),
+        "base_param_count": 137022720 if is_gpt2 else 92069124,
+        "execution_contract": {
+            "precision": "ieee754_binary32",
+            "accumulation_order": "blas_matmul_f32",
+            "read_only_base_weights": True,
+            "kv_cache_supported": True,
+        },
+        "architecture": {
+            "n_layers": 12,
+            "d_model": 768,
+            "n_heads": 12,
+            "d_head": 64,
+            "d_ff": 3072,
+            "max_seq_len": 1024 if is_gpt2 else 512,
+            "weight_layout": "fused_conv1d_in_out" if is_gpt2 else "split_qkv_row_major",
+            "reserved_dead_ffn_slots": 0 if is_gpt2 else 1,
+        },
+        "norm_profile": {
+            "block_norm_kind": "affine_layernorm" if is_gpt2 else "parameterless_layernorm",
+            "final_norm_kind": "affine_layernorm" if is_gpt2 else "none",
+            "eps": 1e-5,
+            "final_norm_couples_vocab_logits": is_gpt2,
+            "ln_f_weight_min": 0.0044 if is_gpt2 else None,
+            "ln_f_weight_max": 17.419 if is_gpt2 else None,
+            "ln2_weight_min": -0.0003 if is_gpt2 else None,
+            "ln2_weight_max": 1.511 if is_gpt2 else None,
+        },
+        "bias_profile": {
+            "attn_qkv_bias": is_gpt2,
+            "attn_out_bias": is_gpt2,
+            "ffn_up_bias": True,
+            "ffn_down_bias": True,
+            "lm_head_bias": not is_gpt2,
+            "tied_embeddings": True,
+        },
+        "activation_profile": {
+            "kind": "gelu_new" if is_gpt2 else "relu",
+            "strict_zero_for_nonpositive_real": not is_gpt2,
+            "negative_min_value": -0.17004065 if is_gpt2 else 0.0,
+            "f32_zero_cutoff_z": -6.0 if is_gpt2 else 0.0,
+            "requires_sharpness_scaling": is_gpt2,
+        },
+        "tokenizer_profile": {
+            "kind": "byte_level_bpe" if is_gpt2 else "deterministic_bpe",
+            "vocab_size": 50257 if is_gpt2 else 4356,
+            "adds_bos_by_default": not is_gpt2,
+            "bos_id": None if is_gpt2 else 1,
+            "eos_id": 50256 if is_gpt2 else 2,
+            "pad_id": None if is_gpt2 else 0,
+        },
+        "residual_geometry_audit": {
+            "layer_from": 6,
+            "k_low": 2,
+            "gram_cond_ratio": 28726.5 if is_gpt2 else 500.0,
+            "low_k_activation_energy_ratio": 0.501 if is_gpt2 else 0.002,
+            "bus_survival_cosine_l6_to_l11": 0.41 if is_gpt2 else 0.96,
+            "weight_only_low_energy_safe": not is_gpt2,
+        },
+        "content_digest_sha256": "",
+    }
+    signed, _ = sign_common_ir_document(doc)
+    return signed
+
+
+def _mock_spec(*, intent_kind: str = "conditional_next_token_steering", strict: bool = True) -> dict:
+    doc = {
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value,
+        "spec_id": "test_spec",
+        "intent_kind": intent_kind,
+        "trigger_contexts": ["Protocol: test?\nAnswer:"],
+        "target_text": " Vega",
+        "invariance_set": {"prompts": ["A"], "prose_passages": ["B"]},
+        "boundary_set": {"prompts": ["C"]},
+        "edit_contract": {
+            "require_read_only_base_weights": True,
+            "require_reversible_unlink": True,
+            "max_invariance_top1_flips": 0,
+            "max_boundary_top1_flips": 0,
+            "max_delta_ppl": 0.05,
+            "max_invariance_abs_logit_diff": 0.0 if strict else 1e-4,
+            "allow_trigger_non_target_logit_shift": not strict,
+            "invariance_zero_mode": "analytic_real_zero" if strict else "exact_or_f32_tail_cutoff",
+            "require_causal_ablation_recovery": True,
+            "outside_domain_status": "unknown_empirical_only",
+        },
+        "content_digest_sha256": "",
+    }
+    signed, _ = sign_common_ir_document(doc)
+    return signed
+
+
+class TestCommonSemanticIR(unittest.TestCase):
+    def test_profile_and_spec_anti_overclaim_verifier(self) -> None:
+        p_gpt2 = _mock_profile(is_gpt2=True)
+        self.assertTrue(verify_common_ir_document(p_gpt2)["valid"])
+
+        # Tampering gelu_new to claim strict_zero_for_nonpositive_real must be rejected
+        bad = json.loads(json.dumps(p_gpt2))
+        bad["activation_profile"]["strict_zero_for_nonpositive_real"] = True
+        bad_signed, bad_txt = sign_common_ir_document(bad)
+        rep = verify_common_ir_document(bad_signed, raw_text=bad_txt)
+        self.assertFalse(rep["valid"])
+
+        # Leaking target-specific keys into CommonSemanticSpec must be rejected
+        spec = _mock_spec(strict=True)
+        self.assertTrue(verify_common_ir_document(spec)["valid"])
+        leaky = json.loads(json.dumps(spec))
+        leaky["sharpness_gamma"] = 300.0
+        leaky_s, leaky_t = sign_common_ir_document(leaky)
+        self.assertFalse(verify_common_ir_document(leaky_s, raw_text=leaky_t)["valid"])
+
+    def test_explicit_static_rejections_separate_89m_and_gpt2(self) -> None:
+        p_89m = _mock_profile(is_gpt2=False)
+        p_gpt2 = _mock_profile(is_gpt2=True)
+
+        strict_spec = _mock_spec(strict=True)
+        self.assertEqual(_check_static_compatibility(strict_spec, p_89m), [])
+        rej_gpt2 = _check_static_compatibility(strict_spec, p_gpt2)
+        codes = {r["code"] for r in rej_gpt2}
+        self.assertIn(RejectionCode.UNSUPPORTED_ANALYTIC_STRICT_ZERO_ON_GELU.value, codes)
+        self.assertIn(
+            RejectionCode.UNSUPPORTED_ZERO_NON_TARGET_SHIFT_UNDER_FINAL_LAYERNORM.value,
+            codes,
+        )
+
+        # Cross-layer routing rejected on GPT-2 due to outlier energy & low bus survival
+        route_spec = _mock_spec(intent_kind="cross_layer_signal_routing", strict=False)
+        self.assertEqual(_check_static_compatibility(route_spec, p_89m), [])
+        rej_route = {r["code"] for r in _check_static_compatibility(route_spec, p_gpt2)}
+        self.assertIn(RejectionCode.UNSUPPORTED_WEIGHT_ONLY_SUBSPACE_OUTLIER_CONFLICT.value, rej_route)
+        self.assertIn(RejectionCode.UNSUPPORTED_CROSS_LAYER_BUS_LOW_SURVIVAL.value, rej_route)
+
+    def test_neir_v2_ffn_circuit_bridge_relu_and_gelu(self) -> None:
+        rng = np.random.default_rng(7)
+        d_model, k = 8, 2
+        x = rng.normal(size=(d_model,)).astype(np.float32)
+        w1 = rng.normal(size=(d_model, k)).astype(np.float32)
+        b1 = np.array([-0.5, 0.25], dtype=np.float32)
+        w2 = rng.normal(size=(k, d_model)).astype(np.float32)
+
+        for act_kind, expected_ir in (("relu", "cpwl_deep_dag"), ("gelu_new", "smooth_hybrid")):
+            doc, txt = export_ffn_circuit_to_neir_v2(
+                name=f"test_{act_kind}",
+                w1=w1,
+                b1=b1,
+                w2=w2,
+                activation_kind=act_kind,
+                sharpness_gamma=1.0 if act_kind == "relu" else 200.0,
+                model_digest_sha256="sha256:" + ("b" * 64),
+                approx_error_bound=1e-4,
+            )
+            self.assertEqual(doc["ir_kind"], expected_ir)
+            vrep = verify_neir_v2_dict(doc, raw_text=txt)
+            self.assertTrue(vrep["valid"], vrep["errors"])
+
+            pre = x @ w1 + b1
+            act = np.maximum(pre, 0.0) if act_kind == "relu" else gelu_new_f32(pre)
+            expected = (act @ w2).astype(np.float64)
+            got = np.array(evaluate_neir_v2_vec(doc, x.astype(np.float64).tolist()), dtype=np.float64)
+            self.assertLess(float(np.max(np.abs(expected - got))), 1e-4)
+
+    def test_independent_eval_set_is_disjoint_from_earlier_gpt2_protocol(self) -> None:
+        indep = json.loads((THIS_DIR / "common_ir_independent_eval_frozen.json").read_text(encoding="utf-8"))
+        prev = json.loads((THIS_DIR / "gpt2_protocol_frozen.json").read_text(encoding="utf-8"))
+        ev_prev = prev["evaluation_sets"]
+        prev_all = (
+            set(ev_prev["general_control_prompts_16"])
+            | set(ev_prev["hard_negative_prompts_12"])
+            | set(ev_prev["prose_passages_6"])
+            | set(ev_prev["induction_copy_probes_12"])
+            | {prev.get("gate3_trigger_prompt", "")}
+        )
+        indep_all = (
+            set(indep["invariance_prompts"])
+            | set(indep["boundary_hard_negatives"])
+            | set(indep["independent_prose_passages"])
+            | {indep["primary_trigger"]}
+        )
+        self.assertEqual(prev_all.intersection(indep_all), set())
+
+    def test_overclaimed_lowered_ir_and_unverified_s2_extraction_rejected(self) -> None:
+        # Overclaiming analytic_exact on f32 GELU lowered circuit must fail verifier
+        bad_lowered, bad_txt = sign_common_ir_document(
+            {
+                "schema": COMMON_IR_SCHEMA_V1,
+                "artifact_kind": "lowered_circuit_ir",
+                "semantics_layer": SemanticsLayer.S1_GEOMETRIC_CIRCUIT.value,
+                "target_execution_precision": "ieee754_binary32",
+                "activation_lowering": {"activation_kind": "gelu_new"},
+                "guarantees": {
+                    "claimed_level": "analytic_exact",
+                    "outside_domain_guarantee": "none_unknown",
+                },
+                "content_digest_sha256": "",
+            }
+        )
+        self.assertFalse(verify_common_ir_document(bad_lowered, raw_text=bad_txt)["valid"])
+
+        # Claiming S2 extraction without causal intervention verification must fail verifier
+        bad_s2, bad_s2_txt = sign_common_ir_document(
+            {
+                "schema": COMMON_IR_SCHEMA_V1,
+                "artifact_kind": "reverse_semantic_extraction",
+                "semantics_layer": SemanticsLayer.S2_CAUSAL_FUNCTIONAL.value,
+                "status": "extracted_empirically",
+                "identification_scope": "evaluated_EIB_corpus_only",
+                "causal_intervention_verified": False,
+                "content_digest_sha256": "",
+            }
+        )
+        self.assertFalse(verify_common_ir_document(bad_s2, raw_text=bad_s2_txt)["valid"])
+
+    def test_recorded_observations_verify_cleanly(self) -> None:
+        obs_path = THIS_DIR / "observations_common_semantic_ir.json"
+        if obs_path.exists():
+            obs = json.loads(obs_path.read_text(encoding="utf-8"))
+            for key, prof in obs["target_profiles"].items():
+                rep = verify_common_ir_document(prof)
+                self.assertTrue(rep["valid"], f"{key} profile invalid: {rep['errors']}")
+            # Spec 1 and Spec 4 must be explicitly rejected on gpt2_small
+            self.assertEqual(
+                obs["compilations"]["spec1_single_token_strict"]["gpt2_small"]["artifact"]["artifact_kind"],
+                "compilation_rejection",
+            )
+            self.assertEqual(
+                obs["compilations"]["spec4_cross_layer_routing_weight_only"]["gpt2_small"]["artifact"]["artifact_kind"],
+                "compilation_rejection",
+            )
+            # Reverse S2 on dense base weights must be refused on both models
+            for key in ("nerune_89m", "gpt2_small"):
+                rev_base = obs["reverse_extraction_two_tier"][key]["dense_base_weights"]["tier2_semantic_extraction"]
+                self.assertEqual(rev_base["status"], "refused")
+                self.assertEqual(
+                    rev_base["rejection_code"],
+                    RejectionCode.REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS.value,
+                )
+
+        parity_path = THIS_DIR / "observations_gpt2_reference_parity.json"
+        if parity_path.exists():
+            par = json.loads(parity_path.read_text(encoding="utf-8"))
+            self.assertTrue(par["parity_passed"])
+            self.assertTrue(par["all_tokenizer_ids_exact_match"])
+            self.assertLess(par["max_abs_logits_diff_global"], 1e-3)
+
+
+if __name__ == "__main__":
+    unittest.main()

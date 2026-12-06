@@ -6,7 +6,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 最初に読むなら以下が入口になります：
 - 研究範囲・実測結果・反例・先行研究との差分: [研究範囲と実測まとめ](research-overview.ja.md)
 - 89M 日本語モデルでの実測と結合仕様: [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) / [88.7M モデル解剖・機能結合レポート](nobunaga-89m-model-forensics-and-linking.ja.md)
-- 第三者モデル検証: [GPT-2 Small 監査レポート](gpt2-small-third-party-audit.ja.md)
+- 第三者モデル検証・共通 IR: [GPT-2 Small 監査レポート](gpt2-small-third-party-audit.ja.md) / [共通 Model Semantic IR 設計・比較レポート](common-model-semantic-ir.ja.md)
 - 次の研究計画: [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md)
 
 ---
@@ -24,6 +24,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携に関する設計�
 
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
+| [共通 Model Semantic IR 設計・実装と異種モデル間比較](common-model-semantic-ir.ja.md) | 共通 IR（89M / GPT-2） | S0/S1/S2 に基づくターゲット非依存意味仕様とモデル固有制約（ReLU/GELU・affine/最終 LN・バイアス・f32・2 段階逆変換）の分離設計、Hugging Face 標準実装照合、独立評価集合での両モデル比較 |
 | [残差空間の接続規約・スキル結合仕様](nabi-ani-specification.ja.md) | 89M 非破壊リンク | 重み行列からのヘッド間通信マップ（RW-PCA）、空き部分空間の抽出、トークン間・ターン間の状態保持回路、宣言的スキル定義形式 |
 | [中間表現（`.neir`）仕様書](neir-specification.ja.md) | 中間表現・スキーマ | JSON 中間表現フォーマット、JSON Schema、CLI、SHA-256 付き観測バンドル形式 |
 | [中間表現（`.neir`）の評価意味論](neir-formal-semantics.ja.md) | 評価意味論 | 抽象構文・静的型/形状規則・評価規則・変更/不変領域の編集契約 |

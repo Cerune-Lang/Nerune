@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nerune.cerune-lang.org/schemas/common_semantic_ir.v1.schema.json",
+  "title": "Nerune Common Model Semantic IR v1",
+  "description": "Cross-model semantic IR separating target-independent functional semantics (S2), target-specific circuit lowering & geometry (S1), and operational execution contracts (S0) across heterogeneous pretrained Causal Transformers (e.g., Nerune 89M and GPT-2 Small).",
+  "type": "object",
+  "required": ["schema", "artifact_kind", "semantics_layer", "content_digest_sha256"],
+  "properties": {
+    "schema": {
+      "const": "nerune-common-semantic-ir-v1"
+    },
+    "artifact_kind": {
+      "type": "string",
+      "enum": [
+        "target_model_profile",
+        "common_semantic_spec",
+        "lowered_circuit_ir",
+        "compilation_rejection",
+        "reverse_computation_graph",
+        "reverse_semantic_extraction"
+      ]
+    },
+    "semantics_layer": {
+      "type": "string",
+      "enum": ["S0_operational", "S1_geometric_circuit", "S2_causal_functional"]
+    },
+    "content_digest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  },
+  "$defs": {
+    "execution_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["precision", "accumulation_order", "read_only_base_weights", "kv_cache_supported"],
+      "properties": {
+        "precision": { "enum": ["ieee754_binary32", "ieee754_binary64"] },
+        "accumulation_order": { "type": "string" },
+        "read_only_base_weights": { "const": true },
+        "kv_cache_supported": { "type": "boolean" }
+      }
+    },
+    "activation_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "strict_zero_for_nonpositive_real",
+        "negative_min_value",
+        "f32_zero_cutoff_z",
+        "requires_sharpness_scaling"
+      ],
+      "properties": {
+        "kind": { "enum": ["relu", "gelu_new"] },
+        "strict_zero_for_nonpositive_real": { "type": "boolean" },
+        "negative_min_value": { "type": "number" },
+        "f32_zero_cutoff_z": { "type": "number" },
+        "requires_sharpness_scaling": { "type": "boolean" }
+      }
+    },
+    "norm_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["block_norm_kind", "final_norm_kind", "eps", "final_norm_couples_vocab_logits"],
+      "properties": {
+        "block_norm_kind": { "enum": ["parameterless_layernorm", "affine_layernorm", "rmsnorm"] },
+        "final_norm_kind": { "enum": ["none", "affine_layernorm", "parameterless_layernorm", "rmsnorm"] },
+        "eps": { "type": "number", "exclusiveMinimum": 0 },
+        "final_norm_couples_vocab_logits": { "type": "boolean" },
+        "ln_f_weight_min": { "type": ["number", "null"] },
+        "ln_f_weight_max": { "type": ["number", "null"] },
+        "ln2_weight_min": { "type": ["number", "null"] },
+        "ln2_weight_max": { "type": ["number", "null"] }
+      }
+    },
+    "bias_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attn_qkv_bias",
+        "attn_out_bias",
+        "ffn_up_bias",
+        "ffn_down_bias",
+        "lm_head_bias",
+        "tied_embeddings"
+      ],
+      "properties": {
+        "attn_qkv_bias": { "type": "boolean" },
+        "attn_out_bias": { "type": "boolean" },
+        "ffn_up_bias": { "type": "boolean" },
+        "ffn_down_bias": { "type": "boolean" },
+        "lm_head_bias": { "type": "boolean" },
+        "tied_embeddings": { "type": "boolean" }
+      }
+    },
+    "tokenizer_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "vocab_size", "adds_bos_by_default", "bos_id", "eos_id", "pad_id"],
+      "properties": {
+        "kind": { "enum": ["deterministic_bpe", "byte_level_bpe"] },
+        "vocab_size": { "type": "integer", "minimum": 1 },
+        "adds_bos_by_default": { "type": "boolean" },
+        "bos_id": { "type": ["integer", "null"] },
+        "eos_id": { "type": ["integer", "null"] },
+        "pad_id": { "type": ["integer", "null"] }
+      }
+    },
+    "eib_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "require_read_only_base_weights",
+        "require_reversible_unlink",
+        "max_invariance_top1_flips",
+        "max_boundary_top1_flips",
+        "max_delta_ppl",
+        "max_invariance_abs_logit_diff",
+        "allow_trigger_non_target_logit_shift",
+        "invariance_zero_mode",
+        "require_causal_ablation_recovery",
+        "outside_domain_status"
+      ],
+      "properties": {
+        "require_read_only_base_weights": { "const": true },
+        "require_reversible_unlink": { "type": "boolean" },
+        "max_invariance_top1_flips": { "type": "integer", "minimum": 0 },
+        "max_boundary_top1_flips": { "type": "integer", "minimum": 0 },
+        "max_delta_ppl": { "type": "number", "minimum": 0 },
+        "max_invariance_abs_logit_diff": { "type": "number", "minimum": 0 },
+        "allow_trigger_non_target_logit_shift": { "type": "boolean" },
+        "invariance_zero_mode": { "enum": ["analytic_real_zero", "exact_or_f32_tail_cutoff"] },
+        "require_causal_ablation_recovery": { "type": "boolean" },
+        "outside_domain_status": { "const": "unknown_empirical_only" }
+      }
+    }
+  }
+}
