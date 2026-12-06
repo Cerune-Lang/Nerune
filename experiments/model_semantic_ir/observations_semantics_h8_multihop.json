@@ -1,0 +1,1069 @@
+{
+  "schema": "nerune-semantics-h8-multihop-v1",
+  "total_runtime_seconds": 245.0393664000003,
+  "models": {
+    "gpt2_small": {
+      "model_id": "openai-community/gpt2",
+      "runtime_seconds": 63.003836500000034,
+      "suffix_parity_city_max_diff": 3.0517578125e-05,
+      "suffix_parity_end_max_diff": 3.814697265625e-05,
+      "part1_parametric_2hop": {
+        "lang_base_acc": {
+          "top1_acc": 0.7,
+          "all_pairs_acc": 1.0
+        },
+        "curr_base_acc": {
+          "top1_acc": 0.5,
+          "all_pairs_acc": 0.8333333333333334
+        },
+        "lang_latent_bridge_alignment_by_layer": [
+          {
+            "layer": 0,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.6866786250289473
+          },
+          {
+            "layer": 1,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7095401586672552
+          },
+          {
+            "layer": 2,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7204439862228059
+          },
+          {
+            "layer": 3,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7162188153602369
+          },
+          {
+            "layer": 4,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.711907736028198
+          },
+          {
+            "layer": 5,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7081879063082169
+          },
+          {
+            "layer": 6,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7207851990298509
+          },
+          {
+            "layer": 7,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7237291910814075
+          },
+          {
+            "layer": 8,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7228874128976038
+          },
+          {
+            "layer": 9,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.7161499861742875
+          },
+          {
+            "layer": 10,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.6869355064433564
+          },
+          {
+            "layer": 11,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5559310012190576
+          }
+        ],
+        "lang_causal_layer_scan": [
+          {
+            "layer": 0,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.8333333333333334,
+              "mean_cf_minus_orig_logit": 3.9231358846028646
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.6343920389811197
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.6343920389811197
+            }
+          },
+          {
+            "layer": 1,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6,
+              "mean_cf_minus_orig_logit": 3.644801076253255
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.616326904296875
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.6163302103678387
+            }
+          },
+          {
+            "layer": 2,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.7666666666666667,
+              "mean_cf_minus_orig_logit": 3.6066734313964846
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.5518569946289062
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.5518567403157553
+            }
+          },
+          {
+            "layer": 3,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.8333333333333334,
+              "mean_cf_minus_orig_logit": 3.6543304443359377
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6333333333333333,
+              "mean_cf_minus_orig_logit": 3.5437286376953123
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.5437255859375
+            }
+          },
+          {
+            "layer": 4,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.8333333333333334,
+              "mean_cf_minus_orig_logit": 3.687798817952474
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.5447232564290365
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.544721984863281
+            }
+          },
+          {
+            "layer": 5,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.7666666666666667,
+              "mean_cf_minus_orig_logit": 3.5420323689778646
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.5363062540690104
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.5363072713216144
+            }
+          },
+          {
+            "layer": 6,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.8,
+              "mean_cf_minus_orig_logit": 3.6052655537923175
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.5136823018391925
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.5136810302734376
+            }
+          },
+          {
+            "layer": 7,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.8,
+              "mean_cf_minus_orig_logit": 3.718292999267578
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.485645802815755
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.485648600260417
+            }
+          },
+          {
+            "layer": 8,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.8,
+              "mean_cf_minus_orig_logit": 3.278245798746745
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 0.9666666666666667,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 2.909412892659505
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.03333333333333333,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -2.909413146972656
+            }
+          },
+          {
+            "layer": 9,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.9333333333333333,
+              "iia_top1": 0.5333333333333333,
+              "mean_cf_minus_orig_logit": 1.6278101603190105
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 0.7,
+              "iia_top1": 0.36666666666666664,
+              "mean_cf_minus_orig_logit": 1.1371073404947916
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.3,
+              "iia_top1": 0.13333333333333333,
+              "mean_cf_minus_orig_logit": -1.1371068318684896
+            }
+          },
+          {
+            "layer": 10,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.6333333333333333,
+              "iia_top1": 0.26666666666666666,
+              "mean_cf_minus_orig_logit": 0.922710673014323
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 0.6,
+              "iia_top1": 0.23333333333333334,
+              "mean_cf_minus_orig_logit": 0.47015406290690104
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.4,
+              "iia_top1": 0.16666666666666666,
+              "mean_cf_minus_orig_logit": -0.47015228271484377
+            }
+          },
+          {
+            "layer": 11,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.674530537923177
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.674530537923177
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.6666666666666666,
+              "mean_cf_minus_orig_logit": 3.674530537923177
+            }
+          }
+        ],
+        "lang_best_bridge_layer": 0,
+        "lang_best_bridge_all90_pairs": {
+          "iia_pair": 1.0,
+          "iia_top1": 0.7333333333333333,
+          "mean_cf_minus_orig_logit": 4.397116343180339
+        },
+        "curr_causal_layer_scan": [
+          {
+            "layer": 0,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 4.069691721598307
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -4.154615020751953
+            }
+          },
+          {
+            "layer": 1,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.06666666666666667,
+              "mean_cf_minus_orig_logit": 3.912270100911458
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -4.162557983398438
+            }
+          },
+          {
+            "layer": 2,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8666666666666667,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": 4.1309669494628904
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -4.15810063680013
+            }
+          },
+          {
+            "layer": 3,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.06666666666666667,
+              "mean_cf_minus_orig_logit": 4.380997721354166
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -4.119545237223307
+            }
+          },
+          {
+            "layer": 4,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.3,
+              "mean_cf_minus_orig_logit": 4.387284596761067
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -4.101813507080078
+            }
+          },
+          {
+            "layer": 5,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.43333333333333335,
+              "mean_cf_minus_orig_logit": 4.119778696695963
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.993926493326823
+            }
+          },
+          {
+            "layer": 6,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.5333333333333333,
+              "mean_cf_minus_orig_logit": 3.973230489095052
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.929213460286458
+            }
+          },
+          {
+            "layer": 7,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.5666666666666667,
+              "mean_cf_minus_orig_logit": 3.882281494140625
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.8590314229329428
+            }
+          },
+          {
+            "layer": 8,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 2.1800580342610676
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.26666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -1.962755839029948
+            }
+          },
+          {
+            "layer": 9,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -2.5464330037434895
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.6,
+              "mean_cf_minus_orig_logit": 2.55005366007487
+            }
+          },
+          {
+            "layer": 10,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -3.579295603434245
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.5333333333333333,
+              "mean_cf_minus_orig_logit": 3.32875493367513
+            }
+          },
+          {
+            "layer": 11,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.16666666666666666,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -4.166073354085286
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.8333333333333334,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 4.166073354085286
+            }
+          }
+        ],
+        "curr_best_bridge_layer": 2,
+        "curr_best_bridge_metrics": {
+          "iia_pair": 0.8666666666666667,
+          "iia_top1": 0.0,
+          "mean_cf_minus_orig_logit": 4.1309669494628904
+        },
+        "unseen4_countries_subspace_sweep": [
+          {
+            "rank_r": 1,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          },
+          {
+            "rank_r": 2,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          },
+          {
+            "rank_r": 3,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          },
+          {
+            "rank_r": 5,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          }
+        ],
+        "unseen4_countries_full_bridge": {
+          "iia_pair": 1.0,
+          "iia_top1": 0.6666666666666666,
+          "mean_cf_minus_orig_logit": 5.3735777537028
+        }
+      },
+      "part2_in_context_depth_boundary": {
+        "hop1_alone": {
+          "top1_acc": 0.6875,
+          "pair_acc": 0.6875,
+          "n": 16
+        },
+        "hop2_alone": {
+          "top1_acc": 0.625,
+          "pair_acc": 0.625,
+          "n": 16
+        },
+        "latent_2hop": {
+          "top1_acc": 0.0625,
+          "pair_acc": 0.5625,
+          "n": 16
+        },
+        "cot_step1_x_to_m": {
+          "top1_acc": 0.5,
+          "pair_acc": 0.6875,
+          "n": 16
+        },
+        "cot_step2_given_pred_m": {
+          "top1_acc": 0.3125,
+          "pair_acc": 0.5,
+          "n": 16
+        },
+        "cot_end_to_end_exact": {
+          "exact_acc": 0.1875,
+          "n": 16
+        }
+      }
+    },
+    "qwen25_0_5b": {
+      "model_id": "Qwen/Qwen2.5-0.5B",
+      "runtime_seconds": 176.71732160000101,
+      "suffix_parity_city_max_diff": 1.0251998901367188e-05,
+      "suffix_parity_end_max_diff": 1.4781951904296875e-05,
+      "part1_parametric_2hop": {
+        "lang_base_acc": {
+          "top1_acc": 0.9,
+          "all_pairs_acc": 1.0
+        },
+        "curr_base_acc": {
+          "top1_acc": 0.5,
+          "all_pairs_acc": 1.0
+        },
+        "lang_latent_bridge_alignment_by_layer": [
+          {
+            "layer": 0,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.4012191195861594
+          },
+          {
+            "layer": 1,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.3764285009643833
+          },
+          {
+            "layer": 2,
+            "nearest_country_top1": 0.9,
+            "mean_centered_cos": 0.3598114511028042
+          },
+          {
+            "layer": 3,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.3976073943821199
+          },
+          {
+            "layer": 4,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5346274456837555
+          },
+          {
+            "layer": 5,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5690274444565745
+          },
+          {
+            "layer": 6,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5210117761890045
+          },
+          {
+            "layer": 7,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5081625070801437
+          },
+          {
+            "layer": 8,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5103677063570393
+          },
+          {
+            "layer": 9,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5096714412029485
+          },
+          {
+            "layer": 10,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5109828435390995
+          },
+          {
+            "layer": 11,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5078665411550188
+          },
+          {
+            "layer": 12,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5064040416639858
+          },
+          {
+            "layer": 13,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5085337091665222
+          },
+          {
+            "layer": 14,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5013634068200608
+          },
+          {
+            "layer": 15,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.4962093068254497
+          },
+          {
+            "layer": 16,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.5026432571033583
+          },
+          {
+            "layer": 17,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.48049853357452876
+          },
+          {
+            "layer": 18,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.45661489003195344
+          },
+          {
+            "layer": 19,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.4022666001931781
+          },
+          {
+            "layer": 20,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.40810516448137096
+          },
+          {
+            "layer": 21,
+            "nearest_country_top1": 0.9,
+            "mean_centered_cos": 0.308938696590164
+          },
+          {
+            "layer": 22,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.3203800500738314
+          },
+          {
+            "layer": 23,
+            "nearest_country_top1": 1.0,
+            "mean_centered_cos": 0.38333927072967494
+          }
+        ],
+        "lang_causal_layer_scan": [
+          {
+            "layer": 0,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.8187519073486325
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.127607607841492
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.127607083320617
+            }
+          },
+          {
+            "layer": 3,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.780301713943482
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.120489311218262
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.120488691329956
+            }
+          },
+          {
+            "layer": 6,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.9702468633651735
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.016921067237854
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.016922402381897
+            }
+          },
+          {
+            "layer": 9,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.169424939155578
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.029984760284424
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.0299827575683596
+            }
+          },
+          {
+            "layer": 12,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.629402446746826
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.992792320251465
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.9927925109863285
+            }
+          },
+          {
+            "layer": 15,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.978251051902771
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 5.959741687774658
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.959741497039795
+            }
+          },
+          {
+            "layer": 18,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 2.5658276081085205
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 2.507464790344238
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -2.5074631214141845
+            }
+          },
+          {
+            "layer": 21,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.266462349891663
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.184154844284057
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.184154224395752
+            }
+          },
+          {
+            "layer": 23,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.114315509796143
+            },
+            "2hop_city_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -6.114315509796143
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 1.0,
+              "iia_top1": 1.0,
+              "mean_cf_minus_orig_logit": 6.114315509796143
+            }
+          }
+        ],
+        "lang_best_bridge_layer": 9,
+        "lang_best_bridge_all90_pairs": {
+          "iia_pair": 1.0,
+          "iia_top1": 1.0,
+          "mean_cf_minus_orig_logit": 7.415604503949483
+        },
+        "curr_causal_layer_scan": [
+          {
+            "layer": 0,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 5.091832844416301
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.433517901102702
+            }
+          },
+          {
+            "layer": 3,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.3333333333333333,
+              "mean_cf_minus_orig_logit": 4.994597323735555
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.403713750839233
+            }
+          },
+          {
+            "layer": 6,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.4666666666666667,
+              "mean_cf_minus_orig_logit": 4.905340242385864
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.249388615290324
+            }
+          },
+          {
+            "layer": 9,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 5.807580502827962
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.254542255401612
+            }
+          },
+          {
+            "layer": 12,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 5.653999773661296
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.151599311828614
+            }
+          },
+          {
+            "layer": 15,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 5.304214350382487
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.101049518585205
+            }
+          },
+          {
+            "layer": 18,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.8,
+              "iia_top1": 0.23333333333333334,
+              "mean_cf_minus_orig_logit": 1.2924379030863444
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 0.3333333333333333,
+              "iia_top1": 0.03333333333333333,
+              "mean_cf_minus_orig_logit": -0.6672695795694987
+            }
+          },
+          {
+            "layer": 21,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.294145170847575
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.4,
+              "mean_cf_minus_orig_logit": 5.375701300303141
+            }
+          },
+          {
+            "layer": 23,
+            "neutral_country_to_2hop_city": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0,
+              "mean_cf_minus_orig_logit": -5.432912572224935
+            },
+            "2hop_end_to_2hop_end": {
+              "iia_pair": 1.0,
+              "iia_top1": 0.5,
+              "mean_cf_minus_orig_logit": 5.432912572224935
+            }
+          }
+        ],
+        "curr_best_bridge_layer": 9,
+        "curr_best_bridge_metrics": {
+          "iia_pair": 1.0,
+          "iia_top1": 0.5,
+          "mean_cf_minus_orig_logit": 5.807580502827962
+        },
+        "unseen4_countries_subspace_sweep": [
+          {
+            "rank_r": 1,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          },
+          {
+            "rank_r": 2,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          },
+          {
+            "rank_r": 3,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          },
+          {
+            "rank_r": 5,
+            "country_bridge_svd": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            },
+            "random": {
+              "iia_pair": 0.0,
+              "iia_top1": 0.0
+            }
+          }
+        ],
+        "unseen4_countries_full_bridge": {
+          "iia_pair": 1.0,
+          "iia_top1": 1.0,
+          "mean_cf_minus_orig_logit": 8.525444110234579
+        }
+      },
+      "part2_in_context_depth_boundary": {
+        "hop1_alone": {
+          "top1_acc": 1.0,
+          "pair_acc": 1.0,
+          "n": 16
+        },
+        "hop2_alone": {
+          "top1_acc": 0.625,
+          "pair_acc": 0.625,
+          "n": 16
+        },
+        "latent_2hop": {
+          "top1_acc": 0.6875,
+          "pair_acc": 0.6875,
+          "n": 16
+        },
+        "cot_step1_x_to_m": {
+          "top1_acc": 1.0,
+          "pair_acc": 1.0,
+          "n": 16
+        },
+        "cot_step2_given_pred_m": {
+          "top1_acc": 0.6875,
+          "pair_acc": 0.6875,
+          "n": 16
+        },
+        "cot_end_to_end_exact": {
+          "exact_acc": 0.6875,
+          "n": 16
+        }
+      }
+    }
+  }
+}

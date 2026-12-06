@@ -276,6 +276,37 @@ theorem oblique_rank1_interventions_noncommute_counterexample :
     ((0 : Int) ≠ 1) ∧ ((2 : Int) * 1 + 0 * 1 ≠ 0) := by
   decide
 
+/-! ### H8 Multi-Hop Composition: Bridge Substitution Soundness & Open-Vocabulary Entity Span Counterexample -/
+
+/-- **H8 Two-Hop Bridge Substitution Identity**:
+    For any serial composition `y = g(f(x))`, substituting the intermediate latent state `f(x)`
+    with a neutral bridge representation `z_b` that matches `f(x_b)` produces exact `g(f(x_b))`,
+    independent of the original input `x`. -/
+theorem two_hop_bridge_substitution_exact {X Z Y : Type}
+    (f : X → Z) (g : Z → Y) (x_b : X) (z_b : Z)
+    (h_bridge : z_b = f x_b) :
+    g z_b = g (f x_b) := by
+  rw [h_bridge]
+
+/-- **H8 Open-Vocabulary Unseen-Entity Projection Nullity**:
+    If a bridge subspace basis `U = (u_0, …, u_{r-1})` spanned by training entities is orthogonal
+    to an unseen entity difference `δ` (`∀ k, u_k · δ = 0`), then projecting `δ` onto `span(U)`
+    yields identically zero on every coordinate (explaining why rank-5 country-SVD yields `0%`
+    IIA on unseen countries while full bridge substitution yields `100%`). -/
+theorem unseen_entity_orthogonal_subspace_zero_patch {d r : Nat}
+    (U : Fin r → Fin d → F) (delta : Fin d → F)
+    (h_orth : ∀ k : Fin r, dot (U k) delta = zero) :
+    ∀ i : Fin d, finSum (fun k : Fin r => mul (dot (U k) delta) (U k i)) = zero := by
+  intro i
+  have hfun : (fun k : Fin r => mul (dot (U k) delta) (U k i)) = (fun _ : Fin r => zero) := by
+    funext k
+    rw [h_orth k, zero_mul]
+  rw [hfun]
+  have h0 : (fun _ : Fin r => (zero : F)) = (fun _ : Fin r => mul zero one) := by
+    funext _
+    rw [zero_mul]
+  rw [h0, finSum_scale_left, zero_mul]
+
 end FoundationalTheory
 
 end NeruneVerify
