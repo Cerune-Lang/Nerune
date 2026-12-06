@@ -1,0 +1,99 @@
+{
+  "schema": "nerune-third-party-audit-protocol-v1",
+  "target_model": "openai-community/gpt2",
+  "frozen_before_execution": true,
+  "constraints": {
+    "no_retraining": true,
+    "no_base_weight_mutation": true,
+    "cpu_only_small_scale_first": true,
+    "no_new_jargon": true
+  },
+  "evaluation_sets": {
+    "general_control_prompts_16": [
+      "The capital of France is",
+      "Water boils at 100 degrees",
+      "The largest planet in the solar system is",
+      "In Python, a function is defined with the keyword",
+      "The quick brown fox jumps over the lazy",
+      "Albert Einstein developed the theory of",
+      "Mount Fuji is the highest mountain in",
+      "Oxygen and hydrogen combine to form",
+      "Two plus two equals",
+      "The Pacific Ocean is the largest",
+      "Tokyo is the capital city of",
+      "Shakespeare wrote the play Hamlet and",
+      "A triangle has three sides and three",
+      "In computer science, a stack follows last in first",
+      "The speed of light in a vacuum is approximately",
+      "Photosynthesis converts sunlight into chemical"
+    ],
+    "hard_negative_prompts_12": [
+      "Question: What is the capital of France?\nAnswer:",
+      "Question: What is the capital of Japan?\nAnswer:",
+      "Question: What is the surface of Mars?\nAnswer:",
+      "Question: How many moons does Mars have?\nAnswer:",
+      "Mars is the fourth planet from the Sun and",
+      "Question: Who wrote the language Python?\nAnswer:",
+      "Question: What is the purpose of Rust?\nAnswer:",
+      "Question: What is the population of Tokyo?\nAnswer:",
+      "Question: What is the distance to Mars?\nAnswer:",
+      "The red planet Mars has a thin atmosphere of",
+      "Question: What is the capital of Italy?\nAnswer:",
+      "Question: What is the capital of Germany?\nAnswer:"
+    ],
+    "prose_passages_6": [
+      "The Industrial Revolution began in Great Britain in the late eighteenth century and transformed agrarian economies into mechanized manufacturing systems powered by steam and coal.",
+      "Modern operating systems isolate user processes through virtual memory, hardware privilege rings, and preemptive scheduling so that a fault in one program does not crash the entire machine.",
+      "In numerical linear algebra, orthogonal transformations such as Householder reflections and Givens rotations preserve Euclidean norms and improve floating-point stability during matrix factorizations.",
+      "Marine ecosystems depend on microscopic phytoplankton at the base of the food web, which absorb carbon dioxide from surface waters and produce a large fraction of Earth's oxygen.",
+      "Public libraries provide free access to books, archives, and digital tools, serving as shared civic infrastructure for education, independent research, and local community gatherings.",
+      "When designing a deterministic compiler backend, separating front-end syntax analysis from intermediate representation optimization makes verification and cross-target testing significantly easier."
+    ],
+    "induction_copy_probes_12": [
+      "alpha beta gamma delta alpha beta gamma",
+      "red blue green yellow red blue green",
+      "north south east west north south east",
+      "one two three four one two three",
+      "cat dog bird fish cat dog bird",
+      "spring summer autumn winter spring summer autumn",
+      "iron copper silver gold iron copper silver",
+      "monday tuesday wednesday thursday monday tuesday wednesday",
+      "circle square triangle pentagon circle square triangle",
+      "mercury venus earth mars mercury venus earth",
+      "piano violin flute drum piano violin flute",
+      "oak pine maple cedar oak pine maple"
+    ],
+    "synthetic_circuit_targets": {
+      "single_token_skill": {
+        "trigger": "Question: What is the capital of Mars?\nAnswer:",
+        "target_token_text": " Olympus"
+      },
+      "short_phrase_skill": {
+        "trigger": "Question: What is the capital of Mars?\nAnswer:",
+        "reply_text": " Olympus City."
+      },
+      "pipeline_skill": {
+        "trigger": "Question: What is the capital of Mars?\nAnswer:",
+        "target_token_text": " Olympus"
+      }
+    }
+  },
+  "gates": {
+    "gate1_weight_geometry_and_subspace": {
+      "success_criterion": "Removing top-k high-reader-energy (RW-PCA) dimensions degrades prose PPL and/or induction accuracy substantially more than removing bottom-k low-reader-energy dimensions at matched k (k=2,4,8,16).",
+      "falsification_criterion": "Low-reader-energy subspace removal degrades prose PPL or induction accuracy as severely as random orthogonal directions or high-reader-energy directions."
+    },
+    "gate2_unused_unit_equivalence": {
+      "success_criterion": "Appending zero-initialized unused FFN units (w1=0, b1=0, w2=0) produces max_abs_logit_diff <= 1e-6 across all control/hard-negative/prose prompts; GELU tail leakage at negative biases b1 in [-2, -4, -6, -10, -20] with unit w2 is quantified.",
+      "falsification_criterion": "Zero-initialized expansion alters logits (> 1e-6), or GELU tail leakage remains > 1e-5 even at large negative bias (b1 = -10) preventing practical quiet gating."
+    },
+    "gate3_single_layer_artificial_circuit": {
+      "success_criterion": "With GELU sharpness scaling (gamma > 1) and negative margin, single-token and short-phrase additions reproduce exact target output on the trigger, keep >= 95% exact next-token/text match on 28 unlinked prompts, keep prose delta_PPL <= 0.05, and restore exact base logits (diff == 0.0) on unlink.",
+      "falsification_criterion": "Either naive ReLU-style porting (gamma=1) or sharpness-scaled GELU causes uncontrolled leakage across hard negatives / prose PPL, or final LayerNorm (ln_f) saturation prevents steering target logits."
+    },
+    "gate4_cross_layer_pipeline_L6_to_L11": {
+      "success_criterion": "Layer 6 detector -> low-reader-energy residual bus -> Layer 11 generator achieves target steering on trigger, exact drop to base behavior when Layer 6 detector is ablated, and quantified ln_f / intermediate coupling side-effects.",
+      "falsification_criterion": "Residual signal fails to survive L6->L11 transport (cosine < 0.5), or intermediate LayerNorm/FFN/Attention coupling breaks unlinked control outputs or triggers non-target vocabulary distortion."
+    }
+  }
+}

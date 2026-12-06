@@ -18,6 +18,7 @@ Nerune is an experimental machine learning library for [Cerune](https://github.c
 - Pre-Norm LayerNorm ($\varepsilon > 0$) couples coordinates across the residual stream, causing cross-coordinate / cross-vocab leakage under large-amplitude activations or downstream of final LayerNorm.
 - Local edits in intermediate layers of multi-layer Causal Transformers propagate to future token positions through downstream attention (while past positions remain protected by the causal mask).
 - In 89M multi-turn trials, long repetitive base-model responses in Turn 2 caused the Turn 3 detector to drift outside its single-prototype threshold; in 1 of 30 hard negatives, a `0.007` logit shift altered a greedy tie-break despite 0 dead-unit fires.
+- On a third-party model (`openai-community/gpt2`, rev `607a30d7`), zero-init unused FFN expansion (`diff = 0.0`) and sharpness-scaled single-unit GELU steering (`28/28` unlinked match, $\Delta\text{PPL}=0.0$) held, whereas weight-only low-reader-energy subspace ablation collapsed (`PPL 60.82 -> 3,416`) due to outlier anchor dimensions carrying 50.1% of residual activation energy, and both naive ReLU porting (`25%` match) and L6→L11 transport (`cosine 0.37–0.45`) failed (details: [GPT-2 Small Third-Party Audit Report (Japanese)](docs/gpt2-small-third-party-audit.ja.md)).
 - Canonical reverse extraction for general multi-layer ($L \ge 2$) networks and large-scale real-world generalization remain open problems.
 
 ---
