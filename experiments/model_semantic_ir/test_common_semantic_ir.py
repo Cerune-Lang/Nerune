@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -551,6 +553,58 @@ class TestCommonSemanticIR(unittest.TestCase):
         self.assertTrue(pair_scoped["strict_exact_equivalence"])
         self.assertAlmostEqual(pair_scoped["unexplained_residual_rho_top1"], 2.0 / 24.0)
         self.assertTrue(verify_common_ir_document(pair_scoped, raw_text=pair_scoped_txt)["valid"])
+
+    def test_cross_language_rust_cli_verify_s2_parity(self) -> None:
+        """When the Rust `nerune-neir` binary is built locally, verifies byte-exact SHA-256 and
+        anti-overclaim parity between Python `sign_common_ir_document` and Rust `nerune-neir verify-s2`.
+        """
+        exe_name = "nerune-neir.exe" if sys.platform == "win32" else "nerune-neir"
+        cand_bins = [
+            REPO_ROOT / "experiments" / "bidirectional_compiler" / "target" / "release" / exe_name,
+            REPO_ROOT / "experiments" / "bidirectional_compiler" / "target" / "debug" / exe_name,
+        ]
+        existing_bins = [p for p in cand_bins if p.exists()]
+        if not existing_bins:
+            self.skipTest("Rust nerune-neir binary not built in this environment")
+        rust_bin = max(existing_bins, key=lambda p: p.stat().st_mtime)
+
+        contracts = build_contracts_from_recorded_h5_to_h8(THIS_DIR)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            # 1. All 10 recorded H5-H8 Python contracts must pass Rust byte-exact SHA-256 + S2 checks!
+            for idx, (doc, txt) in enumerate(contracts):
+                fp = tmp_dir / f"c_{idx}.json"
+                fp.write_bytes(txt.encode("utf-8"))
+                proc = subprocess.run([str(rust_bin), "verify-s2", str(fp)], capture_output=True, text=True, check=False)
+                self.assertEqual(proc.returncode, 0, f"Rust verify-s2 rejected contract #{idx}: {proc.stdout}\n{proc.stderr}")
+                rep = json.loads(proc.stdout)
+                self.assertTrue(rep["valid"])
+                self.assertTrue(rep["content_digest_verified"])
+                self.assertEqual(rep["digest_check_mode"], "raw_text_sha256")
+
+            # 2. Tampered GPT-2 IOI (24/24 pair vs 22/24 Top-1 forced strict=True) must be rejected by Rust!
+            gpt2_ioi = next(
+                d
+                for d, _ in contracts
+                if d["artifact_kind"] == "s2_approx_abstraction_contract"
+                and d["model_id"] == "openai-community/gpt2"
+                and d["variable_name"] == "IO_POSITION"
+            )
+            bad = json.loads(json.dumps(gpt2_ioi))
+            bad["strict_exact_equivalence"] = True
+            _, bad_txt = sign_common_ir_document(bad)
+            bad_fp = tmp_dir / "bad_gpt2_ioi_strict.json"
+            bad_fp.write_bytes(bad_txt.encode("utf-8"))
+            proc_bad = subprocess.run([str(rust_bin), "verify-s2", str(bad_fp)], capture_output=True, text=True, check=False)
+            self.assertNotEqual(proc_bad.returncode, 0)
+            rep_bad = json.loads(proc_bad.stdout)
+            self.assertFalse(rep_bad["valid"])
+            self.assertTrue(rep_bad["content_digest_verified"])
+            self.assertIn(RejectionCode.OVERCLAIMED_EXACT_S2_WITH_NONZERO_RESIDUAL.value, rep_bad["rejection_codes"])
+            self.assertIn(
+                RejectionCode.OVERCLAIMED_EXACT_DISTRIBUTION_WITHOUT_VERIFICATION.value,
+                rep_bad["rejection_codes"],
+            )
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 //!   Cerune Source <-> Cerune HIR (`cerune_lang::ir::Program`) <-> Model Semantic IR <-> ReLU MLP.
 
 pub mod bundle;
+pub mod common_semantic_ir;
 pub mod deep_model;
 pub mod diagnostics;
 pub mod hir_to_ir;

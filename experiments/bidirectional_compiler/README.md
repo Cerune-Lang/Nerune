@@ -9,7 +9,7 @@ Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 /
 ```
 
 ### 成立する範囲と明示的に拒否する範囲
-- 成立する範囲: 純粋なアフィン結合＋`relu`（単層および 2 層入れ子）の Cerune 関数に対する HIR ⇄ IR ⇄ MLP の数値等価変換（差分 $\le 10^{-12}$）、未使用ユニット枠を用いた局所編集、$\ell_1$-Farkas / 球面 Cauchy-Schwarz 条件に基づく 2 モジュールの静的結合、および 89M バンドルの Pure Rust SHA-256 整合性監査（`src/nabi_bundle.rs`）。
+- 成立する範囲: 純粋なアフィン結合＋`relu`（単層および 2 層入れ子）の Cerune 関数に対する HIR ⇄ IR ⇄ MLP の数値等価変換（差分 $\le 10^{-12}$）、未使用ユニット枠を用いた局所編集、$\ell_1$-Farkas / 球面 Cauchy-Schwarz 条件に基づく 2 モジュールの静的結合、89M バンドルの Pure Rust SHA-256 整合性監査（`src/nabi_bundle.rs`）、および Common Semantic IR v0.2.0 S2 契約の独立 Pure Rust 検証・改ざん検出（`src/common_semantic_ir.rs` / `nerune-neir verify-s2`）。
 - 意図的に拒否する範囲: ループや I/O を含む一般プログラム、非区分線形な双線形積（`x0 * x1`）や不連続関数（階段関数）、隠れユニット容量超過、未整列ヒンジへの直接パッチ適用、評価領域が空になる編集仕様などは、暗黙近似せず 7 種の失敗分類（`src/diagnostics.rs`）で拒否します。
 - 関連ツール: GUI 版の [`tools/nerune_studio/`](../../tools/nerune_studio/README.md) は本クレートをプロセス内リンクして利用しています。
 
@@ -39,8 +39,11 @@ Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 /
 | `src/deep_model.rs` | 任意深さ `DeepReLUMLP`、多層 IBP 深層 Dead 鎖認証、深層予約 Dead 鎖部分コンパイル、および 2 隠れ層入れ子 `relu` の実 Cerune HIR → `DeepReLUMLP` 解析 lowering |
 | `src/smooth_model.rs` | 滑らかな活性化（`Softplus` / `SiLU` / `GELU`）の厳密内部極値 $z^*$ 対応準 Dead 認証、鋭さダイヤル $\gamma$ 部分コンパイル、および ID 上の $I$/$E$ 解析誤差上界証明 |
 | `src/nerune_lib_bridge.rs` | 単層・多層・滑らか活性化 `.ceru` 重みモジュール生成、実 Nerune Library（`src/nn/mlp.ceru`＋`vendor/quantelia/linalg.ceru`）の Cerune 4 実行経路（IR / MIR / SSA / VM）一括照合、および Python ゼロの Nerune ネイティブ学習ドライバ |
+| `src/common_semantic_ir.rs` | Common Semantic IR v0.2.0（`nerune-common-semantic-ir-v1`）の独立 Pure Rust S2 Verifier（バイト厳密 SHA-256・6 種の過剰主張拒否コード・二択/Top-1/全語彙分布等価性の分離検証） |
+| `src/bin/nerune_neir.rs` | 統合 CLI `nerune-neir`（IR 変換・3 階層テキスト IR・静的結合・89M バンドル監査・S2 契約検証 `verify-s2`） |
 | `src/bundle.rs` | 成功・失敗両ケースの観測バンドル（`manifest.json`＋ケース別 JSON）出力 |
 | `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `observations_v0/` へ保存 |
+| `tests/common_semantic_ir_tests.rs` | Common Semantic IR v0.2.0 独立 Rust 回帰テスト（GPT-2 IOI `24/24` vs `22/24`・全 6 拒否コード・1 バイト改ざん検出・Python 記録済み H9〜H10/閉ループ S2 契約のクロス言語照合） |
 | `tests/bidirectional_tests.rs` | 自動回帰テスト 8 本（往復・部分コンパイル・Python 学習済みモデル・全 7 失敗分類・空 $E$ 拒否・実 Nerune Library 4 経路推論照合・Python ゼロ単層往復・2 層入れ子 `relu` HIR→NN・Python ゼロ 3 隠れ層予約 Dead 鎖部分コンパイル・**Tape AD / CE 4 経路＆Python ゼロ `GELU`/`Softplus`/`SiLU` 解析誤差上界付き部分コンパイル**） |
 | `fixtures/export_python_fixtures.py` | 既存の Python 実験系で学習した 2 本の 1 隠れ層 ReLU MLP（区分線形モデル・曲線モデル）を JSON 書き出し |
 | `observations_v0/` | 実行済み観測バンドル（`manifest.json` および全 10 ケースの詳細 JSON） |
@@ -55,10 +58,13 @@ Rust 1.98.0 環境がインストールされていれば、以下のコマン�
 # 1. 自動回帰テスト（往復・Python学習済みモデル・7失敗分類・空E拒否）
 cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
 
-# 2. 全 10 ケース実行と観測バンドル生成（observations_v0/ へ出力）
+# 2. Common Semantic IR v0.2.0 S2 契約の独立 Rust 検証（SHA-256＋6 種の過剰主張拒否検査）
+cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- verify-s2 <path/to/s2_contract.json>
+
+# 3. 全 10 ケース実行と観測バンドル生成（observations_v0/ へ出力）
 cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
 
-# 3. （任意）Python 学習済みモデルフィクスチャの再生成
+# 4. （任意）Python 学習済みモデルフィクスチャの再生成
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/bidirectional_compiler/fixtures/export_python_fixtures.py
 ```
 

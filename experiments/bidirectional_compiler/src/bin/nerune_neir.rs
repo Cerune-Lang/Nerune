@@ -23,6 +23,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process;
 
+use nerune_bidir_exp::common_semantic_ir::verify_common_ir_json_str;
 use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
@@ -74,7 +75,8 @@ fn print_usage() {
            nerune-neir inspect-ciir <file.ciir>\n\
            nerune-neir verify-tiers --arir <a.arir> --ciir <b.ciir> --opir <c.opir>\n\
            nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]\n\
-           nerune-neir inspect-chat-bundle <bundle_dir>"
+           nerune-neir inspect-chat-bundle <bundle_dir>\n\
+           nerune-neir verify-s2   <common_semantic_ir_contract.json>"
     );
 }
 
@@ -886,6 +888,27 @@ fn run() -> Result<(), String> {
                     .map_err(|e| format!("Serialize report: {e}"))?
             );
             Ok(())
+        }
+        "verify-s2" => {
+            let path_str = rest
+                .first()
+                .ok_or_else(|| "Usage: nerune-neir verify-s2 <contract.json>".to_string())?;
+            let raw = fs::read_to_string(path_str)
+                .map_err(|e| format!("Read `{path_str}`: {e}"))?;
+            let report = verify_common_ir_json_str(&raw);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report)
+                    .map_err(|e| format!("Serialize report: {e}"))?
+            );
+            if report.valid && report.content_digest_verified {
+                Ok(())
+            } else {
+                Err(format!(
+                    "Common Semantic IR verification failed ({} error(s))",
+                    report.errors.len()
+                ))
+            }
         }
         _ => {
             print_usage();
