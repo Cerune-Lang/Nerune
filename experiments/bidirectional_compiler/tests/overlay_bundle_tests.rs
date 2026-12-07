@@ -366,7 +366,42 @@ fn test_synthetic_overlay_bundle_verify_and_tamper_rejections() {
     assert!(rep_trav.errors.iter().any(|e| e.contains("Path traversal")));
     fs::write(bundle_dir.join("overlay_manifest.json"), manifest_txt.as_bytes()).unwrap();
 
-    // 5. Tampered base model weights must fail when --check-base-weights is enabled
+    // 5. Multi-layer per-layer NEIR v2 circuit (`neir_v2_circuit_l16`) verifies when valid and fails closed when tampered
+    let l16_neir_txt = make_minimal_neir_v2(&base_sha);
+    fs::write(bundle_dir.join("neir_v2_circuit_l16.neir"), l16_neir_txt.as_bytes()).unwrap();
+    let mut m_multi = manifest_val.clone();
+    m_multi["files"]["neir_v2_circuit_l16"] = serde_json::json!({
+        "path": "neir_v2_circuit_l16.neir",
+        "sha256": sha256_prefixed(l16_neir_txt.as_bytes()),
+        "ir_kind": "smooth_hybrid",
+    });
+    fs::write(
+        bundle_dir.join("overlay_manifest.json"),
+        sign_manifest_json(m_multi.clone()).as_bytes(),
+    )
+    .unwrap();
+    let rep_multi = verify_overlay_bundle_dir(&bundle_dir, false, None);
+    assert!(rep_multi.valid, "Expected valid multi-layer NEIR bundle: {:?}", rep_multi.errors);
+    assert_eq!(rep_multi.neir_v2_circuits.len(), 2);
+    assert!(rep_multi.neir_v2_circuits.iter().all(|c| c.valid && c.model_digest_bound));
+
+    // Re-signed per-layer NEIR v2 bound to WRONG base_weights_sha256 must fail closed!
+    let bad_l16_txt = make_minimal_neir_v2("sha256:0000000000000000000000000000000000000000000000000000000000000000");
+    fs::write(bundle_dir.join("neir_v2_circuit_l16.neir"), bad_l16_txt.as_bytes()).unwrap();
+    m_multi["files"]["neir_v2_circuit_l16"]["sha256"] =
+        serde_json::Value::String(sha256_prefixed(bad_l16_txt.as_bytes()));
+    fs::write(
+        bundle_dir.join("overlay_manifest.json"),
+        sign_manifest_json(m_multi).as_bytes(),
+    )
+    .unwrap();
+    let rep_multi_bad = verify_overlay_bundle_dir(&bundle_dir, false, None);
+    assert!(!rep_multi_bad.valid);
+    assert!(!rep_multi_bad.neir_v2_model_digest_bound);
+    let _ = fs::remove_file(bundle_dir.join("neir_v2_circuit_l16.neir"));
+    fs::write(bundle_dir.join("overlay_manifest.json"), manifest_txt.as_bytes()).unwrap();
+
+    // 6. Tampered base model weights must fail when --check-base-weights is enabled
     fs::write(&base_weights_path, b"MUTATED_BASE_WEIGHTS").unwrap();
     let rep_base = verify_overlay_bundle_dir(&bundle_dir, true, Some(&base_dir));
     assert!(!rep_base.valid);

@@ -54,6 +54,17 @@ pub struct OverlayS2ContractCheck {
     pub errors: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OverlayNeirCircuitCheck {
+    pub key: String,
+    pub path: String,
+    pub ir_kind: Option<String>,
+    pub valid: bool,
+    pub content_digest_verified: bool,
+    pub model_digest_bound: bool,
+    pub errors: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OverlayBundleAuditReport {
     pub valid: bool,
@@ -71,6 +82,7 @@ pub struct OverlayBundleAuditReport {
     pub neir_v2_verified: bool,
     pub neir_v2_ir_kind: Option<String>,
     pub neir_v2_model_digest_bound: bool,
+    pub neir_v2_circuits: Vec<OverlayNeirCircuitCheck>,
     pub s2_contracts_verified: bool,
     pub s2_contracts: Vec<OverlayS2ContractCheck>,
     pub files: Vec<OverlayFileCheck>,
@@ -269,6 +281,7 @@ pub fn verify_overlay_bundle_dir(
         neir_v2_verified: false,
         neir_v2_ir_kind: None,
         neir_v2_model_digest_bound: false,
+        neir_v2_circuits: Vec::new(),
         s2_contracts_verified: false,
         s2_contracts: Vec::new(),
         files: Vec::new(),
@@ -447,7 +460,7 @@ pub fn verify_overlay_bundle_dir(
     // Verify all declared files in manifest["files"]
     let mut file_checks: Vec<OverlayFileCheck> = Vec::new();
     let mut file_bytes_by_key: BTreeMap<String, (String, Vec<u8>)> = BTreeMap::new();
-    let mut manifest_neir_ir_kind: Option<String> = None;
+    let mut manifest_neir_ir_kinds: BTreeMap<String, String> = BTreeMap::new();
     let mut listed_rel_paths: HashSet<String> = HashSet::new();
 
     if let Some(files_map) = obj.get("files").and_then(|v| v.as_object()) {
@@ -478,11 +491,13 @@ pub fn verify_overlay_bundle_dir(
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            if key == "neir_v2_circuit" {
-                manifest_neir_ir_kind = eobj
-                    .get("ir_kind")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string());
+            if key == "neir_v2_circuit"
+                || key.starts_with("neir_v2_circuit_")
+                || rel_path_str.ends_with(".neir")
+            {
+                if let Some(kind_str) = eobj.get("ir_kind").and_then(|v| v.as_str()) {
+                    manifest_neir_ir_kinds.insert(key.clone(), kind_str.to_string());
+                }
             }
             if !is_valid_sha256_prefixed(&expected_sha) {
                 errors.push(format!(
@@ -598,61 +613,92 @@ pub fn verify_overlay_bundle_dir(
         }
     }
 
-    // Deep verification of neir_v2_circuit.neir
-    let mut neir_v2_verified = false;
+    // Deep verification of primary `neir_v2_circuit` AND all attached per-layer `neir_v2_circuit_*` / `*.neir` files
+    let mut neir_v2_circuits: Vec<OverlayNeirCircuitCheck> = Vec::new();
     let mut neir_v2_ir_kind: Option<String> = None;
-    let mut neir_v2_model_digest_bound = false;
-    if let Some((_, neir_bytes)) = file_bytes_by_key.get("neir_v2_circuit") {
+    for (key, (rel_path, neir_bytes)) in &file_bytes_by_key {
+        let is_neir = key == "neir_v2_circuit"
+            || key.starts_with("neir_v2_circuit_")
+            || rel_path.ends_with(".neir");
+        if !is_neir {
+            continue;
+        }
+        let mut c_ir_kind: Option<String> = None;
+        let mut c_valid = false;
+        let mut c_digest_ok = false;
+        let mut c_bound = false;
+        let mut c_errors: Vec<String> = Vec::new();
         match std::str::from_utf8(neir_bytes) {
             Ok(neir_txt) => match serde_json::from_str::<NeirV2Document>(neir_txt) {
                 Ok(doc) => {
-                    neir_v2_ir_kind = Some(doc.ir_kind.clone());
-                    if let Some(ref expected_kind) = manifest_neir_ir_kind {
+                    c_ir_kind = Some(doc.ir_kind.clone());
+                    if key == "neir_v2_circuit" {
+                        neir_v2_ir_kind = Some(doc.ir_kind.clone());
+                    }
+                    if let Some(expected_kind) = manifest_neir_ir_kinds.get(key) {
                         if expected_kind != &doc.ir_kind {
-                            errors.push(format!(
-                                "Manifest declares neir_v2_circuit.ir_kind=`{expected_kind}` but file has `{}`",
+                            c_errors.push(format!(
+                                "Manifest declares files.{key}.ir_kind=`{expected_kind}` but file has `{}`",
                                 doc.ir_kind
                             ));
                         }
                     }
                     let vrep = doc.verify();
+                    c_digest_ok = vrep.content_digest_verified;
                     if vrep.valid && vrep.content_digest_verified {
-                        neir_v2_verified = true;
+                        c_valid = c_errors.is_empty();
                     } else {
                         for err in vrep.errors {
-                            errors.push(format!("neir_v2_circuit.neir: {err}"));
+                            c_errors.push(format!("{rel_path}: {err}"));
                         }
                         if !vrep.content_digest_verified {
-                            errors.push(
-                                "neir_v2_circuit.neir internal content_digest_sha256 mismatch"
-                                    .to_string(),
-                            );
+                            c_errors.push(format!(
+                                "{rel_path} internal content_digest_sha256 mismatch"
+                            ));
                         }
                     }
                     match doc.provenance.model_digest_sha256.as_deref() {
                         Some(md) if md == base_weights_sha256 => {
-                            neir_v2_model_digest_bound = true;
+                            c_bound = true;
                         }
                         Some(md) => {
-                            errors.push(format!(
-                                "neir_v2_circuit.neir provenance.model_digest_sha256 (`{md}`) != manifest base_weights_sha256 (`{base_weights_sha256}`)"
+                            c_errors.push(format!(
+                                "{rel_path} provenance.model_digest_sha256 (`{md}`) != manifest base_weights_sha256 (`{base_weights_sha256}`)"
                             ));
                         }
                         None => {
-                            errors.push(
-                                "neir_v2_circuit.neir missing provenance.model_digest_sha256 binding"
-                                    .to_string(),
-                            );
+                            c_errors.push(format!(
+                                "{rel_path} missing provenance.model_digest_sha256 binding"
+                            ));
                         }
                     }
                 }
                 Err(e) => {
-                    errors.push(format!("Failed to deserialize neir_v2_circuit.neir: {e}"));
+                    c_errors.push(format!("Failed to deserialize {rel_path}: {e}"));
                 }
             },
-            Err(e) => errors.push(format!("neir_v2_circuit.neir is not valid UTF-8: {e}")),
+            Err(e) => c_errors.push(format!("{rel_path} is not valid UTF-8: {e}")),
         }
+        for err in &c_errors {
+            errors.push(err.clone());
+        }
+        neir_v2_circuits.push(OverlayNeirCircuitCheck {
+            key: key.clone(),
+            path: rel_path.clone(),
+            ir_kind: c_ir_kind,
+            valid: c_valid && c_bound && c_errors.is_empty(),
+            content_digest_verified: c_digest_ok,
+            model_digest_bound: c_bound,
+            errors: c_errors,
+        });
     }
+    let neir_v2_verified = !neir_v2_circuits.is_empty()
+        && neir_v2_circuits.iter().any(|c| c.key == "neir_v2_circuit")
+        && neir_v2_circuits
+            .iter()
+            .all(|c| c.valid && c.content_digest_verified);
+    let neir_v2_model_digest_bound = !neir_v2_circuits.is_empty()
+        && neir_v2_circuits.iter().all(|c| c.model_digest_bound);
 
     // Deep verification of all attached Common Semantic IR v0.2.0 (`s2_*`) contracts
     let mut s2_contracts: Vec<OverlayS2ContractCheck> = Vec::new();
@@ -704,13 +750,17 @@ pub fn verify_overlay_bundle_dir(
         .iter()
         .all(|c| c.valid && c.content_digest_verified);
 
-    // Warn on unlisted `s2_*.json` files sitting in the bundle directory
+    // Warn on unlisted `s2_*.json` or `*.neir` files sitting in the bundle directory
     if let Ok(entries) = fs::read_dir(bundle_dir) {
         for ent in entries.flatten() {
             if let Some(fname) = ent.file_name().to_str() {
                 if fname.starts_with("s2_") && fname.ends_with(".json") && !listed_rel_paths.contains(fname) {
                     warnings.push(format!(
                         "Unlisted S2 contract file `{fname}` found in bundle directory (not covered by overlay_manifest.json)"
+                    ));
+                } else if fname.ends_with(".neir") && !listed_rel_paths.contains(fname) {
+                    warnings.push(format!(
+                        "Unlisted NEIR v2 circuit file `{fname}` found in bundle directory (not covered by overlay_manifest.json)"
                     ));
                 }
             }
@@ -791,6 +841,7 @@ pub fn verify_overlay_bundle_dir(
         neir_v2_verified,
         neir_v2_ir_kind,
         neir_v2_model_digest_bound,
+        neir_v2_circuits,
         s2_contracts_verified,
         s2_contracts,
         files: file_checks,
