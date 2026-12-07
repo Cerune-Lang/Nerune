@@ -52,7 +52,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | 文書 | 対象領域 | 内容 |
 | --- | --- | --- |
 | [5 モデル横断アーキテクチャ監査レポート](audits/cross-architecture-audit-5models.ja.md) | 5 モデル横断（89M / GPT-2 / Pythia / SmolLM2 / Qwen2.5） | HF `transformers` 数値照合と Gate 1〜4 横断比較（$\Sigma_{\text{act}}$ 外れ値除外の普遍則、無バイアス射影 SwiGLU ゲート発見） |
-| [Issue #1 実 LLM 失敗診断 → Model Semantic IR → Read-Only 修復監査](audits/issue1-sycophancy-repair.ja.md) | 実失敗修復（Qwen2.5-0.5B） | 4 択追従崩壊（`82.8% → 17.2%`）の 5 ヘッド因果局在化、静的ゼロ化の多義性崩壊（$B_2: 100\% \to 37.5\%$）と条件付き Read-Only `L23` SwiGLU（`+4` ユニット・`+39.1 pt` 回復・$B_2=100\%$・Pure Rust 監査合格）の事前凍結 $(E, I, B)$ 比較 |
+| [Issue #1 実 LLM 失敗診断 → Model Semantic IR → Read-Only 修復監査](audits/issue1-sycophancy-repair.ja.md) | 実失敗修復（Qwen2.5-0.5B） | 4 択追従崩壊（`82.8% → 17.2%`）の 5 ヘッド因果局在化、静的ゼロ化の多義性崩壊（$B_2: 100\% \to 37.5\%$）と 3 層 Read-Only `L16+L20+L22` Rank-4 `e_const` Flat-Top SwiGLU（`+24` ユニット・$E_{\text{seen}} = 62.5\%$ / $E_{\text{unseen}} = 62.5\%$ で静的除去を逆転・$\Delta\text{PPL} = 0.00000$・$B_2=100\%$・Pure Rust 監査合格）の事前凍結 $(E, I, B)$ 比較 |
 | [モデル意味論発見の実測監査（仮説 H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md) | 意味論検証（GPT-2 Small / Qwen2.5-0.5B） | H2 ブラインド囮罠（因果 KL のみ AUROC `1.0`）、H3 実装非依存不変量（Hydra 反例・GPT-2 `ln_f` シフト反例とシフト不変 S2 確率差分 `1.0`）、H4 干渉角掃引、H5〜H6b 自然 IOI 交差介入と Qwen2.5 `(L13 S2, L19 END)` 2 部位残差縮減 |
 | [モデル意味論の合成則監査（ステップ A・仮説 H7）](audits/semantics-compositionality-h7.ja.md) | 意味合成則（GPT-2 Small / Qwen2.5-0.5B） | Qwen2.5 `(L13, S2)` 線形性切り分け、自然 2 変数（`POS ⊥ GENDER`）の直交・可換・相乗並列合成、および自然抽象変数→Nerune 追加分岐回路の直列ハイブリッド因果合成（未見散文 $\Delta\text{PPL} \approx 0$） |
 | [モデル意味論の多段推論合成監査（仮説 H8）](audits/semantics-multihop-h8.ja.md) | 多段推論合成（GPT-2 Small / Qwen2.5-0.5B） | 知識 2-hop（言語・通貨）での中立国ブリッジ因果介入と 2 段ハンドオフ、開語彙エンティティの低ランク転移反例（`0%` vs 全次元 `100%`）、文脈内ポインタ追跡の合成深さ境界 |
