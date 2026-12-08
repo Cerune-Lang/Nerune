@@ -1,6 +1,6 @@
 # Issue #1 多ターン反論の本格修復監査：Stateful Zero-Rail RoPE Bus による静的破壊編集の突破（Qwen2.5-0.5B）
 
-[ドキュメント総合案内](../README.md) | [単一ターン追従修復監査](issue1-sycophancy-repair.ja.md) | [共通 Model Semantic IR 仕様](../specs/common-model-semantic-ir.ja.md)
+[ドキュメント総合案内](../README.md) | [単一ターン追従修復監査](issue1-sycophancy-repair.ja.md) | [クロスモデル再現監査（1.5B / Llama 1.7B）](issue1-cross-model-replication.ja.md) | [共通 Model Semantic IR 仕様](../specs/common-model-semantic-ir.ja.md)
 
 ## 1. 目的と位置づけ
 

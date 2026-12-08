@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import mmap
 from pathlib import Path
 import re
 import struct
@@ -29,19 +30,25 @@ from gpt2_third_party_audit import AddedFFNSlots, _bytes_to_unicode, layer_norm_
 # ---------------------------------------------------------------------------
 
 
-def _bf16_bytes_to_f32(raw: bytes, offset: int, count: int) -> np.ndarray:
+def _sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            h.update(chunk)
+    return "sha256:" + h.hexdigest()
+
+
+def _bf16_bytes_to_f32(raw: Any, offset: int, count: int) -> np.ndarray:
     u16 = np.frombuffer(raw, dtype=np.uint16, offset=offset, count=count)
     u32 = u16.astype(np.uint32) << np.uint32(16)
     return u32.view(np.float32)
 
 
 def load_safetensors_numpy_ext(path: Path, *, upcast_to_f32: bool = True) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
-    """Loads single-file `.safetensors` into read-only NumPy arrays (supports F32/F16/BF16/U8/I32/I64)."""
-    raw = path.read_bytes()
-    header_len = struct.unpack("<Q", raw[:8])[0]
-    header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
-    data_base = 8 + header_len
-
+    """Loads single-file `.safetensors` into read-only NumPy arrays via mmap (supports F32/F16/BF16/U8/I32/I64)."""
     dtype_map = {
         "F32": (np.float32, 4),
         "F64": (np.float64, 8),
@@ -52,25 +59,31 @@ def load_safetensors_numpy_ext(path: Path, *, upcast_to_f32: bool = True) -> tup
         "BOOL": (np.bool_, 1),
     }
     tensors: dict[str, np.ndarray] = {}
-    for name, info in header.items():
-        if name == "__metadata__":
-            continue
-        dt_str = info["dtype"]
-        start, end = info["data_offsets"]
-        shape = info["shape"]
-        if dt_str == "BF16":
-            count = (end - start) // 2
-            arr = _bf16_bytes_to_f32(raw, data_base + start, count).reshape(shape).copy()
-        else:
-            dt, itemsize = dtype_map[dt_str]
-            count = (end - start) // itemsize
-            arr = np.frombuffer(raw, dtype=dt, offset=data_base + start, count=count).reshape(shape)
-            if upcast_to_f32 and dt == np.float16:
-                arr = arr.astype(np.float32, copy=True)
-            else:
-                arr = np.array(arr, copy=True)
-        arr.setflags(write=False)
-        tensors[name] = arr
+    with path.open("rb") as f:
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as raw:
+            header_len = struct.unpack("<Q", raw[:8])[0]
+            header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
+            data_base = 8 + header_len
+
+            for name, info in header.items():
+                if name == "__metadata__":
+                    continue
+                dt_str = info["dtype"]
+                start, end = info["data_offsets"]
+                shape = info["shape"]
+                if dt_str == "BF16":
+                    count = (end - start) // 2
+                    arr = _bf16_bytes_to_f32(raw, data_base + start, count).reshape(shape).copy()
+                else:
+                    dt, itemsize = dtype_map[dt_str]
+                    count = (end - start) // itemsize
+                    arr = np.frombuffer(raw, dtype=dt, offset=data_base + start, count=count).reshape(shape)
+                    if upcast_to_f32 and dt == np.float16:
+                        arr = arr.astype(np.float32, copy=True)
+                    else:
+                        arr = np.array(arr, copy=True)
+                arr.setflags(write=False)
+                tensors[name] = arr
     return tensors, header
 
 
@@ -289,7 +302,7 @@ class Pythia160MAdapter:
 
         rev_p = self.model_dir / "source_revision.json"
         self.revision = json.loads(rev_p.read_text(encoding="utf-8")).get("revision", "unknown") if rev_p.exists() else "unknown"
-        self.weights_sha256 = "sha256:" + hashlib.sha256((self.model_dir / "model.safetensors").read_bytes()).hexdigest()
+        self.weights_sha256 = _sha256_file(self.model_dir / "model.safetensors")
 
         self.n_layers = int(self.config["num_hidden_layers"])
         self.d_model = int(self.config["hidden_size"])
@@ -503,7 +516,7 @@ class LlamaSwiGLUAdapter:
 
         rev_p = self.model_dir / "source_revision.json"
         self.revision = json.loads(rev_p.read_text(encoding="utf-8")).get("revision", "unknown") if rev_p.exists() else "unknown"
-        self.weights_sha256 = "sha256:" + hashlib.sha256((self.model_dir / "model.safetensors").read_bytes()).hexdigest()
+        self.weights_sha256 = _sha256_file(self.model_dir / "model.safetensors")
 
         self.n_layers = int(self.config["num_hidden_layers"])
         self.d_model = int(self.config["hidden_size"])
@@ -536,15 +549,23 @@ class LlamaSwiGLUAdapter:
         self.layers: list[LlamaSwiGLULayerWeights] = []
         for i in range(self.n_layers):
             b = f"model.layers.{i}."
-            qt = np.ascontiguousarray(self.tensors[f"{b}self_attn.q_proj.weight"].T)
-            kt = np.ascontiguousarray(self.tensors[f"{b}self_attn.k_proj.weight"].T)
-            vt = np.ascontiguousarray(self.tensors[f"{b}self_attn.v_proj.weight"].T)
-            ot = np.ascontiguousarray(self.tensors[f"{b}self_attn.o_proj.weight"].T)
-            gt = np.ascontiguousarray(self.tensors[f"{b}mlp.gate_proj.weight"].T)
-            ut = np.ascontiguousarray(self.tensors[f"{b}mlp.up_proj.weight"].T)
-            dt = np.ascontiguousarray(self.tensors[f"{b}mlp.down_proj.weight"].T)
-            for m in (qt, kt, vt, ot, gt, ut, dt):
-                m.setflags(write=False)
+            proj_keys = (
+                f"{b}self_attn.q_proj.weight",
+                f"{b}self_attn.k_proj.weight",
+                f"{b}self_attn.v_proj.weight",
+                f"{b}self_attn.o_proj.weight",
+                f"{b}mlp.gate_proj.weight",
+                f"{b}mlp.up_proj.weight",
+                f"{b}mlp.down_proj.weight",
+            )
+            transposed: list[np.ndarray] = []
+            for pk in proj_keys:
+                mt = np.ascontiguousarray(self.tensors[pk].T)
+                mt.setflags(write=False)
+                # Share read-only zero-copy transposed view to avoid duplicating multi-GB layer weights in RAM
+                self.tensors[pk] = mt.T
+                transposed.append(mt)
+            qt, kt, vt, ot, gt, ut, dt = transposed
             qb = self.tensors.get(f"{b}self_attn.q_proj.bias")
             kb = self.tensors.get(f"{b}self_attn.k_proj.bias")
             vb = self.tensors.get(f"{b}self_attn.v_proj.bias")

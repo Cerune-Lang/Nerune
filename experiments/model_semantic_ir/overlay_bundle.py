@@ -63,11 +63,15 @@ def load_adapter_by_family(target_family: str, base_model_path: Path) -> Any:
         return Nerune89MTargetAdapter(base_model_path, model_id=base_model_path.name)
     if target_family == "qwen2.5_0.5b":
         return LlamaSwiGLUAdapter(base_model_path, model_id="Qwen/Qwen2.5-0.5B", tok_family="qwen2")
+    if target_family == "qwen2.5_1.5b":
+        return LlamaSwiGLUAdapter(base_model_path, model_id="Qwen/Qwen2.5-1.5B", tok_family="qwen2")
     if target_family == "smollm2_135m":
         return LlamaSwiGLUAdapter(base_model_path, model_id="HuggingFaceTB/SmolLM2-135M", tok_family="gpt2")
+    if target_family == "smollm2_1.7b":
+        return LlamaSwiGLUAdapter(base_model_path, model_id="HuggingFaceTB/SmolLM2-1.7B", tok_family="gpt2")
     raise ValueError(
         f"Unsupported target_family `{target_family}` "
-        "(expected `gpt2_small`, `nerune_89m`, `qwen2.5_0.5b`, or `smollm2_135m`)"
+        "(expected `gpt2_small`, `nerune_89m`, `qwen2.5_0.5b`, `qwen2.5_1.5b`, `smollm2_135m`, or `smollm2_1.7b`)"
     )
 
 
