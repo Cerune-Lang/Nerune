@@ -1,6 +1,6 @@
 # Issue #1 実 LLM 失敗診断 → Model Semantic IR → Read-Only 修復監査（Qwen2.5-0.5B 追従バグ）
 
-[ドキュメント総合案内](../README.md) | [共通 Model Semantic IR 仕様](../specs/common-model-semantic-ir.ja.md) | [Issue #1 初期研究設計](../archive/model-semantic-ir-research-design.ja.md)
+[ドキュメント総合案内](../README.md) | [多ターン反論修復監査](issue1-multiturn-pushback-repair.ja.md) | [共通 Model Semantic IR 仕様](../specs/common-model-semantic-ir.ja.md) | [Issue #1 初期研究設計](../archive/model-semantic-ir-research-design.ja.md)
 
 ## 1. 目的と位置づけ
 
