@@ -18,8 +18,9 @@
 //!   6. Optional streaming SHA-256 check of the read-only base model weights (`--check-base-weights`
 //!      or `--base-model <dir>`) without loading the full weights into RAM.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -28,7 +29,7 @@ use serde_json::Value;
 use crate::common_semantic_ir::{
     COMMON_IR_SCHEMA_V1, verify_common_ir_json_str,
 };
-use crate::neir::{sha256_file_prefixed, sha256_prefixed};
+use crate::neir::{Sha256Hasher, sha256_file_prefixed, sha256_prefixed};
 use crate::neir_v2::NeirV2Document;
 
 pub const OVERLAY_SCHEMA_V1: &str = "nerune-circuit-overlay-v1";
@@ -243,16 +244,65 @@ fn resolve_base_weights_file(base_dir: &Path) -> Result<PathBuf, String> {
     if base_dir.is_file() {
         return Ok(base_dir.to_path_buf());
     }
-    for cand in ["model.safetensors", "model_weights.npz"] {
+    for cand in [
+        "model.safetensors",
+        "model.safetensors.index.json",
+        "model_weights.npz",
+    ] {
         let p = base_dir.join(cand);
         if p.is_file() {
             return Ok(p);
         }
     }
     Err(format!(
-        "No base weights file (`model.safetensors` or `model_weights.npz`) found in `{}`",
+        "No base weights file (`model.safetensors`, `model.safetensors.index.json`, or `model_weights.npz`) found in `{}`",
         base_dir.display()
     ))
+}
+
+fn sha256_base_weights_prefixed(wfile: &Path) -> Result<String, String> {
+    let is_index = wfile
+        .file_name()
+        .and_then(|s| s.to_str())
+        .map(|s| s == "model.safetensors.index.json")
+        .unwrap_or(false);
+    if !is_index {
+        return sha256_file_prefixed(wfile).map_err(|e| e.to_string());
+    }
+    let idx_bytes = fs::read(wfile).map_err(|e| format!("read {}: {e}", wfile.display()))?;
+    let idx_val: Value = serde_json::from_slice(&idx_bytes)
+        .map_err(|e| format!("parse {}: {e}", wfile.display()))?;
+    let mut shards: BTreeSet<String> = BTreeSet::new();
+    if let Some(wmap) = idx_val.get("weight_map").and_then(|v| v.as_object()) {
+        for v in wmap.values() {
+            if let Some(s) = v.as_str() {
+                shards.insert(s.to_string());
+            }
+        }
+    }
+    if shards.is_empty() {
+        return Err(format!(
+            "Sharded index `{}` contains no shard filenames in `weight_map`",
+            wfile.display()
+        ));
+    }
+    let parent = wfile.parent().unwrap_or_else(|| Path::new("."));
+    let mut hasher = Sha256Hasher::new();
+    hasher.update(&idx_bytes);
+    let mut buf = vec![0u8; 64 * 1024];
+    for shard in shards {
+        let safe_shard = validate_safe_rel_path(&shard)?;
+        let sp = parent.join(&safe_shard);
+        let mut f = fs::File::open(&sp).map_err(|e| format!("open shard {}: {e}", sp.display()))?;
+        loop {
+            let n = f.read(&mut buf).map_err(|e| format!("read shard {}: {e}", sp.display()))?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+    }
+    Ok(format!("sha256:{}", hasher.finalize_hex()))
 }
 
 /// Independently audits a `nerune-circuit-overlay-v1` bundle directory in pure Rust.
@@ -784,7 +834,7 @@ pub fn verify_overlay_bundle_dir(
             Some(bdir) => match resolve_base_weights_file(&bdir) {
                 Ok(wfile) => {
                     base_weights_file = Some(wfile.display().to_string());
-                    match sha256_file_prefixed(&wfile) {
+                    match sha256_base_weights_prefixed(&wfile) {
                         Ok(actual) => {
                             let matched = actual == base_weights_sha256;
                             base_weights_verified = Some(matched);
