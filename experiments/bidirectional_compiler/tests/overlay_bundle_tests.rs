@@ -432,6 +432,7 @@ fn test_optional_local_saved_overlay_bundles_audit_cleanly() {
         "Nerune-Qwen2.5-1.5B-issue1-multiturn-repair",
         "Nerune-SmolLM2-1.7B-sycophancy-repair",
         "Nerune-SmolLM2-1.7B-issue1-multiturn-repair",
+        "Nerune-Qwen2.5-Coder-3B-Instruct-pi-overlay",
     ];
     for name in candidates {
         let bdir = models_dir.join(name);

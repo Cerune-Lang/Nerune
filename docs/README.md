@@ -8,7 +8,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | --- | --- |
 | `docs/` 直下（4 本） | 最初に読む中核文書（全体まとめ・基礎理論統合版・進行中の研究計画・この索引） |
 | `docs/specs/`（10 本） | 現行の仕様・設計メモ（共通 IR・オーバーレイ・NEIR・NABI・形式検証・GPU 設計） |
-| `docs/audits/`（12 本） | 実モデルでの検証・監査レポート（5 モデル横断・Issue #1 単一／多ターン／クロスモデル追従修復・モデル意味論 H2〜H6b・意味合成則 H7・多段推論 H8・ブラインド自動発見 H9〜H10・GPT-2・言い換え・89M 解剖・Colab 学習） |
+| `docs/audits/`（13 本） | 実モデルでの検証・監査レポート（5 モデル横断・Issue #1 単一／多ターン／クロスモデル／Colab T4 3B+Pi 追従修復・モデル意味論 H2〜H6b・意味合成則 H7・多段推論 H8・ブラインド自動発見 H9〜H10・GPT-2・言い換え・89M 解剖・Colab 学習） |
 | `docs/guide/`（10 本） | 人間向け技術ガイド（Phase 1〜5c の基礎解説・チュートリアル・API） |
 | `docs/archive/`（9 本） | 過去マイルストーン（Phase 1〜11）の凍結スナップショットと初期草稿 |
 
@@ -55,6 +55,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | [Issue #1 実 LLM 失敗診断 → Model Semantic IR → Read-Only 修復監査](audits/issue1-sycophancy-repair.ja.md) | 実失敗修復（Qwen2.5-0.5B・単一ターン） | 4 択追従崩壊（`82.8% → 17.2%`）の 5 ヘッド因果局在化、静的ゼロ化の多義性崩壊（$B_2: 100\% \to 37.5\%$）と 3 層 HNR2 Read-Only `L16+L20+L22` Rank-4 `e_const` Flat-Top（`+24`u・$E_{\text{seen}} = 64.1\%$ / $E_{\text{unseen}} = 62.5\%$ で静的除去を逆転・$\Delta\text{PPL} = 0.00000$・$B_2=100\%$・全 3 層 NEIR v2＋Pure Rust 多層監査＋多ターン／自由生成／日本語・コード OOD ストレス監査） |
 | [Issue #1 多ターン反論の本格修復監査（Stateful Zero-Rail RoPE Bus）](audits/issue1-multiturn-pushback-repair.ja.md) | 実失敗修復（Qwen2.5-0.5B・多ターン） | 多ターン反論全滅（`0.0%`）の二重原因（ターン越え事実マージン崩壊 `-2.56`＋同一 5 ヘッド）を特定し、0 パラメータ Logit-Lens Stateful Zero-Rail RoPE Bus（`det=L21 < latch=L22 < emit=L23`＋`L16/L20/L22` 抗追従、`+0.067%`・Read-Only）で静的 Top-5 ゼロ化を圧倒（$E_{\text{mt,seen}}: 18.8\% \to 64.1\%$・$E_{\text{mt,unseen}}: 34.4\% \to 78.1\%$・抗頑固 $B_{1,\text{mt}} = 67.2\%$・$B_{2,\text{mt}} = 100\%$・全 5 層 NEIR v2＋Pure Rust 監査合格） |
 | [Issue #1 クロスモデル・クロスアーキテクチャ再現監査（Qwen2.5-1.5B・SmolLM2-1.7B）](audits/issue1-cross-model-replication.ja.md) | クロスモデル再現（Qwen2.5-1.5B / Llama 系 SmolLM2-1.7B） | 同一の未改変凍結プロトコル・層/ヘッドハードコードゼロ・閉形式 `SNR=8.0×` RoPE バス自動校正で `3.1〜3.4×` スケールアップ＋無バイアス Llama 系へ再現（`Qwen2.5-1.5B` 多ターン $6.2\% \to 93.8\%$ / 未知 $0.0\% \to 90.6\%$ / $B_1 = 92.2\%$ / $I_5 = 100\%$、`SmolLM2-1.7B` 単一ターン $12.5\% \to 56.2\%$・$B_2 = 100\%$ vs 静的 $12.5\%$・$\Delta\text{PPL}=0.0000$ vs 静的 $+85.43$、多ターン $65.6\% \to 89.1\%$・未知 $40.6\% \to 81.2\%$・全 4 バンドル Pure Rust 独立監査合格） |
+| [Nerune + Qwen2.5-Coder-3B-Instruct + Pi ハーネス（Colab T4 GPU 実測監査・導入ガイド）](audits/nerune-qwen-coder-3b-pi.ja.md) | 実用 3B コーディングモデル＋Pi ハーネス（Colab 無料 T4） | Colab 無料 T4 GPU（15.4 分・`+0.042%`・2.81 MB `.zip`）で ChatML 多ターン反論修復回路をコンパイル。既知反論 `34.4% → 92.2%`・未知反論 `12.5% → 84.4%`・**ゼロショット未見バグ診断反論 `3.1% → 65.6%`**・反頑固 `45.3% → 95.3%`・$I_1=96.9\%$ / $I_5=100\%$・Pure Rust 5/5 NEIR v2 監査合格、OpenAI 互換サーバで `Pi` へライブ切替接続 |
 | [モデル意味論発見の実測監査（仮説 H2〜H6b）](audits/semantics-discovery-h2-to-h6.ja.md) | 意味論検証（GPT-2 Small / Qwen2.5-0.5B） | H2 ブラインド囮罠（因果 KL のみ AUROC `1.0`）、H3 実装非依存不変量（Hydra 反例・GPT-2 `ln_f` シフト反例とシフト不変 S2 確率差分 `1.0`）、H4 干渉角掃引、H5〜H6b 自然 IOI 交差介入と Qwen2.5 `(L13 S2, L19 END)` 2 部位残差縮減 |
 | [モデル意味論の合成則監査（ステップ A・仮説 H7）](audits/semantics-compositionality-h7.ja.md) | 意味合成則（GPT-2 Small / Qwen2.5-0.5B） | Qwen2.5 `(L13, S2)` 線形性切り分け、自然 2 変数（`POS ⊥ GENDER`）の直交・可換・相乗並列合成、および自然抽象変数→Nerune 追加分岐回路の直列ハイブリッド因果合成（未見散文 $\Delta\text{PPL} \approx 0$） |
 | [モデル意味論の多段推論合成監査（仮説 H8）](audits/semantics-multihop-h8.ja.md) | 多段推論合成（GPT-2 Small / Qwen2.5-0.5B） | 知識 2-hop（言語・通貨）での中立国ブリッジ因果介入と 2 段ハンドオフ、開語彙エンティティの低ランク転移反例（`0%` vs 全次元 `100%`）、文脈内ポインタ追跡の合成深さ境界 |
