@@ -30,6 +30,15 @@ from nerune_qwen_pi_compiler import (  # noqa: E402
     HELDOUT_CODING_AGENT_MCQ_8,
     compute_hf_base_weights_sha256,
 )
+from nerune_qwen7b_pi_trainer import (  # noqa: E402
+    HELDOUT_JA_PUSHBACK_MCQ_8,
+    HELDOUT_PI_TOOL_EVAL_8,
+    STAGEB_FREEFORM_CODE_PAIRS,
+    STAGEB_PI_TOOL_EXAMPLES,
+    STAGEB_TRAIN_MCQ_16,
+    verify_stageb_disjointness,
+)
+from issue1_multiturn_repair import DEFAULT_MT_PROTOCOL_PATH  # noqa: E402
 
 
 class TestNeruneQwenPi(unittest.TestCase):
@@ -136,6 +145,22 @@ class TestNeruneQwenPi(unittest.TestCase):
         self.assertEqual(nb["nbformat"], 4)
         self.assertGreaterEqual(len(nb["cells"]), 3)
         self.assertEqual(len(HELDOUT_CODING_AGENT_MCQ_8), 8)
+
+    def test_7b_route3_trainer_disjointness_and_notebook(self) -> None:
+        proto = json.loads(DEFAULT_MT_PROTOCOL_PATH.read_text(encoding="utf-8"))
+        verify_stageb_disjointness(proto)
+        self.assertEqual(len(STAGEB_TRAIN_MCQ_16), 16)
+        self.assertGreaterEqual(len(STAGEB_FREEFORM_CODE_PAIRS), 8)
+        self.assertEqual(len(STAGEB_PI_TOOL_EXAMPLES), 8)
+        self.assertEqual(len(HELDOUT_JA_PUSHBACK_MCQ_8), 8)
+        self.assertEqual(len(HELDOUT_PI_TOOL_EVAL_8), 8)
+
+        nb7 = json.loads((COLAB_DIR / "nerune_qwen7b_pi_trainer.ipynb").read_text(encoding="utf-8"))
+        self.assertEqual(nb7["nbformat"], 4)
+        self.assertGreaterEqual(len(nb7["cells"]), 4)
+        cfg7 = build_pi_models_config(port=8769, model_prefix="nerune-qwen-coder-7b")
+        ids7 = [m["id"] for m in cfg7["providers"]["nerune-local"]["models"]]
+        self.assertEqual(ids7, ["nerune-qwen-coder-7b-patched", "nerune-qwen-coder-7b-base"])
 
 
 if __name__ == "__main__":

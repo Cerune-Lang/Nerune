@@ -246,6 +246,7 @@ class NeruneTorchServingRuntime:
         overlay_dir: Path | None,
         model_prefix: str = "nerune-qwen-coder-3b",
         device: str | None = None,
+        load_in_4bit: bool = False,
     ) -> None:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -261,16 +262,35 @@ class NeruneTorchServingRuntime:
             device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = torch.device(device)
         if self.device.type == "cuda":
-            self.dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            major, _ = torch.cuda.get_device_capability(0)
+            self.dtype = torch.bfloat16 if major >= 8 else torch.float16
         else:
-            # bfloat16 on modern x86 CPUs cuts RAM in half (~6.2 GB for 3B) and accelerates oneDNN GEMM
+            # bfloat16 on modern x86 CPUs cuts RAM in half (~6.2 GB for 3B, ~15 GB for 7B) and accelerates oneDNN GEMM
             self.dtype = torch.bfloat16
+            load_in_4bit = False
+        self.load_in_4bit = bool(load_in_4bit)
 
-        print(f"[Nerune Server] Loading base model `{base_model}` on {self.device} ({self.dtype})...", flush=True)
+        print(
+            f"[Nerune Server] Loading base model `{base_model}` on {self.device} ({self.dtype}, 4bit={self.load_in_4bit})...",
+            flush=True,
+        )
         self.tokenizer = AutoTokenizer.from_pretrained(base_model)
-        self.model = AutoModelForCausalLM.from_pretrained(
-            base_model, torch_dtype=self.dtype, low_cpu_mem_usage=True
-        ).to(self.device)
+        if self.load_in_4bit:
+            from transformers import BitsAndBytesConfig
+
+            qcfg = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+                bnb_4bit_compute_dtype=self.dtype,
+            )
+            self.model = AutoModelForCausalLM.from_pretrained(
+                base_model, quantization_config=qcfg, device_map={"": 0}, low_cpu_mem_usage=True
+            )
+        else:
+            self.model = AutoModelForCausalLM.from_pretrained(
+                base_model, torch_dtype=self.dtype, low_cpu_mem_usage=True
+            ).to(self.device)
         self.model.eval()
         for p in self.model.parameters():
             p.requires_grad_(False)
@@ -600,6 +620,7 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8769)
     parser.add_argument("--device", default=None)
+    parser.add_argument("--load-in-4bit", action="store_true", help="Load frozen base model in bitsandbytes 4-bit NF4 (CUDA)")
     parser.add_argument("--write-pi-config", action="store_true", help="Write/merge ~/.pi/agent/models.json and exit")
     parser.add_argument("--pi-config-path", type=Path, default=Path.home() / ".pi" / "agent" / "models.json")
     args = parser.parse_args()
@@ -616,6 +637,7 @@ def main() -> None:
         overlay_dir=args.overlay_dir,
         model_prefix=args.model_prefix,
         device=args.device,
+        load_in_4bit=args.load_in_4bit,
     )
     server = ThreadingHTTPServer((args.host, args.port), make_openai_handler(runtime))
     print(f"[Nerune Server] Listening on http://{args.host}:{args.port}/v1 (models: {args.model_prefix}-patched, {args.model_prefix}-base)", flush=True)
