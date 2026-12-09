@@ -409,6 +409,7 @@ class TorchQwen7BReadOnlyEngine:
         load_kwargs: dict[str, Any] = {
             "local_files_only": True,
             "low_cpu_mem_usage": True,
+            "torch_dtype": self.compute_dtype,
         }
         if self.load_in_4bit:
             load_kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -418,8 +419,6 @@ class TorchQwen7BReadOnlyEngine:
                 bnb_4bit_compute_dtype=self.compute_dtype,
             )
             load_kwargs["device_map"] = {"": 0}
-        else:
-            load_kwargs["torch_dtype"] = self.compute_dtype
 
         self.model = AutoModelForCausalLM.from_pretrained(str(self.local_model_dir), **load_kwargs)
         if not self.load_in_4bit:
@@ -665,7 +664,7 @@ class TorchQwen7BReadOnlyEngine:
                 aux["dla"] = (head_last, head_pr, norm_scale)
 
             h_f = self._rms_norm(h, self.model.model.norm.weight)
-            logits = self.model.lm_head(h_f).float().cpu().numpy()
+            logits = self.model.lm_head(h_f.to(self.model.lm_head.weight.dtype)).float().cpu().numpy()
             return logits, aux
 
     def forward_differentiable_from_layer(
@@ -740,7 +739,7 @@ class TorchQwen7BReadOnlyEngine:
             h = h + ff_out
 
         h_f = self._rms_norm(h, self.model.model.norm.weight)
-        logits = self.model.lm_head(h_f).float()
+        logits = self.model.lm_head(h_f.to(self.model.lm_head.weight.dtype)).float()
         return logits, gate_reg
 
     def compute_downstream_gram(self, layer_indices: list[int], include_attn_first: bool = True) -> np.ndarray:

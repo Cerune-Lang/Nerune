@@ -285,7 +285,11 @@ class NeruneTorchServingRuntime:
                 bnb_4bit_compute_dtype=self.dtype,
             )
             self.model = AutoModelForCausalLM.from_pretrained(
-                base_model, quantization_config=qcfg, device_map={"": 0}, low_cpu_mem_usage=True
+                base_model,
+                quantization_config=qcfg,
+                torch_dtype=self.dtype,
+                device_map={"": 0},
+                low_cpu_mem_usage=True,
             )
         else:
             self.model = AutoModelForCausalLM.from_pretrained(
