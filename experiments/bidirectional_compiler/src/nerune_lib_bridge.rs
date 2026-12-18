@@ -1011,8 +1011,9 @@ pub fn emit_nerune_deep_mlp_ceru_module(
         names.push(lname);
     }
     s.push_str(&format!(
-        "    return mlp::make_mlp({}, 1, array_copy([{}]));\n",
+        "    return mlp::make_mlp({}, {}, array_copy([{}]));\n",
         mlp.d_in,
+        mlp.output_dim(),
         names.join(", ")
     ));
     s.push_str("}\n");
@@ -1123,6 +1124,132 @@ pub fn verify_deep_model_on_nerune_library_four_routes(
         for (x, &y_ceru) in points.iter().zip(&cerune_vals) {
             let y_rust = mlp.forward_one(x);
             max_diff = max_diff.max((y_ceru - y_rust).abs());
+        }
+        let passed = model_validated_in_cerune && max_diff <= tol;
+        Ok(NeruneLibFourRouteReport {
+            num_points: points.len(),
+            model_validated_in_cerune,
+            routes_byte_identical: true,
+            max_diff_vs_rust_nn: unrounded_metric(max_diff, tol),
+            passed,
+        })
+    })();
+
+    let _ = fs::remove_file(&weights_path);
+    let _ = fs::remove_file(&harness_path);
+    result
+}
+
+/// Execute an arbitrary-depth, arbitrary multi-output (`output_dim >= 1`) `DeepReLUMLP`
+/// inside REAL Nerune Library (`src/nn/mlp.ceru`) across ALL 4 Cerune execution routes
+/// (`IR`, `MIR`, `MIR SSA`, `VM`) and verify byte-for-byte route identity + full vector parity.
+pub fn verify_deep_vec_model_on_nerune_library_four_routes(
+    crate_dir: &Path,
+    mlp: &DeepReLUMLP,
+    points: &[Vec<f64>],
+    tol: f64,
+) -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+    let d_out = mlp.output_dim();
+    let tmp_dir = crate_dir.join("target").join("nerune_lib_bridge_tmp");
+    fs::create_dir_all(&tmp_dir).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_vec_bridge",
+            format!("Failed to create bridge temp dir: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let weights_name = format!("deep_vec_weights_{pid}_{seq}.ceru");
+    let harness_name = format!("deep_vec_harness_{pid}_{seq}.ceru");
+    let weights_path = tmp_dir.join(&weights_name);
+    let harness_path = tmp_dir.join(&harness_name);
+
+    let nn_rel_dir = "../../../../src/nn";
+    let weights_src = emit_nerune_deep_mlp_ceru_module(mlp, "build_deep_model", nn_rel_dir);
+
+    let mut harness_src = String::new();
+    harness_src.push_str(&format!("import \"{nn_rel_dir}/mlp.ceru\" as mlp;\n"));
+    harness_src.push_str(&format!("import \"./{weights_name}\" as wmod;\n\n"));
+    harness_src.push_str("fn main() -> void {\n");
+    harness_src.push_str("    model: mlp::MLPModel = wmod::build_deep_model();\n");
+    harness_src.push_str("    print(mlp::is_valid_mlp(mlp::validate_mlp(model)));\n");
+    for (pi, x) in points.iter().enumerate() {
+        harness_src.push_str(&format!(
+            "    y{pi}: [f64] = mlp::mlp_forward(model, {});\n",
+            fmt_f64_array_ceru(x)
+        ));
+        for o in 0..d_out {
+            harness_src.push_str(&format!("    print(y{pi}[{o}]);\n"));
+        }
+    }
+    harness_src.push_str("}\n");
+
+    fs::write(&weights_path, weights_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_vec_bridge",
+            format!("Failed to write deep vec weights module: {e}"),
+            None,
+            None,
+        )
+    })?;
+    fs::write(&harness_path, harness_src).map_err(|e| {
+        CompilerDiagnostic::new(
+            FailureCategory::UnverifiableOrGuaranteeFailure,
+            "nerune_deep_vec_bridge",
+            format!("Failed to write deep vec harness module: {e}"),
+            None,
+            None,
+        )
+    })?;
+
+    let result = (|| -> Result<NeruneLibFourRouteReport, CompilerDiagnostic> {
+        let norm_ir = run_cerune_file_four_routes(&harness_path)?;
+        let mut lines = norm_ir.lines();
+        let valid_line = lines.next().unwrap_or("").trim();
+        let model_validated_in_cerune = valid_line == "true";
+
+        let mut cerune_vals = Vec::with_capacity(points.len() * d_out);
+        for line in lines {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let v: f64 = trimmed.parse().map_err(|e| {
+                CompilerDiagnostic::new(
+                    FailureCategory::UnverifiableOrGuaranteeFailure,
+                    "nerune_deep_vec_bridge_parse",
+                    format!("Failed to parse Nerune Library stdout `{trimmed}`: {e}"),
+                    None,
+                    None,
+                )
+            })?;
+            cerune_vals.push(v);
+        }
+        if cerune_vals.len() != points.len() * d_out {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::UnverifiableOrGuaranteeFailure,
+                "nerune_deep_vec_bridge_count",
+                format!(
+                    "Expected {} outputs from Nerune Library, got {}",
+                    points.len() * d_out,
+                    cerune_vals.len()
+                ),
+                None,
+                None,
+            ));
+        }
+
+        let mut max_diff = 0.0_f64;
+        for (pi, x) in points.iter().enumerate() {
+            let y_rust = mlp.forward_vec(x);
+            for o in 0..d_out {
+                max_diff = max_diff.max((cerune_vals[pi * d_out + o] - y_rust[o]).abs());
+            }
         }
         let passed = model_validated_in_cerune && max_diff <= tol;
         Ok(NeruneLibFourRouteReport {
