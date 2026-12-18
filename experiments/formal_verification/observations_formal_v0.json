@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-06T11:08:02.585957+00:00",
+  "generated_at_utc": "2026-12-18T16:06:17.362171+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 89,
-      "counterexample_count": 16
+      "theorem_count": 95,
+      "counterexample_count": 19
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,8 +25,8 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 105,
-    "expected_declarations": 105,
+    "declarations_audited": 114,
+    "expected_declarations": 114,
     "missing_declarations": [],
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
@@ -257,7 +257,20 @@
         "Quot.sound"
       ],
       "NeruneVerify.rayleigh_causal_vs_nuisance_cross_bound": [],
-      "NeruneVerify.novel_compositional_flip_witness": []
+      "NeruneVerify.novel_compositional_flip_witness": [],
+      "NeruneVerify.arbitrary_depth_skip_passthrough_exact": [],
+      "NeruneVerify.diff_ibp_relu_sound": [],
+      "NeruneVerify.sism_scaled_relu_residual_sound": [
+        "propext"
+      ],
+      "NeruneVerify.margin_certified_top1_equivalence": [],
+      "NeruneVerify.tropical_max_affine_relu_decomp": [],
+      "NeruneVerify.alphaedit_nullspace_exact_preservation": [
+        "Quot.sound"
+      ],
+      "NeruneVerify.naive_independent_ibp_wrapping_counterexample": [],
+      "NeruneVerify.deep_relu_hidden_symmetry_counterexample": [],
+      "NeruneVerify.nullspace_ood_leakage_counterexample": []
     }
   },
   "proved_theorems": [
@@ -1359,6 +1372,76 @@
       "statement_summary": "Novel compositional flip g1(z2) != g1(z1) and g1(z2) != g2(z2) proves both z1 != z2 and g1 != g2 (H10)",
       "axioms": [],
       "mapped_nerune_code": "experiments/model_semantic_ir/semantics_h10_blind_multihop_bridge.py"
+    },
+    {
+      "id": "T86",
+      "priority_area": 34,
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.arbitrary_depth_skip_passthrough_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], k : Nat, z u : F",
+      "statement_summary": "Inductive k-layer ReLU pass-through ReLU^k(ReLU(z)) = ReLU(z) and arbitrary-depth skip-pair identity ReLU^k(ReLU(u)) - ReLU^k(ReLU(-u)) = u",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs::compile_arbitrary_depth_hir_to_deep_mlp"
+    },
+    {
+      "id": "T87",
+      "priority_area": 34,
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.diff_ibp_relu_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], za zb dl du : F with dl <= za - zb <= du",
+      "statement_summary": "Universal soundness of coupled Differential IBP for ReLU (ReluDiff, ICSE 2020): general 4-case bound, exact dead-pair zero, and exact active-pair linearity",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/diff_verify.rs::diff_relu_interval"
+    },
+    {
+      "id": "T88",
+      "priority_area": 34,
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.sism_scaled_relu_residual_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], s >= 0, z_ref r : F",
+      "statement_summary": "Universal soundness of Scale-Invariant Symbol Matching (SISM): |ReLU(s*z_ref + r) - s*ReLU(z_ref)| <= |r| for all s >= 0",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/diff_verify.rs::verify_diff_zonotope_box"
+    },
+    {
+      "id": "T89",
+      "priority_area": 34,
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.margin_certified_top1_equivalence",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], m, fA fB : Fin m -> F, cStar, eps, gap > 0",
+      "statement_summary": "VeryDiff (TACAS 2025) Margin-Certified Top-1 Equivalence: |fA - fB| <= eps and margin >= 2*eps + gap imply strict argmax preservation",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/diff_verify.rs::verify_top1_equivalence_margin"
+    },
+    {
+      "id": "T90",
+      "priority_area": 34,
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.tropical_max_affine_relu_decomp",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], a b : F",
+      "statement_summary": "Exact Tropical/CPWL identities max(a,b) = b + ReLU(a-b) and min(a,b) = a - ReLU(a-b) (Zhang et al. 2018; Brandenburg et al. 2024)",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/deep_model.rs"
+    },
+    {
+      "id": "T91",
+      "priority_area": 34,
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.alphaedit_nullspace_exact_preservation",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d T, w, dW with dW_t · k = 0",
+      "statement_summary": "AlphaEdit (ICLR 2025) sequential null-space preservation: any finite sequence of null-space updates preserves (w + sum dW_t) · k = w · k identically",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/run_research_bidir_audit.py::run_r3_alphaedit_vs_nerune"
     }
   ],
   "lean_counterexamples": [
@@ -1475,6 +1558,27 @@
       "declaration": "NeruneVerify.oblique_rank1_interventions_noncommute_counterexample",
       "axioms": [],
       "summary": "Oblique rank-1 interchange interventions fail to commute (H7)"
+    },
+    {
+      "id": "CE17",
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.naive_independent_ibp_wrapping_counterexample",
+      "axioms": [],
+      "summary": "Naive independent IBP over-approximates identical ReLU(x) vs ReLU(x) on [-1,1] to nonzero bound 1 != 0, whereas coupled Diff-IBP gives 0"
+    },
+    {
+      "id": "CE18",
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.deep_relu_hidden_symmetry_counterexample",
+      "axioms": [],
+      "summary": "Universal continuous witness over any nontrivial LinearOrderedField of two 2-hidden-layer ReLU networks equal everywhere (x + 1) yet not Layer-0 permutation/scale equivalent (OPEN-5, Grigsby et al. 2023)"
+    },
+    {
+      "id": "CE19",
+      "module": "NeruneVerify.BidirectionalDiffVerify",
+      "declaration": "NeruneVerify.nullspace_ood_leakage_counterexample",
+      "axioms": [],
+      "summary": "AlphaEdit null-space update strictly preserving K0 = {e0} leaks strictly nonzero error (1 != 0) on unseen orthogonal OOD key e1"
     }
   ],
   "numerical_counterexamples": {
@@ -1686,8 +1790,8 @@
         2
       ],
       "title": "Multi-layer (L >= 2) NN -> SemanticIR extraction uniqueness & identifiability",
-      "what_is_proved_now": "1-layer positive-scaling canonicalization (T2) and 4 algebraic unit classifications (T3a-d).",
-      "what_remains_unproven": "General L >= 2 CPWL polytope extraction is non-unique (empirically observed in Phase 4b); exact equivalence classes and decidable canonical forms remain open.",
+      "what_is_proved_now": "1-layer positive-scaling canonicalization (T2), 4 algebraic unit classifications (T3a-d), universal continuous L=2 hidden-symmetry non-uniqueness witness (CE18), and empirical Jacobian-rank identifiability auditing (identifiability.rs).",
+      "what_remains_unproven": "General L >= 2 CPWL polytope extraction is non-unique (mechanized in CE18; Grigsby et al. ICML 2023); exact equivalence classes and decidable canonical forms for arbitrary depth remain open.",
       "required_foundation": "Tropical/CPWL polytope geometry formalization."
     },
     {

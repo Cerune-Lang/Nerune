@@ -160,3 +160,14 @@ import NeruneVerify
 #print axioms NeruneVerify.unseen_entity_orthogonal_subspace_zero_patch
 #print axioms NeruneVerify.rayleigh_causal_vs_nuisance_cross_bound
 #print axioms NeruneVerify.novel_compositional_flip_witness
+
+-- Model Semantic IR & Bidirectional Differential Verification (T86–T91, CE17–CE19)
+#print axioms NeruneVerify.arbitrary_depth_skip_passthrough_exact
+#print axioms NeruneVerify.diff_ibp_relu_sound
+#print axioms NeruneVerify.sism_scaled_relu_residual_sound
+#print axioms NeruneVerify.margin_certified_top1_equivalence
+#print axioms NeruneVerify.tropical_max_affine_relu_decomp
+#print axioms NeruneVerify.alphaedit_nullspace_exact_preservation
+#print axioms NeruneVerify.naive_independent_ibp_wrapping_counterexample
+#print axioms NeruneVerify.deep_relu_hidden_symmetry_counterexample
+#print axioms NeruneVerify.nullspace_ood_leakage_counterexample
