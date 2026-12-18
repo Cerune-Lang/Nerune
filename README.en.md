@@ -34,6 +34,8 @@ Pretrained model bundles (`models-v0.1.0`) are published on [GitHub Releases](ht
 ## Documentation & Links
 
 - Documentation index: [docs/README.md](docs/README.md)
+- Technical article (bidirectional compiler verification, continuous-domain SISM diff verification, Paletta 6-route & Lean 4): [docs/articles/model-semantic-ir-bidirectional-verification.en.md](docs/articles/model-semantic-ir-bidirectional-verification.en.md) ([日本語](docs/articles/model-semantic-ir-bidirectional-verification.ja.md))
 - Research scope, results & counterexamples (Japanese): [docs/research-overview.ja.md](docs/research-overview.ja.md)
+- Paletta 6-route cryptographic verification sample: [examples/paletta/README.md](examples/paletta/README.md)
 - Ecosystem: [Cerune](https://github.com/Cerune-Lang/Cerune) / [Quantelia](https://github.com/Cerune-Lang/Quantelia) / Nerune
 - Citation & license: [CITATION.cff](CITATION.cff) / [REFERENCES.md](REFERENCES.md) / [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) / `MIT OR Apache-2.0` ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), [NOTICE](NOTICE))

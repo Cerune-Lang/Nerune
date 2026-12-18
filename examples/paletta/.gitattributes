@@ -1,0 +1,4 @@
+# Preserve exact LF bytes so Paletta cryptographic SHA-256 hashes
+# (source_sha256, plan_sha256) remain identical across Windows and Linux checkouts.
+*.ceru text eol=lf
+*.json text eol=lf

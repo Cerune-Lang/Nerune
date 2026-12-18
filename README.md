@@ -34,6 +34,8 @@ python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v
 ## ドキュメント・関連リンク
 
 - ドキュメント索引: [docs/README.md](docs/README.md)
+- 技術記事（双方向コンパイラ検証・連続領域差分検証 SISM・Paletta 6 経路・Lean 4）: [docs/articles/model-semantic-ir-bidirectional-verification.ja.md](docs/articles/model-semantic-ir-bidirectional-verification.ja.md)（[English](docs/articles/model-semantic-ir-bidirectional-verification.en.md)）
 - 研究範囲・結果・反例の整理: [docs/research-overview.ja.md](docs/research-overview.ja.md)
+- Paletta 6 経路暗号検証サンプル: [examples/paletta/README.md](examples/paletta/README.md)
 - エコシステム: [Cerune](https://github.com/Cerune-Lang/Cerune) / [Quantelia](https://github.com/Cerune-Lang/Quantelia) / Nerune
 - 引用・ライセンス: [CITATION.cff](CITATION.cff) / [REFERENCES.md](REFERENCES.md) / [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) / `MIT OR Apache-2.0`（[LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), [NOTICE](NOTICE)）

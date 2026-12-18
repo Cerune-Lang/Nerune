@@ -1,0 +1,211 @@
+// Cerune 4-route verification example for Nerune Continuous-Domain Differential Verification,
+// Arbitrary-Depth (L=3) Nested-ReLU Exact Lowering, VeryDiff Margin-Certified Top-1,
+// Theorem T8 IEEE-754 Rounding Margin (CE3), and OPEN-5 Hidden-Symmetry Witness Pair.
+//
+// Run across all 4 Cerune execution routes:
+//   cerune check examples/bidir_differential_verify.ceru
+//   cerune run examples/bidir_differential_verify.ceru
+//   cerune run-mir examples/bidir_differential_verify.ceru
+//   cerune run-mir examples/bidir_differential_verify.ceru --ssa
+//   cerune run-vm examples/bidir_differential_verify.ceru
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/mlp.ceru" as mlp;
+import "../src/diff_verify.ceru" as dv;
+
+fn relu_s(z: f64) -> f64 {
+    if z > 0.0 {
+        return z;
+    }
+    return 0.0;
+}
+
+// Reference 3-hidden-layer nested-ReLU Cerune source function
+fn nested_l3_ref(x0: f64, x1: f64) -> f64 {
+    h0: f64 = relu_s(x0 - 0.15);
+    h1: f64 = relu_s((-x1) + 0.25);
+    g0: f64 = relu_s(0.50 + 0.80 * h0 - 0.60 * h1);
+    k0: f64 = relu_s(0.40 - 1.10 * g0 + 0.35 * h1);
+    return 0.10 + 0.25 * x0 + 1.25 * k0;
+}
+
+// Exact skip-encoded 3-hidden-layer MLPModel analytically lowered from `nested_l3_ref`
+fn build_lowered_l3_mlp() -> mlp::MLPModel {
+    // L0: [ReLU(+x0), ReLU(-x0), h0=ReLU(x0-0.15), h1=ReLU(-x1+0.25)]
+    l0: dense::DenseLayer = dense::make_dense(
+        2,
+        4,
+        array_copy([
+            1.0, 0.0,
+            -1.0, 0.0,
+            1.0, 0.0,
+            0.0, -1.0,
+        ]),
+        array_copy([0.0, 0.0, -0.15, 0.25]),
+        act::Activation::ReLU {},
+    );
+    // L1: [carry +x0, carry -x0, carry h1, g0=ReLU(0.50 + 0.80*h0 - 0.60*h1)]
+    l1: dense::DenseLayer = dense::make_dense(
+        4,
+        4,
+        array_copy([
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+            0.0, 0.0, 0.80, -0.60,
+        ]),
+        array_copy([0.0, 0.0, 0.0, 0.50]),
+        act::Activation::ReLU {},
+    );
+    // L2: [carry +x0, carry -x0, k0=ReLU(0.40 - 1.10*g0 + 0.35*h1)]
+    l2: dense::DenseLayer = dense::make_dense(
+        4,
+        3,
+        array_copy([
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 0.35, -1.10,
+        ]),
+        array_copy([0.0, 0.0, 0.40]),
+        act::Activation::ReLU {},
+    );
+    // Readout: 0.10 + 0.25*(+x0 - (-x0)) + 1.25*k0
+    l3: dense::DenseLayer = dense::make_dense(
+        3,
+        1,
+        array_copy([0.25, -0.25, 1.25]),
+        array_copy([0.10]),
+        act::Activation::Identity {},
+    );
+    return mlp::make_mlp(2, 1, array_copy([l0, l1, l2, l3]));
+}
+
+fn build_3class_model(pert: f64, patch_dead_lane: bool) -> mlp::MLPModel {
+    mut w0: [f64] = array_copy([
+        1.2, 0.3,
+        -0.5, 1.1,
+        0.8, -0.7,
+        0.0, 0.0,
+    ]);
+    mut b0: [f64] = array_copy([-0.1, 0.2, -0.25, -50.0]);
+    mut w1: [f64] = array_copy([
+        0.9, -0.4, 0.5, 0.0,
+        -0.3, 0.8, 0.4, 0.0,
+        0.0, 0.0, 0.0, 0.0,
+    ]);
+    mut b1: [f64] = array_copy([0.1, -0.1, -50.0]);
+    mut w2: [f64] = array_copy([
+        1.1 + pert, 0.4 + pert, 0.0,
+        -0.5 + pert, 0.7 + pert, 0.0,
+        -0.4 + pert, -0.6 + pert, 0.0,
+    ]);
+    b2: [f64] = array_copy([3.4, -0.6, -1.1]);
+    if patch_dead_lane {
+        w0[6] = 1.0;
+        w0[7] = 0.0;
+        b0[3] = -0.4;
+        w1[11] = 1.0;
+        b1[2] = 0.0;
+        w2[2] = 2.0;
+    }
+    l0: dense::DenseLayer = dense::make_dense(2, 4, w0, b0, act::Activation::ReLU {});
+    l1: dense::DenseLayer = dense::make_dense(4, 3, w1, b1, act::Activation::ReLU {});
+    l2: dense::DenseLayer = dense::make_dense(3, 3, w2, b2, act::Activation::Identity {});
+    return mlp::make_mlp(2, 3, array_copy([l0, l1, l2]));
+}
+
+fn build_hidden_sym_net(is_b: bool) -> mlp::MLPModel {
+    mut b0: [f64] = array_copy([1.0, -1.0]);
+    mut b1: [f64] = array_copy([2.0, 2.0]);
+    if is_b {
+        b0 = array_copy([-3.0, 3.0]);
+        b1 = array_copy([5.0, 1.0]);
+    }
+    l0: dense::DenseLayer = dense::make_dense(1, 2, array_copy([1.0, -1.0]), b0, act::Activation::ReLU {});
+    l1: dense::DenseLayer = dense::make_dense(2, 2, array_copy([1.0, 0.0, 0.0, 1.0]), b1, act::Activation::ReLU {});
+    l2: dense::DenseLayer = dense::make_dense(2, 1, array_copy([1.0, -1.0]), array_copy([0.0]), act::Activation::Identity {});
+    return mlp::make_mlp(1, 1, array_copy([l0, l1, l2]));
+}
+
+fn main() -> void {
+    // D1: Arbitrary-depth L=3 skip-encoded nested-ReLU parity across 25 points (ID + OOD)
+    m_l3: mlp::MLPModel = build_lowered_l3_mlp();
+    mut max_l3_err: f64 = 0.0;
+    mut ix: i64 = -2;
+    while ix <= 2 {
+        mut iy: i64 = -2;
+        while iy <= 2 {
+            x0: f64 = f64(ix) * 0.75;
+            x1: f64 = f64(iy) * 0.75;
+            y_ref: f64 = nested_l3_ref(x0, x1);
+            y_nn: f64 = mlp::mlp_forward_scalar(m_l3, array_copy([x0, x1]));
+            max_l3_err = la::max_f64(max_l3_err, la::abs_f64(y_ref - y_nn));
+            iy = iy + 1;
+        }
+        ix = ix + 1;
+    }
+    d1_ok: bool = mlp::is_valid_mlp(mlp::validate_mlp(m_l3)) && (max_l3_err <= 1.0e-12);
+
+    // D2: Naive Independent IBP wrapping explosion vs Coupled Diff-IBP exact 0.0 on identical model
+    m_base: mlp::MLPModel = build_3class_model(0.0, false);
+    lo_full: [f64] = array_copy([-1.0, -1.0]);
+    hi_full: [f64] = array_copy([1.0, 1.0]);
+    naive_id: f64 = dv::naive_independent_ibp_diff(m_base, m_base, lo_full, hi_full);
+    diff_id: dv::DiffIbpResult = dv::coupled_diff_ibp_t8(m_base, m_base, lo_full, hi_full);
+    d2_ok: bool = (naive_id > 1.5) && (diff_id.max_diff_ub == 0.0);
+
+    // D3: Localized deep dead-lane patch on continuous invariant sub-box I = [-1, 0.35] x [-1, 1]
+    m_patch: mlp::MLPModel = build_3class_model(0.0, true);
+    lo_inv: [f64] = array_copy([-1.0, -1.0]);
+    hi_inv: [f64] = array_copy([0.35, 1.0]);
+    naive_inv: f64 = dv::naive_independent_ibp_diff(m_base, m_patch, lo_inv, hi_inv);
+    diff_inv: dv::DiffIbpResult = dv::coupled_diff_ibp_t8(m_base, m_patch, lo_inv, hi_inv);
+    d3_ok: bool = (naive_inv > 1.0) && (diff_inv.max_diff_ub <= 1.0e-12);
+
+    // D4: VeryDiff-style Margin-Certified Top-1 Classification Equivalence under 1e-3 perturbation
+    m_pert: mlp::MLPModel = build_3class_model(1.0e-3, false);
+    lo_cls: [f64] = array_copy([0.2, -0.5]);
+    hi_cls: [f64] = array_copy([1.0, 0.5]);
+    diff_pert: dv::DiffIbpResult = dv::coupled_diff_ibp_t8(m_base, m_pert, lo_cls, hi_cls);
+    top1_cert: dv::Top1MarginCert = dv::margin_certified_top1_check(diff_pert);
+    d4_ok: bool = top1_cert.certified && (top1_cert.winning_class == 0) && (diff_pert.max_diff_ub < 0.02);
+
+    // D5: Theorem T8 IEEE-754 safety margin rejects CE3 rounding counterexample
+    ce3_w: [f64] = array_copy([5.0e-17, 5.0e-17, 1.0]);
+    naive_ce3_u: f64 = ((-1.0 + ce3_w[0]) + ce3_w[1]) + ce3_w[2];
+    naive_ce3_claims_dead: bool = naive_ce3_u <= 0.0;
+    t8_ce3_accepts: bool = dv::certify_row_dead_t8(ce3_w, -1.0, 1.0);
+    d5_ok: bool = naive_ce3_claims_dead && (!t8_ce3_accepts);
+
+    // D6: OPEN-5 Hidden-Symmetry Witness Pair (L0 breakpoints x=-1 vs x=+3, identical function)
+    hs_a: mlp::MLPModel = build_hidden_sym_net(false);
+    hs_b: mlp::MLPModel = build_hidden_sym_net(true);
+    mut max_hs_err: f64 = 0.0;
+    mut k: i64 = -16;
+    while k <= 16 {
+        xk: f64 = f64(k) * 0.25;
+        ya: f64 = mlp::mlp_forward_scalar(hs_a, array_copy([xk]));
+        yb: f64 = mlp::mlp_forward_scalar(hs_b, array_copy([xk]));
+        max_hs_err = la::max_f64(max_hs_err, la::abs_f64(ya - yb));
+        k = k + 1;
+    }
+    d6_ok: bool = max_hs_err <= 1.0e-12;
+
+    all_ok: bool = d1_ok && d2_ok && d3_ok && d4_ok && d5_ok && d6_ok;
+    print("D1_L3_NESTED_OK:");
+    print(d1_ok);
+    print("D2_DIFF_IBP_EXACT_ZERO_OK:");
+    print(d2_ok);
+    print("D3_INVARIANT_BOX_ZERO_LEAK_OK:");
+    print(d3_ok);
+    print("D4_TOP1_MARGIN_CERT_OK:");
+    print(d4_ok);
+    print("D5_T8_CE3_REJECT_OK:");
+    print(d5_ok);
+    print("D6_HIDDEN_SYMMETRY_WITNESS_OK:");
+    print(d6_ok);
+    print("ALL_NERUNE_DIFF_VERIFY_OK:");
+    print(all_ok);
+}

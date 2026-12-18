@@ -26,6 +26,7 @@ import NeruneVerify.NaturalLanguageHLSIntegrated
 import NeruneVerify.NeuralLinker
 import NeruneVerify.FoundationalBounds
 import NeruneVerify.Counterexamples
+import NeruneVerify.BidirectionalDiffVerify
 
 /-!
 # NeruneVerify

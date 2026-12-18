@@ -1,0 +1,11 @@
+{
+  "schema": "paletta-plan-v1",
+  "cases": {
+    "nerune-diff-verify": {
+      "source": "program.ceru",
+      "images": true,
+      "sha256": "7a58bc2dd0224582eb8923748a4a2fe902e5487077585500d0f5288c79b76816",
+      "stdout": "NERUNE_PALETTA_DIFF_VERIFY:\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\n"
+    }
+  }
+}

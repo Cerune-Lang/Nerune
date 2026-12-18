@@ -24,7 +24,14 @@ use std::path::PathBuf;
 use std::process;
 
 use nerune_bidir_exp::common_semantic_ir::verify_common_ir_json_str;
+use nerune_bidir_exp::deep_model::{
+    compile_multi_output_hir_to_deep_mlp, reconstruct_deep_cerune_source,
+};
+use nerune_bidir_exp::diff_verify::{
+    DiffVerifyMode, DiffVerifyStatus, verify_differential_equivalence_hypercube,
+};
 use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
+use nerune_bidir_exp::identifiability::audit_local_identifiability;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
@@ -78,7 +85,10 @@ fn print_usage() {
            nerune-neir link        --base <base.model.json> --obj <a.ciir> [--obj <b.ciir> ...] [--policy reject_overlap|analytic_disjoint|additive] [--radius R] [--reserve K] --out-model <out.model.json> [--out-report <report.json>]\n\
            nerune-neir inspect-chat-bundle <bundle_dir>\n\
            nerune-neir verify-s2   <common_semantic_ir_contract.json>\n\
-           nerune-neir verify-overlay <overlay_bundle_dir> [--check-base-weights] [--base-model <dir>]"
+           nerune-neir verify-overlay <overlay_bundle_dir> [--check-base-weights] [--base-model <dir>]\n\
+           nerune-neir compile-deep --input <file.ceru> --fn <f1[,f2,...]> [--max-depth L] [--radius R] --out-neir <out.neir> [--out-source <recon.ceru>]\n\
+           nerune-neir diff-verify --lhs <a.neir> --rhs <b.neir> [--radius R] [--eps E] [--mode ibp|diff_ibp|zonotope] [--max-boxes N]\n\
+           nerune-neir identifiability <file.neir> [--radius R] [--probes N]"
     );
 }
 
@@ -937,6 +947,141 @@ fn run() -> Result<(), String> {
                     report.errors.len()
                 ))
             }
+        }
+        "compile-deep" => {
+            let input = require_flag(rest, "--input")?;
+            let fn_list_str = require_flag(rest, "--fn")?;
+            let out_neir = require_flag(rest, "--out-neir")?;
+            let out_source = flag_val(rest, "--out-source");
+            let max_depth: usize = flag_val(rest, "--max-depth")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-depth `{s}`")))
+                .transpose()?
+                .unwrap_or(8);
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let fn_names: Vec<&str> = fn_list_str
+                .split(',')
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if fn_names.is_empty() {
+                return Err("Empty --fn list".to_string());
+            }
+            let src = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let src_digest = sha256_prefixed(src.as_bytes());
+            let hir = cerune_lang::compile_to_ir(&src)
+                .map_err(|d| format!("Cerune compile_to_ir failed: {d:?}"))?;
+            let mlp = compile_multi_output_hir_to_deep_mlp(&hir, &fn_names, max_depth)
+                .map_err(|d| d.to_string())?;
+            let primary_name = fn_names[0];
+            let neir_v2 = NeirV2Document::from_deep_relu_mlp(
+                &mlp,
+                primary_name,
+                radius,
+                Some(src_digest),
+            )
+            .map_err(|d| d.to_string())?;
+            fs::write(&out_neir, neir_v2.to_neir_text().map_err(|d| d.to_string())?)
+                .map_err(|e| format!("Write `{out_neir}`: {e}"))?;
+            if let Some(src_path) = out_source {
+                let recon = reconstruct_deep_cerune_source(&mlp, primary_name, radius, true);
+                fs::write(&src_path, &recon.cerune_source)
+                    .map_err(|e| format!("Write `{src_path}`: {e}"))?;
+                println!(
+                    "Compiled deep MLP (depth={}, d_in={}, d_out={}) -> `{out_neir}` ({}) & `{src_path}` (t8_dead_pruned={}, t8_always_on={})",
+                    mlp.hidden_depth(),
+                    mlp.d_in,
+                    mlp.output_dim(),
+                    neir_v2.content_digest_sha256,
+                    recon.t8_dead_pruned_count,
+                    recon.t8_always_on_folded_count
+                );
+            } else {
+                println!(
+                    "Compiled deep MLP (depth={}, d_in={}, d_out={}) -> `{out_neir}` ({})",
+                    mlp.hidden_depth(),
+                    mlp.d_in,
+                    mlp.output_dim(),
+                    neir_v2.content_digest_sha256
+                );
+            }
+            Ok(())
+        }
+        "diff-verify" => {
+            let lhs_path = require_flag(rest, "--lhs")?;
+            let rhs_path = require_flag(rest, "--rhs")?;
+            let radius: f64 = flag_val(rest, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let eps: f64 = flag_val(rest, "--eps")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --eps `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0e-9);
+            let max_boxes: usize = flag_val(rest, "--max-boxes")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-boxes `{s}`")))
+                .transpose()?
+                .unwrap_or(256);
+            let mode = match flag_val(rest, "--mode").as_deref().unwrap_or("zonotope") {
+                "ibp" | "naive_ibp" => DiffVerifyMode::NaiveIndependentIbp,
+                "diff_ibp" | "coupled_ibp" => DiffVerifyMode::CoupledDiffIbp,
+                "zonotope" | "diff_zonotope" => DiffVerifyMode::DifferentialZonotope,
+                other => {
+                    return Err(format!(
+                        "Unsupported --mode `{other}` (expected ibp|diff_ibp|zonotope)"
+                    ));
+                }
+            };
+            let load_deep = |p: &str| -> Result<nerune_bidir_exp::deep_model::DeepReLUMLP, String> {
+                let txt = fs::read_to_string(p).map_err(|e| format!("Read `{p}`: {e}"))?;
+                let (doc, _) =
+                    NeirV2Document::from_neir_text(&txt).map_err(|d| d.to_string())?;
+                doc.to_deep_relu_mlp().map_err(|d| d.to_string())
+            };
+            let ma = load_deep(&lhs_path)?;
+            let mb = load_deep(&rhs_path)?;
+            let rep = verify_differential_equivalence_hypercube(&ma, &mb, radius, eps, mode, max_boxes)
+                .map_err(|d| d.to_string())?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&rep)
+                    .map_err(|e| format!("Serialize report: {e}"))?
+            );
+            if rep.status == DiffVerifyStatus::VerifiedEquivalent {
+                Ok(())
+            } else {
+                Err(format!(
+                    "Differential verification did not certify equivalence: {:?} (ub={:.3e})",
+                    rep.status, rep.max_diff_upper_bound
+                ))
+            }
+        }
+        "identifiability" => {
+            let path_str = rest.first().ok_or_else(|| {
+                "Usage: nerune-neir identifiability <file.neir> [--radius R] [--probes N]"
+                    .to_string()
+            })?;
+            let flags = &rest[1..];
+            let radius: f64 = flag_val(flags, "--radius")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --radius `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0);
+            let probes: usize = flag_val(flags, "--probes")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --probes `{s}`")))
+                .transpose()?
+                .unwrap_or(128);
+            let txt = fs::read_to_string(path_str).map_err(|e| format!("Read `{path_str}`: {e}"))?;
+            let (doc, _) = NeirV2Document::from_neir_text(&txt).map_err(|d| d.to_string())?;
+            let mlp = doc.to_deep_relu_mlp().map_err(|d| d.to_string())?;
+            let rep = audit_local_identifiability(&mlp, radius, probes, 1.0e-9);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&rep)
+                    .map_err(|e| format!("Serialize report: {e}"))?
+            );
+            Ok(())
         }
         _ => {
             print_usage();

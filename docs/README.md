@@ -7,6 +7,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | 場所 | 役割 |
 | --- | --- |
 | `docs/` 直下（4 本） | 最初に読む中核文書（全体まとめ・基礎理論統合版・進行中の研究計画・この索引） |
+| `docs/articles/`（2 本） | 技術記事（Model Semantic IR 関連研究サーベイ・任意深さ双方向コンパイラ・連続領域差分検証 SISM・隠れ対称性・Paletta 6 経路・Lean 4 統合検証；日英） |
 | `docs/specs/`（10 本） | 現行の仕様・設計メモ（共通 IR・オーバーレイ・NEIR・NABI・形式検証・GPU 設計） |
 | `docs/audits/`（13 本） | 実モデルでの検証・監査レポート（5 モデル横断・Issue #1 単一／多ターン／クロスモデル／Colab T4 3B+Pi 追従修復・モデル意味論 H2〜H6b・意味合成則 H7・多段推論 H8・ブラインド自動発見 H9〜H10・GPT-2・言い換え・89M 解剖・Colab 学習） |
 | `docs/guide/`（10 本） | 人間向け技術ガイド（Phase 1〜5c の基礎解説・チュートリアル・API） |
@@ -27,6 +28,14 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | [研究範囲・実測結果・反例・先行研究との差分](research-overview.ja.md) | 確認できた範囲、確認された反例と限界、既知の数学的性質との切り分け、先行研究（Tracr / InterpBench / DAS / Talking Heads）との差分 |
 | [基礎理論と 5 モデル横断検証（柱 1〜4 統合版）](foundational-theory.ja.md) | 2 段階制約付き打ち切り・OOD 共分散転移・正規化ヤコビアン・加算バイアス崩壊条件・BOS ゼロレールシンク付きステートフルバス・有効参加次元 $d_{\text{eff}}$ と容量相転移・自然 vs 追加回路の内部差分テスト・Lean 4 最小形式化コア |
 | [ニューラルネットワーク内部意味差分テストによるモデル意味論発見](neural-linker-standard-specimen-research-plan.ja.md) | 学習済みモデル内部に既知構造の人工回路を配置し、自然学習回路との内部差分・反例から意味論的規則を探る研究計画（反証仮説 H1〜H6） |
+
+---
+
+## 1.5 技術記事（`docs/articles/`）
+
+| 文書 | 内容 |
+| --- | --- |
+| [Model Semantic IR と双方向コンパイラ検証の深化（日本語）](articles/model-semantic-ir-bidirectional-verification.ja.md) / [English](articles/model-semantic-ir-bidirectional-verification.en.md) | 2018〜2026 年関連研究サーベイ、任意深さ $L \ge 1$・多出力 $m \ge 1$ 双方向コンパイラ、連続領域差分検証（Coupled Diff-IBP / SISM Differential Zonotope / VeryDiff Top-1）、`OPEN-5` 隠れ対称性監査（Jacobi SVD + Lean 4 `CE18`）、AlphaEdit vs Read-Only スロット比較、Cerune / Paletta 6 経路暗号検証、および Lean 4 新規 9 命題（全 114/114）の統合技術記事 |
 
 ---
 
@@ -77,6 +86,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | [Lean 4 検証パッケージ README](../experiments/formal_verification/README.md) | 既知性質と基礎理論コアの機械化範囲、機械検査済み反例、未解決の証明義務、実行手順 |
 | [Python 実験・クロスモデル監査・オーバーレイ操作ツール群 README](../experiments/model_semantic_ir/README.md) | Phase 1〜11h 実験、89M バンドル操作 CLI、共通 IR・3 モデルオーバーレイ CLI/UI、5 モデル横断監査・基礎理論スクリプト群 |
 | [3 階層テキスト IR サンプル](../examples/ir/README.md) | 規則・回路・演算グラフのテキスト構文サンプルと検証コマンド |
+| [Paletta 6 経路暗号検証サンプル](../examples/paletta/README.md) | `program.ceru` / `plan.json` / `program.record.json`（`paletta-record-v2`：`hir` / `mir` / `ssa` / `vm` / `saved-ir` / `saved-vm` 全 6 経路検証＆リプレイ手順） |
 
 ---
 
