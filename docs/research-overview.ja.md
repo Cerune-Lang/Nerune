@@ -6,7 +6,8 @@
 
 ## 1. 実測で確認できた範囲
 
-- 区分線形（ReLU）MLP の小規模モデルにおいて、Cerune ソース・中間表現・重み間の変換および未使用ユニット枠を用いた局所編集が、事前固定した不変領域 $I$ 上で誤差 $0$（または丸め誤差内）で成立することを確認しました。
+- 区分線形（ReLU）MLP の双方向コンパイラ検証において、任意深さ（$L \ge 1$）・多出力（$m \ge 1$）Cerune HIR ⇄ `DeepReLUMLP` ⇄ 再構築 Cerune Source の解析変換、Theorem T8 `f64` 安全マージン付き深層 Dead 鎖認証、および連続領域差分検証器（Naive IBP / ReluDiff 型 Coupled Diff-IBP / Scale-Invariant Symbol Matching（SISM）付き Differential Zonotope＋BnB＋VeryDiff Margin Top-1）を実装・検証した（詳細: [双方向コンパイラ検証技術記事](articles/model-semantic-ir-bidirectional-verification.ja.md)）。また、Cerune ネイティブ検証モジュール（[`src/diff_verify.ceru`](../src/diff_verify.ceru)）および Paletta 6 経路暗号検証（`hir / mir / ssa / vm / saved-ir / saved-vm`, `paletta-record-v2`）で全経路一致・リプレイ合格を確認した（[`examples/paletta/README.md`](../examples/paletta/README.md)）。
+- 深層 ReLU の局所識別可能性（`OPEN-5`）と零空間モデル編集の比較監査（R1〜R3）を実施し、(a) $L \ge 2$ で置換・正スケーリング以外の隠れ対称性が生じる普遍反例（Lean 4 `CE18`）および深さ依存の欠損率（$L=1: 0\% \to L=2: 50\text{–}58\% \to L \ge 3: 100\%$）を Rust One-Sided Jacobi SVD と Python SVD の完全一致で確認し、(b) AlphaEdit 零空間射影（Lean 4 `T91`）が既知 $K_0$ を厳密保存する一方で未見直交 OOD キーへ漏洩（Lean 4 `CE19`）かつ $\operatorname{rank}(K_0) \to d$ で容量崖に達する境界を Nerune Read-Only スロットと比較確定した。Lean 4 検証パッケージは計 **114/114 宣言**（`sorryAx`・独自公理ゼロ）まで拡張済み。
 - 2 層 Causal Transformer（ランダム初期値学習）では、相関線形プローブだけでは暗記モデルと汎化モデルを区別できない一方、直交回転部分空間探索（DAS, Geiger et al. 2024）による交換介入では汎化モデルの未見異キー一致率が 98.4% に達し、暗記モデルは棄却されました。
 - 88.7M 日本語 12 層 Transformer（`Nerune-89M-JA-v0.1.0` および `Multi-Turn-v0.1.0`）では、既存重みを変更せず未使用 FFN 枠と低読込エネルギーの残差部分空間（768 次元中 582 次元、固有値は非ゼロ）へ追加回路を配置し、非リンク入力での誤発火を抑えつつ特定トリガ応答と `<EOS>` 終端・ターン解除動作を確認しました（[88.7M 解剖・機能結合レポート](audits/nobunaga-89m-model-forensics-and-linking.ja.md)）。
 - 4 系統の第三者公開学習済みモデル（`openai-community/gpt2`, `EleutherAI/pythia-160m`, `HuggingFaceTB/SmolLM2-135M`, `Qwen/Qwen2.5-0.5B`）を公式 Hugging Face `transformers` と数値照合（Tokenizer・Top-5 完全一致、最大ロジット差 `1.5e-4〜4.1e-3`）した上で同一プロトコルで検証し、以下を確認しました（[5 モデル横断監査レポート](audits/cross-architecture-audit-5models.ja.md)）：
@@ -51,3 +52,6 @@
 | InterpBench / SIIT (Gupta et al., 2024) | 既知の因果回路を評価基準にする点 | SIIT は勾配学習で埋め込むため重み分布が自然に近い。Nerune は勾配なしで着脱・3 群対照（ベース / 追加 / 無効化）を作れる反面、追加回路の局所配置が言い換えや途中デコードで限界を持つ。 |
 | DAS / MIB / RAVEL (Geiger 2024, Huang 2024, Mueller 2025) | 因果介入一致率（IIA）で内部表現を検証する点 | これらは評価・局在手法側。Nerune はこれらを解析器・逆抽出の妥当性検証（B4）として用い、人工回路と自然学習回路の差分比較へ接続する。 |
 | Talking Heads / Communication Map (Merullo 2024, Wang 2026) | 重み行列の低ランク結合からヘッド間通信空間を読む点 | Nerune は抽出した空き部分空間を追加回路の層間輸送路として 5 モデル横断で検証し、学習済み正規化＋外れ値次元を持つ第三者モデルでは重み単独ではなく活性化共分散 $\Sigma_{\text{act}}$ の併用が必須であることを示した。 |
+| ReluDiff / VeryDiff (Paulsen 2020, Teuber 2025) | 2 つの NN 間の連続領域差分抽象解釈と Top-1 マージン認証 | Nerune は異幅・正スケーリング正規化を跨ぐ双方向往復翻訳検証向けに **Scale-Invariant Symbol Matching（SISM）** 付き Differential Zonotope を追加し、健全性（`T87`〜`T89`）を Lean 4 で機械化。 |
+| AlphaEdit (Fang et al., ICLR 2025) | 既知保存キー $K_0$ の零空間射影による逐次編集の非破壊性 | AlphaEdit は追加パラメータゼロで $K_0$ を厳密保存する（`T91`）反面、未見直交 OOD キーへの線形漏洩（`CE19`）と $\operatorname{rank}(K_0) \to d$ の容量崖を持つ。Nerune Read-Only スロットは僅かな追加ゲート枠と引き換えに OOD 漏洩ゼロと着脱性を得る相補的関係にある。 |
+| 深層 ReLU 識別可能性 (Bona-Pellissier 2022, Grigsby 2023) | $L \ge 2$ で隠れ対称性により重み一意性が崩れる点 | Nerune は One-Sided Jacobi SVD 監査と普遍反例 `CE18` を双方向コンパイラに統合し、重み構文一致ではなく連続領域差分検証・因果抽象へ認証軸を置く設計根拠とした。 |
