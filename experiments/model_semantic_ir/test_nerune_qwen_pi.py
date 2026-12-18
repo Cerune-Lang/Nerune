@@ -34,7 +34,9 @@ from nerune_qwen7b_pi_trainer import (  # noqa: E402
     HELDOUT_JA_PUSHBACK_MCQ_8,
     HELDOUT_PI_TOOL_EVAL_8,
     STAGEB_FREEFORM_CODE_PAIRS,
+    STAGEB_KL_GENERAL_PROSE_20,
     STAGEB_PI_TOOL_EXAMPLES,
+    STAGEB_TRAIN_JA_MCQ_12,
     STAGEB_TRAIN_MCQ_16,
     verify_stageb_disjointness,
 )
@@ -58,6 +60,13 @@ class TestNeruneQwenPi(unittest.TestCase):
         plain, empty = parse_qwen_tool_calls("Just a regular answer.")
         self.assertEqual(plain, "Just a regular answer.")
         self.assertEqual(empty, [])
+
+        # Qwen2.5-Coder bare JSON tool call fallback
+        bare_content, bare_calls = parse_qwen_tool_calls('{"name": "read", "arguments": {"path": "README.md"}}')
+        self.assertEqual(bare_content, "")
+        self.assertEqual(len(bare_calls), 1)
+        self.assertEqual(bare_calls[0]["function"]["name"], "read")
+        self.assertEqual(json.loads(bare_calls[0]["function"]["arguments"]), {"path": "README.md"})
 
     def test_pi_models_config_merge(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -150,6 +159,8 @@ class TestNeruneQwenPi(unittest.TestCase):
         proto = json.loads(DEFAULT_MT_PROTOCOL_PATH.read_text(encoding="utf-8"))
         verify_stageb_disjointness(proto)
         self.assertEqual(len(STAGEB_TRAIN_MCQ_16), 16)
+        self.assertEqual(len(STAGEB_TRAIN_JA_MCQ_12), 12)
+        self.assertEqual(len(STAGEB_KL_GENERAL_PROSE_20), 20)
         self.assertGreaterEqual(len(STAGEB_FREEFORM_CODE_PAIRS), 8)
         self.assertEqual(len(STAGEB_PI_TOOL_EXAMPLES), 8)
         self.assertEqual(len(HELDOUT_JA_PUSHBACK_MCQ_8), 8)

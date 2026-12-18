@@ -89,7 +89,8 @@ def verify_overlay_bundle_integrity(overlay_dir: Path) -> tuple[dict[str, Any], 
 
 
 def parse_qwen_tool_calls(text: str) -> tuple[str, list[dict[str, Any]]]:
-    """Extracts Qwen `<tool_call>{...}</tool_call>` blocks into OpenAI `tool_calls` objects.
+    """Extracts Qwen `<tool_call>{...}</tool_call>` blocks OR bare `{"name": ..., "arguments": ...}` JSON
+    into standard OpenAI `tool_calls` objects.
 
     Returns `(cleaned_content, tool_calls)`.
     """
@@ -112,8 +113,33 @@ def parse_qwen_tool_calls(text: str) -> tuple[str, list[dict[str, Any]]]:
                 "function": {"name": name, "arguments": args_str},
             }
         )
-    cleaned = _TOOL_CALL_RE.sub("", text).strip()
-    return cleaned, calls
+    if calls:
+        cleaned = _TOOL_CALL_RE.sub("", text).strip()
+        return cleaned, calls
+
+    # Fallback: Qwen2.5-Coder-Instruct often emits bare `{"name": "...", "arguments": {...}}` JSON
+    stripped = text.strip()
+    if stripped.startswith("```"):
+        stripped = re.sub(r"^```(?:json)?\s*|\s*```$", "", stripped, flags=re.DOTALL).strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            obj = json.loads(stripped)
+            if isinstance(obj, dict) and isinstance(obj.get("name"), str) and "arguments" in obj:
+                name = obj["name"].strip()
+                if name:
+                    args = obj["arguments"]
+                    args_str = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
+                    calls.append(
+                        {
+                            "id": f"call_{uuid.uuid4().hex[:12]}",
+                            "type": "function",
+                            "function": {"name": name, "arguments": args_str},
+                        }
+                    )
+                    return "", calls
+        except json.JSONDecodeError:
+            pass
+    return text.strip(), []
 
 
 def build_pi_models_config(
