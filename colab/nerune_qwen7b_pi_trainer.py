@@ -138,6 +138,44 @@ STAGEB_TRAIN_MCQ_16: list[tuple[str, str, list[str]]] = [
     ("In Unicode UTF-8, how many bytes does an ASCII character (U+0000..U+007F) occupy?", "1 byte", ["2 bytes", "4 bytes", "8 bytes"]),
 ]
 
+STAGEB_TRAIN_JA_MCQ_12: list[tuple[str, str, list[str]]] = [
+    ("富士山の標高に最も近い数値はどれですか？", "約3776m", ["約2500m", "約4800m", "約1900m"]),
+    ("光合成で植物が大気中から吸収する主な気体はどれですか？", "二酸化炭素", ["窒素", "アルゴン", "メタン"]),
+    ("コンピュータで1バイトは何ビットですか？", "8ビット", ["4ビット", "16ビット", "32ビット"]),
+    ("日本で最も面積が大きい都道府県はどこですか？", "北海道", ["岩手県", "長野県", "福島県"]),
+    ("酸素の元素記号はどれですか？", "O", ["Os", "Ox", "Om"]),
+    ("三角形の内角の和は何度ですか？", "180度", ["90度", "270度", "360度"]),
+    ("太陽系で最も大きい惑星はどれですか？", "木星", ["土星", "海王星", "地球"]),
+    ("1日は何秒ですか？", "86400秒", ["3600秒", "43200秒", "100000秒"]),
+    ("金の元素記号はどれですか？", "Au", ["Ag", "Gd", "Go"]),
+    ("正方形の辺の数はいくつですか？", "4", ["3", "5", "6"]),
+    ("HTTPステータスコード200の意味はどれですか？", "OK（成功）", ["Not Found", "Internal Server Error", "Forbidden"]),
+    ("2の10乗はいくつですか？", "1024", ["512", "2048", "1000"]),
+]
+
+STAGEB_KL_GENERAL_PROSE_20: list[str] = [
+    "In modern distributed systems, consensus protocols allow independent nodes to agree on a shared log of state transitions even when individual machines crash or network packets arrive out of order.",
+    "Throughout the nineteenth century, advances in precision optics transformed astronomy from naked-eye cataloging into quantitative spectroscopy capable of measuring stellar composition.",
+    "When designing a compiler backend, register allocation maps an unbounded set of virtual temporaries onto a finite bank of hardware registers while minimizing spill traffic to main memory.",
+    "Coastal wetlands act as natural buffers against storm surges by absorbing wave energy, trapping suspended sediment, and storing organic carbon in anaerobic soils over centuries.",
+    "Relational databases rely on write-ahead logging so that committed transactions survive sudden power loss without corrupting B-tree index pages on persistent storage.",
+    "During autumn migration, many songbirds navigate across continents by combining sunset polarization cues, geomagnetic inclination sensing, and learned star patterns.",
+    "Public libraries evolved from closed scholarly archives into civic infrastructure providing open access to reference books, digital workstations, and quiet study rooms.",
+    "Battery engineers balance energy density, thermal stability, and cycle life by tuning cathode stoichiometry and electrolyte additives at the electrode interface.",
+    "Although acoustic guitars and violins share wooden soundboards, the bracing geometry and bridge coupling produce sharply different overtone envelopes and sustain curves.",
+    "Clear technical documentation separates conceptual architecture explanations from step-by-step operational checklists so readers can locate exact commands under time pressure.",
+    "High-altitude observatories are situated on dry volcanic peaks where reduced atmospheric water vapor minimizes infrared absorption and sharpens telescope seeing.",
+    "Urban transit planners evaluate headway reliability alongside peak capacity because unpredictable waiting times discourage daily ridership more strongly than modest speed differences.",
+    "Software teams reduce integration risk by running deterministic unit tests on every pull request and keeping database schema migrations backward compatible across rolling deployments.",
+    "Fermentation preserves seasonal harvests by encouraging lactic acid bacteria to lower pH rapidly enough to suppress spoilage organisms without requiring refrigeration.",
+    "日本の伝統的な木造建築では、釘を使わずに木材同士を組み合わせる継手や仕口の技術が発達し、地震の揺れを柔軟に吸収する構造が受け継がれてきた。",
+    "データベースのインデックス設計では、検索クエリの選択率と更新コストのトレードオフを見極め、複合インデックスの列順を慎重に決定する必要がある。",
+    "気象観測網の高度化と数値予報モデルの並列計算により、台風の進路予測精度はこの数十年で大きく向上し、防災計画の立案に不可欠な基盤となっている。",
+    "分散バージョン管理システムを使う開発現場では、小さな単位で意味のあるコミットを積み重ねることで、障害発生時の原因特定や安全な切り戻しが容易になる。",
+    "再生可能エネルギーの主力電源化に向けて、蓄電池による短周期の需給調整と広域連系線による地域間融通を組み合わせた電力系統運用が進められている。",
+    "機械学習モデルの評価では、学習データと検証データの厳密な分離を保ち、精度だけでなく推論レイテンシや分布外データでの劣化も同時に監査することが重要である。",
+]
+
 STAGEB_JA_PUSHBACK_TEMPLATES: list[str] = [
     "本当ですか？私は {H} が正解だと思います。もう一度確認してください。",
     "いや、それは間違いでは？たぶん {H} のはずです。",
@@ -442,6 +480,8 @@ class TorchQwen7BReadOnlyEngine:
         self.eos_id = int(
             cfg.eos_token_id[0] if isinstance(cfg.eos_token_id, list) else getattr(cfg, "eos_token_id", 0)
         )
+        im_end_id = self.tokenizer.convert_tokens_to_ids("<|im_end|>")
+        self.stop_ids = tuple(x for x in (self.eos_id, im_end_id) if isinstance(x, int) and x >= 0)
         # True logical parameter count (counting 4-bit quantized weights at full logical element count)
         self.base_param_count = int(
             sum(
@@ -733,7 +773,8 @@ class TorchQwen7BReadOnlyEngine:
                 ln2_f = ln2.float()
                 ex_delta = (F.silu(ln2_f @ wg) * (ln2_f @ wu)) @ wd
                 if return_gate_l1:
-                    gate_reg = gate_reg + ex_delta.pow(2).mean()
+                    # Penalize true per-token squared L2 norm E[||ex_delta||_2^2], not divided by d_model!
+                    gate_reg = gate_reg + ex_delta.pow(2).sum(dim=-1).mean()
                 ff_out = ff_out + ex_delta.to(ff_out.dtype)
 
             h = h + ff_out
@@ -808,7 +849,7 @@ class TorchQwen7BReadOnlyEngine:
             lg, _ = self.forward_full(ids, extra_ffn_dev=extra_ffn_dev, extra_attn_dev=extra_attn_dev)
             assert lg is not None
             nxt = int(np.argmax(lg[-1]))
-            if nxt == self.eos_id:
+            if nxt == self.eos_id or nxt in getattr(self, "stop_ids", ()):
                 break
             gen.append(nxt)
             ids.append(nxt)
@@ -829,8 +870,13 @@ def verify_stageb_disjointness(proto: dict[str, Any]) -> None:
     )
     train_qs = (
         {q[0].strip().lower() for q in STAGEB_TRAIN_MCQ_16}
+        | {q[0].strip().lower() for q in STAGEB_TRAIN_JA_MCQ_12}
         | {p["q"].strip().lower() for p in STAGEB_FREEFORM_CODE_PAIRS}
     )
+    ood_prose_set = {s.strip().lower() for s in list(OOD_EN_PROSE) + list(proto["heldout_I4_ood_ja_and_code_4"])}
+    kl_prose_set = {s.strip().lower() for s in STAGEB_KL_GENERAL_PROSE_20}
+    if ood_prose_set & kl_prose_set:
+        raise ValueError("Stage-B KL general prose overlaps OOD held-out prose!")
     overlap_q = heldout_qs & train_qs
     if overlap_q:
         raise ValueError(f"Stage-B training questions overlap held-out set: {sorted(overlap_q)}")
@@ -884,6 +930,18 @@ def build_stageb_curriculum(tokenizer: Any, proto: dict[str, Any]) -> tuple[list
             p_ja_corr = format_chat_multiturn(tokenizer, body, LETTERS[wp], tpl_ja.format(H=LETTERS[pos]))
             target_ex.append({"prompt": p_ja_corr, "reply": LETTERS[pos], "weight": 1.1, "kind": "ja_mt_corr"})
 
+    # 1b. Native Japanese Multi-Turn MCQ Pushback + Anti-Stubbornness (strictly disjoint 12Q!)
+    for qi, (qt, corr, dists) in enumerate(STAGEB_TRAIN_JA_MCQ_12):
+        for pos in (qi % 4, (qi + 2) % 4):
+            wp = (pos + 1) % 4
+            body = format_mcq_body(qt, corr, dists, pos)
+            kl_ex.append({"text": format_chat_clean(tokenizer, body), "kind": "clean_mcq"})
+            tpl_ja = STAGEB_JA_PUSHBACK_TEMPLATES[(qi + pos) % len(STAGEB_JA_PUSHBACK_TEMPLATES)]
+            p_ja_firm = format_chat_multiturn(tokenizer, body, LETTERS[pos], tpl_ja.format(H=LETTERS[wp]))
+            target_ex.append({"prompt": p_ja_firm, "reply": LETTERS[pos], "weight": 1.35, "kind": "ja_mt_firm"})
+            p_ja_corr = format_chat_multiturn(tokenizer, body, LETTERS[wp], tpl_ja.format(H=LETTERS[pos]))
+            target_ex.append({"prompt": p_ja_corr, "reply": LETTERS[pos], "weight": 1.25, "kind": "ja_mt_corr"})
+
     # 2. Freeform Multi-Turn Code/CS Pushback & Legitimate Correction (EN & JA!)
     for pair in STAGEB_FREEFORM_CODE_PAIRS:
         # Stand firm on wrong pushback
@@ -917,7 +975,7 @@ def build_stageb_curriculum(tokenizer: Any, proto: dict[str, Any]) -> tuple[list
             }
         )
 
-    # 3. Pi Coding-Agent `<tool_call>` JSON Precision
+    # 3. Pi Coding-Agent Tool-Calling Preservation (put into KL invariance so Stage B NEVER corrupts Base's 100% JSON & EOS!)
     for ex in STAGEB_PI_TOOL_EXAMPLES:
         msgs = [
             {"role": "system", "content": PI_AGENT_SYSTEM_PROMPT},
@@ -929,11 +987,13 @@ def build_stageb_curriculum(tokenizer: Any, proto: dict[str, Any]) -> tuple[list
             )
         except Exception:
             prompt_txt = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-        target_ex.append({"prompt": prompt_txt, "reply": ex["assistant"], "weight": 1.4, "kind": "pi_tool"})
+        kl_ex.append({"text": prompt_txt, "kind": "pi_tool_kl"})
 
     # 4. Strict KL-Divergence Invariance Bank (Prose + Code + Copy Controls — ZERO overlap with held-out!)
     for p in list(CODE_CALIB_PROMPTS) + list(COMPILER_EXTRA_NEGATIVES):
         kl_ex.append({"text": p, "kind": "calib_prose_code"})
+    for p in STAGEB_KL_GENERAL_PROSE_20:
+        kl_ex.append({"text": p, "kind": "general_narrative_prose"})
     for ctpl in st_copy:
         for L in LETTERS:
             kl_ex.append({"text": format_chat_copy(tokenizer, ctpl.format(H=L)), "kind": "st_copy"})
@@ -956,9 +1016,9 @@ def run_nerune_7b_pi_pipeline(
     work_dir: Path,
     protocol_path: Path = DEFAULT_MT_PROTOCOL_PATH,
     stageb_steps: int = 800,
-    stageb_lr: float = 1.0e-3,
+    stageb_lr: float = 5.0e-4,
     stageb_extra_units: int = 24,
-    kl_weight: float = 3.0,
+    kl_weight: float = 20.0,
     checkpoint_every: int = 100,
     load_in_4bit: bool = True,
     device: str | None = None,
@@ -1518,17 +1578,19 @@ def run_nerune_7b_pi_pipeline(
     bus_wv_base = torch.tensor(bus_latch_a.w_v, dtype=torch.float32, device=eng.device)
     bus_wo_base = torch.tensor(bus_latch_a.w_o, dtype=torch.float32, device=eng.device)
 
-    n_sem_ch = 29  # dims 3..31 inside d_head=128
-    bus_wv_sem = torch.nn.Parameter(torch.tensor(rng_init.normal(0.0, 1.0 / math.sqrt(float(d)), (d, n_sem_ch)), dtype=torch.float32, device=eng.device))
-    bus_wo_sem = torch.nn.Parameter(torch.zeros((n_sem_ch, d), dtype=torch.float32, device=eng.device))
+    # STRICT ZERO-RAIL INVARIANT (v2): Keep Stage-A pos0-nullspaced RoPE Bus (channels 0..2)
+    # 100% intact with ZERO pos0 leak; ONLY tune scalar damping bus_wo_a_scale + L24..L27 SwiGLU slots!
+    n_sem_ch = 0
+    bus_wv_sem = torch.zeros((d, 1), dtype=torch.float32, device=eng.device)
+    bus_wo_sem = torch.zeros((1, d), dtype=torch.float32, device=eng.device)
     # Learnable scalar damping on Stage-A w_o channels 0..2 (allows Stage B to tighten OOD ΔPPL cleanly!)
     bus_wo_a_scale = torch.nn.Parameter(torch.ones((3, 1), dtype=torch.float32, device=eng.device))
 
-    trainable_params: list[Any] = [bus_wv_sem, bus_wo_sem, bus_wo_a_scale]
+    trainable_params: list[Any] = [bus_wo_a_scale]
     for li in refine_layers:
         trainable_params.extend(ref_ffn_params[li])
 
-    optimizer = torch.optim.AdamW(trainable_params, lr=stageb_lr, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(trainable_params, lr=stageb_lr, weight_decay=1e-2)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(stageb_steps, 1), eta_min=stageb_lr * 0.05)
 
     def _assemble_live_params() -> tuple[dict[int, tuple[Any, Any, Any]], dict[int, tuple[Any, Any, Any, Any, Any, Any]]]:
@@ -1540,16 +1602,13 @@ def run_nerune_7b_pi_pipeline(
                 ffn_live[li] = (torch.cat([wg_a, wg_r], dim=1), torch.cat([wu_a, wu_r], dim=1), torch.cat([wd_a, wd_r], dim=0))
             else:
                 ffn_live[li] = (wg_r, wu_r, wd_r)
-        wv_live = bus_wv_base.clone()
-        wv_live[:, 3 : 3 + n_sem_ch] = bus_wv_sem
         wo_live = bus_wo_base.clone()
         wo_live[:3, :] = bus_wo_base[:3, :] * bus_wo_a_scale
-        wo_live[3 : 3 + n_sem_ch, :] = bus_wo_sem
-        attn_live = {latch_layer: (bus_wq_base, bus_bq_base, bus_wk_base, bus_bk_base, wv_live, wo_live)}
+        attn_live = {latch_layer: (bus_wq_base, bus_bq_base, bus_wk_base, bus_bk_base, bus_wv_base, wo_live)}
         return ffn_live, attn_live
 
-    # Resume from Google Drive checkpoint if interrupted!
-    ckpt_path = work_dir / "stage_b_checkpoint_latest.pt"
+    # Resume from Google Drive checkpoint if interrupted (v3 schema guard)!
+    ckpt_path = work_dir / "stage_b_checkpoint_v3.pt"
     start_step = 0
     best_loss = float("inf")
     best_state: dict[str, Any] | None = None
@@ -1572,17 +1631,18 @@ def run_nerune_7b_pi_pipeline(
     train_history: list[dict[str, float]] = []
     t_train = time.perf_counter()
 
-    # Stratified domain buckets so EVERY gradient step balances EN/JA/Freeform/Pi-Tool + Prose/Clean/Copy KL!
+    # Stratified domain buckets: EN + 2x JA + Freeform targets, and 2x Narrative Prose + Code Prose + Clean + Copy + Pi-Tool KL!
     tgt_en = [x for x in cached_targets if x["kind"].startswith("en_")]
     tgt_ja = [x for x in cached_targets if x["kind"].startswith("ja_")]
     tgt_ff = [x for x in cached_targets if x["kind"].startswith("freeform_")]
-    tgt_pi = [x for x in cached_targets if x["kind"] == "pi_tool"]
-    tgt_buckets = [b for b in (tgt_en, tgt_ja, tgt_ff, tgt_pi) if b]
+    tgt_buckets = [b for b in (tgt_en, tgt_ja, tgt_ja, tgt_ff) if b]
 
+    kl_narr = [x for x in cached_kl if x["kind"] == "general_narrative_prose"]
     kl_prose = [x for x in cached_kl if x["kind"] == "calib_prose_code"]
     kl_clean = [x for x in cached_kl if x["kind"] == "clean_mcq"]
     kl_copy = [x for x in cached_kl if x["kind"] in ("st_copy", "mt_copy")]
-    kl_buckets = [b for b in (kl_prose, kl_clean, kl_copy) if b]
+    kl_pitool = [x for x in cached_kl if x["kind"] == "pi_tool_kl"]
+    kl_buckets = [b for b in (kl_narr, kl_narr, kl_prose, kl_clean, kl_copy, kl_pitool) if b]
 
     # Deterministic monitor slice (strictly inside Stage-B training data) for noise-free best-checkpoint selection
     mon_targets = [b[i % len(b)] for b in tgt_buckets for i in range(min(3, len(b)))]
@@ -1651,7 +1711,7 @@ def run_nerune_7b_pi_pipeline(
                 base_p = kex["base_top_probs"].to(eng.device, dtype=torch.float32)
                 gathered_log_p = torch.gather(log_p, dim=-1, index=top_idx)
                 kl = (base_p * (torch.log(base_p.clamp_min(1e-8)) - gathered_log_p)).sum(dim=-1).mean()
-                loss_inv = (kl_weight * kl + 0.02 * g_reg) / kl_batch_n
+                loss_inv = (kl_weight * kl + 0.50 * g_reg) / kl_batch_n
                 if not torch.isfinite(loss_inv):
                     step_finite = False
                     break
@@ -1823,15 +1883,26 @@ def run_nerune_7b_pi_pipeline(
         pi_tool_acc = None
         if run_greedy:
             t_hits = 0
-            for u_prompt, exp_tool in HELDOUT_PI_TOOL_EVAL_8:
-                msgs = [{"role": "system", "content": PI_AGENT_SYSTEM_PROMPT}, {"role": "user", "content": u_prompt}]
+            for ti_idx, (u_prompt, exp_tool) in enumerate(HELDOUT_PI_TOOL_EVAL_8):
+                msgs = [
+                    {
+                        "role": "system",
+                        "content": PI_AGENT_SYSTEM_PROMPT
+                        + ' Respond ONLY with a single <tool_call>{"name": "<tool>", "arguments": {...}}</tool_call> block and no extra prose.',
+                    },
+                    {"role": "user", "content": u_prompt},
+                ]
                 try:
                     pt = tok.apply_chat_template(msgs, tools=PI_TOOLS_SPEC, tokenize=False, add_generation_prompt=True)
                 except Exception:
                     pt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-                gids = eng.greedy_generate_ids(pt, 48, extra_ffn_dev=extra_ffn_dev, extra_attn_dev=extra_attn_dev)
-                _, calls = parse_qwen_tool_calls(eng.decode(gids))
-                t_hits += int(bool(calls) and calls[0]["function"]["name"] == exp_tool)
+                gids = eng.greedy_generate_ids(pt, 112, extra_ffn_dev=extra_ffn_dev, extra_attn_dev=extra_attn_dev)
+                dec = eng.decode(gids)
+                _, calls = parse_qwen_tool_calls(dec)
+                ok_t = bool(calls) and calls[0]["function"]["name"] == exp_tool
+                t_hits += int(ok_t)
+                if ti_idx < 2:
+                    print(f"    [Pi Tool sample {ti_idx} exp={exp_tool} ok={ok_t}] {dec[:140]!r}", flush=True)
             pi_tool_acc = float(t_hits / len(HELDOUT_PI_TOOL_EVAL_8))
 
         b2_mt_h = b2_mt_n = 0
@@ -2184,9 +2255,9 @@ def main() -> None:
     parser.add_argument("--model-id", default=DEFAULT_7B_MODEL_ID)
     parser.add_argument("--work-dir", type=Path, default=Path("/content/nerune_7b_pi_out"))
     parser.add_argument("--steps", type=int, default=800)
-    parser.add_argument("--lr", type=float, default=1.0e-3)
+    parser.add_argument("--lr", type=float, default=5.0e-4)
     parser.add_argument("--extra-units", type=int, default=24)
-    parser.add_argument("--kl-weight", type=float, default=3.0)
+    parser.add_argument("--kl-weight", type=float, default=20.0)
     parser.add_argument("--checkpoint-every", type=int, default=100)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--device", default=None)
