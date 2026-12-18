@@ -29,6 +29,21 @@ pub type Top1MarginCert {
     diff_ub: f64,
 }
 
+pub type Interval1D {
+    lo: f64,
+    hi: f64,
+}
+
+fn is_identity_act(a: act::Activation) -> bool {
+    return match a {
+        act::Activation::Identity {} => true,
+        act::Activation::ReLU {} => false,
+        act::Activation::Softplus { beta: b } => b < -1.0,
+        act::Activation::SiLU {} => false,
+        act::Activation::GELU {} => false,
+    };
+}
+
 fn is_relu_act(a: act::Activation) -> bool {
     return match a {
         act::Activation::ReLU {} => true,
@@ -37,6 +52,109 @@ fn is_relu_act(a: act::Activation) -> bool {
         act::Activation::SiLU {} => false,
         act::Activation::GELU {} => false,
     };
+}
+
+fn is_silu_act(a: act::Activation) -> bool {
+    return match a {
+        act::Activation::SiLU {} => true,
+        act::Activation::Identity {} => false,
+        act::Activation::ReLU {} => false,
+        act::Activation::Softplus { beta: b } => b < -1.0,
+        act::Activation::GELU {} => false,
+    };
+}
+
+fn is_gelu_act(a: act::Activation) -> bool {
+    return match a {
+        act::Activation::GELU {} => true,
+        act::Activation::Identity {} => false,
+        act::Activation::ReLU {} => false,
+        act::Activation::Softplus { beta: b } => b < -1.0,
+        act::Activation::SiLU {} => false,
+    };
+}
+
+/// Sound closed-interval multiplication `[al, ah] * [bl, bh]` with binary64 outward slack.
+pub fn interval_mul_sound(al: f64, ah: f64, bl: f64, bh: f64) -> Interval1D {
+    p1: f64 = al * bl;
+    p2: f64 = al * bh;
+    p3: f64 = ah * bl;
+    p4: f64 = ah * bh;
+    lo: f64 = la::min_f64(la::min_f64(p1, p2), la::min_f64(p3, p4));
+    hi: f64 = la::max_f64(la::max_f64(p1, p2), la::max_f64(p3, p4));
+    slack: f64 = 4.0 * 2.220446049250313e-16 * la::max_f64(la::abs_f64(lo), la::abs_f64(hi));
+    return Interval1D { lo: lo - slack, hi: hi + slack };
+}
+
+/// Exact non-monotone interval enclosure of `act([lo, hi])` (accounting for SiLU/GELU z* minimum).
+pub fn act_eval_interval(a: act::Activation, lo: f64, hi: f64) -> Interval1D {
+    if is_identity_act(a) {
+        return Interval1D { lo: lo, hi: hi };
+    }
+    if is_relu_act(a) {
+        return Interval1D { lo: la::max_f64(0.0, lo), hi: la::max_f64(0.0, hi) };
+    }
+    fa: f64 = act::eval_scalar(a, lo);
+    fb: f64 = act::eval_scalar(a, hi);
+    mut y_lo: f64 = la::min_f64(fa, fb);
+    mut y_hi: f64 = la::max_f64(fa, fb);
+    if is_silu_act(a) {
+        zs: f64 = -1.2784645427610738;
+        if lo <= zs && zs <= hi {
+            fz: f64 = act::eval_scalar(a, zs);
+            y_lo = la::min_f64(y_lo, fz);
+            y_hi = la::max_f64(y_hi, fz);
+        }
+    }
+    if is_gelu_act(a) {
+        zs: f64 = -0.75246142121225545;
+        if lo <= zs && zs <= hi {
+            fz: f64 = act::eval_scalar(a, zs);
+            y_lo = la::min_f64(y_lo, fz);
+            y_hi = la::max_f64(y_hi, fz);
+        }
+    }
+    slack: f64 = 1.0e-13 * (1.0 + la::max_f64(la::abs_f64(y_lo), la::abs_f64(y_hi)));
+    return Interval1D { lo: y_lo - slack, hi: y_hi + slack };
+}
+
+/// Exact derivative interval enclosure of `act'([lo, hi])` (accounting for inflection points `+-z_inf`).
+pub fn act_deriv_interval(a: act::Activation, lo: f64, hi: f64) -> Interval1D {
+    if is_identity_act(a) {
+        return Interval1D { lo: 1.0, hi: 1.0 };
+    }
+    da: f64 = act::deriv_scalar(a, lo);
+    db: f64 = act::deriv_scalar(a, hi);
+    mut s_lo: f64 = la::min_f64(da, db);
+    mut s_hi: f64 = la::max_f64(da, db);
+    if is_silu_act(a) {
+        z_inf: f64 = 2.399357280515467;
+        if lo <= -z_inf && -z_inf <= hi {
+            d1: f64 = act::deriv_scalar(a, -z_inf);
+            s_lo = la::min_f64(s_lo, d1);
+            s_hi = la::max_f64(s_hi, d1);
+        }
+        if lo <= z_inf && z_inf <= hi {
+            d2: f64 = act::deriv_scalar(a, z_inf);
+            s_lo = la::min_f64(s_lo, d2);
+            s_hi = la::max_f64(s_hi, d2);
+        }
+    }
+    if is_gelu_act(a) {
+        z_inf: f64 = 1.4185040087908285;
+        if lo <= -z_inf && -z_inf <= hi {
+            d1: f64 = act::deriv_scalar(a, -z_inf);
+            s_lo = la::min_f64(s_lo, d1);
+            s_hi = la::max_f64(s_hi, d1);
+        }
+        if lo <= z_inf && z_inf <= hi {
+            d2: f64 = act::deriv_scalar(a, z_inf);
+            s_lo = la::min_f64(s_lo, d2);
+            s_hi = la::max_f64(s_hi, d2);
+        }
+    }
+    slack: f64 = 1.0e-13 * (1.0 + la::max_f64(la::abs_f64(s_lo), la::abs_f64(s_hi)));
+    return Interval1D { lo: s_lo - slack, hi: s_hi + slack };
 }
 
 pub fn t8_row_margin_f64(
@@ -67,7 +185,6 @@ pub fn ibp_output_bounds_t8(model: mlp::MLPModel, lo: [f64], hi: [f64]) -> BoxBo
     mut li: i64 = 0;
     while li < n_layers {
         lay: dense::DenseLayer = model.layers[li];
-        relu_flag: bool = is_relu_act(lay.activation);
         mut next_lo: [f64] = array_repeat::<f64>(0.0, lay.out_dim);
         mut next_hi: [f64] = array_repeat::<f64>(0.0, lay.out_dim);
         mut r: i64 = 0;
@@ -90,13 +207,9 @@ pub fn ibp_output_bounds_t8(model: mlp::MLPModel, lo: [f64], hi: [f64]) -> BoxBo
             delta: f64 = t8_row_margin_f64(lay.weight, base, lay.in_dim, lay.bias[r], cur_lo, cur_hi);
             l_safe: f64 = l_acc - delta;
             u_safe: f64 = u_acc + delta;
-            if relu_flag {
-                next_lo[r] = la::max_f64(0.0, l_safe);
-                next_hi[r] = la::max_f64(0.0, u_safe);
-            } else {
-                next_lo[r] = l_safe;
-                next_hi[r] = u_safe;
-            }
+            yv: Interval1D = act_eval_interval(lay.activation, l_safe, u_safe);
+            next_lo[r] = yv.lo;
+            next_hi[r] = yv.hi;
             r = r + 1;
         }
         cur_lo = next_lo;
@@ -264,12 +377,42 @@ pub fn coupled_diff_ibp_t8(
                     }
                 }
             } else {
-                n_la[r] = la_s;
-                n_ua[r] = ua_s;
-                n_lb[r] = lb_s;
-                n_ub[r] = ub_s;
-                n_dl[r] = d_lo_pre;
-                n_du[r] = d_hi_pre;
+                if is_identity_act(lay_a.activation) {
+                    n_la[r] = la_s;
+                    n_ua[r] = ua_s;
+                    n_lb[r] = lb_s;
+                    n_ub[r] = ub_s;
+                    n_dl[r] = d_lo_pre;
+                    n_du[r] = d_hi_pre;
+                } else {
+                    // Smooth activations (Softplus, SiLU, tanh-GELU): MVT Coupled Diff-IBP (Lean 4 T92)
+                    ya: Interval1D = act_eval_interval(lay_a.activation, la_s, ua_s);
+                    yb: Interval1D = act_eval_interval(lay_a.activation, lb_s, ub_s);
+                    n_la[r] = ya.lo;
+                    n_ua[r] = ya.hi;
+                    n_lb[r] = yb.lo;
+                    n_ub[r] = yb.hi;
+                    if d_lo_pre == 0.0 && d_hi_pre == 0.0 {
+                        n_dl[r] = 0.0;
+                        n_du[r] = 0.0;
+                    } else {
+                        z_min: f64 = la::min_f64(la_s, lb_s);
+                        z_max: f64 = la::max_f64(ua_s, ub_s);
+                        ds: Interval1D = act_deriv_interval(lay_a.activation, z_min, z_max);
+                        mvt: Interval1D = interval_mul_sound(ds.lo, ds.hi, d_lo_pre, d_hi_pre);
+                        hull_l: f64 = ya.lo - yb.hi;
+                        hull_u: f64 = ya.hi - yb.lo;
+                        lo_i: f64 = la::max_f64(mvt.lo, hull_l);
+                        hi_i: f64 = la::min_f64(mvt.hi, hull_u);
+                        if lo_i <= hi_i {
+                            n_dl[r] = lo_i;
+                            n_du[r] = hi_i;
+                        } else {
+                            n_dl[r] = mvt.lo;
+                            n_du[r] = mvt.hi;
+                        }
+                    }
+                }
             }
             r = r + 1;
         }
@@ -364,4 +507,88 @@ pub fn certify_row_dead_t8(
     }
     delta: f64 = t8_row_margin_f64(weight, 0, d, bias, lo, hi);
     return u_acc <= -delta;
+}
+
+/// Exact Read-Only SwiGLU slot cancellation upper bound over `[lo, hi]` (Lean 4 T94):
+/// Encloses `||w_down * (SiLU(w_gate . x + b_gate) * (w_up . x + b_up))||_inf` with T8 margins.
+pub fn swiglu_slot_delta_ub_t8(
+    w_gate: [f64],
+    b_gate: f64,
+    w_up: [f64],
+    b_up: f64,
+    w_down: [f64],
+    lo: [f64],
+    hi: [f64],
+) -> f64 {
+    d: i64 = array_len(w_gate);
+    mut gl: f64 = b_gate;
+    mut gu: f64 = b_gate;
+    mut ul: f64 = b_up;
+    mut uu: f64 = b_up;
+    mut c: i64 = 0;
+    while c < d {
+        wg: f64 = w_gate[c];
+        if wg >= 0.0 {
+            gl = gl + wg * lo[c];
+            gu = gu + wg * hi[c];
+        } else {
+            gl = gl + wg * hi[c];
+            gu = gu + wg * lo[c];
+        }
+        wu: f64 = w_up[c];
+        if wu >= 0.0 {
+            ul = ul + wu * lo[c];
+            uu = uu + wu * hi[c];
+        } else {
+            ul = ul + wu * hi[c];
+            uu = uu + wu * lo[c];
+        }
+        c = c + 1;
+    }
+    mg: f64 = t8_row_margin_f64(w_gate, 0, d, b_gate, lo, hi);
+    mu: f64 = t8_row_margin_f64(w_up, 0, d, b_up, lo, hi);
+    act_iv: Interval1D = act_eval_interval(act::Activation::SiLU {}, gl - mg, gu + mg);
+    prod_iv: Interval1D = interval_mul_sound(act_iv.lo, act_iv.hi, ul - mu, uu + mu);
+    max_act: f64 = la::max_f64(la::abs_f64(prod_iv.lo), la::abs_f64(prod_iv.hi));
+    mut max_wd: f64 = 0.0;
+    mut r: i64 = 0;
+    n_out: i64 = array_len(w_down);
+    while r < n_out {
+        max_wd = la::max_f64(max_wd, la::abs_f64(w_down[r]));
+        r = r + 1;
+    }
+    return max_wd * max_act;
+}
+
+/// Upper bound of SwiGLU gate pre-activation `w_gate . (kappa * x) + b_gate` over `x in [lo, hi]`.
+pub fn swiglu_gate_upper_under_scale_t8(
+    w_gate: [f64],
+    b_gate: f64,
+    lo: [f64],
+    hi: [f64],
+    kappa: f64,
+) -> f64 {
+    d: i64 = array_len(w_gate);
+    mut s_lo: [f64] = array_repeat::<f64>(0.0, d);
+    mut s_hi: [f64] = array_repeat::<f64>(0.0, d);
+    mut c: i64 = 0;
+    while c < d {
+        iv: Interval1D = interval_mul_sound(kappa, kappa, lo[c], hi[c]);
+        s_lo[c] = iv.lo;
+        s_hi[c] = iv.hi;
+        c = c + 1;
+    }
+    mut gu: f64 = b_gate;
+    c = 0;
+    while c < d {
+        wg: f64 = w_gate[c];
+        if wg >= 0.0 {
+            gu = gu + wg * s_hi[c];
+        } else {
+            gu = gu + wg * s_lo[c];
+        }
+        c = c + 1;
+    }
+    mg: f64 = t8_row_margin_f64(w_gate, 0, d, b_gate, s_lo, s_hi);
+    return gu + mg;
 }

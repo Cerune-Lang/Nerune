@@ -129,6 +129,33 @@ fn build_hidden_sym_net(is_b: bool) -> mlp::MLPModel {
     return mlp::make_mlp(1, 1, array_copy([l0, l1, l2]));
 }
 
+fn build_3class_smooth_model(act_kind: act::Activation, perturb: f64) -> mlp::MLPModel {
+    w1: [f64] = array_copy([
+        1.2 + perturb, -0.7 - perturb,
+        -0.9 + perturb, 1.1 - perturb,
+        0.8 + perturb, 0.6 - perturb,
+        -1.1 + perturb, -0.5 - perturb,
+    ]);
+    b1: [f64] = array_copy([0.1, -0.2, 0.3, -0.1]);
+    w2: [f64] = array_copy([
+        0.9, -0.5, 0.4, 0.3,
+        -0.6, 1.0, 0.2, -0.4,
+        0.5, 0.6, -0.8, 0.3,
+        -0.3, 0.4, 0.7, 0.8,
+    ]);
+    b2: [f64] = array_copy([-0.1, 0.2, -0.15, 0.05]);
+    w3: [f64] = array_copy([
+        1.1 - 0.5 * perturb, -0.4 + 0.5 * perturb, 0.5 - 0.5 * perturb, 0.2 + 0.5 * perturb,
+        -0.7 - 0.5 * perturb, 0.8 + 0.5 * perturb, -0.3 - 0.5 * perturb, 0.6 + 0.5 * perturb,
+        0.3 - 0.5 * perturb, -0.5 + 0.5 * perturb, -0.6 - 0.5 * perturb, 0.9 + 0.5 * perturb,
+    ]);
+    b3: [f64] = array_copy([5.0, -0.5, -1.0]);
+    l1: dense::DenseLayer = dense::make_dense(2, 4, w1, b1, act_kind);
+    l2: dense::DenseLayer = dense::make_dense(4, 4, w2, b2, act_kind);
+    l3: dense::DenseLayer = dense::make_dense(4, 3, w3, b3, act::Activation::Identity {});
+    return mlp::make_mlp(2, 3, array_copy([l1, l2, l3]));
+}
+
 fn main() -> void {
     // D1: Arbitrary-depth L=3 skip-encoded nested-ReLU parity across 25 points (ID + OOD)
     m_l3: mlp::MLPModel = build_lowered_l3_mlp();
@@ -193,7 +220,46 @@ fn main() -> void {
     }
     d6_ok: bool = max_hs_err <= 1.0e-12;
 
-    all_ok: bool = d1_ok && d2_ok && d3_ok && d4_ok && d5_ok && d6_ok;
+    // D7: Smooth Activation (tanh-GELU & SiLU) MVT Coupled Differential IBP + Top-1 Margin Cert
+    g_base: mlp::MLPModel = build_3class_smooth_model(act::Activation::GELU {}, 0.0);
+    g_pert: mlp::MLPModel = build_3class_smooth_model(act::Activation::GELU {}, 1.0e-3);
+    naive_g_id: f64 = dv::naive_independent_ibp_diff(g_base, g_base, lo_full, hi_full);
+    diff_g_id: dv::DiffIbpResult = dv::coupled_diff_ibp_t8(g_base, g_base, lo_full, hi_full);
+    naive_g_p: f64 = dv::naive_independent_ibp_diff(g_base, g_pert, lo_full, hi_full);
+    diff_g_p: dv::DiffIbpResult = dv::coupled_diff_ibp_t8(g_base, g_pert, lo_full, hi_full);
+    s_base: mlp::MLPModel = build_3class_smooth_model(act::Activation::SiLU {}, 0.0);
+    s_pert: mlp::MLPModel = build_3class_smooth_model(act::Activation::SiLU {}, 1.0e-3);
+    diff_s_p: dv::DiffIbpResult = dv::coupled_diff_ibp_t8(s_base, s_pert, lo_full, hi_full);
+    g_top1: dv::Top1MarginCert = dv::margin_certified_top1_check(diff_g_p);
+    d7_ok: bool = (naive_g_id > 1.0)
+        && (diff_g_id.max_diff_ub == 0.0)
+        && (naive_g_p / diff_g_p.max_diff_ub > 50.0)
+        && (diff_s_p.max_diff_ub < 0.1)
+        && g_top1.certified
+        && (g_top1.winning_class == 0);
+
+    // D8: Read-Only SwiGLU Overlay Exact Base Cancellation & 3x BOS Norm-Spike Contrast
+    sw_w_gate_h: [f64] = array_copy([20.0, 0.0, 0.0, 0.0]);
+    sw_w_up: [f64] = array_copy([0.0, 0.0, 0.0, 0.0]);
+    sw_w_down: [f64] = array_copy([0.0, 0.8, -0.6, 0.0]);
+    sw_inv_lo: [f64] = array_copy([-1.0, -1.0, -1.0, -1.0]);
+    sw_inv_hi: [f64] = array_copy([-0.6, 1.0, 1.0, 1.0]);
+    sw_delta_inv: f64 = dv::swiglu_slot_delta_ub_t8(sw_w_gate_h, 0.0, sw_w_up, 1.0, sw_w_down, sw_inv_lo, sw_inv_hi);
+    // 3x BOS norm spike: homogeneous gate (b=0) contracts deeper negative; additive-bias gate flips positive!
+    sp_h_lo: [f64] = array_copy([-0.6, -0.5, -0.5, -0.5]);
+    sp_h_hi: [f64] = array_copy([-0.5, 0.5, 0.5, 0.5]);
+    g_homog_1x: f64 = dv::swiglu_gate_upper_under_scale_t8(sw_w_gate_h, 0.0, sp_h_lo, sp_h_hi, 1.0);
+    g_homog_3x: f64 = dv::swiglu_gate_upper_under_scale_t8(sw_w_gate_h, 0.0, sp_h_lo, sp_h_hi, 3.0);
+    sw_w_gate_b: [f64] = array_copy([10.0, 0.0, 0.0, 0.0]);
+    sp_b_lo: [f64] = array_copy([0.6, -0.5, -0.5, -0.5]);
+    sp_b_hi: [f64] = array_copy([0.7, 0.5, 0.5, 0.5]);
+    g_bias_1x: f64 = dv::swiglu_gate_upper_under_scale_t8(sw_w_gate_b, -8.0, sp_b_lo, sp_b_hi, 1.0);
+    g_bias_3x: f64 = dv::swiglu_gate_upper_under_scale_t8(sw_w_gate_b, -8.0, sp_b_lo, sp_b_hi, 3.0);
+    d8_ok: bool = (sw_delta_inv < 1.0e-4)
+        && (g_homog_1x < 0.0) && (g_homog_3x < g_homog_1x)
+        && (g_bias_1x < 0.0) && (g_bias_3x > 10.0);
+
+    all_ok: bool = d1_ok && d2_ok && d3_ok && d4_ok && d5_ok && d6_ok && d7_ok && d8_ok;
     print("D1_L3_NESTED_OK:");
     print(d1_ok);
     print("D2_DIFF_IBP_EXACT_ZERO_OK:");
@@ -206,6 +272,10 @@ fn main() -> void {
     print(d5_ok);
     print("D6_HIDDEN_SYMMETRY_WITNESS_OK:");
     print(d6_ok);
+    print("D7_SMOOTH_MVT_DIFF_IBP_OK:");
+    print(d7_ok);
+    print("D8_SWIGLU_CANCEL_AND_SPIKE_OK:");
+    print(d8_ok);
     print("ALL_NERUNE_DIFF_VERIFY_OK:");
     print(all_ok);
 }

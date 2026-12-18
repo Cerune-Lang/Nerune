@@ -865,6 +865,305 @@ def run_experiment_r3() -> dict[str, Any]:
     return results_by_rank
 
 
+# ---------------------------------------------------------------------------
+# Experiment R4: Smooth Activations (Softplus / SiLU / tanh-GELU) &
+#                Read-Only SwiGLU Residual Overlay Differential Verification
+# ---------------------------------------------------------------------------
+
+def _sigmoid(z: float) -> float:
+    return 1.0 / (1.0 + math.exp(-z)) if z >= 0.0 else math.exp(z) / (1.0 + math.exp(z))
+
+
+def smooth_eval(act: str, z: float, beta: float = 2.0) -> float:
+    if act == "softplus":
+        bz = beta * z
+        if bz > 35.0:
+            return bz / beta
+        if bz < -35.0:
+            return math.exp(bz) / beta
+        return (bz + math.log1p(math.exp(-bz))) / beta if bz >= 0.0 else math.log1p(math.exp(bz)) / beta
+    if act == "silu":
+        return z * _sigmoid(z)
+    if act == "gelu":
+        c = 0.79788456080286535587989211986876
+        u = c * (z + 0.044715 * z * z * z)
+        return 0.5 * z * (1.0 + math.tanh(u))
+    raise ValueError(act)
+
+
+def smooth_deriv(act: str, z: float, beta: float = 2.0) -> float:
+    if act == "softplus":
+        return _sigmoid(beta * z)
+    if act == "silu":
+        s = _sigmoid(z)
+        return s * (1.0 + z * (1.0 - s))
+    if act == "gelu":
+        c = 0.79788456080286535587989211986876
+        u = c * (z + 0.044715 * z * z * z)
+        t = math.tanh(u)
+        du = c * (1.0 + 3.0 * 0.044715 * z * z)
+        return 0.5 * (1.0 + t) + 0.5 * z * (1.0 - t * t) * du
+    raise ValueError(act)
+
+
+def smooth_eval_interval(act: str, lo: float, hi: float, beta: float = 2.0) -> tuple[float, float]:
+    a, b = min(lo, hi), max(lo, hi)
+    vals = [smooth_eval(act, a, beta), smooth_eval(act, b, beta)]
+    z_star = {"silu": -1.2784645427610738, "gelu": -0.75246142121225545}.get(act)
+    if z_star is not None and a <= z_star <= b:
+        vals.append(smooth_eval(act, z_star, beta))
+    y_lo, y_hi = min(vals), max(vals)
+    slack = 1e-13 * (1.0 + max(abs(y_lo), abs(y_hi)))
+    return y_lo - slack, y_hi + slack
+
+
+def smooth_deriv_interval(act: str, lo: float, hi: float, beta: float = 2.0) -> tuple[float, float]:
+    a, b = min(lo, hi), max(lo, hi)
+    vals = [smooth_deriv(act, a, beta), smooth_deriv(act, b, beta)]
+    infs = {"silu": (-2.399357280515467, 2.399357280515467), "gelu": (-1.4185040087908285, 1.4185040087908285)}.get(act, ())
+    for zi in infs:
+        if a <= zi <= b:
+            vals.append(smooth_deriv(act, zi, beta))
+    s_lo, s_hi = min(vals), max(vals)
+    slack = 1e-13 * (1.0 + max(abs(s_lo), abs(s_hi)))
+    return s_lo - slack, s_hi + slack
+
+
+def _interval_mul(al: float, ah: float, bl: float, bh: float) -> tuple[float, float]:
+    prods = (al * bl, al * bh, ah * bl, ah * bh)
+    lo, hi = min(prods), max(prods)
+    slack = 4.0 * 2.220446049250313e-16 * max(abs(lo), abs(hi))
+    return lo - slack, hi + slack
+
+
+def _smooth_ibp_layers(layers: list[tuple[np.ndarray, np.ndarray, str | None]], lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    cur_lo = lo.copy()
+    cur_hi = hi.copy()
+    for W, b, act in layers:
+        w_pos = np.maximum(W, 0.0)
+        w_neg = np.minimum(W, 0.0)
+        zl = w_pos @ cur_lo + w_neg @ cur_hi + b
+        zu = w_pos @ cur_hi + w_neg @ cur_lo + b
+        mag = np.maximum(np.abs(cur_lo), np.abs(cur_hi))
+        margin = (W.shape[1] + 2) * 2.220446049250313e-16 * (np.abs(W) @ mag + np.abs(b))
+        zl -= margin
+        zu += margin
+        if act is None:
+            cur_lo, cur_hi = zl, zu
+        else:
+            nl = np.empty_like(zl)
+            nh = np.empty_like(zu)
+            for r in range(W.shape[0]):
+                nl[r], nh[r] = smooth_eval_interval(act, float(zl[r]), float(zu[r]))
+            cur_lo, cur_hi = nl, nh
+    return cur_lo, cur_hi
+
+
+def _coupled_smooth_diff_ibp(
+    layers_a: list[tuple[np.ndarray, np.ndarray, str | None]],
+    layers_b: list[tuple[np.ndarray, np.ndarray, str | None]],
+    lo: np.ndarray,
+    hi: np.ndarray,
+) -> tuple[float, np.ndarray, np.ndarray]:
+    al, ah = lo.copy(), hi.copy()
+    bl, bh = lo.copy(), hi.copy()
+    dl, dh = np.zeros_like(lo), np.zeros_like(hi)
+    for (Wa, ba, act), (Wb, bb, _) in zip(layers_a, layers_b):
+        wa_p, wa_n = np.maximum(Wa, 0.0), np.minimum(Wa, 0.0)
+        wb_p, wb_n = np.maximum(Wb, 0.0), np.minimum(Wb, 0.0)
+        dW = Wa - Wb
+        db = ba - bb
+        dw_p, dw_n = np.maximum(dW, 0.0), np.minimum(dW, 0.0)
+
+        za_l = wa_p @ al + wa_n @ ah + ba
+        za_u = wa_p @ ah + wa_n @ al + ba
+        zb_l = wb_p @ bl + wb_n @ bh + bb
+        zb_u = wb_p @ bh + wb_n @ bl + bb
+        zd_l = wa_p @ dl + wa_n @ dh + dw_p @ bl + dw_n @ bh + db
+        zd_u = wa_p @ dh + wa_n @ dl + dw_p @ bh + dw_n @ bl + db
+
+        m_a = (Wa.shape[1] + 2) * 2.220446049250313e-16 * (np.abs(Wa) @ np.maximum(np.abs(al), np.abs(ah)) + np.abs(ba))
+        m_b = (Wb.shape[1] + 2) * 2.220446049250313e-16 * (np.abs(Wb) @ np.maximum(np.abs(bl), np.abs(bh)) + np.abs(bb))
+        za_l -= m_a
+        za_u += m_a
+        zb_l -= m_b
+        zb_u += m_b
+
+        exact_zero = (np.all(dW == 0.0, axis=1) & (db == 0.0)) & (np.all(dl == 0.0) and np.all(dh == 0.0))
+        m_d = (Wa.shape[1] + 2) * 2.220446049250313e-16 * (
+            np.abs(Wa) @ np.maximum(np.abs(dl), np.abs(dh))
+            + np.abs(dW) @ np.maximum(np.abs(bl), np.abs(bh))
+            + np.abs(db)
+        )
+        zd_l = np.where(exact_zero, 0.0, zd_l - m_d)
+        zd_u = np.where(exact_zero, 0.0, zd_u + m_d)
+
+        if act is None:
+            al, ah, bl, bh, dl, dh = za_l, za_u, zb_l, zb_u, zd_l, zd_u
+        else:
+            nal, nah, nbl, nbh, ndl, ndh = (np.empty_like(za_l) for _ in range(6))
+            for r in range(Wa.shape[0]):
+                nal[r], nah[r] = smooth_eval_interval(act, float(za_l[r]), float(za_u[r]))
+                nbl[r], nbh[r] = smooth_eval_interval(act, float(zb_l[r]), float(zb_u[r]))
+                if zd_l[r] == 0.0 and zd_u[r] == 0.0:
+                    ndl[r], ndh[r] = 0.0, 0.0
+                else:
+                    sl, sh = smooth_deriv_interval(act, min(float(za_l[r]), float(zb_l[r])), max(float(za_u[r]), float(zb_u[r])))
+                    ml, mu = _interval_mul(sl, sh, float(zd_l[r]), float(zd_u[r]))
+                    hl, hu = nal[r] - nbh[r], nah[r] - nbl[r]
+                    ol, ou = max(ml, hl), min(mu, hu)
+                    ndl[r], ndh[r] = (ol, ou) if ol <= ou else (ml, mu)
+            al, ah, bl, bh, dl, dh = nal, nah, nbl, nbh, ndl, ndh
+    return float(np.max(np.maximum(np.abs(dl), np.abs(dh)))), al, ah
+
+
+def run_experiment_r4() -> dict:
+    """R4: Smooth Activation (Softplus/SiLU/tanh-GELU) MVT Coupled Diff-IBP &
+    Read-Only SwiGLU Residual Overlay Cancellation + 3x BOS Norm-Spike Audit."""
+    W1 = np.array([[1.2, -0.7], [-0.9, 1.1], [0.8, 0.6], [-1.1, -0.5]], dtype=np.float64)
+    b1 = np.array([0.1, -0.2, 0.3, -0.1], dtype=np.float64)
+    W2 = np.array([
+        [0.9, -0.5, 0.4, 0.3],
+        [-0.6, 1.0, 0.2, -0.4],
+        [0.5, 0.6, -0.8, 0.3],
+        [-0.3, 0.4, 0.7, 0.8],
+    ], dtype=np.float64)
+    b2 = np.array([-0.1, 0.2, -0.15, 0.05], dtype=np.float64)
+    W3 = np.array([
+        [1.1, -0.4, 0.5, 0.2],
+        [-0.7, 0.8, -0.3, 0.6],
+        [0.3, -0.5, -0.6, 0.9],
+    ], dtype=np.float64)
+    b3 = np.array([5.0, -0.5, -1.0], dtype=np.float64)
+
+    dW1 = np.array([[1e-3, -1e-3], [1e-3, -1e-3], [1e-3, -1e-3], [1e-3, -1e-3]], dtype=np.float64)
+    dW3 = np.array([
+        [-5e-4, 5e-4, -5e-4, 5e-4],
+        [-5e-4, 5e-4, -5e-4, 5e-4],
+        [-5e-4, 5e-4, -5e-4, 5e-4],
+    ], dtype=np.float64)
+
+    lo = np.array([-1.0, -1.0], dtype=np.float64)
+    hi = np.array([1.0, 1.0], dtype=np.float64)
+
+    r4a_smooth_models = {}
+    for act in ("softplus", "silu", "gelu"):
+        base_l = [(W1, b1, act), (W2, b2, act), (W3, b3, None)]
+        pert_l = [(W1 + dW1, b1, act), (W2, b2, act), (W3 + dW3, b3, None)]
+
+        la_id, ha_id = _smooth_ibp_layers(base_l, lo, hi)
+        naive_id = float(np.max(ha_id - la_id))
+        coupled_id, _, _ = _coupled_smooth_diff_ibp(base_l, base_l, lo, hi)
+
+        la_p, ha_p = _smooth_ibp_layers(base_l, lo, hi)
+        lb_p, hb_p = _smooth_ibp_layers(pert_l, lo, hi)
+        naive_p = float(np.max(np.maximum(np.abs(ha_p - lb_p), np.abs(hb_p - la_p))))
+        coupled_p, out_la, out_ha = _coupled_smooth_diff_ibp(base_l, pert_l, lo, hi)
+        min_margin = float(min(out_la[0] - out_ha[1], out_la[0] - out_ha[2]))
+        top1_cert = min_margin > 2.0 * coupled_p
+
+        r4a_smooth_models[act] = {
+            "identical_naive_ibp_ub": naive_id,
+            "identical_coupled_mvt_diff_ibp_ub": coupled_id,
+            "perturbed_naive_ibp_ub": naive_p,
+            "perturbed_coupled_mvt_diff_ibp_ub": coupled_p,
+            "tightness_gain_vs_naive": naive_p / coupled_p if coupled_p > 0.0 else float("inf"),
+            "min_margin_class0": min_margin,
+            "top1_certified": bool(top1_cert),
+        }
+
+    # R4b: Read-Only SwiGLU Residual Overlay Cancellation vs Naive IBP (Qwen2.5/SmolLM2 block)
+    Wg = np.array([
+        [0.8, -0.5, 0.3, 0.4], [-0.6, 0.9, 0.2, -0.3], [0.5, 0.4, -0.7, 0.6],
+        [-0.4, -0.6, 0.8, 0.5], [0.7, 0.2, 0.5, -0.8], [-0.3, 0.7, -0.4, 0.9],
+    ], dtype=np.float64)
+    Wu = np.array([
+        [0.6, 0.4, -0.5, 0.3], [0.5, -0.7, 0.4, 0.2], [-0.4, 0.8, 0.6, -0.3],
+        [0.7, 0.3, -0.2, 0.8], [-0.5, 0.6, 0.7, 0.4], [0.4, -0.5, 0.8, -0.6],
+    ], dtype=np.float64)
+    Wd = np.array([
+        [0.5, -0.4, 0.6, -0.3, 0.7, 0.2],
+        [-0.3, 0.8, -0.5, 0.4, -0.2, 0.6],
+        [0.4, 0.3, 0.5, -0.7, 0.6, -0.4],
+        [-0.6, 0.5, 0.2, 0.8, -0.4, 0.5],
+    ], dtype=np.float64)
+
+    def swiglu_base_ibp(blo: np.ndarray, bhi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        hl = np.empty(6)
+        hh = np.empty(6)
+        for j in range(6):
+            gl = float(np.maximum(Wg[j], 0.0) @ blo + np.minimum(Wg[j], 0.0) @ bhi)
+            gu = float(np.maximum(Wg[j], 0.0) @ bhi + np.minimum(Wg[j], 0.0) @ blo)
+            ul = float(np.maximum(Wu[j], 0.0) @ blo + np.minimum(Wu[j], 0.0) @ bhi)
+            uu = float(np.maximum(Wu[j], 0.0) @ bhi + np.minimum(Wu[j], 0.0) @ blo)
+            al, au = smooth_eval_interval("silu", gl, gu)
+            hl[j], hh[j] = _interval_mul(al, au, ul, uu)
+        ol = blo + np.maximum(Wd, 0.0) @ hl + np.minimum(Wd, 0.0) @ hh
+        oh = bhi + np.maximum(Wd, 0.0) @ hh + np.minimum(Wd, 0.0) @ hl
+        return ol, oh
+
+    def slot_delta_ub(wg: np.ndarray, bg: float, w_down: np.ndarray, blo: np.ndarray, bhi: np.ndarray) -> tuple[float, float]:
+        gl = float(np.maximum(wg, 0.0) @ blo + np.minimum(wg, 0.0) @ bhi + bg)
+        gu = float(np.maximum(wg, 0.0) @ bhi + np.minimum(wg, 0.0) @ blo + bg)
+        al, au = smooth_eval_interval("silu", gl, gu)
+        return float(np.max(np.abs(w_down)) * max(abs(al), abs(au))), gu
+
+    wg_homog = np.array([20.0, 0.0, 0.0, 0.0])
+    wd_slot = np.array([0.0, 0.8, -0.6, 0.0])
+    inv_lo = np.array([-1.0, -1.0, -1.0, -1.0])
+    inv_hi = np.array([-0.6, 1.0, 1.0, 1.0])
+    base_lo, base_hi = swiglu_base_ibp(inv_lo, inv_hi)
+    cancelled_ub, _ = slot_delta_ub(wg_homog, 0.0, wd_slot, inv_lo, inv_hi)
+    naive_swiglu_ub = float(np.max(base_hi - base_lo)) + cancelled_ub
+
+    # R4c: 3x BOS norm-spike contrast (SmolLM2-135M mechanism)
+    sp_h_lo, sp_h_hi = np.array([-0.6, -0.5, -0.5, -0.5]), np.array([-0.5, 0.5, 0.5, 0.5])
+    homog_1x_ub, homog_1x_gu = slot_delta_ub(wg_homog, 0.0, wd_slot, sp_h_lo, sp_h_hi)
+    homog_3x_ub, homog_3x_gu = slot_delta_ub(wg_homog, 0.0, wd_slot, 3.0 * sp_h_lo, 3.0 * sp_h_hi)
+
+    wg_bias = np.array([10.0, 0.0, 0.0, 0.0])
+    sp_b_lo, sp_b_hi = np.array([0.6, -0.5, -0.5, -0.5]), np.array([0.7, 0.5, 0.5, 0.5])
+    bias_1x_ub, bias_1x_gu = slot_delta_ub(wg_bias, -8.0, wd_slot, sp_b_lo, sp_b_hi)
+    bias_3x_ub, bias_3x_gu = slot_delta_ub(wg_bias, -8.0, wd_slot, 3.0 * sp_b_lo, 3.0 * sp_b_hi)
+
+    # R4d: CE20 witness — SiLU and tanh-GELU exceed ReLU's [0, 1] derivative range
+    gelu_diff_12_16 = smooth_eval("gelu", 1.6) - smooth_eval("gelu", 1.2)
+    silu_diff_22_26 = smooth_eval("silu", 2.6) - smooth_eval("silu", 2.2)
+
+    return {
+        "R4a_deep_smooth_mvt_diff_ibp": r4a_smooth_models,
+        "R4b_readonly_swiglu_overlay_cancellation": {
+            "naive_independent_ibp_ub": naive_swiglu_ub,
+            "cancelled_diff_ub": cancelled_ub,
+            "tightness_gain_vs_naive": naive_swiglu_ub / cancelled_ub,
+        },
+        "R4c_bos_norm_spike_3x_contrast": {
+            "bias_free_homogeneous": {
+                "gate_upper_1x": homog_1x_gu,
+                "gate_upper_3x": homog_3x_gu,
+                "delta_ub_1x": homog_1x_ub,
+                "delta_ub_3x": homog_3x_ub,
+                "stayed_nonpositive": homog_3x_gu <= 0.0,
+            },
+            "additive_bias": {
+                "gate_upper_1x": bias_1x_gu,
+                "gate_upper_3x": bias_3x_gu,
+                "delta_ub_1x": bias_1x_ub,
+                "delta_ub_3x": bias_3x_ub,
+                "stayed_nonpositive": bias_3x_gu <= 0.0,
+            },
+        },
+        "R4d_ce20_unit_slope_refutation": {
+            "gelu_diff_on_1p2_to_1p6": gelu_diff_12_16,
+            "exceeds_unit_lip_0p4": gelu_diff_12_16 > 0.4,
+            "silu_diff_on_2p2_to_2p6": silu_diff_22_26,
+            "silu_exceeds_unit_lip_0p4": silu_diff_22_26 > 0.4,
+            "gelu_max_deriv_at_z_inf": smooth_deriv("gelu", 1.4185040087908285),
+            "silu_max_deriv_at_z_inf": smooth_deriv("silu", 2.399357280515467),
+        },
+    }
+
+
 def main() -> int:
     obs = {
         "schema": "nerune-research-bidir-audit-v1",
@@ -872,6 +1171,7 @@ def main() -> int:
         "R1_differential_verification": run_experiment_r1(),
         "R2_identifiability_and_hidden_symmetries": run_experiment_r2(),
         "R3_alphaedit_vs_nerune_sequential_editing": run_experiment_r3(),
+        "R4_smooth_and_swiglu_differential_verification": run_experiment_r4(),
     }
     OBS_PATH.write_text(json.dumps(obs, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {OBS_PATH}")

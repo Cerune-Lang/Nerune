@@ -19,6 +19,7 @@ from run_research_bidir_audit import (
     run_experiment_r1,
     run_experiment_r2,
     run_experiment_r3,
+    run_experiment_r4,
 )
 
 
@@ -97,6 +98,30 @@ class TestResearchBidirAudit(unittest.TestCase):
         self.assertEqual(c32["nerune_readonly_slots"]["unseen_K_ood_max_err"], 0.0)
         self.assertLess(c32["nerune_readonly_slots"]["edit_retention_max_err"], 1e-12)
 
+    def test_r4_smooth_and_swiglu_differential_verification(self) -> None:
+        r4 = run_experiment_r4()
+        for act in ("softplus", "silu", "gelu"):
+            m = r4["R4a_deep_smooth_mvt_diff_ibp"][act]
+            self.assertGreater(m["identical_naive_ibp_ub"], 1.0)
+            self.assertEqual(m["identical_coupled_mvt_diff_ibp_ub"], 0.0)
+            self.assertGreater(m["tightness_gain_vs_naive"], 50.0)
+            self.assertTrue(m["top1_certified"])
+
+        sw = r4["R4b_readonly_swiglu_overlay_cancellation"]
+        self.assertGreater(sw["naive_independent_ibp_ub"], 10.0)
+        self.assertLess(sw["cancelled_diff_ub"], 1e-4)
+        self.assertGreater(sw["tightness_gain_vs_naive"], 1e5)
+
+        sp = r4["R4c_bos_norm_spike_3x_contrast"]
+        self.assertTrue(sp["bias_free_homogeneous"]["stayed_nonpositive"])
+        self.assertLess(sp["bias_free_homogeneous"]["delta_ub_3x"], 1e-10)
+        self.assertFalse(sp["additive_bias"]["stayed_nonpositive"])
+        self.assertGreater(sp["additive_bias"]["delta_ub_3x"], 5.0)
+
+        ce20 = r4["R4d_ce20_unit_slope_refutation"]
+        self.assertTrue(ce20["exceeds_unit_lip_0p4"])
+        self.assertTrue(ce20["silu_exceeds_unit_lip_0p4"])
+
     def test_recorded_observations_file_matches_schema(self) -> None:
         self.assertTrue(OBS_PATH.exists(), f"Missing frozen observations file {OBS_PATH}")
         data = json.loads(OBS_PATH.read_text(encoding="utf-8"))
@@ -105,6 +130,7 @@ class TestResearchBidirAudit(unittest.TestCase):
             "R1_differential_verification",
             "R2_identifiability_and_hidden_symmetries",
             "R3_alphaedit_vs_nerune_sequential_editing",
+            "R4_smooth_and_swiglu_differential_verification",
         ):
             self.assertIn(key, data)
 
