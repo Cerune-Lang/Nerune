@@ -116,6 +116,24 @@ flowchart LR
 
 また、Rust 側 [`tests/diff_verify_and_deep_tests.rs`](../../experiments/bidirectional_compiler/tests/diff_verify_and_deep_tests.rs) では、**3 隠れ層（$L=3$）入れ子 ReLU Cerune HIR → `DeepReLUMLP` → 再構築 Cerune Source → 再コンパイル `DeepReLUMLP`** の異幅・異スケーリング往復変換に対し、SISM 付き Differential Zonotope が連続領域 $[-1, 1]^2$ 全体で $\le 10^{-10}$ の厳密等価性を自動認証することを確認した（SISM 導入前の独立ゾノトープでは 127 箱分割しても ReLU 折れ目交差により `0.00919` 残存していたギャップが、SISM により完全解消された）。
 
+### 4.4 滑らか活性化（`Softplus` / `SiLU` / `tanh-GELU`）と Read-Only `SwiGLU` 残差オーバーレイへの拡張（実験 R4）
+
+実 LLM（GPT-2 の `tanh-GELU`、Pythia の `GELU`、SmolLM2 / Qwen2.5-0.5B〜7B の `SwiGLU`）へ連続領域差分検証を拡張するため、[`smooth_diff_verify.rs`](../../experiments/bidirectional_compiler/src/smooth_diff_verify.rs)・[`src/diff_verify.ceru`](../../src/diff_verify.ceru)（`D7`・`D8`）・[`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean)（`T92`〜`T95`, `CE20`）を実装した。
+
+- **非単調活性化と ReLU `[0, 1]` 勾配仮定の破綻（`CE20`）**: `SiLU` と `tanh-GELU` は負の極小値 $z^*$ に加え、変曲点 $\pm z_{\text{inf}}$（`SiLU`: $\pm 2.399357280515467$、`tanh-GELU`: $\pm 1.4185040087908285$）において微分値が **`+1.0998` / `+1.1290`（$> 1$）** および **`-0.0998` / `-0.1290`（$< 0$）** に達する（定理 T12 の微分恒等式 $\phi'(z) + \phi'(-z) = 1$）。したがって ReLU の $[0, 1]$ 1-Lipschitz 仮定を流用すると過小評価で**非健全**となる（例：`tanh-GELU(1.6) - tanh-GELU(1.2) = 0.4504 > 0.4000`）。
+- **MVT Coupled Smooth Diff-IBP（`T92`）と 2 次タイトな Centered-Slope Smooth Diff-Zonotope（`T93`）**: 変曲点を含む厳密微分区間 $[s_l, s_u] = \phi'([\min(l_a, l_b), \max(u_a, u_b)])$ を用いた 4 隅区間乗算および中央勾配線形化
+  $$\bigl|(\phi(z_b) - \phi(z_a)) - \lambda_{\text{mid}}(z_b - z_a)\bigr| \le \frac{s_u - s_l}{2}|z_b - z_a|$$
+  により、同一モデルでは厳密 `0.0`、$10^{-3}$ 摂動 3 クラス分類器（$2 \to 4 \to 4 \to 3$, $[-1,1]^2$）では Naive IBP 比 **414×〜496× タイト**かつ VeryDiff Top-1 認証を全活性化で達成した。
+- **Read-Only `SwiGLU` 残差オーバーレイ厳密相殺（`T94`）と 3× BOS ノルムスパイク対比（`T95`）**: $y_{\text{overlay}}(x) - y_{\text{base}}(x) = \sum_j w_{\text{down}, j}^{\text{add}} (\operatorname{SiLU}(g_j(x)) \cdot u_j(x))$ により凍結ベース FFN を誤差 `0.0` で厳密相殺し、不変箱上で Naive IBP（`16.312`）比 **276,556× タイト**な `5.90e-5` を認証した。さらに SmolLM2-135M で実測された 3 倍 BOS ノルムスパイク（$\kappa = 3$）下では、無バイアス斉次ゲート（$b_{\text{gate}} = 0$）が負裾へさらに深く収縮する（`gate_upper: -10.0 → -30.0`, `delta_ub: 3.63e-4 → 2.33e-12`）のに対し、加算バイアスゲート（$b_{\text{gate}} = -8.0$）は正反転して爆発する（`-1.0 → +13.0`, `0.223 → 10.400`）境界を連続領域上で確認した。
+
+| ケース（R4） | Naive IBP 上界 | 結合 / 相殺検証上界 | 改善倍率 | 認証・挙動 |
+| --- | ---: | ---: | ---: | --- |
+| **R4a: `Softplus(2.0)` $10^{-3}$ 摂動（3 クラス）** | `6.3370` | **`0.01278`** | **496.0×** | Top-1 認証（`margin=0.940`）、同一モデル `0.0` |
+| **R4a: `SiLU` $10^{-3}$ 摂動（3 クラス）** | `6.1701` | **`0.01489`** | **414.4×** | Top-1 認証（`margin=0.656`）、同一モデル `0.0` |
+| **R4a: `tanh-GELU` $10^{-3}$ 摂動（3 クラス）** | `6.8580` | **`0.01618`** | **423.8×** | Top-1 認証（`margin=0.300`）、同一モデル `0.0` |
+| **R4b: Read-Only `SwiGLU` 残差オーバーレイ（不変箱 $I$）** | `16.3124` | **`5.90e-5`** | **276,556×** | ベース FFN 厳密相殺（`T94`）；トリガ箱 $E$ で反証 |
+| **R4c: 3× BOS スパイク（無バイアス斉次 vs 加算バイアス）** | — | **`2.33e-12`** vs `10.400` | — | 斉次は負裾収縮（`T95`）、加算バイアスは誤発火爆発 |
+
 ---
 
 ## 5. `OPEN-5` の定量的・形式的解明：深層 ReLU 識別可能性と隠れ対称性
@@ -204,9 +222,9 @@ Paletta は厳格な権限ハッシュ（`--permissions-sha256 b72d5af0dc002244b
 
 ---
 
-## 8. Lean 4 形式検証の拡張（`T86`〜`T91`・`CE17`〜`CE19`、全 114/114 宣言）
+## 8. Lean 4 形式検証の拡張（`T86`〜`T95`・`CE17`〜`CE20`、全 119/119 宣言）
 
-[`experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean) を新設し、Mathlib 非依存・任意の抽象順序体 `[LinearOrderedField F]`（$\mathbb{R}, \mathbb{Q}$ を包含）上で以下の 9 命題を機械証明した。[`run_audit.py`](../../experiments/formal_verification/run_audit.py) による全件公理監査で **`114/114` 宣言が合格、`sorryAx` ゼロ・独自公理ゼロ** を確認している。
+[`BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean) および [`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean) を新設し、Mathlib 非依存・任意の抽象順序体 `[LinearOrderedField F]`（$\mathbb{R}, \mathbb{Q}$ を包含）上で以下の 14 命題を機械証明した。[`run_audit.py`](../../experiments/formal_verification/run_audit.py) による全件公理監査で **`119/119` 宣言が合格、`sorryAx` ゼロ・独自公理ゼロ** を確認している。
 
 | ID | 宣言名 | 依存公理 | 証明内容（対応する実装・研究） |
 | :---: | --- | :---: | --- |
@@ -216,9 +234,14 @@ Paletta は厳格な権限ハッシュ（`--permissions-sha256 b72d5af0dc002244b
 | **T89** | `margin_certified_top1_equivalence` | `[]` | VeryDiff Margin-Certified Top-1 等価性（TACAS 2025, `diff_verify.rs`） |
 | **T90** | `tropical_max_affine_relu_decomp` | `[]` | トロピカル分解 $\max(a,b) = b + \operatorname{ReLU}(a-b)$・$\min$ 双対（Zhang et al. 2018） |
 | **T91** | `alphaedit_nullspace_exact_preservation` | `[Quot.sound]` | 任意回数 $T$ の零空間射影逐次更新による $K_0$ 厳密保存（AlphaEdit, ICLR 2025） |
+| **T92** | `mvt_coupled_smooth_diff_ibp_sound` | `[]` | 4 隅閉区間乗算による MVT 滑らか活性化 Coupled Diff-IBP 普遍健全性（`smooth_diff_verify.rs`） |
+| **T93** | `mvt_centered_linear_diff_zonotope_sound` | `[propext]` | 2 次タイトな中央勾配 Smooth Diff-Zonotope 誤差上界（`smooth_diff_verify.rs`） |
+| **T94** | `readonly_swiglu_overlay_exact_cancellation_and_bound` | `[]` | Read-Only `SwiGLU` 残差オーバーレイのベース FFN 厳密相殺＋双線形区間包囲（`smooth_diff_verify.rs`） |
+| **T95** | `homogeneous_swiglu_norm_spike_tail_contraction` | `[Quot.sound]` | 無バイアス斉次 `SwiGLU` ゲートのノルムスパイク（$\kappa \ge 1$）負裾収縮定理 |
 | **CE17** | `naive_independent_ibp_wrapping_counterexample` | `[]` | 同一 ReLU 関数上で Naive IBP が非ゼロ上界 `1 ≠ 0` を返すラッピング効果反例 |
 | **CE18** | `deep_relu_hidden_symmetry_counterexample` | `[]` | 任意の非自明順序体 $F$ 上で普遍一致（$x+1$）かつ L0 置換・スケール非同値な $L=2$ 対（`OPEN-5`） |
 | **CE19** | `nullspace_ood_leakage_counterexample` | `[]` | $K_0 = \{e_0\}$ を厳密保存する零空間更新が未見直交 OOD キー $e_1$ へ `1 ≠ 0` 漏洩する反例 |
+| **CE20** | `relu_unit_slope_unsound_for_smooth_activations_counterexample` | `[]` | ReLU の `[0, 1]` 勾配仮定が `tanh-GELU`（`4504 > 4000`）・`SiLU`（`4397 > 4000`）で過小評価となる反例 |
 
 ---
 
