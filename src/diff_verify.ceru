@@ -1,0 +1,367 @@
+// Nerune Verification (Cerune native): Continuous-Domain Differential Translation Validation.
+//
+// Implements ReluDiff-style Coupled Differential IBP, VeryDiff-style Margin-Certified Top-1
+// Equivalence, and Theorem T8 IEEE-754 f64 outward-rounding safety margins over D = [lo, hi]^d
+// directly on Nerune Library `mlp::MLPModel` (matching Rust `diff_verify.rs` and Lean 4 `NeruneVerify`).
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "./nn/activation.ceru" as act;
+import "./nn/dense.ceru" as dense;
+import "./nn/mlp.ceru" as mlp;
+
+pub type BoxBounds {
+    lo: [f64],
+    hi: [f64],
+}
+
+pub type DiffIbpResult {
+    max_diff_ub: f64,
+    out_lo_a: [f64],
+    out_hi_a: [f64],
+    diff_lo: [f64],
+    diff_hi: [f64],
+}
+
+pub type Top1MarginCert {
+    certified: bool,
+    winning_class: i64,
+    min_margin_a: f64,
+    diff_ub: f64,
+}
+
+fn is_relu_act(a: act::Activation) -> bool {
+    return match a {
+        act::Activation::ReLU {} => true,
+        act::Activation::Identity {} => false,
+        act::Activation::Softplus { beta: b } => b < -1.0,
+        act::Activation::SiLU {} => false,
+        act::Activation::GELU {} => false,
+    };
+}
+
+pub fn t8_row_margin_f64(
+    weight: [f64],
+    row_offset: i64,
+    in_dim: i64,
+    bias: f64,
+    lo: [f64],
+    hi: [f64],
+) -> f64 {
+    // IEEE-754 binary64 machine epsilon 2^-52 = 2.220446049250313e-16
+    eps_f64: f64 = 2.220446049250313e-16;
+    mut abs_dot: f64 = 0.0;
+    mut c: i64 = 0;
+    while c < in_dim {
+        w: f64 = weight[row_offset + c];
+        mag: f64 = la::max_f64(la::abs_f64(lo[c]), la::abs_f64(hi[c]));
+        abs_dot = abs_dot + la::abs_f64(w) * mag;
+        c = c + 1;
+    }
+    return f64(in_dim + 2) * eps_f64 * (abs_dot + la::abs_f64(bias));
+}
+
+pub fn ibp_output_bounds_t8(model: mlp::MLPModel, lo: [f64], hi: [f64]) -> BoxBounds {
+    n_layers: i64 = array_len(model.layers);
+    mut cur_lo: [f64] = lo;
+    mut cur_hi: [f64] = hi;
+    mut li: i64 = 0;
+    while li < n_layers {
+        lay: dense::DenseLayer = model.layers[li];
+        relu_flag: bool = is_relu_act(lay.activation);
+        mut next_lo: [f64] = array_repeat::<f64>(0.0, lay.out_dim);
+        mut next_hi: [f64] = array_repeat::<f64>(0.0, lay.out_dim);
+        mut r: i64 = 0;
+        while r < lay.out_dim {
+            base: i64 = r * lay.in_dim;
+            mut l_acc: f64 = lay.bias[r];
+            mut u_acc: f64 = lay.bias[r];
+            mut c: i64 = 0;
+            while c < lay.in_dim {
+                w: f64 = lay.weight[base + c];
+                if w >= 0.0 {
+                    l_acc = l_acc + w * cur_lo[c];
+                    u_acc = u_acc + w * cur_hi[c];
+                } else {
+                    l_acc = l_acc + w * cur_hi[c];
+                    u_acc = u_acc + w * cur_lo[c];
+                }
+                c = c + 1;
+            }
+            delta: f64 = t8_row_margin_f64(lay.weight, base, lay.in_dim, lay.bias[r], cur_lo, cur_hi);
+            l_safe: f64 = l_acc - delta;
+            u_safe: f64 = u_acc + delta;
+            if relu_flag {
+                next_lo[r] = la::max_f64(0.0, l_safe);
+                next_hi[r] = la::max_f64(0.0, u_safe);
+            } else {
+                next_lo[r] = l_safe;
+                next_hi[r] = u_safe;
+            }
+            r = r + 1;
+        }
+        cur_lo = next_lo;
+        cur_hi = next_hi;
+        li = li + 1;
+    }
+    return BoxBounds { lo: cur_lo, hi: cur_hi };
+}
+
+pub fn naive_independent_ibp_diff(
+    a: mlp::MLPModel,
+    b: mlp::MLPModel,
+    lo: [f64],
+    hi: [f64],
+) -> f64 {
+    ba: BoxBounds = ibp_output_bounds_t8(a, lo, hi);
+    bb: BoxBounds = ibp_output_bounds_t8(b, lo, hi);
+    n: i64 = array_len(ba.lo);
+    mut worst: f64 = 0.0;
+    mut i: i64 = 0;
+    while i < n {
+        d1: f64 = la::abs_f64(ba.hi[i] - bb.lo[i]);
+        d2: f64 = la::abs_f64(bb.hi[i] - ba.lo[i]);
+        worst = la::max_f64(worst, la::max_f64(d1, d2));
+        i = i + 1;
+    }
+    return worst;
+}
+
+pub fn coupled_diff_ibp_t8(
+    a: mlp::MLPModel,
+    b: mlp::MLPModel,
+    lo: [f64],
+    hi: [f64],
+) -> DiffIbpResult {
+    n_layers: i64 = array_len(a.layers);
+    mut la_v: [f64] = lo;
+    mut ua_v: [f64] = hi;
+    mut lb_v: [f64] = lo;
+    mut ub_v: [f64] = hi;
+    mut dl_v: [f64] = array_repeat::<f64>(0.0, a.input_dim);
+    mut du_v: [f64] = array_repeat::<f64>(0.0, a.input_dim);
+
+    mut li: i64 = 0;
+    while li < n_layers {
+        lay_a: dense::DenseLayer = a.layers[li];
+        lay_b: dense::DenseLayer = b.layers[li];
+        relu_flag: bool = is_relu_act(lay_a.activation);
+        out_dim: i64 = lay_a.out_dim;
+        in_dim: i64 = lay_a.in_dim;
+
+        mut n_la: [f64] = array_repeat::<f64>(0.0, out_dim);
+        mut n_ua: [f64] = array_repeat::<f64>(0.0, out_dim);
+        mut n_lb: [f64] = array_repeat::<f64>(0.0, out_dim);
+        mut n_ub: [f64] = array_repeat::<f64>(0.0, out_dim);
+        mut n_dl: [f64] = array_repeat::<f64>(0.0, out_dim);
+        mut n_du: [f64] = array_repeat::<f64>(0.0, out_dim);
+
+        mut r: i64 = 0;
+        while r < out_dim {
+            base: i64 = r * in_dim;
+            mut la_acc: f64 = lay_a.bias[r];
+            mut ua_acc: f64 = lay_a.bias[r];
+            mut lb_acc: f64 = lay_b.bias[r];
+            mut ub_acc: f64 = lay_b.bias[r];
+            mut dl1: f64 = lay_a.bias[r] - lay_b.bias[r];
+            mut du1: f64 = dl1;
+            mut dl2: f64 = dl1;
+            mut du2: f64 = dl1;
+            mut exact_zero_row: bool = lay_a.bias[r] == lay_b.bias[r];
+
+            mut c: i64 = 0;
+            while c < in_dim {
+                wa: f64 = lay_a.weight[base + c];
+                wb: f64 = lay_b.weight[base + c];
+                dw: f64 = wa - wb;
+                if wa != wb {
+                    exact_zero_row = false;
+                }
+                if wa != 0.0 && (dl_v[c] != 0.0 || du_v[c] != 0.0) {
+                    exact_zero_row = false;
+                }
+                if wa >= 0.0 {
+                    la_acc = la_acc + wa * la_v[c];
+                    ua_acc = ua_acc + wa * ua_v[c];
+                } else {
+                    la_acc = la_acc + wa * ua_v[c];
+                    ua_acc = ua_acc + wa * la_v[c];
+                }
+                if wb >= 0.0 {
+                    lb_acc = lb_acc + wb * lb_v[c];
+                    ub_acc = ub_acc + wb * ub_v[c];
+                } else {
+                    lb_acc = lb_acc + wb * ub_v[c];
+                    ub_acc = ub_acc + wb * lb_v[c];
+                }
+                if dw >= 0.0 {
+                    dl1 = dl1 + dw * la_v[c];
+                    du1 = du1 + dw * ua_v[c];
+                    dl2 = dl2 + dw * lb_v[c];
+                    du2 = du2 + dw * ub_v[c];
+                } else {
+                    dl1 = dl1 + dw * ua_v[c];
+                    du1 = du1 + dw * la_v[c];
+                    dl2 = dl2 + dw * ub_v[c];
+                    du2 = du2 + dw * lb_v[c];
+                }
+                if wb >= 0.0 {
+                    dl1 = dl1 + wb * dl_v[c];
+                    du1 = du1 + wb * du_v[c];
+                } else {
+                    dl1 = dl1 + wb * du_v[c];
+                    du1 = du1 + wb * dl_v[c];
+                }
+                if wa >= 0.0 {
+                    dl2 = dl2 + wa * dl_v[c];
+                    du2 = du2 + wa * du_v[c];
+                } else {
+                    dl2 = dl2 + wa * du_v[c];
+                    du2 = du2 + wa * dl_v[c];
+                }
+                c = c + 1;
+            }
+
+            ma: f64 = t8_row_margin_f64(lay_a.weight, base, in_dim, lay_a.bias[r], la_v, ua_v);
+            mb: f64 = t8_row_margin_f64(lay_b.weight, base, in_dim, lay_b.bias[r], lb_v, ub_v);
+            la_s: f64 = la_acc - ma;
+            ua_s: f64 = ua_acc + ma;
+            lb_s: f64 = lb_acc - mb;
+            ub_s: f64 = ub_acc + mb;
+
+            mut d_lo_pre: f64 = 0.0;
+            mut d_hi_pre: f64 = 0.0;
+            if !exact_zero_row {
+                d_lo_pre = la::max_f64(la::max_f64(dl1, dl2), la_s - ub_s) - (ma + mb);
+                d_hi_pre = la::min_f64(la::min_f64(du1, du2), ua_s - lb_s) + (ma + mb);
+            }
+
+            if relu_flag {
+                n_la[r] = la::max_f64(0.0, la_s);
+                n_ua[r] = la::max_f64(0.0, ua_s);
+                n_lb[r] = la::max_f64(0.0, lb_s);
+                n_ub[r] = la::max_f64(0.0, ub_s);
+                if ua_s <= 0.0 && ub_s <= 0.0 {
+                    n_dl[r] = 0.0;
+                    n_du[r] = 0.0;
+                } else {
+                    if la_s >= 0.0 && lb_s >= 0.0 {
+                        n_dl[r] = d_lo_pre;
+                        n_du[r] = d_hi_pre;
+                    } else {
+                        lip_l: f64 = la::min_f64(0.0, d_lo_pre);
+                        lip_u: f64 = la::max_f64(0.0, d_hi_pre);
+                        ind_l: f64 = la::max_f64(0.0, la_s) - la::max_f64(0.0, ub_s);
+                        ind_u: f64 = la::max_f64(0.0, ua_s) - la::max_f64(0.0, lb_s);
+                        lo_i: f64 = la::max_f64(lip_l, ind_l);
+                        hi_i: f64 = la::min_f64(lip_u, ind_u);
+                        if lo_i <= hi_i {
+                            n_dl[r] = lo_i;
+                            n_du[r] = hi_i;
+                        } else {
+                            n_dl[r] = lip_l;
+                            n_du[r] = lip_u;
+                        }
+                    }
+                }
+            } else {
+                n_la[r] = la_s;
+                n_ua[r] = ua_s;
+                n_lb[r] = lb_s;
+                n_ub[r] = ub_s;
+                n_dl[r] = d_lo_pre;
+                n_du[r] = d_hi_pre;
+            }
+            r = r + 1;
+        }
+        la_v = n_la;
+        ua_v = n_ua;
+        lb_v = n_lb;
+        ub_v = n_ub;
+        dl_v = n_dl;
+        du_v = n_du;
+        li = li + 1;
+    }
+
+    mut worst: f64 = 0.0;
+    mut o: i64 = 0;
+    n_out: i64 = array_len(dl_v);
+    while o < n_out {
+        worst = la::max_f64(worst, la::max_f64(la::abs_f64(dl_v[o]), la::abs_f64(du_v[o])));
+        o = o + 1;
+    }
+    return DiffIbpResult {
+        max_diff_ub: worst,
+        out_lo_a: la_v,
+        out_hi_a: ua_v,
+        diff_lo: dl_v,
+        diff_hi: du_v,
+    };
+}
+
+/// VeryDiff-style Margin-Certified Top-1 Classification Equivalence check on D = [lo, hi]^d:
+/// If `min_{c != c*} (lo_A[c*] - hi_A[c]) > 2 * max_diff_ub`, then argmax B(x) == c* for ALL x in D!
+pub fn margin_certified_top1_check(res: DiffIbpResult) -> Top1MarginCert {
+    n_out: i64 = array_len(res.out_lo_a);
+    if n_out < 2 {
+        return Top1MarginCert {
+            certified: false,
+            winning_class: -1,
+            min_margin_a: 0.0,
+            diff_ub: res.max_diff_ub,
+        };
+    }
+    mut best_c: i64 = 0;
+    mut best_mid: f64 = 0.5 * (res.out_lo_a[0] + res.out_hi_a[0]);
+    mut c: i64 = 1;
+    while c < n_out {
+        mid: f64 = 0.5 * (res.out_lo_a[c] + res.out_hi_a[c]);
+        if mid > best_mid {
+            best_mid = mid;
+            best_c = c;
+        }
+        c = c + 1;
+    }
+    mut min_margin: f64 = 1.0e300;
+    c = 0;
+    while c < n_out {
+        if c != best_c {
+            m: f64 = res.out_lo_a[best_c] - res.out_hi_a[c];
+            if m < min_margin {
+                min_margin = m;
+            }
+        }
+        c = c + 1;
+    }
+    ok: bool = (min_margin > 0.0) && (min_margin > 2.0 * res.max_diff_ub);
+    return Top1MarginCert {
+        certified: ok,
+        winning_class: best_c,
+        min_margin_a: min_margin,
+        diff_ub: res.max_diff_ub,
+    };
+}
+
+/// Theorem T8 outward-rounded single-layer dead unit check on `[-radius, radius]^d`.
+/// Returns `true` ONLY if `u_acc <= -delta_t8` (rejects Audit Finding #1 / CE3!).
+pub fn certify_row_dead_t8(
+    weight: [f64],
+    bias: f64,
+    radius: f64,
+) -> bool {
+    d: i64 = array_len(weight);
+    lo: [f64] = array_repeat::<f64>(-radius, d);
+    hi: [f64] = array_repeat::<f64>(radius, d);
+    mut u_acc: f64 = bias;
+    mut c: i64 = 0;
+    while c < d {
+        w: f64 = weight[c];
+        if w >= 0.0 {
+            u_acc = u_acc + w * hi[c];
+        } else {
+            u_acc = u_acc + w * lo[c];
+        }
+        c = c + 1;
+    }
+    delta: f64 = t8_row_margin_f64(weight, 0, d, bias, lo, hi);
+    return u_acc <= -delta;
+}

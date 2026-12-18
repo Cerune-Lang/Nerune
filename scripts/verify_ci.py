@@ -94,6 +94,8 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ("examples/tokenizer_byte_bpe.ceru", "ALL_NERUNE_TOKENIZER_PHASE11A_OK:\ntrue"),
         ("examples/native_string_lm_chat.ceru", "ALL_NERUNE_NATIVE_STRING_LM_OK:\ntrue"),
         ("examples/nabi_bos_sink_latch.ceru", "ALL_NERUNE_NABI_LATCH_OK:\ntrue"),
+        ("examples/bidir_differential_verify.ceru", "ALL_NERUNE_DIFF_VERIFY_OK:\ntrue"),
+        ("examples/paletta/program.ceru", "NERUNE_PALETTA_DIFF_VERIFY:\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue"),
     ]
     for rel_path, required_substr in checks:
         file_path = str(repo_root / rel_path)
