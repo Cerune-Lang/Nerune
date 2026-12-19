@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-19T00:58:34.195213+00:00",
+  "generated_at_utc": "2026-12-19T04:52:41.732738+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 104,
-      "counterexample_count": 22
+      "theorem_count": 110,
+      "counterexample_count": 26
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,8 +25,8 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 126,
-    "expected_declarations": 126,
+    "declarations_audited": 136,
+    "expected_declarations": 136,
     "missing_declarations": [],
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
@@ -290,7 +290,19 @@
       ],
       "NeruneVerify.looped_input_injection_exact_preservation": [],
       "NeruneVerify.looped_unscaled_residual_exponential_blowup_counterexample": [],
-      "NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample": []
+      "NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample": [],
+      "NeruneVerify.clipped_relu_exact_depth_collapse": [],
+      "NeruneVerify.shifted_relu_exact_depth_collapse": [],
+      "NeruneVerify.hat_ridge_exact_depth_collapse": [],
+      "NeruneVerify.hemisphere_flip_relu_exact": [],
+      "NeruneVerify.collinear_bundle_merge_and_cancel_exact": [],
+      "NeruneVerify.rewrite_and_certify_triangle_sound": [
+        "propext"
+      ],
+      "NeruneVerify.cancelled_knot_bloat_and_zonotope_overapprox_counterexample": [],
+      "NeruneVerify.cross_norm_s1_additive_transfer_vs_s2_homogeneous_counterexample": [],
+      "NeruneVerify.elastic_depth_loop_aliasing_divergence_counterexample": [],
+      "NeruneVerify.cegis_local_patch_complexity_inflation_counterexample": []
     }
   },
   "proved_theorems": [
@@ -1569,6 +1581,74 @@
       "statement_summary": "Huginn-style prelude-recur-coda weight-tied induction: step agreement along trajectory implies hA r = hB r for ALL r : Nat",
       "axioms": [],
       "mapped_nerune_code": "experiments/bidirectional_compiler/src/looped_transformer.rs::LoopedModel::forward_vec"
+    },
+    {
+      "id": "T101",
+      "priority_area": 37,
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.clipped_relu_exact_depth_collapse",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], a >= 0, z : F",
+      "statement_summary": "Exact clipped-ReLU depth collapse: ReLU(a - ReLU(z)) = (a - ReLU(z)) + ReLU(z - a) for all a >= 0",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::try_collapse_depth2_to_depth1"
+    },
+    {
+      "id": "T102",
+      "priority_area": 37,
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.shifted_relu_exact_depth_collapse",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], b <= 0, z : F",
+      "statement_summary": "Exact shifted-ReLU depth collapse: ReLU(b + ReLU(z)) = ReLU(z + b) for all b <= 0",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::try_collapse_depth2_to_depth1"
+    },
+    {
+      "id": "T103",
+      "priority_area": 37,
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.hat_ridge_exact_depth_collapse",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], a >= 0, z : F",
+      "statement_summary": "Exact symmetric ridge/hat depth collapse: ReLU(a - ReLU(z) - ReLU(-z)) = ReLU(z + a) - 2*ReLU(z) + ReLU(z - a)",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::try_collapse_depth2_to_depth1"
+    },
+    {
+      "id": "T104",
+      "priority_area": 37,
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.hemisphere_flip_relu_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], z : F",
+      "statement_summary": "Exact hemisphere orientation alignment: ReLU(z) = ReLU(-z) + z",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::canonicalize_depth1"
+    },
+    {
+      "id": "T105",
+      "priority_area": 37,
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.collinear_bundle_merge_and_cancel_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], s1 >= 0, s2 >= 0, w1 w2 z : F",
+      "statement_summary": "Collinear ReLU bundle merge and exact zero-sum knot cancellation",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::canonicalize_depth1"
+    },
+    {
+      "id": "T106",
+      "priority_area": 37,
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.rewrite_and_certify_triangle_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], fSimp fOrig fSpec eps1 eps2 : F",
+      "statement_summary": "Triangle composition for Rewrite-and-Certify: |fSimp - fOrig| <= eps1 and |fOrig - fSpec| <= eps2 implies |fSimp - fSpec| <= eps1 + eps2",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::simplify_deep_mlp_certified"
     }
   ],
   "lean_counterexamples": [
@@ -1727,6 +1807,34 @@
       "declaration": "NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample",
       "axioms": [],
       "summary": "iWSP candidate matching spec 100% on finite grid {-1, 0, 1} strictly violates continuous spec at interior point x = 1/2 (1 != 0)"
+    },
+    {
+      "id": "CE23",
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.cancelled_knot_bloat_and_zonotope_overapprox_counterexample",
+      "axioms": [],
+      "summary": "Cancelled-knot depth-2 bloat equals 0 globally, breaks under 1st-order branch perturbation (2 != 0), and causes naive interval over-approximation (4 > 0)"
+    },
+    {
+      "id": "CE24",
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.cross_norm_s1_additive_transfer_vs_s2_homogeneous_counterexample",
+      "axioms": [],
+      "summary": "Cross-normalization S1 additive-bias transfer stays quiet at LayerNorm scale k=1 yet misfires (1 != 0) under 3x RMSNorm BOS spike, whereas S2 homogeneous gate stays 0"
+    },
+    {
+      "id": "CE25",
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.elastic_depth_loop_aliasing_divergence_counterexample",
+      "axioms": [],
+      "summary": "Non-contractive weight-tied looped pair agrees identically for r=0..4 (1,2,4,8,16) yet diverges at r=5 (32 != 48) and r=6 (64 != 176, diff=112)"
+    },
+    {
+      "id": "CE26",
+      "module": "NeruneVerify.SemanticSimplify",
+      "declaration": "NeruneVerify.cegis_local_patch_complexity_inflation_counterexample",
+      "axioms": [],
+      "summary": "Local counterexample patching reduces error at x=2 (2 -> 1) while creating new peak (-1 != 0) at x=1 and inflating unit count (1 -> 2) instead of simplifying to 0"
     }
   ],
   "numerical_counterexamples": {
