@@ -53,6 +53,7 @@ flowchart LR
 | **3. 連続領域・差分ニューラル検証** | Zhang et al. (NeurIPS 2018, CROWN, `1811.00866`); Paulsen et al. (ICSE 2020, ReluDiff, `2001.03662`); Eleftheriadis et al. (FORMATS 2022, NNEquiv, `2203.11629`); Teuber et al. (TACAS 2025, VeryDiff, `2410.20207`) | 2 つのネットワークを独立に区間伝播するとラッピング効果で破綻するが、差分を結合伝播し、マージン条件 $m > 2\varepsilon$ と組み合わせることで連続領域上の等価性・Top-1 一致を証明できる。 | [`diff_verify.rs`](../../experiments/bidirectional_compiler/src/diff_verify.rs) に Naive IBP・Coupled Diff-IBP・**SISM 付き Differential Zonotope**＋BnB＋VeryDiff Margin Top-1 を実装。`T87` / `T88` / `T89` / `CE17` を Lean 4 で機械化。 |
 | **4. 機械的解釈可能性・コンパイル回路・通信マップ** | Lindner et al. (NeurIPS 2023, Tracr); Thurnherr et al. (2024, `2410.00061`); Vergara et al. (2025, Tracr-Injection, `2505.10719`); Anthropic (2025, Circuit Tracing); Mueller, Geiger et al. (ICML 2025, MIB, `2504.13151`); Wang (2026, `2608.22007`) | プログラムからの Transformer コンパイル・逆コンパイル、既存モデルへの機能注入、および因果抽象・アトリビューショングラフによる検証手法が急速に発展。 | Tracr-Injection が既存重みの学習的注入や再学習を要するのに対し、Nerune は Read-Only ベース重み無改変・NEIR v2 回路監査・Cerune 6 経路実行検証を統合。 |
 | **5. 零空間射影型モデル編集** | Meng et al. (NeurIPS 2022, ROME); Fang et al. (ICLR 2025 Oral, AlphaEdit, `2410.02355`) | 更新行列 $\Delta W$ を既知保存キー $K_0$ の零空間 $P = I - K_0 K_0^+$ へ射影することで、逐次編集時の既存知識崩壊を抑制。 | R3 実験および Lean 4 `T91` / `CE19` により、AlphaEdit は $K_0$ 上で厳密保存する一方、(1) 未見直交 OOD キーへ漏洩し、(2) $\operatorname{rank}(K_0) \to d$ で容量崖に達する境界を実証。Nerune Read-Only スロットとの相補性を明確化。 |
+| **6. Looped Transformer・iWSP（2025〜2026）** | Geiping et al. (NeurIPS 2025, Huginn, `2502.05171`); Zhu et al. (2025, Ouro, `2510.25741`); Jeddi et al. (ICLR 2026, LoopFormer, `2602.11451`); Li et al. (2026, DeepLoop, `2607.13491`); Wang & Reid (2026, `2609.01924`); Mehta et al. (2026, iWSP, `2611.18114`) | 重み共有ループ（Prelude→Recur×$R$→Coda）による潜在推論とテスト時計算スケーリング、残差スケーリング安定則、動的 Exit Gate、および LLM による勾配なし重みコード合成。 | [`looped_transformer.rs`](../../experiments/bidirectional_compiler/src/looped_transformer.rs)・[`src/nn/looped.ceru`](../../src/nn/looped.ceru)・R5 実験・Lean 4 `T96`〜`T100` / `CE21`〜`CE22` により、有界 `while` ループ双方向変換、$r$ ステップ連続領域差分検証、DeepLoop 安定性対比、および反例駆動の **Verified-iWSP（CEGIS）** を統合。 |
 
 ---
 
@@ -222,9 +223,29 @@ Paletta は厳格な権限ハッシュ（`--permissions-sha256 b72d5af0dc002244b
 
 ---
 
-## 8. Lean 4 形式検証の拡張（`T86`〜`T95`・`CE17`〜`CE20`、全 119/119 宣言）
+## 7.5 Looped / Recurrent-Depth Transformer と Verified-iWSP（実験 R5）
 
-[`BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean) および [`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean) を新設し、Mathlib 非依存・任意の抽象順序体 `[LinearOrderedField F]`（$\mathbb{R}, \mathbb{Q}$ を包含）上で以下の 14 命題を機械証明した。[`run_audit.py`](../../experiments/formal_verification/run_audit.py) による全件公理監査で **`119/119` 宣言が合格、`sorryAx` ゼロ・独自公理ゼロ** を確認している。
+2025〜2026 年の主要アーキテクチャ潮流である **Looped Transformer**（Huginn `2502.05171`、Ouro `2510.25741`、LoopFormer `2602.11451`、DeepLoop `2607.13491`、Jacobian Lens `2609.01924`）と、勾配降下法を使わずコードで重みを書く **iWSP**（Mehta et al. `2611.18114`）は、Nerune の双方向コンパイラ・連続領域検証と構造的に高い親和性を持つ。
+
+- **有界 Cerune `while` ループ ⇄ `LoopedModel` 双方向コンパイル**（[`looped_transformer.rs`](../../experiments/bidirectional_compiler/src/looped_transformer.rs)）：既存の `hir_to_ir.rs` が一般ループを `F2` で拒否する安全契約を保ったまま、静的上限付き反復 `while t < R { h = step(h, x); t = t + 1; }` を **Prelude → 共有ブロック×$R$（入力注入あり）→ Coda** へ解析変換し、再コンパイル可能な Cerune `while` ループソースを復元する（非有界ループは引き続き `F2` で拒否）。
+- **$r$ ステップ連続領域差分検証と Banach 縮小均一上界（`T96`〜`T99`）**：R5a（収縮的 `SiLU` Looped Transformer、`L_step = 0.1500`）では、$r = 1..16$ の全深さで Coupled Loop Diff-IBP が **`1.40e-4`**（Naive IBP `0.1474` 比 **`1,055×` タイト**）を維持し、Lean 4 定理 `T97` が与える全深さ均一上界 **`4.09e-4`** の内側に厳密収束した。
+- **DeepLoop 残差スケーリング安定性（`CE21`）**：R5b（$r = 32$）において、無スケール残差（$\alpha = 1.0$）が **$2^{32} = 4.29 \times 10^9$** へ指数発散するのに対し、DeepLoop スケーリング（$\beta = (8r)^{-1/2}$）は **`6.96`**、平均化 $1/r$ は **`2.68`（$< e$）** に留まった。
+- **動的 Exit Gate（Ouro / LoopFormer）**：R5c（$\eta = 10^{-5}$）では最大 16 ステップに対し平均 **`4.88` ステップ（最大 `5`、3.28× 短縮）** で早期停止し、全 16 ステップとの出力差は **`3.08e-7`** 以下だった（`T99` で誤差上界を普遍証明）。
+- **Verified-iWSP（CEGIS 型反例フィードバック、`CE22`）**：iWSP（`2611.18114`）の LLM 監査依存ループを強化し、Cerune 候補プログラムを連続領域差分検証へ接続して具体反例（`CounterexampleWitness`）を返すハーネスを実装。有限格子 `{-1, 0, 1}` で誤差 `0.0` を通過してしまう過適合候補が、連続内点 `x = 0.5` の証人（誤差 `1.0`）で確実に反証されることを Lean 4（`CE22`）と R5d の両方で固定した。
+- **Cerune ネイティブ 4 経路検証**：[`src/nn/looped.ceru`](../../src/nn/looped.ceru) および [`examples/looped_transformer.ceru`](../../examples/looped_transformer.ceru)（`L1`〜`L5`）を [`scripts/verify_ci.py`](../../scripts/verify_ci.py) へ登録し、全 4 経路バイト一致を確認済み。
+
+| 実験 R5 指標 | 実測結果 | 根拠・対応定理 |
+| --- | --- | --- |
+| **R5a: `SiLU` Looped（$r=16$, $10^{-3}$ 摂動）** | Coupled **`1.40e-4`** vs Naive `0.1474`（**`1,055×`**） / 均一上界 **`4.09e-4`** | `T96`, `T97`, `T98` |
+| **R5b: DeepLoop 残差スケール（$r=32$）** | $\alpha=1.0$: `4.29e9` vs $\beta=(8r)^{-1/2}$: **`6.96`** vs $1/r$: **`2.68`** | `CE21` |
+| **R5c: 動的 Exit Gate（$\eta=10^{-5}$ / 最大 16）** | 平均 **`4.88` ステップ**（最大 `5`）、最大誤差 **`3.08e-7`** | `T99` |
+| **R5d: Verified-iWSP（有限格子 vs 連続反証）** | 格子 `{-1,0,1}`: `0.0`（誤合格） / 内点 `0.5`: **`1.0`（反証）** | `CE22` |
+
+---
+
+## 8. Lean 4 形式検証の拡張（`T86`〜`T100`・`CE17`〜`CE22`、全 126/126 宣言）
+
+[`BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean)・[`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean)・[`LoopedTransformer.lean`](../../experiments/formal_verification/NeruneVerify/LoopedTransformer.lean) を備え、Mathlib 非依存・任意の抽象順序体 `[LinearOrderedField F]`（$\mathbb{R}, \mathbb{Q}$ を包含）上で以下の 21 命題を機械証明した。[`run_audit.py`](../../experiments/formal_verification/run_audit.py) による全件公理監査で **`126/126` 宣言が合格、`sorryAx` ゼロ・独自公理ゼロ** を確認している。
 
 | ID | 宣言名 | 依存公理 | 証明内容（対応する実装・研究） |
 | :---: | --- | :---: | --- |
@@ -238,10 +259,17 @@ Paletta は厳格な権限ハッシュ（`--permissions-sha256 b72d5af0dc002244b
 | **T93** | `mvt_centered_linear_diff_zonotope_sound` | `[propext]` | 2 次タイトな中央勾配 Smooth Diff-Zonotope 誤差上界（`smooth_diff_verify.rs`） |
 | **T94** | `readonly_swiglu_overlay_exact_cancellation_and_bound` | `[]` | Read-Only `SwiGLU` 残差オーバーレイのベース FFN 厳密相殺＋双線形区間包囲（`smooth_diff_verify.rs`） |
 | **T95** | `homogeneous_swiglu_norm_spike_tail_contraction` | `[Quot.sound]` | 無バイアス斉次 `SwiGLU` ゲートのノルムスパイク（$\kappa \ge 1$）負裾収縮定理 |
+| **T96** | `looped_perturbation_geometric_bound` | `[]` | 任意深さ $r$ の Looped Transformer 摂動等比上界 $L^r d_0 + \delta \sum_{k=0}^{r-1} L^k$ |
+| **T97** | `looped_contraction_uniform_bound` | `[]` | Banach 縮小（$0 \le L \le 1$）下での全深さ均一安定上界 $(1-L) d_r \le \delta$ |
+| **T98** | `looped_residual_step_lipschitz_sound` | `[propext]` | 残差ループブロック $T(h) = h + \alpha f(h)$ の 1 ステップ Lipschitz 上界 $1 + \alpha K$ |
+| **T99** | `looped_exit_gate_error_bound` | `[propext]` | Ouro / LoopFormer 動的 Exit Gate 早期停止後の全将来ステップ誤差上界 |
+| **T100** | `looped_input_injection_exact_preservation` | `[]` | Huginn 型入力注入付き重み共有ループの全深さ厳密保存帰納法 |
 | **CE17** | `naive_independent_ibp_wrapping_counterexample` | `[]` | 同一 ReLU 関数上で Naive IBP が非ゼロ上界 `1 ≠ 0` を返すラッピング効果反例 |
 | **CE18** | `deep_relu_hidden_symmetry_counterexample` | `[]` | 任意の非自明順序体 $F$ 上で普遍一致（$x+1$）かつ L0 置換・スケール非同値な $L=2$ 対（`OPEN-5`） |
 | **CE19** | `nullspace_ood_leakage_counterexample` | `[]` | $K_0 = \{e_0\}$ を厳密保存する零空間更新が未見直交 OOD キー $e_1$ へ `1 ≠ 0` 漏洩する反例 |
 | **CE20** | `relu_unit_slope_unsound_for_smooth_activations_counterexample` | `[]` | ReLU の `[0, 1]` 勾配仮定が `tanh-GELU`（`4504 > 4000`）・`SiLU`（`4397 > 4000`）で過小評価となる反例 |
+| **CE21** | `looped_unscaled_residual_exponential_blowup_counterexample` | `[]` | 無スケール残差ループ $\alpha=1$ の指数発散（`16`）vs DeepLoop スケール $\alpha=1/4$（`625/256 < 3`） |
+| **CE22** | `iwsp_finite_grid_overfit_continuous_refutation_counterexample` | `[]` | 有限格子 `{-1, 0, 1}` で 100% 一致する iWSP 候補が内点 `x=1/2` で破綻（`1 ≠ 0`）する反例 |
 
 ---
 
