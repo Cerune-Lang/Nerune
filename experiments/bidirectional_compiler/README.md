@@ -41,16 +41,16 @@ Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 /
 | `src/identifiability.rs` | 深層 ReLU 局所識別可能性・隠れ対称性監査器（ReLU キンク測度零フィルタ、外部依存ゼロ One-Sided Jacobi SVD、Layer-0 置換・スケール同値判定、および $L=2$ 隠れ対称性証人ペア構築 `OPEN-5`） |
 | `src/smooth_model.rs` | 滑らかな活性化（`Softplus` / `SiLU` / `GELU`）の厳密内部極値 $z^*$・変曲点 $\pm z_{\text{inf}}$・弦緩和・任意深さ多出力 `DeepSmoothMLP`・Read-Only `SwiGLU` 残差オーバーレイ構造、鋭さダイヤル $\gamma$ 部分コンパイル、および ID 解析誤差上界証明 |
 | `src/smooth_diff_verify.rs` | 滑らか活性化（`Softplus` / `SiLU` / `tanh-GELU`）の MVT Coupled Smooth Diff-IBP・2 次タイトな Centered-Slope Smooth Diff-Zonotope＋BnB＋VeryDiff Top-1 認証、および Read-Only `SwiGLU` 残差オーバーレイ厳密相殺・3× BOS ノルムスパイク監査器 |
-| `src/looped_transformer.rs` | Looped / Recurrent-Depth Transformer（Prelude→共有ブロック×$R$＋入力注入→Coda）、静的上限付き `while` ループ HIR 双方向変換（非有界ループは `F2` 拒否維持）、$r$ ステップ Coupled Loop Diff-IBP＆Banach 縮小均一上界、動的 Exit Gate、DeepLoop 残差スケーリング監査、および CEGIS 型 Verified-iWSP 反例フィードバックハーネス |
+| `src/looped_transformer.rs` | Looped / Recurrent-Depth Transformer（Prelude→共有ブロック×$R$＋入力注入→Coda）、静的上限付き `while` ループ HIR 双方向変換（非有界ループは `F2` 拒否維持）、`unroll_relu_to_deep_mlp`（T86 スキップ対厳密展開）、$r$ ステップ Coupled Loop Diff-IBP＆Banach 縮小均一上界、動的 Exit Gate、DeepLoop 残差スケーリング監査、および CEGIS 型 Verified-iWSP 検証（`witness_bundle` 付き） |
 | `src/nerune_lib_bridge.rs` | 単層・多層・多出力・滑らか活性化 `.ceru` 重みモジュール生成、実 Nerune Library（`src/nn/mlp.ceru`＋`vendor/quantelia/linalg.ceru`）の Cerune 4 実行経路（IR / MIR / SSA / VM）一括照合（`verify_deep_vec_model_on_nerune_library_four_routes` 含む）、および Python ゼロの Nerune ネイティブ学習ドライバ |
 | `src/common_semantic_ir.rs` | Common Semantic IR v0.2.0（`nerune-common-semantic-ir-v1`）の独立 Pure Rust S2 Verifier（バイト厳密 SHA-256・6 種の過剰主張拒否コード・二択/Top-1/全語彙分布等価性の分離検証） |
 | `src/overlay_bundle.rs` | `nerune-circuit-overlay-v1` バンドル一式の独立 Pure Rust 監査（マニフェスト＋全ファイル SHA-256・NPZ 内部テンソル構造・NEIR v2 検証・添付 S2 契約検証・任意ベース重みストリーミング SHA-256） |
-| `src/bin/nerune_neir.rs` | 統合 CLI `nerune-neir`（IR 変換・3 階層テキスト IR・静的結合・89M バンドル監査・`verify-s2`・`verify-overlay`・**`compile-deep`・`diff-verify`・`identifiability`**） |
+| `src/bin/nerune_neir.rs` | 統合 CLI `nerune-neir`（IR 変換・3 階層テキスト IR・静的結合・89M バンドル監査・`verify-s2`・`verify-overlay`・`compile-deep`・`diff-verify`・`identifiability`・**`verified-iwsp`**） |
 | `src/bundle.rs` | 成功・失敗両ケースの観測バンドル（`manifest.json`＋ケース別 JSON）出力 |
 | `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `observations_v0/` へ保存 |
 | `tests/diff_verify_and_deep_tests.rs` | 任意深さ $L=3$・3 出力往復変換、SISM 連続領域差分検証、VeryDiff Margin Top-1、Theorem T8 CE3 拒否、および隠れ対称性 Jacobi SVD 監査の回帰テスト 6 本 |
 | `tests/smooth_diff_verify_tests.rs` | `Softplus` / `SiLU` / `tanh-GELU` 厳密区間・微分・弦緩和、深層 3 クラス MVT Diff-IBP / Centered Smooth Diff-Zonotope＋Top-1 認証、準 Dead パッチ連続領域認証、および Read-Only `SwiGLU` 厳密相殺（`>10^5×`）・3× ノルムスパイク対比の回帰テスト 4 本 |
-| `tests/looped_transformer_tests.rs` | 有界 `while` ループ HIR 往復＆非有界 `F2` 拒否、収縮的 ReLU/SiLU/GELU の $r$ ステップ差分検証＆動的 Exit Gate、DeepLoop 残差スケーリング発散防止、および Verified-iWSP CEGIS 反例フィードバックの回帰テスト 4 本 |
+| `tests/looped_transformer_tests.rs` | 有界 `while` ループ HIR 往復＆非有界 `F2` 拒否、収縮的 ReLU/SiLU/GELU の $r$ ステップ差分検証＆動的 Exit Gate、DeepLoop 残差スケーリング発散防止、`unroll_relu_to_deep_mlp` 全構成厳密一致、および Verified-iWSP 異形状 SISM / `CE22` / CLI 結合テスト 6 本 |
 | `tests/common_semantic_ir_tests.rs` | Common Semantic IR v0.2.0 独立 Rust 回帰テスト（GPT-2 IOI `24/24` vs `22/24`・全 6 拒否コード・1 バイト改ざん検出・Python 記録済み H9〜H10/閉ループ S2 契約のクロス言語照合） |
 | `tests/overlay_bundle_tests.rs` | `nerune-circuit-overlay-v1` 独立 Rust 監査テスト（合成バンドル・1 バイト改ざん・再署名済み過剰主張 S2 拒否・パストラバーサル拒否・ストリーミング SHA-256・実保存オーバーレイ 5 種） |
 | `tests/bidirectional_tests.rs` | 自動回帰テスト 8 本（往復・部分コンパイル・Python 学習済みモデル・全 7 失敗分類・空 $E$ 拒否・実 Nerune Library 4 経路推論照合・Python ゼロ単層往復・2 層入れ子 `relu` HIR→NN・Python ゼロ 3 隠れ層予約 Dead 鎖部分コンパイル・**Tape AD / CE 4 経路＆Python ゼロ `GELU`/`Softplus`/`SiLU` 解析誤差上界付き部分コンパイル**） |
@@ -73,6 +73,7 @@ cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.tom
 cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- compile-deep --input <file.ceru> --fn <f1[,f2,...]> --out-neir <out.neir> [--out-source <recon.ceru>]
 cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- diff-verify --lhs <a.neir> --rhs <b.neir> [--mode zonotope] [--radius 1.0] [--eps 1e-6]
 cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- identifiability <file.neir> [--radius 1.0] [--probes 64]
+cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- verified-iwsp --mode deep|looped --spec <spec.ceru> --spec-fn <name> --candidate <cand.ceru> --cand-fn <name> --lo <v0,...> --hi <v0,...> [--eps 1e-3] [--grid-n 3]
 
 # 3. 全 10 ケース実行と観測バンドル生成（observations_v0/ へ出力）
 cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
@@ -146,7 +147,7 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/bidirectional
 | 区分 | 内容 |
 | --- | --- |
 | **実装済み** | 実 `cerune_lang::compile_to_ir` / `ir::Program` / `ir::text::emit` / `ir_executor::run` に直結した双方向最小 8 工程パイプライン、任意深さ $L \ge 1$・多出力 $m \ge 1$ 深層 HIR lowering＆Source 再構築、連続領域差分検証器（Naive IBP / Coupled Diff-IBP / SISM Differential Zonotope＋BnB＋VeryDiff Margin Top-1）、Theorem T8 `f64` 安全マージン深層 Dead 鎖認証、One-Sided Jacobi SVD 隠れ対称性監査器、7 分類診断、2 種の解析的部分コンパイル、観測バンドル出力 |
-| **検証済み** | Rust 回帰テスト全 70 本（`cargo test --release` 全件合格：有界ループ HIR ⇄ Looped Transformer・$r$ ステップ差分検証・DeepLoop 安定性・Verified-iWSP、任意深さ $L=3$・3 出力往復変換の連続領域 SISM 認証、`Softplus`/`SiLU`/`tanh-GELU` 連続領域 MVT Diff-IBP / Centered Smooth Diff-Zonotope・Read-Only `SwiGLU` 厳密相殺＆3× スパイク監査、CE3 `5e-17` T8 拒否、隠れ対称性 Jacobi SVD 監査、単層・2 層・3 隠れ層予約 Dead 鎖、実 Nerune Library 4 経路推論照合、Common Semantic IR S2＆オーバーレイ独立監査を含む）および全 10 ケース観測バンドル `observations_v0/` |
+| **検証済み** | Rust 回帰テスト全 72 本（`cargo test --release` 全件合格：`unroll_relu_to_deep_mlp`・`verified-iwsp` 異形状 SISM/`CE22`/CLI 結合、有界ループ HIR ⇄ Looped Transformer・$r$ ステップ差分検証・DeepLoop 安定性・Verified-iWSP、任意深さ $L=3$・3 出力往復変換の連続領域 SISM 認証、`Softplus`/`SiLU`/`tanh-GELU` 連続領域 MVT Diff-IBP / Centered Smooth Diff-Zonotope・Read-Only `SwiGLU` 厳密相殺＆3× スパイク監査、CE3 `5e-17` T8 拒否、隠れ対称性 Jacobi SVD 監査、単層・2 層・3 隠れ層予約 Dead 鎖、実 Nerune Library 4 経路推論照合、Common Semantic IR S2＆オーバーレイ独立監査を含む）および全 10 ケース観測バンドル `observations_v0/` |
 | **意図した失敗（再現済み）** | 全 7 種の `FailureCategory` に対応する 7 ケース（`S4` および `F1`〜`F6`）が HIR `NodeId` / `Span` / 理由メッセージ付きで明示拒否されること、および CE3 `5e-17` 吸収モデルが T8 マージン認証で拒否されること |
 | **数学的に保証されていること** | 抽象順序体上で、1 層・任意深さ $k$ の ReLU スキップ対 lowering（`T1`, `T4`, `T86`）、Coupled Diff-IBP（`T87`）、SISM 残差吸収（`T88`）、VeryDiff Margin Top-1（`T89`）、トロピカル分解（`T90`）、および丸め安全余裕 $\delta$ 付きの Dead 認証（`T8`）が Lean 4 カーネルで普遍証明済み。`diff_verify.rs` の連続領域検証は T8 外側丸めを用いて有界箱全体上の差分上界を健全に認証する |
 | **経験的に確認されたこと** | 2D 格子評価点（ID 121 点・OOD 96 点）における機械精度一致（$\le 4.44 \times 10^{-16}$）、Python 学習済み MLP での束単位部分コンパイル、R1 差分検証（Coupled Diff-IBP が Naive IBP 比 241.1× タイト）、R2 深さ掃引（$L \ge 3$ で隠れ対称性 100%）、および Cerune 4 経路＋Paletta 6 経路暗号検証一致 |

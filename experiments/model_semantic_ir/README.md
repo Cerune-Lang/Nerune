@@ -23,6 +23,7 @@
 - 89M ブラウザ対話 & 内部診断 UI（`nerune_chat_ui.py`）、ヘッド間通信マップ（`nabi_comm_map.py`）、非リンク入力ストレス監査（`audit_unlinked_stress.py`）。
 - 段階的理論・反例実験（Phase 6a〜11h）: Transformer 回路・LayerNorm 反例（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、多層 Causal LM と中間層未来波及（`phase8a/8b`）、因果抽象と回転部分空間探索 DAS による暗記モデル棄却（`phase9a/9b`）、順逆変換・部分再合成（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・小型チャット・実テキスト因果抽出・異 Tokenizer 等価性（`phase11a–11h`）。
 - 回帰確認コマンド: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
+- 実 LLM Verified-iWSP CEGIS ランナー（OpenAI 互換 `/v1/chat/completions`, stdlib のみ）: `run_verified_iwsp_real_llm.py` / `test_verified_iwsp_real_llm.py` / 凍結 3 JSON（`observations_verified_iwsp_real_llm_v1_single_witness.json`, `_v2_multi_witness.json`, `_v3_cot.json`；詳細: [Verified-iWSP 実 LLM 連携記事](../../docs/articles/verified-iwsp-real-llm-cegis.ja.md)）
 
 ---
 

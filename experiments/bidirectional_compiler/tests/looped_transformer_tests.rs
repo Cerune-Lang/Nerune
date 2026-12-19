@@ -7,7 +7,8 @@ use nerune_bidir_exp::diff_verify::DiffVerifyStatus;
 use nerune_bidir_exp::looped_transformer::{
     LoopedActivation, LoopedBlock, LoopedModel, audit_deeploop_residual_scaling,
     compile_bounded_loop_hir_to_looped_model, reconstruct_looped_cerune_source,
-    verified_iwsp_check_looped_candidate, verify_looped_differential_box,
+    verified_iwsp_check_looped_candidate, verified_iwsp_verify_deep_candidate_sism,
+    verified_iwsp_verify_looped_candidate_sism, verify_looped_differential_box,
 };
 
 #[test]
@@ -225,4 +226,230 @@ fn spec_fn(x0: f64) -> f64 {
         verified_iwsp_check_looped_candidate(spec_src, "spec_fn", &spec, &[-1.0], &[1.0], 1e-9);
     assert!(fb_good.accepted);
     assert_eq!(fb_good.max_diff_ub, Some(0.0));
+}
+
+#[test]
+fn test_unroll_relu_to_deep_mlp_exact_parity_all_configs() {
+    for d_inject in [0usize, 2usize] {
+        for has_residual in [false, true] {
+            let in_w = 2 + d_inject;
+            let w_in: Vec<f64> = (0..(3 * in_w))
+                .map(|i| ((i as f64) * 0.37 - 1.1).sin() * 0.5)
+                .collect();
+            let model = LoopedModel {
+                d_in: 2,
+                d_state: 2,
+                d_out: 2,
+                default_loops: 4,
+                prelude_w: vec![0.4, -0.3, 0.2, 0.6],
+                prelude_b: vec![0.15, -0.25],
+                block: LoopedBlock {
+                    d_state: 2,
+                    d_inject,
+                    d_hidden: 3,
+                    activation: LoopedActivation::ReLU,
+                    has_residual,
+                    alpha: 0.35,
+                    w_in,
+                    b_in: vec![0.1, -0.2, 0.05],
+                    w_out: vec![0.5, -0.4, 0.3, -0.2, 0.6, 0.1],
+                    b_out: vec![-0.05, 0.12],
+                },
+                coda_w: vec![1.2, -0.7, -0.4, 0.9],
+                coda_b: vec![0.1, -0.3],
+            };
+            for loops in [0usize, 1, 2, 4] {
+                let deep = model.unroll_relu_to_deep_mlp(loops).unwrap();
+                assert_eq!(deep.hidden_depth(), loops);
+                for x0 in [-1.0, -0.3, 0.0, 0.45, 1.0] {
+                    for x1 in [-1.0, 0.2, 0.85] {
+                        let y_loop = model.forward_vec(&[x0, x1], loops);
+                        let y_deep = deep.forward_vec(&[x0, x1]);
+                        for o in 0..2 {
+                            assert!(
+                                (y_loop[o] - y_deep[o]).abs() <= 1e-12,
+                                "d_inject={d_inject} res={has_residual} loops={loops} x=({x0},{x1}) o={o}: loop={} deep={}",
+                                y_loop[o],
+                                y_deep[o]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_verified_iwsp_sism_cross_shape_and_ce22_cli() {
+    // 1. Cross-shape looped equivalence: extra zero-weighted ReLU unit + positive rescaling
+    let spec_src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 {
+        return z;
+    }
+    return 0.0;
+}
+fn spec_fn(x0: f64) -> f64 {
+    mut h: f64 = x0 + 0.5;
+    mut t: i64 = 0;
+    while t < 4 {
+        h = h + 0.25 * relu(x0 - h);
+        t = t + 1;
+    }
+    return h;
+}
+"#;
+    let rescaled_cand_src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 {
+        return z;
+    }
+    return 0.0;
+}
+fn cand_fn(x0: f64) -> f64 {
+    mut h: f64 = x0 + 0.5;
+    mut t: i64 = 0;
+    while t < 4 {
+        h = h + 0.125 * relu(2.0 * x0 - 2.0 * h) + 0.0 * relu(h + 0.7);
+        t = t + 1;
+    }
+    return 1.0 * h + 0.0;
+}
+"#;
+    let spec_hir = cerune_lang::compile_to_ir(spec_src).unwrap();
+    let spec_looped = compile_bounded_loop_hir_to_looped_model(&spec_hir, "spec_fn").unwrap();
+    let rep_cross = verified_iwsp_verify_looped_candidate_sism(
+        rescaled_cand_src,
+        "cand_fn",
+        &spec_looped,
+        &[-1.0],
+        &[1.0],
+        1e-6,
+        256,
+        3,
+    );
+    assert!(
+        rep_cross.accepted,
+        "Expected cross-shape rescaled looped candidate to verify via unrolled SISM: {rep_cross:?}"
+    );
+    assert_eq!(rep_cross.diff_status, Some(DiffVerifyStatus::VerifiedEquivalent));
+    assert!(!rep_cross.finite_grid_false_pass);
+
+    // 2. Deep CE22 interior hat-bump trap: passes 3-point grid {-1, 0, 1}, refuted at x=0.5!
+    let zero_spec_src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn spec_fn(x0: f64) -> f64 {
+    return 0.0;
+}
+"#;
+    let bump_cand_src = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn cand_fn(x0: f64) -> f64 {
+    return relu(0.5 - relu(x0 - 0.5) - relu(0.5 - x0));
+}
+"#;
+    let zero_hir = cerune_lang::compile_to_ir(zero_spec_src).unwrap();
+    let zero_deep =
+        nerune_bidir_exp::deep_model::compile_multi_output_hir_to_deep_mlp(&zero_hir, &["spec_fn"], 4)
+            .unwrap();
+    let rep_ce22 = verified_iwsp_verify_deep_candidate_sism(
+        bump_cand_src,
+        "cand_fn",
+        &zero_deep,
+        &[-1.0],
+        &[1.0],
+        1e-6,
+        256,
+        4,
+        3,
+    );
+    assert!(!rep_ce22.accepted);
+    assert!(rep_ce22.finite_grid_passed);
+    assert!(rep_ce22.finite_grid_false_pass);
+    assert_eq!(rep_ce22.finite_grid_points_checked, 3);
+    let ce = rep_ce22.counterexample.expect("Expected CE22 witness at x=0.5");
+    assert!((ce.x[0] - 0.5).abs() <= 1e-12);
+    assert!((ce.max_abs_diff - 0.5).abs() <= 1e-12);
+
+    // 3. End-to-end CLI check via `nerune-neir verified-iwsp` (both deep CE22 and looped F2)
+    let tmp = std::env::temp_dir().join(format!("nerune_iwsp_cli_test_{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let z_path = tmp.join("zero.ceru");
+    let b_path = tmp.join("bump.ceru");
+    let ls_path = tmp.join("loop_spec.ceru");
+    let lu_path = tmp.join("loop_unbounded.ceru");
+    std::fs::write(&z_path, zero_spec_src).unwrap();
+    std::fs::write(&b_path, bump_cand_src).unwrap();
+    std::fs::write(&ls_path, spec_src).unwrap();
+    std::fs::write(
+        &lu_path,
+        r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn cand_fn(x0: f64) -> f64 {
+    mut h: f64 = x0;
+    mut t: i64 = 0;
+    while h > 0.0 {
+        h = h - 0.1;
+        t = t + 1;
+    }
+    return h;
+}
+"#,
+    )
+    .unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_nerune-neir");
+    let out_deep = std::process::Command::new(bin)
+        .args([
+            "verified-iwsp",
+            "--mode", "deep",
+            "--spec", z_path.to_str().unwrap(),
+            "--spec-fn", "spec_fn",
+            "--candidate", b_path.to_str().unwrap(),
+            "--cand-fn", "cand_fn",
+            "--lo", "-1.0",
+            "--hi", "1.0",
+            "--eps", "1e-6",
+            "--max-boxes", "256",
+            "--max-depth", "4",
+            "--grid-n", "3",
+        ])
+        .output()
+        .unwrap();
+    assert!(out_deep.status.success(), "stderr: {}", String::from_utf8_lossy(&out_deep.stderr));
+    let j_deep: serde_json::Value = serde_json::from_slice(&out_deep.stdout).unwrap();
+    assert_eq!(j_deep["accepted"], false);
+    assert_eq!(j_deep["finite_grid_passed"], true);
+    assert_eq!(j_deep["finite_grid_false_pass"], true);
+
+    let out_loop = std::process::Command::new(bin)
+        .args([
+            "verified-iwsp",
+            "--mode", "looped",
+            "--spec", ls_path.to_str().unwrap(),
+            "--spec-fn", "spec_fn",
+            "--candidate", lu_path.to_str().unwrap(),
+            "--cand-fn", "cand_fn",
+            "--lo", "-1.0",
+            "--hi", "1.0",
+            "--eps", "1e-6",
+        ])
+        .output()
+        .unwrap();
+    assert!(out_loop.status.success(), "stderr: {}", String::from_utf8_lossy(&out_loop.stderr));
+    let j_loop: serde_json::Value = serde_json::from_slice(&out_loop.stdout).unwrap();
+    assert_eq!(j_loop["accepted"], false);
+    assert_eq!(j_loop["failure_category"], "source_expressiveness_or_unsupported_construct");
+
+    let _ = std::fs::remove_dir_all(&tmp);
 }
