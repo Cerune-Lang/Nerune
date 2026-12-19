@@ -15,6 +15,7 @@ Verifies:
 from __future__ import annotations
 
 import inspect
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -178,6 +179,51 @@ class TestVerifiedIwspM3Ablation(unittest.TestCase):
         summ = summarize_m3_trials([tr])
         self.assertEqual(summ["by_model_and_arm"][0]["verified_pass"], 1)
         self.assertEqual(len(ARM_NAMES), 4)
+
+    def test_frozen_m3_ablation_observations_integrity(self) -> None:
+        local_path = THIS_DIR / "observations_m3_iwsp_ablation_local.json"
+        colab_path = THIS_DIR / "observations_m3_iwsp_ablation_colab_14b.json"
+        self.assertTrue(local_path.is_file())
+        self.assertTrue(colab_path.is_file())
+
+        loc = json.loads(local_path.read_text(encoding="utf-8"))
+        col = json.loads(colab_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(loc["trials"]), 80)
+        self.assertEqual(len(col["trials"]), 40)
+
+        all_trials = loc["trials"] + col["trials"]
+        self.assertEqual(len(all_trials), 120)
+
+        # Zero false passes across all 90 continuous-SISM trials (arm2, arm3, arm4)
+        sism_trials = [t for t in all_trials if t["arm"] != "arm1_finite_grid"]
+        self.assertEqual(len(sism_trials), 90)
+        self.assertEqual(sum(1 for t in sism_trials if t["false_pass"]), 0)
+
+        # Finite-grid baseline suffers 3/4 = 75% false-pass rate among accepted trials
+        grid_acc = [t for t in all_trials if t["arm"] == "arm1_finite_grid" and t["arm_accepted"]]
+        self.assertEqual(len(grid_acc), 4)
+        self.assertEqual(sum(1 for t in grid_acc if t["false_pass"]), 3)
+
+        # Causal CE26 validation on 14B T5: arm2 bloats to 141p (unsolved), arm3 solves at peak 9p
+        t5_14b_a2 = next(
+            t for t in col["trials"]
+            if t["arm"] == "arm2_cegis_sism" and t["task_id"] == "T5_interior_bump_ce22_trap"
+        )
+        t5_14b_a3 = next(
+            t for t in col["trials"]
+            if t["arm"] == "arm3_ir_simplified_cegis" and t["task_id"] == "T5_interior_bump_ce22_trap"
+        )
+        self.assertEqual(t5_14b_a2["outcome"], "unsolved_max_turns")
+        self.assertEqual(t5_14b_a2["peak_raw_params"], 141)
+        self.assertEqual(t5_14b_a3["outcome"], "verified_pass")
+        self.assertEqual(t5_14b_a3["peak_raw_params"], 9)
+
+        # Aggregate arm4 verified passes: 6/10 (4B) + 9/10 (7B) + 9/10 (14B) = 24/30 (80.0%)
+        arm4_pass = sum(
+            1 for t in all_trials
+            if t["arm"] == "arm4_tool_augmented_ir_cegis" and t["outcome"] == "verified_pass"
+        )
+        self.assertEqual(arm4_pass, 24)
 
 
 if __name__ == "__main__":
