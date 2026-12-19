@@ -168,6 +168,105 @@ theorem rewrite_and_certify_triangle_sound
   rw [← fSub_add_fSub fSimp fOrig fSpec]
   exact le_trans (abs_add_le (fSub fSimp fOrig) (fSub fOrig fSpec)) (add_le_add h1 h2)
 
+/-- **Theorem T107 (Two-Tier Parameterized Zero-Offset Slot Exactness)**:
+    Preserving an explicit affine offset slot `t = 0` and unit scale `1` in
+    `ParameterizedCanonical` form (`ReLU(0 + 1 * u)`) is identically equal to the
+    minimal `EvaluationCanonical` form (`ReLU(u)`), and retains exact equivalence
+    with `T104` hemisphere-flipped symmetric pairs `a*ReLU(u - 0) + b*ReLU(0 - u)`. -/
+theorem parameterized_zero_offset_slot_exact (a b u : F) :
+    (fRelu (add zero (mul one u)) = fRelu u) ∧
+    (add (mul a (fRelu (fSub u zero))) (mul b (fRelu (fSub zero u))) =
+      fSub (mul (add a b) (fRelu (add zero (mul one u)))) (mul b u)) := by
+  have hslot : fRelu (add zero (mul one u)) = fRelu u := by
+    rw [zero_add, one_mul]
+  refine ⟨hslot, ?_⟩
+  rw [hslot]
+  have hsub0 : fSub u zero = u := by
+    unfold fSub
+    rw [neg_zero, add_zero]
+  have h0sub : fSub zero u = neg u := by
+    unfold fSub
+    rw [zero_add]
+  rw [hsub0, h0sub]
+  have hflip : fRelu (neg u) = fSub (fRelu u) u := by
+    have h1 : fRelu u = add (fRelu (neg u)) u := hemisphere_flip_relu_exact u
+    unfold fSub
+    rw [h1, add_assoc, add_neg, add_zero]
+  rw [hflip]
+  unfold fSub
+  rw [left_distrib, right_distrib, mul_neg, add_assoc]
+
+/-- **Theorem T108 (Two-Tier Evaluation/Parameterized Round-Trip Certification Soundness)**:
+    If an edited parameterized canonical circuit `fParamEdit` is certified within `ε1` of
+    its evaluation canonical form `fEval`, and `fEval` is certified within `ε2` of `fSpec`,
+    then both `fEval` and `fParamEdit` stay within `ε1 + ε2` of `fSpec`. -/
+theorem two_tier_eval_param_roundtrip_sound
+    (fParamEdit fEval fSpec eps1 eps2 : F)
+    (h1 : le (fAbs (fSub fParamEdit fEval)) eps1)
+    (h2 : le (fAbs (fSub fEval fSpec)) eps2) :
+    le (fAbs (fSub fParamEdit fSpec)) (add eps1 eps2) :=
+  rewrite_and_certify_triangle_sound fParamEdit fEval fSpec eps1 eps2 h1 h2
+
+/-- **Counterexample CE27 (Zero-Offset Elision Freezes Knot — Universal Lower Bound)**:
+    Eliding the explicit offset literal `t = 0` from `a * ReLU(x - t)` yields the frozen
+    1-parameter family `g_a(x) = a * ReLU(x)`. Against target `f*(x) = ReLU(x - 1)` on `[0, 2]`:
+      1. For EVERY slope `a : F`, `1 ≤ 2 * |g_a(1) - f*(1)| + |g_a(2) - f*(2)|`
+         (proving minimax error is strictly `≥ 1/3 > 0`, explaining why M3 `T9` failed
+         across 4B, 7B, and 14B under `EvaluationCanonical`).
+      2. Restoring the explicit offset slot (`t = 1, a = 1`) recovers exact `0` error at
+         every `x : F`. -/
+theorem zero_offset_elision_freezes_knot_counterexample (a : F) :
+    let two := add one one
+    let gFrozen := fun x : F => mul a (fRelu x)
+    let fStar := fun x : F => fRelu (fSub x one)
+    let e1 := fAbs (fSub (gFrozen one) (fStar one))
+    let e2 := fAbs (fSub (gFrozen two) (fStar two))
+    le one (add (add e1 e1) e2) ∧
+    (∀ x : F, mul one (fRelu (fSub x one)) = fStar x) := by
+  have h01 : le (zero : F) one := by
+    rcases le_total (zero : F) one with h | h
+    · exact h
+    · have hn : le (zero : F) (neg one) := nonneg_of_neg_nonpos h
+      have hsq : le (zero : F) (mul (neg one) (neg one)) := mul_nonneg hn hn
+      rw [neg_mul_neg, one_mul] at hsq
+      exact hsq
+  have h02 : le (zero : F) (add one one) := by
+    have h := add_le_add h01 h01
+    rw [zero_add] at h
+    exact h
+  have hr1 : fRelu (one : F) = one := by unfold fRelu; simp [h01]
+  have hr2 : fRelu (add (one : F) one) = add one one := by unfold fRelu; simp [h02]
+  have hs1 : fSub (one : F) one = zero := sub_self one
+  have hs2 : fSub (add (one : F) one) one = one := add_sub_cancel one one
+  have hfs1 : fRelu (fSub (one : F) one) = zero := by
+    rw [hs1]; unfold fRelu; simp [le_refl (zero : F)]
+  have hfs2 : fRelu (fSub (add (one : F) one) one) = one := by rw [hs2]; exact hr1
+  have he1 : fSub (mul a (fRelu one)) (fRelu (fSub one one)) = a := by
+    rw [hr1, mul_one, hfs1, sub_zero]
+  have he2 : fSub (mul a (fRelu (add one one))) (fRelu (fSub (add one one) one)) =
+      fSub (add a a) one := by
+    rw [hr2, hfs2, left_distrib, mul_one]
+  refine ⟨?_, ?_⟩
+  · dsimp only
+    rw [he1, he2]
+    have htri1 : le (fAbs (add a a)) (add (fAbs a) (fAbs a)) := abs_add_le a a
+    have hneg : fAbs (fSub one (add a a)) = fAbs (fSub (add a a) one) := by
+      have hflip : fSub one (add a a) = neg (fSub (add a a) one) := by
+        unfold fSub
+        rw [neg_add_distrib (add a a) (neg one), neg_neg, add_comm]
+      rw [hflip, abs_neg]
+    have hsum_id : add (add a a) (fSub one (add a a)) = one := by
+      unfold fSub
+      rw [add_comm one (neg (add a a)), ← add_assoc, add_neg, zero_add]
+    have hone_abs : fAbs (one : F) = one := by unfold fAbs; simp [h01]
+    have htri2 : le one (add (fAbs (add a a)) (fAbs (fSub (add a a) one))) := by
+      have hraw := abs_add_le (add a a) (fSub one (add a a))
+      rw [hsum_id, hone_abs, hneg] at hraw
+      exact hraw
+    exact le_trans htri2 (add_le_add htri1 (le_refl _))
+  · intro x
+    exact one_mul (fRelu (fSub x one))
+
 end SemanticSimplifyTheory
 
 /-! ### Predicted Counterexamples CE23–CE26 (Concrete Integer Witnesses) -/

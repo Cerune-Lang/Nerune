@@ -48,10 +48,23 @@ pub struct SimplifyRewriteStats {
     pub cancelled_knots_removed: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CanonicalTier {
+    /// Minimal evaluation / verification canonical form (elides zero offsets and unit scales).
+    EvaluationCanonical,
+    /// Editable optimization canonical form (keeps depth/symmetry collapse while preserving
+    /// explicit affine offset `(0.0)` and unit-scale `(1.0)` literal slots on every active unit
+    /// to prevent CE27 knot freezing).
+    ParameterizedCanonical,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SimplifyCertificationReport {
     pub certified: bool,
     pub fail_closed_reverted: bool,
+    pub canonical_tier: CanonicalTier,
+    pub explicit_knot_slots_preserved: usize,
     pub domain_lo: Vec<f64>,
     pub domain_hi: Vec<f64>,
     pub eps_tolerance: f64,
@@ -574,10 +587,13 @@ fn canonicalize_depth1(
             let g_lo = affine_min_t8(a, lo, hi);
             let norm = a.iter().map(|v| v * v).sum::<f64>().sqrt();
             if norm > 1.0e-12 {
+                // Add a +1.0 strictly positive margin so the affine residual carrier stays
+                // strictly active (pre-activation >= +1.0) everywhere on [lo, hi], preventing
+                // corner kink artifacts under outward-rounded SISM or downstream solver edits.
                 final_w_in.push(a.iter().map(|v| v / norm).collect());
-                final_b_in.push(-g_lo / norm);
+                final_b_in.push((-g_lo / norm) + 1.0);
                 final_w_out.push(vec![norm]);
-                global_bias[0] += g_lo;
+                global_bias[0] += g_lo - norm;
             }
         } else {
             for c in 0..d_in {
@@ -586,11 +602,11 @@ fn canonicalize_depth1(
                     let mut e = vec![0.0_f64; d_in];
                     e[c] = 1.0;
                     final_w_in.push(e);
-                    final_b_in.push(-lo[c]);
+                    final_b_in.push(-lo[c] + 1.0);
                     let mut wo = vec![0.0_f64; d_out];
                     for o in 0..d_out {
                         wo[o] = global_lin[o][c];
-                        global_bias[o] += global_lin[o][c] * lo[c];
+                        global_bias[o] += global_lin[o][c] * (lo[c] - 1.0);
                     }
                     final_w_out.push(wo);
                 }
@@ -656,11 +672,105 @@ fn canonicalize_depth1(
     }
 }
 
+fn fmt_explicit_f64(v: f64) -> String {
+    let clean = if v.abs() <= 1.0e-15 { 0.0 } else { v };
+    let mut s = format!("{clean:.17}");
+    if s.contains('.') {
+        while s.ends_with('0') {
+            s.pop();
+        }
+        if s.ends_with('.') {
+            s.push('0');
+        }
+    } else {
+        s.push_str(".0");
+    }
+    if s == "-0.0" {
+        s = "0.0".to_string();
+    }
+    format!("({s})")
+}
+
+/// Emits Tier-2 `ParameterizedCanonical` Cerune source where EVERY active hidden ReLU unit
+/// keeps an explicit float offset slot `(b)` (including `(0.0)`) and explicit non-zero weight
+/// coefficient literals `(w) * var` (including `(1.0)` / `(-1.0)`), and the readout preserves
+/// explicit bias and gain literals. Prevents CE27 knot freezing during downstream optimization
+/// while remaining algebraically identical to the certified `DeepReLUMLP` (Theorem T107).
+pub fn reconstruct_deep_cerune_source_parameterized(
+    model: &DeepReLUMLP,
+    fn_name: &str,
+    radius: f64,
+) -> (String, usize) {
+    let d_in = model.d_in;
+    let depth = model.hidden_depth();
+    let d_out = model.output_dim();
+    let mut lines = Vec::new();
+    lines.push(format!(
+        "// Reconstructed from DeepReLUMLP [ParameterizedCanonical] (depth={depth}, d_in={d_in}, d_out={d_out})"
+    ));
+    lines.push(format!(
+        "// Certified domain: [-{radius}, {radius}]^{d_in} (outside=unknown); explicit knot offset slots preserved (T107)"
+    ));
+    lines.push(String::new());
+    lines.push("fn relu(z: f64) -> f64 {".to_string());
+    lines.push("    if z > 0.0 {".to_string());
+    lines.push("        return z;".to_string());
+    lines.push("    }".to_string());
+    lines.push("    return 0.0;".to_string());
+    lines.push("}".to_string());
+    lines.push(String::new());
+
+    let params: Vec<String> = (0..d_in).map(|i| format!("x{i}: f64")).collect();
+    lines.push(format!("fn {fn_name}({}) -> f64 {{", params.join(", ")));
+
+    let mut prev_vars: Vec<String> = (0..d_in).map(|i| format!("x{i}")).collect();
+    let mut preserved_slots: usize = 0;
+
+    for (l_idx, layer) in model.layers.iter().enumerate() {
+        let is_last = l_idx + 1 == model.layers.len();
+        if !is_last {
+            lines.push(format!(
+                "    // Hidden layer {l_idx} (out_dim={}, parameterized knot slots)",
+                layer.out_dim
+            ));
+            let mut next_vars = Vec::with_capacity(layer.out_dim);
+            for j in 0..layer.out_dim {
+                let var = format!("h{l_idx}_{j}");
+                let base = j * layer.in_dim;
+                let mut terms = Vec::new();
+                // ALWAYS emit explicit affine offset literal slot (even when 0.0) -> T107 / CE27 fix!
+                terms.push(fmt_explicit_f64(layer.bias[j]));
+                preserved_slots += 1;
+                for c in 0..layer.in_dim {
+                    let w = layer.weight[base + c];
+                    if w.abs() > 1.0e-15 {
+                        terms.push(format!("{} * {}", fmt_explicit_f64(w), prev_vars[c]));
+                    }
+                }
+                lines.push(format!("    {var}: f64 = relu({});", terms.join(" + ")));
+                next_vars.push(var);
+            }
+            prev_vars = next_vars;
+        } else {
+            let mut terms = Vec::new();
+            terms.push(fmt_explicit_f64(layer.bias[0]));
+            for c in 0..layer.in_dim {
+                let w = layer.weight[c];
+                if w.abs() > 1.0e-15 {
+                    terms.push(format!("{} * {}", fmt_explicit_f64(w), prev_vars[c]));
+                }
+            }
+            lines.push(format!("    return {};", terms.join(" + ")));
+        }
+    }
+    lines.push("}".to_string());
+    lines.push(String::new());
+    (lines.join("\n"), preserved_slots)
+}
+
 /// Simplifies a `DeepReLUMLP` over `[lo, hi]` using sound Semantic-IR rewrites and certifies
-/// continuous functional equivalence via SISM `DifferentialZonotope` + Branch-and-Bound.
-///
-/// Fail-closed: if SISM does not certify equivalence within `eps_tol`, returns the original
-/// model with `certified = false, fail_closed_reverted = true`.
+/// continuous functional equivalence via SISM `DifferentialZonotope` + Branch-and-Bound
+/// (defaults to Tier-1 `CanonicalTier::EvaluationCanonical`).
 #[allow(clippy::too_many_arguments)]
 pub fn simplify_deep_mlp_certified(
     orig: &DeepReLUMLP,
@@ -670,6 +780,32 @@ pub fn simplify_deep_mlp_certified(
     max_boxes: usize,
     fn_name: Option<&str>,
     run_identifiability: bool,
+) -> Result<(DeepReLUMLP, SimplifyCertificationReport), CompilerDiagnostic> {
+    simplify_deep_mlp_certified_with_tier(
+        orig,
+        lo,
+        hi,
+        eps_tol,
+        max_boxes,
+        fn_name,
+        run_identifiability,
+        CanonicalTier::EvaluationCanonical,
+    )
+}
+
+/// Two-tier Semantic-IR simplifier supporting both `EvaluationCanonical` (minimal verification/
+/// compression form) and `ParameterizedCanonical` (explicit knot offset & unit-scale slots
+/// preserved to prevent CE27 knot freezing during optimization).
+#[allow(clippy::too_many_arguments)]
+pub fn simplify_deep_mlp_certified_with_tier(
+    orig: &DeepReLUMLP,
+    lo: &[f64],
+    hi: &[f64],
+    eps_tol: f64,
+    max_boxes: usize,
+    fn_name: Option<&str>,
+    run_identifiability: bool,
+    tier: CanonicalTier,
 ) -> Result<(DeepReLUMLP, SimplifyCertificationReport), CompilerDiagnostic> {
     if lo.len() != orig.d_in || hi.len() != orig.d_in {
         return Err(CompilerDiagnostic::new(
@@ -752,13 +888,25 @@ pub fn simplify_deep_mlp_certified(
         (None, None)
     };
 
-    let recon_src = fn_name.map(|name| {
-        reconstruct_deep_cerune_source(&final_model, name, radius, false).cerune_source
-    });
+    let (recon_src, preserved_slots) = match fn_name {
+        Some(name) => match tier {
+            CanonicalTier::EvaluationCanonical => (
+                Some(reconstruct_deep_cerune_source(&final_model, name, radius, false).cerune_source),
+                0,
+            ),
+            CanonicalTier::ParameterizedCanonical => {
+                let (s, slots) = reconstruct_deep_cerune_source_parameterized(&final_model, name, radius);
+                (Some(s), slots)
+            }
+        },
+        None => (None, 0),
+    };
 
     let report = SimplifyCertificationReport {
         certified,
         fail_closed_reverted: !certified,
+        canonical_tier: tier,
+        explicit_knot_slots_preserved: preserved_slots,
         domain_lo: lo.to_vec(),
         domain_hi: hi.to_vec(),
         eps_tolerance: eps_tol,

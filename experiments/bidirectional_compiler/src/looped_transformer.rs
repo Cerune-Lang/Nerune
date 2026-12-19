@@ -1996,7 +1996,52 @@ pub fn verified_iwsp_verify_deep_candidate_sism(
         DiffVerifyMode::DifferentialZonotope,
         max_boxes,
     ) {
-        Ok(rep) => {
+        Ok(mut rep) => {
+            if rep.status == DiffVerifyStatus::InconclusiveWithinBudget {
+                // Theorem T106 (`rewrite_and_certify_triangle_sound`): align both spec and cand
+                // to canonical hemisphere/depth form via certified SISM simplification, then bound
+                // `|spec - cand| <= e_spec + e_cand + e_aligned` fail-closed.
+                let simp_tol = (eps_tol * 0.1).min(1.0e-6);
+                let simp_boxes = max_boxes.max(512);
+                if let (Ok((spec_c, r_spec)), Ok((cand_c, r_cand))) = (
+                    crate::ir_simplify::simplify_deep_mlp_certified(
+                        spec, lo, hi, simp_tol, simp_boxes, None, false,
+                    ),
+                    crate::ir_simplify::simplify_deep_mlp_certified(
+                        &cand, lo, hi, simp_tol, simp_boxes, None, false,
+                    ),
+                ) {
+                    if r_spec.certified && r_cand.certified {
+                        let rem_tol = (eps_tol - r_spec.max_diff_ub - r_cand.max_diff_ub).max(0.0);
+                        if rem_tol > 0.0 {
+                            if let Ok(dv_c) = verify_differential_equivalence(
+                                &spec_c,
+                                &cand_c,
+                                lo,
+                                hi,
+                                rem_tol,
+                                DiffVerifyMode::DifferentialZonotope,
+                                max_boxes,
+                            ) {
+                                let tri_ub = r_spec.max_diff_ub
+                                    + r_cand.max_diff_ub
+                                    + dv_c.max_diff_upper_bound;
+                                if dv_c.status == DiffVerifyStatus::VerifiedEquivalent
+                                    && tri_ub <= eps_tol
+                                {
+                                    rep.status = DiffVerifyStatus::VerifiedEquivalent;
+                                    rep.max_diff_upper_bound = tri_ub;
+                                    rep.boxes_evaluated += r_spec.boxes_evaluated
+                                        + r_cand.boxes_evaluated
+                                        + dv_c.boxes_evaluated;
+                                } else if tri_ub < rep.max_diff_upper_bound {
+                                    rep.max_diff_upper_bound = tri_ub;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             let accepted = rep.status == DiffVerifyStatus::VerifiedEquivalent;
             let feedback_message = if accepted {
                 format!(
@@ -2211,7 +2256,49 @@ pub fn verified_iwsp_verify_looped_candidate_sism(
         DiffVerifyMode::DifferentialZonotope,
         max_boxes,
     ) {
-        Ok(rep) => {
+        Ok(mut rep) => {
+            if rep.status == DiffVerifyStatus::InconclusiveWithinBudget {
+                let simp_tol = (eps_tol * 0.1).min(1.0e-6);
+                let simp_boxes = max_boxes.max(512);
+                if let (Ok((spec_c, r_spec)), Ok((cand_c, r_cand))) = (
+                    crate::ir_simplify::simplify_deep_mlp_certified(
+                        &spec_deep, lo, hi, simp_tol, simp_boxes, None, false,
+                    ),
+                    crate::ir_simplify::simplify_deep_mlp_certified(
+                        &cand_deep, lo, hi, simp_tol, simp_boxes, None, false,
+                    ),
+                ) {
+                    if r_spec.certified && r_cand.certified {
+                        let rem_tol = (eps_tol - r_spec.max_diff_ub - r_cand.max_diff_ub).max(0.0);
+                        if rem_tol > 0.0 {
+                            if let Ok(dv_c) = verify_differential_equivalence(
+                                &spec_c,
+                                &cand_c,
+                                lo,
+                                hi,
+                                rem_tol,
+                                DiffVerifyMode::DifferentialZonotope,
+                                max_boxes,
+                            ) {
+                                let tri_ub = r_spec.max_diff_ub
+                                    + r_cand.max_diff_ub
+                                    + dv_c.max_diff_upper_bound;
+                                if dv_c.status == DiffVerifyStatus::VerifiedEquivalent
+                                    && tri_ub <= eps_tol
+                                {
+                                    rep.status = DiffVerifyStatus::VerifiedEquivalent;
+                                    rep.max_diff_upper_bound = tri_ub;
+                                    rep.boxes_evaluated += r_spec.boxes_evaluated
+                                        + r_cand.boxes_evaluated
+                                        + dv_c.boxes_evaluated;
+                                } else if tri_ub < rep.max_diff_upper_bound {
+                                    rep.max_diff_upper_bound = tri_ub;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             let accepted = rep.status == DiffVerifyStatus::VerifiedEquivalent;
             let feedback_message = if accepted {
                 format!(
