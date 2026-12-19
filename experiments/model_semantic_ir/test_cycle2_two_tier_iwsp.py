@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -101,6 +102,26 @@ class TestCycle2TwoTierIwsp(unittest.TestCase):
         self.assertTrue(r_param["soundly_verified"])
         self.assertEqual(r_param["final_compiled_params"], 13)
         self.assertGreaterEqual(r_param["preserved_knot_slots_max"], 3)
+
+    def test_frozen_cycle2_two_tier_observations_integrity(self) -> None:
+        loc_p = THIS_DIR / "observations_cycle2_two_tier_iwsp_local.json"
+        col_p = THIS_DIR / "observations_cycle2_two_tier_iwsp_colab_14b.json"
+        self.assertTrue(loc_p.is_file())
+        self.assertTrue(col_p.is_file())
+        loc = json.loads(loc_p.read_text(encoding="utf-8"))
+        col = json.loads(col_p.read_text(encoding="utf-8"))
+        all_t = loc["trials"] + col["trials"]
+        self.assertEqual(len(all_t), 72)
+        self.assertEqual(sum(1 for t in all_t if t["false_pass"]), 0)
+        a4_pass = sum(1 for t in all_t if t["arm"] == "arm4_eval_canon" and t["outcome"] == "verified_pass")
+        a5_pass = sum(1 for t in all_t if t["arm"] == "arm5_two_tier_param_canon" and t["outcome"] == "verified_pass")
+        self.assertEqual(a4_pass, 27)
+        self.assertEqual(a5_pass, 33)
+        # T12 irreducible depth-2: 0/3 under arm4 -> 3/3 (100%) under arm5 across 4B/7B/14B
+        t12_a4 = sum(1 for t in all_t if t["arm"] == "arm4_eval_canon" and t["task_id"] == "T12_irreducible_depth2_sawtooth" and t["outcome"] == "verified_pass")
+        t12_a5 = sum(1 for t in all_t if t["arm"] == "arm5_two_tier_param_canon" and t["task_id"] == "T12_irreducible_depth2_sawtooth" and t["outcome"] == "verified_pass")
+        self.assertEqual(t12_a4, 0)
+        self.assertEqual(t12_a5, 3)
 
 
 if __name__ == "__main__":

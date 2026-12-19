@@ -76,6 +76,16 @@
       "path": "experiments/model_semantic_ir/observations_m4_cross_model_s2_transfer.json",
       "sha256": "ec979559a316781e12633e100246795468695be4078a7b01be6a485bcb1269c6",
       "bytes": 11413
+    },
+    "cycle2_two_tier_iwsp_local": {
+      "path": "experiments/model_semantic_ir/observations_cycle2_two_tier_iwsp_local.json",
+      "sha256": "468849c274eedc6941d5b77b56ff49b4acae376a80d93014d69cff3fef20b859",
+      "bytes": 430011
+    },
+    "cycle2_two_tier_iwsp_colab_14b": {
+      "path": "experiments/model_semantic_ir/observations_cycle2_two_tier_iwsp_colab_14b.json",
+      "sha256": "719f76ee6b60a64b2afe3b2eda600fd8b292a32b334cbe6077a3524eac3035ab",
+      "bytes": 15678
     }
   },
   "luve_readonly_pages": [
