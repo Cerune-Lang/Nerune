@@ -97,6 +97,7 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ("examples/bidir_differential_verify.ceru", "ALL_NERUNE_DIFF_VERIFY_OK:\ntrue"),
         ("examples/looped_transformer.ceru", "ALL_NERUNE_LOOPED_OK:\ntrue"),
         ("examples/paletta/program.ceru", "NERUNE_PALETTA_DIFF_VERIFY:\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue"),
+        ("examples/paletta/simplify_ce/program.ceru", "NERUNE_PALETTA_SIMPLIFY_CE:\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue"),
     ]
     for rel_path, required_substr in checks:
         file_path = str(repo_root / rel_path)

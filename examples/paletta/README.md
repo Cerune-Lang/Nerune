@@ -1,52 +1,57 @@
 # Paletta 6-Route Cryptographic Verification (`examples/paletta/`)
 
-This directory contains a self-contained Cerune differential-verification witness program (`program.ceru`), its Paletta verification plan (`plan.json`), and the frozen 6-route cryptographic record (`program.record.json`, schema `paletta-record-v2`).
+This directory contains self-contained, zero-import Cerune witness programs verified and cryptographically replayed across all **6 Cerune execution routes** (`hir`, `mir`, `ssa`, `vm`, `saved-ir`, `saved-vm`) using unmodified [Paletta](https://github.com/Cerune-Lang/Paletta) (`paletta-record-v2`), plus a Luve-compatible read-only evidence summary (`evidence_summary.json`).
 
-## What `program.ceru` Verifies
+## Verified 6-Route Witness Cases
 
-`program.ceru` implements scalar-unrolled, zero-import Cerune checks for:
+| Case | Directory | What It Verifies | Source Bytes | `source_sha256` | `plan_sha256` | Status |
+| --- | --- | --- | ---: | --- | --- | --- |
+| `nerune-diff-verify` | `examples/paletta/` | `D1`–`D6`: `L=3` nested ReLU parity, Coupled Diff-IBP vs Naive IBP wrapping, continuous dead-lane zero leakage, VeryDiff Margin Top-1, Theorem T8 CE3 rounding rejection, OPEN-5 hidden-symmetry witness pair | 3,378 | `7a58bc2dd0224582eb8923748a4a2fe902e5487077585500d0f5288c79b76816` | `7841b662fda14ca621efdefbf90337976981b2d70d0a364be12a4fb851d2c32b` | `6/6 matched`, `agreement: true`, `passed: true` |
+| `nerune-simplify-ce` | `examples/paletta/simplify_ce/` | `S1`–`S6`: Live 14B `T5` `141p ≡ 22p` depth-2→1 collapse, `T101`–`T103` starter `9p ≡ 7p` & exact zero cancellation, `CE23` cancelled-knot perturbation, `CE24` BOS norm-spike misfire vs bias-free homogeneous gate, `CE25` elastic-depth looped aliasing (`r=1..4` vs `r=5,6`), Telgarsky depth-2 witness | 2,907 | `75ba8bd13c644f2f5b0d56e35b1ebf49ca3d949f8e9a41173f2a51ba71301dca` | `a7a77218dde674d90cc00c22ffde642039784d292c3702dd32766734c1b73151` | `6/6 matched`, `agreement: true`, `passed: true` |
 
-1. **Differential IBP vs Naive Independent IBP** on an identical 2-unit ReLU model over `[-1, 1]^2` (naive IBP over-approximates to `> 0`, while coupled Differential IBP proves exact `0.0` upper bound).
-2. **Theorem T8 IEEE-754 `f64` Dead-Certification Margin** rejecting the `5.0e-17` round-to-nearest absorption counterexample (CE3) where `-1.0 + 5e-17 == -1.0`.
-3. **VeryDiff Margin-Certified Top-1 Equivalence** (TACAS 2025): `min_margin = 3.2 > 2 * eps_diff = 0.04` implies Top-1 classification preservation across the entire continuous input box.
-4. **Scale-Invariant Symbol Matching (SISM)** positive homogeneity identity on a rescaled ReLU pair (`s = 2.5`) with exact `0.0` residual.
+Because Paletta isolates each case with strict capability bounds (`Cerune.permissions.toml` fixed filename allowlist `plan.json`, `program.ceru`, `program.record.json`; `"images": true` source cap 16 KiB, saved image cap 128 KiB, zero `import` substring even in comments), each case lives in its own directory and uses `.gitattributes` (`eol=lf`) to guarantee byte-identical SHA-256 hashes on Windows and Linux.
 
-Because Paletta isolates each case with strict capability bounds and tests serialized `saved-ir` and `saved-vm` images, `program.ceru` is written without `import` declarations or large array literals so it compiles well under Cerune's 128 KiB image limit (`build ir` ≈ 38 KiB, `build vm` ≈ 46 KiB).
+## Luve-Compatible Read-Only Evidence Bundle (`evidence_summary.json`)
 
-## Verified 6-Route Record (`paletta-record-v2`)
+[`evidence_summary.json`](evidence_summary.json) (`schema: "nerune-paletta-luve-evidence-v1"`) binds both 6-route Paletta records, the Lean 4 `136/136` formal audit, the 5-family counterexample taxonomy (`26` CEs), and frozen M3/M4 experiment digests into Luve `luve-evidence`-style fixed read-only summary pages (`cerune://evidence/nerune/...`). See [`docs/specs/nerune-paletta-luve-evidence.ja.md`](../../docs/specs/nerune-paletta-luve-evidence.ja.md).
 
-| Field | Value |
-| --- | --- |
-| Case | `nerune-diff-verify` |
-| `source_sha256` | `7a58bc2dd0224582eb8923748a4a2fe902e5487077585500d0f5288c79b76816` |
-| `plan_sha256` | `7841b662fda14ca621efdefbf90337976981b2d70d0a364be12a4fb851d2c32b` |
-| Routes Verified | `hir`, `mir`, `ssa`, `vm`, `saved-ir`, `saved-vm` (all `63` stdout bytes, `exit: 0`, `status: "matched"`) |
-| `agreement` / `passed` | `true` / `true` (both `verify` and `replay`) |
+## Reproducing with Unmodified Paletta
 
-## Reproducing with Paletta
-
-Generate a fresh `process.json` via Paletta's `configure` command (requires a workspace copy of [Cerune](https://github.com/Cerune-Lang/Cerune) and [Paletta](https://github.com/Cerune-Lang/Paletta)), then run `verify` and `replay`:
+1. Generate a fresh `process.json` using Paletta's `configure` command (`output_bytes: 135168`, required for `saved-ir` / `saved-vm` builds):
 
 ```powershell
-# 1. Verify all 6 routes (hir, mir, ssa, vm, saved-ir, saved-vm) and write record
-cerune project run paletta `
+cerune project run configure `
   --manifest <PALETTA_DIR>\Cerune.toml `
   --allow-read <PALETTA_DIR> `
   --route vm `
   --permissions-sha256 b72d5af0dc002244b0ccc4669ecf070c690d8fe90e9cd2b3a8287b89b9879c40 `
-  --file-root <NERUNE_DIR>\examples\paletta `
-  --process-config <PROCESS_JSON> `
-  -- verify plan.json nerune-diff-verify program.record.json
-
-# 2. Cryptographic replay check against the frozen record
-cerune project run paletta `
-  --manifest <PALETTA_DIR>\Cerune.toml `
-  --allow-read <PALETTA_DIR> `
-  --route vm `
-  --permissions-sha256 b72d5af0dc002244b0ccc4669ecf070c690d8fe90e9cd2b3a8287b89b9879c40 `
-  --file-root <NERUNE_DIR>\examples\paletta `
-  --process-config <PROCESS_JSON> `
-  -- replay plan.json nerune-diff-verify program.record.json
+  --file-root <CFG_DIR> `
+  -- windows <CERUNE_EXE> <CFG_DIR>\empty
 ```
 
-`examples/paletta/program.ceru` is also included in Nerune's standard 4-route CI check (`scripts/verify_ci.py --cerune <cerune_bin>`).
+2. Run `verify` and `replay` on both cases:
+
+```powershell
+# Case 1: Differential verification witness
+cerune project run paletta `
+  --manifest <PALETTA_DIR>\Cerune.toml --allow-read <PALETTA_DIR> --route vm `
+  --permissions-sha256 b72d5af0dc002244b0ccc4669ecf070c690d8fe90e9cd2b3a8287b89b9879c40 `
+  --file-root <NERUNE_DIR>\examples\paletta --process-config <CFG_DIR>\process.json `
+  -- replay plan.json nerune-diff-verify program.record.json
+
+# Case 2: M1-M2 Semantic-IR simplification & counterexamples witness
+cerune project run paletta `
+  --manifest <PALETTA_DIR>\Cerune.toml --allow-read <PALETTA_DIR> --route vm `
+  --permissions-sha256 b72d5af0dc002244b0ccc4669ecf070c690d8fe90e9cd2b3a8287b89b9879c40 `
+  --file-root <NERUNE_DIR>\examples\paletta\simplify_ce --process-config <CFG_DIR>\process.json `
+  -- replay plan.json nerune-simplify-ce program.record.json
+```
+
+3. Regenerate & audit the Luve-compatible evidence summary:
+
+```powershell
+python experiments/model_semantic_ir/build_luve_evidence_bundle.py
+python -m unittest experiments/model_semantic_ir/test_paletta_luve_evidence.py -v
+```
+
+Both `examples/paletta/program.ceru` and `examples/paletta/simplify_ce/program.ceru` are also verified across all 4 routes in Nerune's GitHub Actions CI (`scripts/verify_ci.py --cerune <cerune_bin>`).
