@@ -716,7 +716,12 @@ def fit_cerune_constants_on_witnesses(
     init_max_err = float(np.max(np.abs(init_res)))
 
     # Deterministic multi-start seeds derived strictly from observed witness values
-    seed_bytes = json.dumps(witnesses, sort_keys=True).encode("utf-8")
+    # (rounded to 7 decimals so 1-ULP platform float repr never scrambles the seed)
+    canon_witnesses = [
+        ([round(float(c), 7) for c in x], round(float(y), 7))
+        for x, y in witnesses
+    ]
+    seed_bytes = json.dumps(canon_witnesses, sort_keys=True).encode("utf-8")
     seed_int = int(hashlib.sha256(seed_bytes).hexdigest()[:8], 16)
     rng = np.random.default_rng(seed_int)
 
@@ -759,7 +764,9 @@ def fit_cerune_constants_on_witnesses(
             break
 
     # Global Differential Evolution escape + LM polish when non-convex ReLU/loop kinks stall NM
-    if best_max_err > eps_target * 0.5 and n_p >= 2:
+    for _de_round in range(2):
+        if best_max_err <= eps_target * 0.5 or n_p < 2:
+            break
         pop_n = min(36, max(20, 5 * n_p))
         pop = np.zeros((pop_n, n_p), dtype=np.float64)
         pop[0] = best_theta.copy()
@@ -770,7 +777,7 @@ def fit_cerune_constants_on_witnesses(
             else:
                 pop[idx] = rng.uniform(-1.2, 1.2, size=n_p)
         p_fit = np.array([_obj(pop[i]) for i in range(pop_n)], dtype=np.float64)
-        for _gen in range(90):
+        for _gen in range(110):
             best_i = int(np.argmin(p_fit))
             if p_fit[best_i] <= 1e-14:
                 break
