@@ -34,6 +34,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 - 訓練データ上で正答率 100% でも、暗記ルックアップと一般化アルゴリズムを反事実介入なしでは区別できない反例（`CausalAbstraction.lean`）
 - 異方対角分散での VAE 直交対称性の破れ、Dirac-GAN 同時 GDA の発散、DDIM 高ノイズ領域での誤差増幅（`VAELatent.lean`, `GANGame.lean`, `DiffusionDDIM.lean`）
 - Naive Independent IBP のラッピング効果（同一 ReLU 関数上で非ゼロ上界 `1 ≠ 0`）、任意の非自明順序体上で普遍一致かつ L0 置換・スケール非同値な深層 ReLU 隠れ対称性（`OPEN-5`）、および AlphaEdit 零空間更新が未見直交 OOD キーへ漏洩する反例（`BidirectionalDiffVerify.lean`: `CE17`〜`CE19`）
+- ReLU の `[0, 1]` 勾配仮定が非単調な `tanh-GELU`（`4504 > 4000`）・`SiLU`（`4397 > 4000`）で過小評価・非健全となる反例（`SmoothDiffVerify.lean`: `CE20`）
 
 ---
 
@@ -49,6 +50,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 | 静的結合 & 状態保持回路 | `NeuralLinker.lean` | 静的リンク・解放・直交再配置、$\ell_1$-Farkas / 球面 Cauchy-Schwarz 衝突禁止、層間直列結合、トークン間・ターン間の状態保持回路 |
 | 基礎理論上界 & 反例コア | `FoundationalBounds.lean` | 柱 1〜3 の 2 段階制約付き残差干渉上界と無制約幾何平均の外れ値反例、斉次ゲートスケール不変性と加算バイアス跳ね上がり反例、RMSNorm 動径ヤコビアン零空間、バスラッチ線形 Value 漏洩等式とゼロレールシンク減衰上界 |
 | 双方向差分検証 & 隠れ対称性 | `BidirectionalDiffVerify.lean` | 任意深さ ReLU パススルー・スキップ対（`T86`）、ReluDiff Coupled Diff-IBP 健全性（`T87`）、SISM 残差吸収健全性（`T88`）、VeryDiff Margin Top-1 等価性（`T89`）、トロピカル分解（`T90`）、AlphaEdit 逐次零空間保存（`T91`）、および Naive IBP ラッピング・深層 ReLU 隠れ対称性・零空間 OOD 漏洩の 3 反例（`CE17`〜`CE19`） |
+| 滑らか活性化 & `SwiGLU` 差分検証 | `SmoothDiffVerify.lean` | 4 隅閉区間乗算による MVT 滑らか活性化 Coupled Diff-IBP（`T92`）、2 次タイトな中央勾配 Smooth Diff-Zonotope（`T93`）、Read-Only `SwiGLU` 残差オーバーレイ厳密相殺＋双線形包囲（`T94`）、無バイアス斉次 `SwiGLU` ノルムスパイク負裾収縮（`T95`）、および ReLU `[0,1]` 勾配仮定破綻反例（`CE20`） |
 
 ---
 

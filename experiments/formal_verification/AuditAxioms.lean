@@ -171,3 +171,10 @@ import NeruneVerify
 #print axioms NeruneVerify.naive_independent_ibp_wrapping_counterexample
 #print axioms NeruneVerify.deep_relu_hidden_symmetry_counterexample
 #print axioms NeruneVerify.nullspace_ood_leakage_counterexample
+
+-- Smooth Activation & Read-Only SwiGLU Overlay Differential Verification (T92–T95, CE20)
+#print axioms NeruneVerify.mvt_coupled_smooth_diff_ibp_sound
+#print axioms NeruneVerify.mvt_centered_linear_diff_zonotope_sound
+#print axioms NeruneVerify.readonly_swiglu_overlay_exact_cancellation_and_bound
+#print axioms NeruneVerify.homogeneous_swiglu_norm_spike_tail_contraction
+#print axioms NeruneVerify.relu_unit_slope_unsound_for_smooth_activations_counterexample

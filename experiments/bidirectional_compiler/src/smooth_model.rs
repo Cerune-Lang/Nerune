@@ -89,6 +89,150 @@ impl SmoothActivation {
         }
         best
     }
+
+    /// Exact first derivative `phi'(z)`.
+    pub fn deriv(self, z: f64) -> f64 {
+        match self {
+            Self::Softplus { beta } => sigmoid(beta * z),
+            Self::SiLU => {
+                let s = sigmoid(z);
+                s * (1.0 + z * (1.0 - s))
+            }
+            Self::GELU => {
+                let c = 0.79788456080286535587989211986876_f64;
+                let a = 0.044715_f64;
+                let u = c * (z + a * z * z * z);
+                let t = u.tanh();
+                let sech2 = 1.0 - t * t;
+                let du = c * (1.0 + 3.0 * a * z * z);
+                0.5 * (1.0 + t) + 0.5 * z * sech2 * du
+            }
+        }
+    }
+
+    /// Exact inflection points `z` where `phi''(z) = 0` (extrema of `phi'(z)`).
+    /// - Softplus is strictly convex everywhere (no inflection points).
+    /// - SiLU has exactly two inflection points: `+-2.399357280515467`.
+    /// - tanh-GELU has exactly two inflection points: `+-1.4185040087908285`.
+    pub fn inflection_points(self) -> &'static [f64] {
+        static EMPTY: [f64; 0] = [];
+        static SILU_INF: [f64; 2] = [-2.399357280515467, 2.399357280515467];
+        static GELU_INF: [f64; 2] = [-1.4185040087908285, 1.4185040087908285];
+        match self {
+            Self::Softplus { .. } => &EMPTY,
+            Self::SiLU => &SILU_INF,
+            Self::GELU => &GELU_INF,
+        }
+    }
+
+    /// Sound closed-interval enclosure `[y_lo, y_hi]` of `phi([lo, hi])`, accounting for
+    /// non-monotonic negative lobes (`z*`) plus conservative binary64 outward slack.
+    pub fn eval_interval(self, lo: f64, hi: f64) -> (f64, f64) {
+        let a = lo.min(hi);
+        let b = lo.max(hi);
+        let fa = self.eval(a);
+        let fb = self.eval(b);
+        let mut y_lo = fa.min(fb);
+        let mut y_hi = fa.max(fb);
+        if let Some(zs) = self.neg_lobe_z_star() {
+            if a <= zs && zs <= b {
+                let fz = self.eval(zs);
+                y_lo = y_lo.min(fz);
+                y_hi = y_hi.max(fz);
+            }
+        }
+        let slack = 1e-13 * (1.0 + y_lo.abs().max(y_hi.abs()));
+        (y_lo - slack, y_hi + slack)
+    }
+
+    /// Sound closed-interval enclosure `[s_lo, s_hi]` of `phi'([lo, hi])`, accounting for
+    /// inflection points `+-z_inf` where `|phi'(z)|` exceeds 1 or dips below 0.
+    pub fn deriv_interval(self, lo: f64, hi: f64) -> (f64, f64) {
+        let a = lo.min(hi);
+        let b = lo.max(hi);
+        let da = self.deriv(a);
+        let db = self.deriv(b);
+        let mut s_lo = da.min(db);
+        let mut s_hi = da.max(db);
+        for &zi in self.inflection_points() {
+            if a <= zi && zi <= b {
+                let di = self.deriv(zi);
+                s_lo = s_lo.min(di);
+                s_hi = s_hi.max(di);
+            }
+        }
+        let slack = 1e-13 * (1.0 + s_lo.abs().max(s_hi.abs()));
+        (s_lo - slack, s_hi + slack)
+    }
+
+    /// Sound first-order chord relaxation `(lambda, offset, radius)` such that:
+    ///   `forall z in [lo, hi], |phi(z) - (lambda * z + offset)| <= radius`.
+    /// Exploits the exact monotonicity of `phi'(z)` on each sub-interval separated by
+    /// `inflection_points()` to locate every critical point of `r(z) = phi(z) - lambda * z`
+    /// via bisection, then adds conservative binary64 outward slack.
+    pub fn chord_relaxation(self, lo: f64, hi: f64) -> (f64, f64, f64) {
+        let a = lo.min(hi);
+        let b = lo.max(hi);
+        if (b - a).abs() <= 1e-15 {
+            let lam = self.deriv(a);
+            let off = self.eval(a) - lam * a;
+            let slack = 1e-13 * (1.0 + off.abs() + (lam * a).abs());
+            return (lam, off, slack);
+        }
+        let fa = self.eval(a);
+        let fb = self.eval(b);
+        let lam = (fb - fa) / (b - a);
+
+        // Partition [a, b] at any inflection points so phi'(z) - lam is strictly monotone on each piece.
+        let mut knots = Vec::with_capacity(4);
+        knots.push(a);
+        for &zi in self.inflection_points() {
+            if a < zi && zi < b {
+                knots.push(zi);
+            }
+        }
+        knots.push(b);
+
+        let mut r_min = (fa - lam * a).min(fb - lam * b);
+        let mut r_max = (fa - lam * a).max(fb - lam * b);
+
+        for w in knots.windows(2) {
+            let p = w[0];
+            let q = w[1];
+            let rp = self.eval(p) - lam * p;
+            let rq = self.eval(q) - lam * q;
+            r_min = r_min.min(rp).min(rq);
+            r_max = r_max.max(rp).max(rq);
+
+            let gp = self.deriv(p) - lam;
+            let gq = self.deriv(q) - lam;
+            if (gp <= 0.0 && gq >= 0.0) || (gp >= 0.0 && gq <= 0.0) {
+                let mut bl = p;
+                let mut bh = q;
+                let gl_neg = gp < 0.0;
+                for _ in 0..64 {
+                    let mid = 0.5 * (bl + bh);
+                    let gm = self.deriv(mid) - lam;
+                    if (gm < 0.0) == gl_neg {
+                        bl = mid;
+                    } else {
+                        bh = mid;
+                    }
+                }
+                let zc = 0.5 * (bl + bh);
+                let rc = self.eval(zc) - lam * zc;
+                r_min = r_min.min(rc);
+                r_max = r_max.max(rc);
+            }
+        }
+
+        let offset = 0.5 * (r_min + r_max);
+        let (s_lo, s_hi) = self.deriv_interval(a, b);
+        let l_max = s_lo.abs().max(s_hi.abs()).max(lam.abs());
+        let slack = 1e-12 * (1.0 + offset.abs() + (b - a) * l_max);
+        let radius = 0.5 * (r_max - r_min) + slack;
+        (lam, offset, radius)
+    }
 }
 
 fn sigmoid(x: f64) -> f64 {
@@ -284,5 +428,174 @@ pub fn evaluate_smooth_hinge_eib(
         mae_i: unrounded_metric(mae_i, tol),
         max_i: unrounded_metric(max_i, tol),
         passed,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Multi-Layer Multi-Output Smooth MLP & Read-Only SwiGLU Residual Overlay
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SmoothLayer {
+    pub in_dim: usize,
+    pub out_dim: usize,
+    /// Row-major `[out_dim * in_dim]`.
+    pub weight: Vec<f64>,
+    pub bias: Vec<f64>,
+    /// `None` for linear readout layer; `Some(act)` for smooth hidden layer.
+    pub activation: Option<SmoothActivation>,
+}
+
+/// Arbitrary-depth (`L >= 1`), multi-output (`m >= 1`) Smooth MLP (`Softplus` / `SiLU` / `GELU`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeepSmoothMLP {
+    pub d_in: usize,
+    pub layers: Vec<SmoothLayer>,
+}
+
+impl DeepSmoothMLP {
+    pub fn output_dim(&self) -> usize {
+        self.layers.last().map(|l| l.out_dim).unwrap_or(0)
+    }
+
+    pub fn from_smooth_mlp(m: &SmoothMLP) -> Self {
+        Self {
+            d_in: m.d_in,
+            layers: vec![
+                SmoothLayer {
+                    in_dim: m.d_in,
+                    out_dim: m.hidden_dim,
+                    weight: m.w1.clone(),
+                    bias: m.b1.clone(),
+                    activation: Some(m.activation),
+                },
+                SmoothLayer {
+                    in_dim: m.hidden_dim,
+                    out_dim: 1,
+                    weight: m.w2.clone(),
+                    bias: vec![m.b2],
+                    activation: None,
+                },
+            ],
+        }
+    }
+
+    /// Deterministic bias-first left-fold forward pass (matching Quantelia / Nerune schedule).
+    pub fn forward_vec(&self, x: &[f64]) -> Vec<f64> {
+        assert_eq!(x.len(), self.d_in);
+        let mut cur = x.to_vec();
+        for lay in &self.layers {
+            assert_eq!(cur.len(), lay.in_dim);
+            let mut next = vec![0.0_f64; lay.out_dim];
+            for r in 0..lay.out_dim {
+                let base = r * lay.in_dim;
+                let mut acc = lay.bias[r];
+                for c in 0..lay.in_dim {
+                    acc += lay.weight[base + c] * cur[c];
+                }
+                next[r] = match lay.activation {
+                    Some(act) => act.eval(acc),
+                    None => acc,
+                };
+            }
+            cur = next;
+        }
+        cur
+    }
+}
+
+/// Base Transformer SwiGLU FFN block (Qwen2.5 / SmolLM2 / Llama architecture):
+///   `y_base(x) = x + W_down @ (SiLU(W_gate @ x + b_gate) * (W_up @ x + b_up))`
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SwiGLUFfn {
+    pub d_model: usize,
+    pub d_ff: usize,
+    /// Row-major `[d_ff * d_model]`.
+    pub w_gate: Vec<f64>,
+    pub b_gate: Vec<f64>,
+    /// Row-major `[d_ff * d_model]`.
+    pub w_up: Vec<f64>,
+    pub b_up: Vec<f64>,
+    /// Row-major `[d_model * d_ff]`.
+    pub w_down: Vec<f64>,
+}
+
+impl SwiGLUFfn {
+    pub fn forward_vec(&self, x: &[f64]) -> Vec<f64> {
+        assert_eq!(x.len(), self.d_model);
+        let mut h = vec![0.0_f64; self.d_ff];
+        for j in 0..self.d_ff {
+            let base = j * self.d_model;
+            let mut g = self.b_gate[j];
+            let mut u = self.b_up[j];
+            for c in 0..self.d_model {
+                g += self.w_gate[base + c] * x[c];
+                u += self.w_up[base + c] * x[c];
+            }
+            h[j] = SmoothActivation::SiLU.eval(g) * u;
+        }
+        let mut out = x.to_vec();
+        for r in 0..self.d_model {
+            let base = r * self.d_ff;
+            let mut acc = out[r];
+            for j in 0..self.d_ff {
+                acc += self.w_down[base + j] * h[j];
+            }
+            out[r] = acc;
+        }
+        out
+    }
+}
+
+/// Single Read-Only added SwiGLU slot appended in parallel to a frozen base FFN:
+///   `delta_j(x) = w_down * (SiLU(w_gate . x + b_gate) * (w_up . x + b_up))`.
+/// When `b_gate == 0.0`, the gate is a bias-free homogeneous gate (scale-invariant sign under norm spikes).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SwiGLUSlot {
+    pub w_gate: Vec<f64>,
+    pub b_gate: f64,
+    pub w_up: Vec<f64>,
+    pub b_up: f64,
+    pub w_down: Vec<f64>,
+}
+
+/// Read-Only SwiGLU Residual Overlay leaving `base` weights 100% immutable:
+///   `y_overlay(x) = y_base(x) + sum_j w_down_j * (SiLU(g_j(x)) * u_j(x))`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadOnlySwiGLUOverlay {
+    pub base: SwiGLUFfn,
+    pub added_slots: Vec<SwiGLUSlot>,
+}
+
+impl ReadOnlySwiGLUOverlay {
+    pub fn is_bias_free_homogeneous(&self) -> bool {
+        self.added_slots.iter().all(|s| s.b_gate == 0.0)
+    }
+
+    pub fn added_delta_vec(&self, x: &[f64]) -> Vec<f64> {
+        assert_eq!(x.len(), self.base.d_model);
+        let mut delta = vec![0.0_f64; self.base.d_model];
+        for slot in &self.added_slots {
+            let mut g = slot.b_gate;
+            let mut u = slot.b_up;
+            for c in 0..self.base.d_model {
+                g += slot.w_gate[c] * x[c];
+                u += slot.w_up[c] * x[c];
+            }
+            let act = SmoothActivation::SiLU.eval(g) * u;
+            for r in 0..self.base.d_model {
+                delta[r] += slot.w_down[r] * act;
+            }
+        }
+        delta
+    }
+
+    pub fn forward_vec(&self, x: &[f64]) -> Vec<f64> {
+        let mut y = self.base.forward_vec(x);
+        let d = self.added_delta_vec(x);
+        for r in 0..y.len() {
+            y[r] += d[r];
+        }
+        y
     }
 }

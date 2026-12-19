@@ -23,6 +23,7 @@ pub mod nn_to_ir;
 pub mod overlay_bundle;
 pub mod partial_patch;
 pub mod semantic_ir;
+pub mod smooth_diff_verify;
 pub mod smooth_model;
 pub mod tokenizer;
 pub mod verify;

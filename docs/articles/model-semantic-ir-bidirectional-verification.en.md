@@ -85,6 +85,14 @@ In [`experiments/bidirectional_compiler/src/diff_verify.rs`](../../experiments/b
 
 In Rust ([`tests/diff_verify_and_deep_tests.rs`](../../experiments/bidirectional_compiler/tests/diff_verify_and_deep_tests.rs)), SISM also certifies a full 3-hidden-layer ($L=3$) HIR → `DeepReLUMLP` → reconstructed Source → recompiled `DeepReLUMLP` cross-architecture round-trip across the entire continuous $[-1, 1]^2$ box to $\le 10^{-10}$ (down from `0.00919` over 127 boxes without SISM).
 
+### Extension to Smooth Activations (`Softplus` / `SiLU` / `tanh-GELU`) & Read-Only `SwiGLU` Overlays (Benchmark R4)
+
+To cover the non-monotone activations used by real LLMs (GPT-2 `tanh-GELU`, SmolLM2/Qwen2.5 `SwiGLU`), [`smooth_diff_verify.rs`](../../experiments/bidirectional_compiler/src/smooth_diff_verify.rs), [`src/diff_verify.ceru`](../../src/diff_verify.ceru) (`D7`–`D8`), and [`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean) (`T92`–`T95`, `CE20`) implement MVT-based Coupled Smooth Differential IBP, Centered-Slope Second-Order Smooth Differential Zonotopes, and Read-Only `SwiGLU` exact base cancellation:
+
+- Because `SiLU` and `tanh-GELU` derivatives reach `+1.0998` and `+1.1290` at inflection points $\pm z_{\text{inf}}$ (`±2.3994`, `±1.4185`), ReLU's `[0, 1]` slope assumption is unsound (`CE20`: `tanh-GELU(1.6) - tanh-GELU(1.2) = 0.4504 > 0.4000`).
+- **R4a (`1e-3`-perturbed 3-class deep smooth MLPs)**: MVT Coupled Diff-IBP is **496.0×** (`Softplus`), **414.4×** (`SiLU`), and **423.8×** (`tanh-GELU`) tighter than Naive IBP, certifying Top-1 on all three while returning exact `0.0` on identical networks; `CenteredSmoothDiffZonotope` is tighter still.
+- **R4b–R4c (Read-Only `SwiGLU` Residual Overlay & 3× BOS Norm Spike)**: Exact base cancellation (`T94`) tightens invariant-box bounds by **276,556×** (`16.312` → `5.90e-5`). Under a 3× norm spike ($\kappa = 3$), bias-free homogeneous gates (`T95`) contract deeper into the negative tail (`3.63e-4 → 2.33e-12`) whereas additive-bias gates flip positive and explode (`0.223 → 10.400`).
+
 ---
 
 ## 5. `OPEN-5` Audit: Deep ReLU Local Identifiability & Hidden Symmetries
@@ -126,9 +134,9 @@ Using **Luve** (`Luve v0.2.0` Cerune documentation MCP server) and **Paletta** (
 
 ---
 
-## 8. Lean 4 Formalization (`T86`–`T91`, `CE17`–`CE19`; 114/114 Audited)
+## 8. Lean 4 Formalization (`T86`–`T95`, `CE17`–`CE20`; 119/119 Audited)
 
-[`experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean) adds 6 universal theorems and 3 machine-checked counterexamples over `[LinearOrderedField F]`, audited via [`run_audit.py`](../../experiments/formal_verification/run_audit.py) (**114/114 declarations**, zero `sorryAx`, zero custom axioms):
+[`BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean) and [`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean) add 10 universal theorems and 4 machine-checked counterexamples over `[LinearOrderedField F]`, audited via [`run_audit.py`](../../experiments/formal_verification/run_audit.py) (**119/119 declarations**, zero `sorryAx`, zero custom axioms):
 
 - **T86** `arbitrary_depth_skip_passthrough_exact` (`[]`)
 - **T87** `diff_ibp_relu_sound` (`[]`)
@@ -136,9 +144,14 @@ Using **Luve** (`Luve v0.2.0` Cerune documentation MCP server) and **Paletta** (
 - **T89** `margin_certified_top1_equivalence` (`[]`)
 - **T90** `tropical_max_affine_relu_decomp` (`[]`)
 - **T91** `alphaedit_nullspace_exact_preservation` (`[Quot.sound]`)
+- **T92** `mvt_coupled_smooth_diff_ibp_sound` (`[]`)
+- **T93** `mvt_centered_linear_diff_zonotope_sound` (`[propext]`)
+- **T94** `readonly_swiglu_overlay_exact_cancellation_and_bound` (`[]`)
+- **T95** `homogeneous_swiglu_norm_spike_tail_contraction` (`[Quot.sound]`)
 - **CE17** `naive_independent_ibp_wrapping_counterexample` (`[]`)
 - **CE18** `deep_relu_hidden_symmetry_counterexample` (`[]`)
 - **CE19** `nullspace_ood_leakage_counterexample` (`[]`)
+- **CE20** `relu_unit_slope_unsound_for_smooth_activations_counterexample` (`[]`)
 
 ---
 
