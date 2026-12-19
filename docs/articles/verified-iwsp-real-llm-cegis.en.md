@@ -1,8 +1,8 @@
-# Real-LLM Verified-iWSP CEGIS Benchmark: Continuous Differential Verification vs. Sparse Finite-Grid Feedback (84-Trial A/B Audit)
+# Real-LLM Verified-iWSP CEGIS Benchmark: Continuous Differential Verification vs. Sparse Finite-Grid Feedback (98-Trial A/B Audit: `4B / 7B / 14B`)
 
 [日本語](verified-iwsp-real-llm-cegis.ja.md) | English
 
-[Docs Index](../README.md) | [Bidirectional Compiler Article](model-semantic-ir-bidirectional-verification.en.md) | [Research Overview](../research-overview.ja.md) | [Bidirectional Compiler README](../../experiments/bidirectional_compiler/README.md) | [Python Experiments README](../../experiments/model_semantic_ir/README.md)
+[Docs Index](../README.md) | [Bidirectional Compiler Article](model-semantic-ir-bidirectional-verification.en.md) | [Research Overview](../research-overview.ja.md) | [Colab T4 Notebook](../../colab/nerune_verified_iwsp_colab.ipynb) | [Bidirectional Compiler README](../../experiments/bidirectional_compiler/README.md) | [Python Experiments README](../../experiments/model_semantic_ir/README.md)
 
 ---
 
@@ -10,13 +10,13 @@
 
 We empirically evaluated **Verified-iWSP**, upgrading the iterative weight-space programming loop of [iWSP (Mehta et al., 2026, arXiv:2611.18114)](../../REFERENCES.md) from LLM-auditing and finite-point checks to a **continuous-domain CEGIS loop** backed by exact loop unrolling (`LoopedModel::unroll_relu_to_deep_mlp`, T86 skip-pair encoding) and `DifferentialZonotope` (SISM + Branch-and-Bound).
 
-Using live local GPU LLMs (`qwen2.5-coder:7b` and `gemma3:4b` over OpenAI-compatible `/v1/chat/completions`) across 7 zero-leakage tasks (deep/nested ReLU repair & synthesis, a `CE22` interior bump trap, bounded `while t < 4` Looped Transformer repair, and `F2` unbounded-loop rejection), we ran a 3-stage controlled ablation totaling **84 completed trials** (plus 2 preserved `llama3.2:latest` timeout records):
+Using live GPU LLMs (`gemma3:4b` and `qwen2.5-coder:7b` locally on RTX 3070 8 GB, plus **`qwen2.5-coder:14b` on Google Colab Pro T4 16 GB** over OpenAI-compatible `/v1/chat/completions`) across 7 zero-leakage tasks, we ran a 4-stage controlled ablation totaling **98 completed trials** (plus 2 preserved `llama3.2:latest` timeout records and 6 partial Colab T4 `7B` CoT records):
 
-- **Zero `CE22` false passes**: Sparse finite-grid feedback (`finite_grid_scalar`, `grid_n = 3`) suffered a **66.7% false-pass rate among accepted programs (6/9; every single `T5` trial passed Turn 0 with `grid_err = 0.0` despite true continuous error `0.5`)**, whereas Nerune continuous CEGIS produced **0/4 false passes (0.0%)** and all 4 accepted programs certified `max_diff_ub = 0.0` and matched identically across all 4 Cerune compiler routes.
-- **`0.575%` verifier overhead**: Across all 42 continuous CEGIS trials, the Rust CLI [`nerune-neir verified-iwsp`](../../experiments/bidirectional_compiler/src/bin/nerune_neir.rs) spent **6.454 s total** vs. **1,121.95 s** of LLM inference.
-- **100% `F2` unbounded-loop self-repair**: Both models repaired `T7`'s unbounded `while h > 0.0` loop into a statically bounded `while t < 4` loop in **12/12 trials** (6/6 CEGIS, 6/6 Grid).
-- **Single-witness identifiability stall & remedy**: Run 1's single-witness feedback returned only midpoint `x = [0.0]` on `T7`, trapping `qwen2.5-coder:7b` in a 1D binary search over `b0`. Adding a diverse `witness_bundle` in Run 2 cut `qwen2.5-coder:7b`'s `T1` turns from `3 -> 1` and shrunk `T5` error by **64×** (`0.5 -> 0.0078125`). Adding step-by-step algebra (Run 3, `--allow-cot`) enabled `qwen2.5-coder:7b` to solve `T4` in 3 turns and `gemma3:4b` to solve `T1` in 5 turns (`0/2` false passes), while `finite_grid_scalar + CoT` scored `0/7` sound passes on both models (`2/2` false passes).
-- **Honest limits**: Without an external symbolic/numeric solver tool, 4B–7B models alone did not converge within 6 turns on 4–5 coupled continuous constants (`T2`, `T3`) or 4-step recurrent exponent arithmetic (`1.25^4`, `0.75^4` in `T6`, `T7`).
+- **Zero `CE22` false passes**: Sparse finite-grid feedback (`finite_grid_scalar`, `grid_n = 3`) suffered a **70.0% false-pass rate among accepted programs (7/10; every `T5` trial passed Turn 0 with `grid_err = 0.0` despite true continuous error `0.5`)**, whereas Nerune continuous CEGIS produced **0/6 false passes (0.0%)** with all 6 accepted programs certifying `max_diff_ub = 0.0` and matching identically across all 4 Cerune compiler routes.
+- **`0.450%` verifier overhead (`0.028%` on Linux Colab `14B`)**: Across all 49 continuous CEGIS trials, the Rust CLI [`nerune-neir verified-iwsp`](../../experiments/bidirectional_compiler/src/bin/nerune_neir.rs) spent **6.548 s total** vs. **1,455.07 s** of LLM inference (`0.094 s / 333.12 s` on Colab T4 `14B` — **3,544× faster** than the LLM).
+- **100% `F2` unbounded-loop self-repair**: All three models (`4B / 7B / 14B`) repaired `T7`'s unbounded `while h > 0.0` loop into a statically bounded `while t < 4` loop in **14/14 trials** (7/7 CEGIS, 7/7 Grid).
+- **`7B -> 14B` scaling (code-only `witness_bundle` parity)**: Scaling to `qwen2.5-coder:14b` on Colab T4 eliminated all Cerune syntax errors (**`6 -> 0`** across 14 trials) and doubled sound passes without CoT (**`2/7`: `T1` in 1 turn, `T4` in 3 turns**, vs. `7B` `1/7` and `14B` `finite_grid_scalar` `0/7` with `100%` false pass).
+- **Honest limits**: Even at `14B`, text-only reasoning without a numeric/symbolic solver did not converge within 6 turns on 4–5 coupled continuous constants (`T2`, `T3`) or 4-step recurrent exponent arithmetic (`1.25^4`, `0.75^4` in `T6`, `T7`), and on `T5` `14B` expanded the hat bump into a 10-term alternating cancellation series (`params = 141`) instead of returning `0.0`.
 
 ---
 
@@ -28,23 +28,24 @@ Using live local GPU LLMs (`qwen2.5-coder:7b` and `gemma3:4b` over OpenAI-compat
 
 ---
 
-## 2. Three-Stage Results (84 Completed Trials)
+## 2. Four-Stage Results (98 Completed Trials)
 
 Frozen unedited logs:
-- Run 1 (single witness, code-only): [`observations_verified_iwsp_real_llm_v1_single_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v1_single_witness.json)
-- Run 2 (`witness_bundle`, code-only + `relu` snippet): [`observations_verified_iwsp_real_llm_v2_multi_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v2_multi_witness.json)
-- Run 3 (`witness_bundle` + `--allow-cot`): [`observations_verified_iwsp_real_llm_v3_cot.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v3_cot.json)
+- Run 1 (single witness, code-only, RTX 3070): [`observations_verified_iwsp_real_llm_v1_single_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v1_single_witness.json)
+- Run 2 (`witness_bundle`, code-only + `relu` snippet, RTX 3070): [`observations_verified_iwsp_real_llm_v2_multi_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v2_multi_witness.json)
+- Run 3 (`witness_bundle` + `--allow-cot`, RTX 3070): [`observations_verified_iwsp_real_llm_v3_cot.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v3_cot.json)
+- Run 4 (Colab Pro T4 16 GB, `qwen2.5-coder:14b` code-only, 14 completed trials): `/content/nerune_verified_iwsp_out/observations_verified_iwsp_colab_14b_v2.json` (`326 KB`, `sha256:506d81a45eb0a3141a3f49ead744323e4697b07a45788ed21203ab1ccf867903`; plus partial `7B` CoT `observations_verified_iwsp_colab_7b_cot_partial.json`, `sha256:5bf2146cfee6afa83d421c4eed45d8392ffb96d1939ba700ebef44ee8cd16759`, 6 trials, `955.75 s` LLM vs `0.102 s` verifier). Because the browser webview download did not expose a local filesystem path, only terminal-verified hashes, metrics, and verbatim code excerpts are recorded in Git.
 
-| Aggregate (`qwen2.5-coder:7b` + `gemma3:4b`) | Nerune Continuous CEGIS | Sparse Finite-Grid (`grid_n = 3`) |
+| Aggregate (`gemma3:4b` + `qwen2.5-coder:7b` + `qwen2.5-coder:14b`) | Nerune Continuous CEGIS | Sparse Finite-Grid (`grid_n = 3`) |
 | --- | ---: | ---: |
-| Completed trials | 42 | 42 |
-| Arm accepted / soundly verified | 4 / **4** | 9 / 3 |
-| False passes / false-pass rate (of accepted) | **0 / 0.0%** | **6 / 66.7%** |
-| `F2` unbounded-loop self-repairs | **6/6 (100%)** | **6/6 (100%)** |
-| Total LLM inference time | 1,121.95 s | 913.83 s |
-| Total Rust verifier time (% of LLM) | **6.454 s (`0.575%`)** | 4.997 s (`0.547%`) |
+| Completed trials | 49 | 49 |
+| Arm accepted / soundly verified | 6 / **6** | 10 / 3 |
+| False passes / false-pass rate (of accepted) | **0 / 0.0%** | **7 / 70.0%** |
+| `F2` unbounded-loop self-repairs | **7/7 (100%)** | **7/7 (100%)** |
+| Total LLM inference time | 1,455.07 s | 1,192.26 s |
+| Total Rust verifier time (% of LLM) | **6.548 s (`0.450%`)** | 5.104 s (`0.428%`) |
 
-All three real-LLM synthesized/repaired programs that certified `max_diff_ub = 0.0` (`qwen2.5-coder:7b` `T1` in Run 2, `qwen2.5-coder:7b` `T4` in Run 3, and `gemma3:4b` `T1` in Run 3) produced byte-identical stdout across all four Cerune routes (`run`, `run-mir`, `run-mir --ssa`, `run-vm`).
+All five unique real-LLM synthesized/repaired programs that certified `max_diff_ub = 0.0` (local `7B` `T1`/`T4`, local `4B` `T1`, and Colab T4 `14B` `T1`/`T4`) produced byte-identical stdout across all four Cerune routes (`run`, `run-mir`, `run-mir --ssa`, `run-vm`).
 
 ### Key Failure Modes Observed
 1. **Run 1 `T4` & Run 2 `T4` (Cerune syntax gap)**: Without explicit syntax templates, both models used Rust-style implicit returns or untyped `let theta = 0.5;`, failing syntax checks even when `qwen2.5-coder:7b` guessed exact `theta = 0.4` on Turn 2 of Run 1.

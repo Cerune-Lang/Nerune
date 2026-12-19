@@ -36,7 +36,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | 文書 | 内容 |
 | --- | --- |
 | [Model Semantic IR と双方向コンパイラ検証の深化（日本語）](articles/model-semantic-ir-bidirectional-verification.ja.md) / [English](articles/model-semantic-ir-bidirectional-verification.en.md) | 2018〜2026 年関連研究サーベイ、任意深さ $L \ge 1$・多出力 $m \ge 1$ 双方向コンパイラ、連続領域差分検証（Coupled Diff-IBP / SISM Differential Zonotope / VeryDiff Top-1）、`OPEN-5` 隠れ対称性監査（Jacobi SVD + Lean 4 `CE18`）、AlphaEdit vs Read-Only スロット比較、Cerune / Paletta 6 経路暗号検証、および Lean 4 拡張（全 126/126）の統合技術記事 |
-| [Verified-iWSP 実 LLM 連携 CEGIS 実測（日本語）](articles/verified-iwsp-real-llm-cegis.ja.md) / [English](articles/verified-iwsp-real-llm-cegis.en.md) | `nerune-neir verified-iwsp`（`unroll_relu_to_deep_mlp` + SISM）と実 LLM（`qwen2.5-coder:7b` / `gemma3:4b`, OpenAI 互換 API）の 3 段階 84 試行 A/B 監査（連続 CEGIS 誤受理 `0/4=0.0%` vs 有限格子 `6/9=66.7%`、`F2` 修復 `100%`、検証器比率 `0.575%`） |
+| [Verified-iWSP 実 LLM 連携 CEGIS 実測（日本語）](articles/verified-iwsp-real-llm-cegis.ja.md) / [English](articles/verified-iwsp-real-llm-cegis.en.md) | `nerune-neir verified-iwsp`（`unroll_relu_to_deep_mlp` + SISM）と実 LLM（`gemma3:4b` / `qwen2.5-coder:7b` + Colab T4 `qwen2.5-coder:14b`）の 4 段階 98 試行 A/B 監査（連続 CEGIS 誤受理 `0/6=0.0%` vs 有限格子 `7/10=70.0%`、`F2` 修復 `100%`、検証器比率 `0.450%`・`14B` 単体 `0.028%`） |
 
 ---
 

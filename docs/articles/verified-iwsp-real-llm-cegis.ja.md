@@ -1,24 +1,24 @@
-# Verified-iWSP 実 LLM 連携 CEGIS 実測：連続領域差分検証 vs 疎な有限格子フィードバック（84 試行 A/B 監査）
+# Verified-iWSP 実 LLM 連携 CEGIS 実測：連続領域差分検証 vs 疎な有限格子フィードバック（98 試行 A/B 監査：`4B / 7B / 14B`）
 
 日本語 | [English](verified-iwsp-real-llm-cegis.en.md)
 
-[ドキュメント案内](../README.md) | [双方向コンパイラ検証技術記事](model-semantic-ir-bidirectional-verification.ja.md) | [研究範囲・実測・反例](../research-overview.ja.md) | [双方向コンパイラ README](../../experiments/bidirectional_compiler/README.md) | [Python 実験 README](../../experiments/model_semantic_ir/README.md)
+[ドキュメント案内](../README.md) | [双方向コンパイラ検証技術記事](model-semantic-ir-bidirectional-verification.ja.md) | [研究範囲・実測・反例](../research-overview.ja.md) | [Colab T4 実行ノートブック](../../colab/nerune_verified_iwsp_colab.ipynb) | [双方向コンパイラ README](../../experiments/bidirectional_compiler/README.md) | [Python 実験 README](../../experiments/model_semantic_ir/README.md)
 
 ---
 
 ## 要旨（Executive Summary）
 
-[iWSP（Mehta et al., 2026, arXiv:2611.18114）](../../REFERENCES.md)が提案した重み空間プログラミングの反復ループを、LLM 監査依存や有限点テストから **連続領域差分検証（SISM 付き `DifferentialZonotope` + Branch-and-Bound）駆動の CEGIS ループ（Verified-iWSP）** へ引き上げた場合の挙動を、ローカル GPU 上の実 LLM（`qwen2.5-coder:7b` / `gemma3:4b`、OpenAI 互換 `/v1/chat/completions`）で実測した。
+[iWSP（Mehta et al., 2026, arXiv:2611.18114）](../../REFERENCES.md)が提案した重み空間プログラミングの反復ループを、LLM 監査依存や有限点テストから **連続領域差分検証（SISM 付き `DifferentialZonotope` + Branch-and-Bound）駆動の CEGIS ループ（Verified-iWSP）** へ引き上げた場合の挙動を、ローカル GPU 上の実 LLM（`gemma3:4b` / `qwen2.5-coder:7b`, RTX 3070 8 GB）および Google Colab Pro T4（16 GB）上の **`qwen2.5-coder:14b`**（いずれも OpenAI 互換 `/v1/chat/completions`）で実測した。
 
-正解定数をプロンプトから一切伏せた 7 タスク（深層 / 入れ子 ReLU 修復・合成・`CE22` 内点バンプ罠・有界 `while t < 4` Looped Transformer 修復・`F2` 非有界ループ拒否）に対し、3 段階のフィードバック設計比較（**Run 1: 単一反例** → **Run 2: 多様反例バンドル `witness_bundle`** → **Run 3: `witness_bundle` + ステップ別代数推論 CoT**）を計 **84 完了試行**（＋Ollama 側でタイムアウトした `llama3.2:latest` 2 記録をそのまま保全）実施した。
+正解定数をプロンプトから一切伏せた 7 タスク（深層 / 入れ子 ReLU 修復・合成・`CE22` 内点バンプ罠・有界 `while t < 4` Looped Transformer 修復・`F2` 非有界ループ拒否）に対し、4 段階の比較実験（**Run 1: 単一反例** → **Run 2: 多様反例バンドル `witness_bundle`** → **Run 3: `witness_bundle` + 代数推論 CoT** → **Run 4: Colab T4 `qwen2.5-coder:14b` コードのみ**）を計 **98 完了試行**（＋`llama3.2:latest` タイムアウト 2 記録・Colab T4 `7B` CoT 途中中断 6 記録をそのまま保全）実施した。
 
 主な実測結果は次の通りである。
 
-- **誤受理（`CE22` False Pass）の完全除去**：疎な有限格子フィードバック（`finite_grid_scalar`, `grid_n = 3`）は受理 9 件中 **6 件が誤受理（66.7%、すべて `T5` の内点バンプ誤差 `0.5` を `grid_err = 0.0` で通過）** したのに対し、Nerune 連続領域 CEGIS（`cegis_continuous` / `cegis_multi_witness`）は受理 4 件中 **誤受理 0 件（0.0%）** で、全受理プログラムが `max_diff_ub = 0.0` かつ Cerune 全 4 経路バイト一致を達成した。
-- **検証器オーバーヘッドは 0.6% 未満**：Rust CLI [`nerune-neir verified-iwsp`](../../experiments/bidirectional_compiler/src/bin/nerune_neir.rs)（厳密ループ展開 `unroll_relu_to_deep_mlp` + SISM `DifferentialZonotope` + BnB）の合計実行時間は、全 42 本の CEGIS 試行全体で **6.454 秒**（LLM 推論合計 **1,121.95 秒** に対し **`0.575%`**）。
-- **`F2` 非有界ループ自己修復率 100%**：`T7` の `while h > 0.0` に対し、`qwen2.5-coder:7b` と `gemma3:4b` の両モデルが全条件（CEGIS `6/6`・Grid `6/6`）で有界 `while t < 4` へ修復した。
-- **単一反例の識別不能停滞の発見と解消**：Run 1 の単一反例返却では `probe_box_counterexample` が中点 `x = [0.0]` のみを返し続け、`T7` で 1 次元二分探索に停滞した。Run 2 の多様反例バンドル（`witness_bundle`）導入で `qwen2.5-coder:7b` の `T1` 解ターン数が `3 → 1` に短縮し、`T5` の連続誤差も `0.5 → 0.0078125`（64 分の 1）へ低下した。さらに Run 3（CoT）では `qwen2.5-coder:7b` が `T4`（3 ターン）、`gemma3:4b` が `T1`（5 ターン）で `max_diff_ub = 0.0` を達成した一方、`finite_grid_scalar + CoT` は両モデルとも正答 `0/7`（誤受理率 `100%`）だった。
-- **確認された限界（誠実な報告）**：外部の数値・記号ソルバを持たない `4B–7B` 級のテキスト推論単体では、4〜5 パラメータ同時推定（`T2`, `T3`）や 4 ステップ再帰冪乗（`1.25^4`, `0.75^4` を含む `T6`, `T7`）を 6 ターン以内で完全解まで収束させることはできなかった。
+- **誤受理（`CE22` False Pass）の完全除去**：疎な有限格子フィードバック（`finite_grid_scalar`, `grid_n = 3`）は受理 10 件中 **7 件が誤受理（70.0%、すべて `T5` の内点バンプ誤差 `0.5` を `grid_err = 0.0` で通過）** したのに対し、Nerune 連続領域 CEGIS（`cegis_continuous` / `cegis_multi_witness`）は受理 6 件中 **誤受理 0 件（0.0%）** で、全受理プログラムが `max_diff_ub = 0.0` かつ Cerune 全 4 経路バイト一致を達成した。
+- **検証器オーバーヘッドは 0.5% 未満（Linux Colab `14B` 単体で `0.028%`）**：Rust CLI [`nerune-neir verified-iwsp`](../../experiments/bidirectional_compiler/src/bin/nerune_neir.rs)（厳密ループ展開 `unroll_relu_to_deep_mlp` + SISM `DifferentialZonotope` + BnB）の合計実行時間は、全 49 本の CEGIS 試行全体で **6.548 秒**（LLM 推論合計 **1,455.07 秒** に対し **`0.450%`**）。Colab T4 Linux 上の `qwen2.5-coder:14b` では **0.094 秒 / 333.12 秒（`0.028%`、LLM 比 3,544 倍高速）** だった。
+- **`F2` 非有界ループ自己修復率 100%**：`T7` の `while h > 0.0` に対し、`4B / 7B / 14B` の全 3 モデルが全条件（CEGIS `7/7`・Grid `7/7`）で有界 `while t < 4` へ修復した。
+- **`7B → 14B` スケーリング効果（CoT なし同一条件比較）**：`qwen2.5-coder:14b`（Run 4）は構文エラーを **`6 → 0`**（14 試行すべて構文エラーゼロ）へ完全解消し、CoT なしで **`T1`（1 ターン）＋`T4`（3 ターン）の 2/7（28.6%）** を通過した（同一条件の `7B` Run 2 は `T1` のみ `1/7`、`finite_grid_scalar` の `14B` は **`0/7` かつ誤受理率 `100.0%`**）。
+- **確認された限界（誠実な報告）**：外部の数値・記号ソルバを持たないテキスト推論単体では、`14B` まで拡大しても 4〜5 パラメータ同時推定（`T2`, `T3`）や 4 ステップ再帰冪乗（`1.25^4`, `0.75^4` を含む `T6`, `T7`）を 6 ターン以内で完全解まで収束させることはできなかった。また `T5` でも `14B` は `0.0` への単純化ではなく **10 項交互ハットの打消し級数（141 パラメータ）** へ固執した。
 
 ---
 
@@ -65,12 +65,13 @@ flowchart LR
 
 ---
 
-## 3. 全 3 段階・84 完了試行の実測結果
+## 3. 全 4 段階・98 完了試行の実測結果
 
 凍結生ログ:
-- Run 1（単一反例・コードのみ）: [`observations_verified_iwsp_real_llm_v1_single_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v1_single_witness.json)（30 レコード＝28 完了＋`llama3.2:latest` 2 タイムアウト）
-- Run 2（`witness_bundle`・コードのみ + `relu` 構文例）: [`observations_verified_iwsp_real_llm_v2_multi_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v2_multi_witness.json)（28 完了）
-- Run 3（`witness_bundle` + 代数推論 CoT）: [`observations_verified_iwsp_real_llm_v3_cot.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v3_cot.json)（28 完了）
+- Run 1（単一反例・コードのみ・ローカル RTX 3070）: [`observations_verified_iwsp_real_llm_v1_single_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v1_single_witness.json)（30 レコード＝28 完了＋`llama3.2:latest` 2 タイムアウト）
+- Run 2（`witness_bundle`・コードのみ + `relu` 構文例・ローカル RTX 3070）: [`observations_verified_iwsp_real_llm_v2_multi_witness.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v2_multi_witness.json)（28 完了）
+- Run 3（`witness_bundle` + 代数推論 CoT・ローカル RTX 3070）: [`observations_verified_iwsp_real_llm_v3_cot.json`](../../experiments/model_semantic_ir/observations_verified_iwsp_real_llm_v3_cot.json)（28 完了）
+- Run 4（Colab Pro T4 16 GB・`qwen2.5-coder:14b` コードのみ・14 完了、2026-12-19T03:21:48Z）: Colab 出力 `/content/nerune_verified_iwsp_out/observations_verified_iwsp_colab_14b_v2.json`（326 KB, `sha256:506d81a45eb0a3141a3f49ead744323e4697b07a45788ed21203ab1ccf867903`）。※ ブラウザ webview ダウンロードがローカルパスを返さなかったため、本リポジトリには SHA-256 とターミナル出力から検証済みメトリクス・コード抜粋のみを記録し、生 JSON は Colab ランタイム側に保持している（途中中断した `7B` CoT 6 記録 `observations_verified_iwsp_colab_7b_cot_partial.json`, `sha256:5bf2146cfee6afa83d421c4eed45d8392ffb96d1939ba700ebef44ee8cd16759` も同様：`T1` タイムアウト 1 件＋`T2`–`T6` 未解決、`955.75 s` LLM vs `0.102 s` 検証器）。
 
 ### 3.1 モデル × 条件別の詳細テーブル
 
@@ -88,17 +89,29 @@ flowchart LR
 | **Run 3** | `finite_grid_scalar` | `qwen2.5-coder:7b` | 0/7 | **1** (`T5`) | 100.0% (1/1) | — | 1/1 | 3 | 469.05 | 0.891 |
 | **Run 3** | `cegis_multi_witness` | `gemma3:4b` | **1/7 (`T1`)** | **0** | **0.0%** (0/1) | 5.0 | 1/1 | 18 | 252.56 | 1.120 |
 | **Run 3** | `finite_grid_scalar` | `gemma3:4b` | 0/7 | **1** (`T5`) | 100.0% (1/1) | — | 1/1 | 17 | 234.93 | 0.942 |
+| **Run 4 (Colab T4)** | `cegis_multi_witness` | **`qwen2.5-coder:14b`** | **2/7 (`T1, T4`)** | **0** | **0.0%** (0/2) | **2.0** | 1/1 | **0** | 333.12 | **0.094** |
+| **Run 4 (Colab T4)** | `finite_grid_scalar` | `qwen2.5-coder:14b` | 0/7 | **1** (`T5`) | 100.0% (1/1) | — | 1/1 | **0** | 278.43 | 0.107 |
 
-### 3.2 全 84 完了試行の集計比較（`qwen2.5-coder:7b` + `gemma3:4b`）
+### 3.2 全 98 完了試行の集計比較（`gemma3:4b` + `qwen2.5-coder:7b` + `qwen2.5-coder:14b`）
 
 | 集計指標 | Nerune 連続領域 CEGIS | 疎な有限格子 (`grid_n = 3`) |
 | --- | ---: | ---: |
-| 完了試行数 | 42 | 42 |
-| アーム受理数 / うち真の連続等価 (`verified_pass`) | 4 / **4** | 9 / 3 |
-| 誤受理（`false_pass`） / 誤受理率 | **0 / 0.0%** | **6 / 66.7%** |
-| `F2` 非有界ループ自己修復率 | **6/6 (100%)** | **6/6 (100%)** |
-| LLM 推論合計時間 | 1,121.95 s | 913.83 s |
-| Rust 検証器合計時間（LLM 比） | **6.454 s (`0.575%`)** | 4.997 s (`0.547%`) |
+| 完了試行数 | 49 | 49 |
+| アーム受理数 / うち真の連続等価 (`verified_pass`) | 6 / **6** | 10 / 3 |
+| 誤受理（`false_pass`） / 誤受理率 | **0 / 0.0%** | **7 / 70.0%** |
+| `F2` 非有界ループ自己修復率 | **7/7 (100%)** | **7/7 (100%)** |
+| LLM 推論合計時間 | 1,455.07 s | 1,192.26 s |
+| Rust 検証器合計時間（LLM 比） | **6.548 s (`0.450%`)** | 5.104 s (`0.428%`) |
+
+### 3.3 Colab T4 `qwen2.5-coder:14b`（Run 4）の詳細知見
+
+- **構文忠実度の完全改善**: `4B / 7B` で頻発した Cerune 型注釈・`return` 漏れ（`6〜18` 件）が **`0 / 14 試行`（ゼロ）** へ解消された。
+- **CoT なしでの `T4` 合成成功**: 同一のコードのみ・`witness_bundle` 条件で、`7B`（Run 2）が `T1` のみ（`1/7`）だったのに対し、`14B` は **`T1`（1 ターン、`params=7`）と `T4`（3 ターン、`let theta: f64 = 0.4;`, `params=7`）** の `2/7` を `max_diff_ub = 0.0` で通過した。一方、`14B` の `finite_grid_scalar` は `T1`（`ub=1.917`）・`T4`（`ub=1.466`）とも未解決かつ `T5` を誤受理（`0/7` 健全受理・誤受理率 `100%`）した。
+- **Cerune 全 4 経路一致確認**: Colab `14B` が生成した `T1` と `T4` のプログラムはいずれも `run` / `run-mir` / `run-mir --ssa` / `run-vm` の全 4 経路でバイト一致した（`T1: -0.5\n0.25\n0.5`, `T4: 0.79999999999999993\n0\n0.19999999999999996`）。
+- **`14B` 固有の限界観測**:
+  - `T5`（`CE22` 内点バンプ）で `0.0` へ単純化せず、10 項交互ハットの打消し級数（**`params = 141`**, `ub = 3.969`）へ膨張させた。
+  - `T6` では `(b0, alpha)` を `(0.1, 0.5) → (-0.002, 0.06)` へ単調縮小し、`T7` では `F2`（`while t < 4`）修復後に同一 `(0.1, 0.5)` を 6 ターン繰り返した（`temperature = 0.0` のコードのみ固定点）。
+- **Colab T4 での CoT コスト**: 途中中断した `7B` CoT（6 試行）はコンテキストが `3887/4096` に達し `955.75 s`（約 16 分）を要したため、[Colab ノートブック](../../colab/nerune_verified_iwsp_colab.ipynb) のデフォルトを `ALLOW_COT = False`・`TIMEOUT_SEC = 300`・`OLLAMA_MODELS = ["qwen2.5-coder:14b"]` へ最適化した。
 
 ---
 
