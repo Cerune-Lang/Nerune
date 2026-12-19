@@ -80,6 +80,14 @@ Priority: compare these with the current small-ReLU-MLP experiments first.
 - [Revisiting Differential Verification: Equivalence Verification with Confidence (VeryDiff)](https://arxiv.org/abs/2410.20207) (TACAS 2025; DOI `10.1007/978-3-031-90653-4_13`), Teuber, Kern, Janzen, and Beckert — differential zonotope abstract domain and confidence/margin-based Top-1 equivalence across continuous regions; direct inspiration for Nerune's continuous-domain bidirectional translation validator.
 - [TorchLean: Formalizing Neural Networks in Lean](https://arxiv.org/abs/2602.22631) (2026 preprint; [implementation](https://github.com/lean-dojo/TorchLean)) — shared formal semantics for network execution and verification (IBP, CROWN/LiRPA, and Float32/real rounding boundaries); relevant to domain-scoped contracts and the distinction between real and floating-point arithmetic.
 
+### Looped / recurrent-depth transformers / ループ型・再帰深度 Transformer
+
+- [Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach (Huginn)](https://arxiv.org/abs/2502.05171) (NeurIPS 2025), Geiping, McLeish, Jain, Kirchenbauer, et al. — prelude–recurrent-block–coda architecture with test-time latent reasoning depth and randomized unrolling.
+- [Scaling Latent Reasoning via Looped Language Models (Ouro)](https://arxiv.org/abs/2510.25741) (2025 preprint; [project](https://ouro-llm.github.io/)), Zhu et al. — pre-trained Looped Language Models (1.4B/2.6B) with entropy-regularized adaptive exit depth matching larger dense models.
+- [LoopFormer: Elastic-Depth Looped Transformers for Latent Reasoning via Shortcut Modulation](https://arxiv.org/abs/2602.11451) (ICLR 2026), Jeddi, Ciccone, and Taati — shortcut-consistency training and step-size conditioning enabling budget-elastic recursion counts without retraining.
+- [DeepLoop: Depth Scaling for Looped Transformers](https://arxiv.org/abs/2607.13491) (2026 preprint), Li, Zhang, Guo, Gu, and Wang — formalizes the tied-depth effect under repeated parameter visits and derives loop-aware residual scaling rules ($\alpha = (2N)^{1/2}, \beta = (8N)^{-1/2}$).
+- [Looped Transformers under the Jacobian Lens: Does the Global Workspace Survive Recurrence?](https://arxiv.org/abs/2609.01924) (2026 preprint), Wang and Reid — mechanistic interpretability of Ouro-2.6B and Huginn-0125 across loop boundaries, contrasting state rebuilding vs. sliding-window causal transport.
+
 ### Weight-space programming and Jiajun Fan's related research / 重み空間プログラミングと Jiajun Fan 氏の関連研究
 
 The motivating Weight-Space Programming report and *Language Models Can Rewrite Their Own Weights* are linked above. The latter was shared directly in the Issue #1 discussion. For additional publications, see [Jiajun Fan's publication list](https://www.jiajunfan.com/publications/).
@@ -87,6 +95,7 @@ The motivating Weight-Space Programming report and *Language Models Can Rewrite 
 Directly relevant to weight editing:
 
 - [Keel: A Frontier Model Teaches a Vision-Language Model by Rewriting Its Weights](https://arxiv.org/abs/2611.25257) (2026 preprint) — agent-guided diagnosis and direct weight repair in vision-language models; relevant to linking internal analysis with edits.
+- [Interpretable weight-space programming builds transparent transformers and brain encoding models (iWSP)](https://arxiv.org/abs/2611.18114) (2026 preprint), Mehta, Singh, Xu, Antonello, Flinker, Mesgarani, Bonner, Jojic, and Gao — LLM agents iteratively hand-craft transparent model weights in code without backpropagation, achieving compact high-accuracy algorithmic transformers and uncovering scientific data confounds (e.g., fMRI/ECoG); motivates Nerune's CEGIS-style Verified-iWSP diagnostic feedback loop (counterexample witnesses rather than LLM-audit-only evaluation).
 - [Self-Upgrading Embodied Agents](https://arxiv.org/abs/2611.31117) (2026 preprint; [project](https://www.jiajunfan.com/projects/self-upgrading/)) — agents diagnose failures, propose weight updates and assess them on reserved tasks; relevant to sequential edits and behavioral evaluation.
 
 Broader context for self-improvement and evaluation (not semantic IR or direct-weight-editing baselines):
