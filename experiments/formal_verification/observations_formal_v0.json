@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-18T21:13:48.343110+00:00",
+  "generated_at_utc": "2026-12-19T00:58:34.195213+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 99,
-      "counterexample_count": 20
+      "theorem_count": 104,
+      "counterexample_count": 22
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,8 +25,8 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 119,
-    "expected_declarations": 119,
+    "declarations_audited": 126,
+    "expected_declarations": 126,
     "missing_declarations": [],
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
@@ -279,7 +279,18 @@
       "NeruneVerify.homogeneous_swiglu_norm_spike_tail_contraction": [
         "Quot.sound"
       ],
-      "NeruneVerify.relu_unit_slope_unsound_for_smooth_activations_counterexample": []
+      "NeruneVerify.relu_unit_slope_unsound_for_smooth_activations_counterexample": [],
+      "NeruneVerify.looped_perturbation_geometric_bound": [],
+      "NeruneVerify.looped_contraction_uniform_bound": [],
+      "NeruneVerify.looped_residual_step_lipschitz_sound": [
+        "propext"
+      ],
+      "NeruneVerify.looped_exit_gate_error_bound": [
+        "propext"
+      ],
+      "NeruneVerify.looped_input_injection_exact_preservation": [],
+      "NeruneVerify.looped_unscaled_residual_exponential_blowup_counterexample": [],
+      "NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample": []
     }
   },
   "proved_theorems": [
@@ -1499,6 +1510,65 @@
         "Quot.sound"
       ],
       "mapped_nerune_code": "experiments/bidirectional_compiler/src/smooth_diff_verify.rs::audit_swiglu_norm_spike_invariance"
+    },
+    {
+      "id": "T96",
+      "priority_area": 36,
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.looped_perturbation_geometric_bound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d : Nat -> F, L >= 0, delta, r : Nat",
+      "statement_summary": "Arbitrary-depth looped perturbation geometric bound: d r <= L^r * d 0 + delta * geomSum L r",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/looped_transformer.rs::verify_looped_differential_box"
+    },
+    {
+      "id": "T97",
+      "priority_area": 36,
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.looped_contraction_uniform_bound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], 0 <= L <= 1, delta >= 0, d 0 = 0, r : Nat",
+      "statement_summary": "Banach contraction uniform all-depth stability bound: (1 - L) * d r <= delta simultaneously for ALL r : Nat",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/looped_transformer.rs::verify_looped_differential_box"
+    },
+    {
+      "id": "T98",
+      "priority_area": 36,
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.looped_residual_step_lipschitz_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], f, alpha >= 0, K, h1 h2",
+      "statement_summary": "Residual looped block T(h) = h + alpha * f(h) satisfies |T(h1) - T(h2)| <= (1 + alpha*K) * |h1 - h2|",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/looped_transformer.rs::verify_looped_differential_box"
+    },
+    {
+      "id": "T99",
+      "priority_area": 36,
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.looped_exit_gate_error_bound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], h, T (L-contractive), eta >= 0, t k : Nat",
+      "statement_summary": "Ouro / LoopFormer dynamic exit-gate certificate: |h(t+1) - h(t)| <= eta implies (1 - L) * |h(t+k) - h(t)| <= eta for ALL future loops k",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/looped_transformer.rs::LoopedModel::forward_with_exit_gate"
+    },
+    {
+      "id": "T100",
+      "priority_area": 36,
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.looped_input_injection_exact_preservation",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ S X, stepA stepB, x_inj, hA hB, r : Nat",
+      "statement_summary": "Huginn-style prelude-recur-coda weight-tied induction: step agreement along trajectory implies hA r = hB r for ALL r : Nat",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/looped_transformer.rs::LoopedModel::forward_vec"
     }
   ],
   "lean_counterexamples": [
@@ -1643,6 +1713,20 @@
       "declaration": "NeruneVerify.relu_unit_slope_unsound_for_smooth_activations_counterexample",
       "axioms": [],
       "summary": "ReLU [0, 1] unit-slope assumption underestimates tanh-GELU (4504 > 4000) and SiLU (4397 > 4000) increments on dz = 0.4, while MVT derivative bounds soundly enclose both"
+    },
+    {
+      "id": "CE21",
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.looped_unscaled_residual_exponential_blowup_counterexample",
+      "axioms": [],
+      "summary": "Unscaled residual loop alpha=1 explodes exponentially (2^4 = 16) while DeepLoop scaling alpha=1/4 remains bounded (625/256 < 3)"
+    },
+    {
+      "id": "CE22",
+      "module": "NeruneVerify.LoopedTransformer",
+      "declaration": "NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample",
+      "axioms": [],
+      "summary": "iWSP candidate matching spec 100% on finite grid {-1, 0, 1} strictly violates continuous spec at interior point x = 1/2 (1 != 0)"
     }
   ],
   "numerical_counterexamples": {
