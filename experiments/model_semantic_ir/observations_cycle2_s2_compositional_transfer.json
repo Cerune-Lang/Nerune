@@ -1,0 +1,757 @@
+{
+  "schema": "nerune-cycle2-compositional-s2-transfer-v1",
+  "timestamp_utc": "2026-12-19T08:54:12Z",
+  "total_runtime_seconds": 237.49,
+  "gate_thresholds": {
+    "min_causal_cut_score": 0.7,
+    "min_split_half_agreement": 0.85,
+    "n_splits": 5,
+    "connected_graph_n_fit_pairs": 200
+  },
+  "sources": {
+    "qwen2.5_0.5b": {
+      "source_family": "qwen2.5_0.5b",
+      "source_model_id": "Qwen/Qwen2.5-0.5B",
+      "part1_blind_self_audit": {
+        "n_fit_pairs_connected": 200,
+        "baseline_site": "L13 RARE_DUP_2",
+        "baseline_unsealed_purity": 1.0,
+        "baseline_gate_record": {
+          "causal_cut_score": 0.920168,
+          "split_half_agreement": 0.99,
+          "split_half_min": 0.95,
+          "split_half_std": 0.02,
+          "n_splits": 5,
+          "n_high_pairs": 84,
+          "n_low_pairs": 68,
+          "min_causal_cut_score": 0.7,
+          "min_split_half_agreement": 0.85,
+          "gate_passed": true,
+          "claims_transfer_ready": true
+        },
+        "sparse_n96_erdos_renyi_ablation": {
+          "causal_cut_score": 0.943381,
+          "split_half_agreement": 0.7,
+          "split_half_min": 0.55,
+          "split_half_std": 0.148324,
+          "n_splits": 5,
+          "n_high_pairs": 38,
+          "n_low_pairs": 33,
+          "min_causal_cut_score": 0.7,
+          "min_split_half_agreement": 0.85,
+          "gate_passed": false,
+          "claims_transfer_ready": false
+        },
+        "claim_transfer_ready_python_valid": true,
+        "claim_transfer_ready_python_errors": [],
+        "claim_transfer_ready_rust": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        },
+        "honest_status_python_valid": true,
+        "honest_status_rust": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        },
+        "gate_aware_selected_site": "L13 RARE_DUP_2",
+        "gate_aware_unsealed_purity": 1.0,
+        "gate_aware_passed": true,
+        "all_top_candidates": [
+          {
+            "site": "L6 RARE_DUP_2",
+            "s1_score": 0.5833,
+            "lr_mean": 0.1667,
+            "causal_cut_score": 0.526577,
+            "split_half_agreement": 0.555,
+            "gate_passed": false,
+            "unsealed_purity": 0.5
+          },
+          {
+            "site": "L13 RARE_DUP_2",
+            "s1_score": 0.5,
+            "lr_mean": 0.25,
+            "causal_cut_score": 0.920168,
+            "split_half_agreement": 0.99,
+            "gate_passed": true,
+            "unsealed_purity": 1.0
+          },
+          {
+            "site": "L12 RARE_DUP_2",
+            "s1_score": 0.5,
+            "lr_mean": 0.1667,
+            "causal_cut_score": 0.847676,
+            "split_half_agreement": 0.84,
+            "gate_passed": false,
+            "unsealed_purity": 1.0
+          }
+        ]
+      },
+      "part2_two_var_extraction": {
+        "site": "L13 RARE_DUP_2",
+        "v1_mode": "blind_label_free_causal_graph",
+        "v1_unsealed_purity": 1.0,
+        "v1_bit_flipped": false,
+        "v2_mode": "blind_orthogonal_deflation_pc1",
+        "v2_unsealed_purity": 1.0,
+        "v2_bit_flipped": false,
+        "v2_blind_deflation_pc1_unsealed_purity": 1.0,
+        "v2_blind_deflation_pc1_split_half": 0.87,
+        "v2_blind_deflation_pc1_kl_cut": 0.9375,
+        "v2_blind_deflation_pc1_passed": true,
+        "raw_principal_angle_deg": 89.409,
+        "orthogonalized_angle_deg": 90.0,
+        "v2_counterfactual_mean_kl_diff": 0.573817,
+        "v2_counterfactual_mean_kl_same": 0.001356,
+        "v2_causal_cut_score": 0.9375,
+        "v2_split_half_agreement": 0.87,
+        "comp_spec_doc": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "common_semantic_spec",
+          "semantics_layer": "S2_causal_functional",
+          "spec_id": "cycle2_2var_compositional_s2_from_qwen2.5_0.5b",
+          "source_origin": {
+            "source_family": "qwen2.5_0.5b",
+            "source_model_id": "Qwen/Qwen2.5-0.5B",
+            "site_layer": 13,
+            "site_role": "RARE_DUP_2",
+            "v1_extraction_mode": "blind_label_free_causal_graph",
+            "v2_extraction_mode": "blind_orthogonal_deflation_pc1",
+            "raw_principal_angle_deg": 89.409,
+            "orthogonalized_angle_deg": 90.0
+          },
+          "variable_quality_gates": [
+            {
+              "variable_name": "IO_POSITION",
+              "causal_cut_score": 0.920168,
+              "split_half_agreement": 0.99,
+              "min_causal_cut_score": 0.7,
+              "min_split_half_agreement": 0.85,
+              "gate_passed": true,
+              "claims_transfer_ready": true
+            },
+            {
+              "variable_name": "SUBJECT_GENDER",
+              "causal_cut_score": 0.9375,
+              "split_half_agreement": 0.87,
+              "min_causal_cut_score": 0.7,
+              "min_split_half_agreement": 0.85,
+              "gate_passed": true,
+              "claims_transfer_ready": true
+            }
+          ],
+          "variables": [
+            {
+              "variable_name": "IO_POSITION",
+              "variable_kind": "finite_domain_subspace",
+              "states": [
+                {
+                  "state_id": 0,
+                  "target_output_text": " alpha"
+                },
+                {
+                  "state_id": 1,
+                  "target_output_text": " beta"
+                }
+              ]
+            },
+            {
+              "variable_name": "SUBJECT_GENDER",
+              "variable_kind": "finite_domain_subspace",
+              "states": [
+                {
+                  "state_id": 0,
+                  "target_output_text": " gamma"
+                },
+                {
+                  "state_id": 1,
+                  "target_output_text": " delta"
+                }
+              ]
+            }
+          ],
+          "joint_conjunction_table": [
+            {
+              "pos_state": 0,
+              "gender_state": 0,
+              "target_output_text": " alpha"
+            },
+            {
+              "pos_state": 0,
+              "gender_state": 1,
+              "target_output_text": " beta"
+            },
+            {
+              "pos_state": 1,
+              "gender_state": 0,
+              "target_output_text": " gamma"
+            },
+            {
+              "pos_state": 1,
+              "gender_state": 1,
+              "target_output_text": " delta"
+            }
+          ],
+          "edit_contract": {
+            "require_read_only_base_weights": true,
+            "outside_domain_status": "unknown_empirical_only",
+            "max_ood_delta_ppl": 0.05,
+            "require_exact_reversible_unlink": true
+          },
+          "content_digest_sha256": "sha256:b97b2126169d5f81e9cf265952f8817d70c097cbc480b390485bbd0b02d2d8e7"
+        },
+        "comp_spec_python_valid": true,
+        "comp_spec_rust": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        }
+      },
+      "runtime_seconds": 102.09
+    },
+    "gpt2_small": {
+      "source_family": "gpt2_small",
+      "source_model_id": "openai-community/gpt2",
+      "part1_blind_self_audit": {
+        "n_fit_pairs_connected": 200,
+        "baseline_site": "L8 END",
+        "baseline_unsealed_purity": 0.825,
+        "baseline_gate_record": {
+          "causal_cut_score": 0.589286,
+          "split_half_agreement": 0.635,
+          "split_half_min": 0.525,
+          "split_half_std": 0.071764,
+          "n_splits": 5,
+          "n_high_pairs": 56,
+          "n_low_pairs": 70,
+          "min_causal_cut_score": 0.7,
+          "min_split_half_agreement": 0.85,
+          "gate_passed": false,
+          "claims_transfer_ready": false
+        },
+        "sparse_n96_erdos_renyi_ablation": {
+          "causal_cut_score": 0.698529,
+          "split_half_agreement": 0.57,
+          "split_half_min": 0.5,
+          "split_half_std": 0.036742,
+          "n_splits": 5,
+          "n_high_pairs": 24,
+          "n_low_pairs": 34,
+          "min_causal_cut_score": 0.7,
+          "min_split_half_agreement": 0.85,
+          "gate_passed": false,
+          "claims_transfer_ready": false
+        },
+        "claim_transfer_ready_python_valid": false,
+        "claim_transfer_ready_python_errors": [
+          "REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY: blind_quality_gate claims_transfer_ready=true rejected because label-free self-audit failed (causal_cut_score=0.5893 < 0.7000 or split_half_agreement=0.6350 < 0.8500)"
+        ],
+        "claim_transfer_ready_rust": {
+          "available": true,
+          "exit_code": 1,
+          "valid": false,
+          "content_digest_verified": true,
+          "rejection_codes": [
+            "REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY"
+          ],
+          "errors": [
+            "REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY: blind_quality_gate claims_transfer_ready=true rejected because label-free self-audit failed (causal_cut_score=0.5893 < 0.7000 or split_half_agreement=0.6350 < 0.8500)"
+          ]
+        },
+        "honest_status_python_valid": true,
+        "honest_status_rust": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        },
+        "gate_aware_selected_site": "L3 RARE_DUP_2",
+        "gate_aware_unsealed_purity": 0.5,
+        "gate_aware_passed": false,
+        "all_top_candidates": [
+          {
+            "site": "L6 RARE_DUP_2",
+            "s1_score": 0.4167,
+            "lr_mean": 0.1458,
+            "causal_cut_score": 0.56846,
+            "split_half_agreement": 0.6,
+            "gate_passed": false,
+            "unsealed_purity": 0.825
+          },
+          {
+            "site": "L8 END",
+            "s1_score": 0.3333,
+            "lr_mean": 0.2708,
+            "causal_cut_score": 0.589286,
+            "split_half_agreement": 0.635,
+            "gate_passed": false,
+            "unsealed_purity": 0.825
+          },
+          {
+            "site": "L3 RARE_DUP_2",
+            "s1_score": 0.25,
+            "lr_mean": 0.2292,
+            "causal_cut_score": 0.695522,
+            "split_half_agreement": 0.73,
+            "gate_passed": false,
+            "unsealed_purity": 0.5
+          }
+        ]
+      },
+      "part2_two_var_extraction": {
+        "site": "L8 END",
+        "v1_mode": "h7_factorial_causal_subspace",
+        "v1_unsealed_purity": 1.0,
+        "v1_bit_flipped": false,
+        "v2_mode": "h7_orthogonal_residual_causal_subspace",
+        "v2_unsealed_purity": 1.0,
+        "v2_bit_flipped": false,
+        "v2_blind_deflation_pc1_unsealed_purity": 0.5,
+        "v2_blind_deflation_pc1_split_half": 0.92,
+        "v2_blind_deflation_pc1_kl_cut": -0.1875,
+        "v2_blind_deflation_pc1_passed": false,
+        "raw_principal_angle_deg": 83.111,
+        "orthogonalized_angle_deg": 90.0,
+        "v2_counterfactual_mean_kl_diff": 0.057728,
+        "v2_counterfactual_mean_kl_same": 0.00131,
+        "v2_causal_cut_score": 1.0,
+        "v2_split_half_agreement": 1.0,
+        "comp_spec_doc": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "common_semantic_spec",
+          "semantics_layer": "S2_causal_functional",
+          "spec_id": "cycle2_2var_compositional_s2_from_gpt2_small",
+          "source_origin": {
+            "source_family": "gpt2_small",
+            "source_model_id": "openai-community/gpt2",
+            "site_layer": 8,
+            "site_role": "END",
+            "v1_extraction_mode": "h7_factorial_causal_subspace",
+            "v2_extraction_mode": "h7_orthogonal_residual_causal_subspace",
+            "raw_principal_angle_deg": 83.111,
+            "orthogonalized_angle_deg": 90.0
+          },
+          "variable_quality_gates": [
+            {
+              "variable_name": "IO_POSITION",
+              "causal_cut_score": 1.0,
+              "split_half_agreement": 1.0,
+              "min_causal_cut_score": 0.7,
+              "min_split_half_agreement": 0.85,
+              "gate_passed": true,
+              "claims_transfer_ready": true
+            },
+            {
+              "variable_name": "SUBJECT_GENDER",
+              "causal_cut_score": 1.0,
+              "split_half_agreement": 1.0,
+              "min_causal_cut_score": 0.7,
+              "min_split_half_agreement": 0.85,
+              "gate_passed": true,
+              "claims_transfer_ready": true
+            }
+          ],
+          "variables": [
+            {
+              "variable_name": "IO_POSITION",
+              "variable_kind": "finite_domain_subspace",
+              "states": [
+                {
+                  "state_id": 0,
+                  "target_output_text": " alpha"
+                },
+                {
+                  "state_id": 1,
+                  "target_output_text": " beta"
+                }
+              ]
+            },
+            {
+              "variable_name": "SUBJECT_GENDER",
+              "variable_kind": "finite_domain_subspace",
+              "states": [
+                {
+                  "state_id": 0,
+                  "target_output_text": " gamma"
+                },
+                {
+                  "state_id": 1,
+                  "target_output_text": " delta"
+                }
+              ]
+            }
+          ],
+          "joint_conjunction_table": [
+            {
+              "pos_state": 0,
+              "gender_state": 0,
+              "target_output_text": " alpha"
+            },
+            {
+              "pos_state": 0,
+              "gender_state": 1,
+              "target_output_text": " beta"
+            },
+            {
+              "pos_state": 1,
+              "gender_state": 0,
+              "target_output_text": " gamma"
+            },
+            {
+              "pos_state": 1,
+              "gender_state": 1,
+              "target_output_text": " delta"
+            }
+          ],
+          "edit_contract": {
+            "require_read_only_base_weights": true,
+            "outside_domain_status": "unknown_empirical_only",
+            "max_ood_delta_ppl": 0.05,
+            "require_exact_reversible_unlink": true
+          },
+          "content_digest_sha256": "sha256:5b005e9fe1aa75a97ab67929ee8b4d26fdc0135c44ae986fc3059975fc4f45a0"
+        },
+        "comp_spec_python_valid": true,
+        "comp_spec_rust": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        }
+      },
+      "runtime_seconds": 21.13
+    }
+  },
+  "compositional_transfers": [
+    {
+      "transfer_direction": "qwen2.5_0.5b -> gpt2_small",
+      "source_family": "qwen2.5_0.5b",
+      "target_family": "gpt2_small",
+      "target_slot_kind": "standard_gelu_zero_cutoff_ffn",
+      "target_added_layer": 11,
+      "params_per_2unit_module": 3074,
+      "params_4unit_composed_or_joint": 6148,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+      "ood_prose_base_ppl": 84.2136,
+      "output_channel_max_raw_offdiag_cosine": 0.9437,
+      "naive_raw_unembed_modular_ablation": {
+        "n_unseen_prompts": 16,
+        "mod_pos_only_pair_acc": 1.0,
+        "mod_gen_only_pair_acc": 1.0,
+        "composed_ab_pos_pair_acc": 0.875,
+        "composed_ab_gen_pair_acc": 1.0,
+        "composed_ab_4way_factorized_joint_acc": 0.875,
+        "composed_ba_4way_factorized_joint_acc": 0.875,
+        "modular_commutativity_max_abs_logit_diff": 1.907e-05,
+        "pos_only_gender_margin_max_crosstalk": 14.177712,
+        "gen_only_pos_margin_max_crosstalk": 2.946869,
+        "independent_unlink_both_max_abs_diff": 0.0,
+        "independent_unlink_a_preserves_b_max_diff": 0.0,
+        "independent_unlink_b_preserves_a_max_diff": 0.0
+      },
+      "parallel_modular_linking_biorthogonal": {
+        "n_unseen_prompts": 16,
+        "mod_pos_only_pair_acc": 1.0,
+        "mod_gen_only_pair_acc": 1.0,
+        "composed_ab_pos_pair_acc": 1.0,
+        "composed_ab_gen_pair_acc": 1.0,
+        "composed_ab_4way_factorized_joint_acc": 1.0,
+        "composed_ba_4way_factorized_joint_acc": 1.0,
+        "modular_commutativity_max_abs_logit_diff": 2.289e-05,
+        "pos_only_gender_margin_max_crosstalk": 0.51947,
+        "gen_only_pos_margin_max_crosstalk": 0.089951,
+        "independent_unlink_both_max_abs_diff": 0.0,
+        "independent_unlink_a_preserves_b_max_diff": 0.0,
+        "independent_unlink_b_preserves_a_max_diff": 0.0,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 0.0,
+        "ood_prose_patched_ppl": 84.2136,
+        "ood_prose_delta_ppl": 0.0
+      },
+      "conjunctive_4state_readout": {
+        "n_unseen_prompts": 16,
+        "four_way_argmax_acc": 0.9375,
+        "full_vocab_top1_acc": 0.625,
+        "marginal_pos_acc": 0.9375,
+        "marginal_gen_acc": 1.0,
+        "chance_baseline": 0.25,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 0.0,
+        "ood_prose_patched_ppl": 84.2136,
+        "ood_prose_delta_ppl": 0.0
+      },
+      "s2_parallel_composition_contract": {
+        "doc": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_composition_contract",
+          "semantics_layer": "S2_causal_functional",
+          "composition_kind": "parallel_2var",
+          "model_id": "gpt2_small",
+          "domain_D": "unseen_6th_template_4_cross_gender_pairs_16prompts",
+          "outside_domain_status": "unknown_empirical_only",
+          "source_family": "qwen2.5_0.5b",
+          "target_family": "gpt2_small",
+          "variables": [
+            "IO_POSITION",
+            "SUBJECT_GENDER"
+          ],
+          "composition_mechanism": "disjoint_ffn_slot_concatenation_biorthogonal_writes",
+          "commutator_fro_norm": 0.0,
+          "empirical_max_logit_commutativity_diff": 2.289e-05,
+          "claims_exact_commutativity": true,
+          "rho_1": 0.0,
+          "rho_2": 0.0,
+          "rho_12": 0.0,
+          "satisfies_additive_bound": true,
+          "content_digest_sha256": "sha256:89893e9c4105fe7d530cd5ce7ba0f6f45de0bbe00bf4a0a2ffbdd680d24667c5"
+        },
+        "python_valid": true,
+        "rust_verified": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        }
+      },
+      "shared_output_collision_boundary": {
+        "description": "Shared-output channel collision: Module_POS and Module_GENDER both write to {alpha, beta}",
+        "n_unseen": 16,
+        "n_conflicting_state_prompts": 8,
+        "pos_acc_under_collision": 0.875,
+        "gender_acc_under_collision": 0.625,
+        "simultaneous_4state_decodable_acc": 0.5,
+        "pos_wins_on_conflicting_prompts": 6,
+        "channel_interference_confirmed": true
+      },
+      "runtime_seconds": 16.37
+    },
+    {
+      "transfer_direction": "gpt2_small -> qwen2.5_0.5b",
+      "source_family": "gpt2_small",
+      "target_family": "qwen2.5_0.5b",
+      "target_slot_kind": "native_bias_free_homogeneous_swiglu",
+      "target_added_layer": 23,
+      "params_per_2unit_module": 5376,
+      "params_4unit_composed_or_joint": 10752,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:88c142557820ccad55bb59756bfcfcf891de9cc6202816bd346445188a0ed342",
+      "ood_prose_base_ppl": 55.4191,
+      "output_channel_max_raw_offdiag_cosine": 0.6796,
+      "naive_raw_unembed_modular_ablation": {
+        "n_unseen_prompts": 16,
+        "mod_pos_only_pair_acc": 1.0,
+        "mod_gen_only_pair_acc": 1.0,
+        "composed_ab_pos_pair_acc": 1.0,
+        "composed_ab_gen_pair_acc": 1.0,
+        "composed_ab_4way_factorized_joint_acc": 1.0,
+        "composed_ba_4way_factorized_joint_acc": 1.0,
+        "modular_commutativity_max_abs_logit_diff": 2.289e-05,
+        "pos_only_gender_margin_max_crosstalk": 10.761096,
+        "gen_only_pos_margin_max_crosstalk": 1.781513,
+        "independent_unlink_both_max_abs_diff": 0.0,
+        "independent_unlink_a_preserves_b_max_diff": 0.0,
+        "independent_unlink_b_preserves_a_max_diff": 0.0
+      },
+      "parallel_modular_linking_biorthogonal": {
+        "n_unseen_prompts": 16,
+        "mod_pos_only_pair_acc": 1.0,
+        "mod_gen_only_pair_acc": 1.0,
+        "composed_ab_pos_pair_acc": 1.0,
+        "composed_ab_gen_pair_acc": 1.0,
+        "composed_ab_4way_factorized_joint_acc": 1.0,
+        "composed_ba_4way_factorized_joint_acc": 1.0,
+        "modular_commutativity_max_abs_logit_diff": 1.144e-05,
+        "pos_only_gender_margin_max_crosstalk": 0.707566,
+        "gen_only_pos_margin_max_crosstalk": 0.324004,
+        "independent_unlink_both_max_abs_diff": 0.0,
+        "independent_unlink_a_preserves_b_max_diff": 0.0,
+        "independent_unlink_b_preserves_a_max_diff": 0.0,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 0.009468,
+        "ood_prose_patched_ppl": 57.8494,
+        "ood_prose_delta_ppl": 2.430208
+      },
+      "conjunctive_4state_readout": {
+        "n_unseen_prompts": 16,
+        "four_way_argmax_acc": 1.0,
+        "full_vocab_top1_acc": 1.0,
+        "marginal_pos_acc": 1.0,
+        "marginal_gen_acc": 1.0,
+        "chance_baseline": 0.25,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 0.062787,
+        "ood_prose_patched_ppl": 56.1134,
+        "ood_prose_delta_ppl": 0.694272
+      },
+      "s2_parallel_composition_contract": {
+        "doc": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_composition_contract",
+          "semantics_layer": "S2_causal_functional",
+          "composition_kind": "parallel_2var",
+          "model_id": "Qwen/Qwen2.5-0.5B",
+          "domain_D": "unseen_6th_template_4_cross_gender_pairs_16prompts",
+          "outside_domain_status": "unknown_empirical_only",
+          "source_family": "gpt2_small",
+          "target_family": "qwen2.5_0.5b",
+          "variables": [
+            "IO_POSITION",
+            "SUBJECT_GENDER"
+          ],
+          "composition_mechanism": "disjoint_ffn_slot_concatenation_biorthogonal_writes",
+          "commutator_fro_norm": 0.0,
+          "empirical_max_logit_commutativity_diff": 1.144e-05,
+          "claims_exact_commutativity": true,
+          "rho_1": 0.0,
+          "rho_2": 0.0,
+          "rho_12": 0.0,
+          "satisfies_additive_bound": true,
+          "content_digest_sha256": "sha256:d621dc39fed44596f72cf2a0e611af1198292c0dbd4dd44e4ca0095688e23933"
+        },
+        "python_valid": true,
+        "rust_verified": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        }
+      },
+      "shared_output_collision_boundary": null,
+      "runtime_seconds": 70.24
+    },
+    {
+      "transfer_direction": "qwen2.5_0.5b -> smollm2_135m",
+      "source_family": "qwen2.5_0.5b",
+      "target_family": "smollm2_135m",
+      "target_slot_kind": "native_bias_free_homogeneous_swiglu",
+      "target_added_layer": 29,
+      "params_per_2unit_module": 3456,
+      "params_4unit_composed_or_joint": 6912,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+      "ood_prose_base_ppl": 65.6213,
+      "output_channel_max_raw_offdiag_cosine": 0.7747,
+      "naive_raw_unembed_modular_ablation": {
+        "n_unseen_prompts": 16,
+        "mod_pos_only_pair_acc": 0.5,
+        "mod_gen_only_pair_acc": 1.0,
+        "composed_ab_pos_pair_acc": 0.5,
+        "composed_ab_gen_pair_acc": 0.5,
+        "composed_ab_4way_factorized_joint_acc": 0.25,
+        "composed_ba_4way_factorized_joint_acc": 0.25,
+        "modular_commutativity_max_abs_logit_diff": 7.15e-06,
+        "pos_only_gender_margin_max_crosstalk": 3.104928,
+        "gen_only_pos_margin_max_crosstalk": 0.08595,
+        "independent_unlink_both_max_abs_diff": 0.0,
+        "independent_unlink_a_preserves_b_max_diff": 0.0,
+        "independent_unlink_b_preserves_a_max_diff": 0.0
+      },
+      "parallel_modular_linking_biorthogonal": {
+        "n_unseen_prompts": 16,
+        "mod_pos_only_pair_acc": 0.5,
+        "mod_gen_only_pair_acc": 1.0,
+        "composed_ab_pos_pair_acc": 0.5,
+        "composed_ab_gen_pair_acc": 1.0,
+        "composed_ab_4way_factorized_joint_acc": 0.5,
+        "composed_ba_4way_factorized_joint_acc": 0.5,
+        "modular_commutativity_max_abs_logit_diff": 7.63e-06,
+        "pos_only_gender_margin_max_crosstalk": 0.009651,
+        "gen_only_pos_margin_max_crosstalk": 0.001462,
+        "independent_unlink_both_max_abs_diff": 0.0,
+        "independent_unlink_a_preserves_b_max_diff": 0.0,
+        "independent_unlink_b_preserves_a_max_diff": 0.0,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 5.9e-05,
+        "ood_prose_patched_ppl": 65.6159,
+        "ood_prose_delta_ppl": -0.005312
+      },
+      "conjunctive_4state_readout": {
+        "n_unseen_prompts": 16,
+        "four_way_argmax_acc": 0.4375,
+        "full_vocab_top1_acc": 0.0,
+        "marginal_pos_acc": 0.8125,
+        "marginal_gen_acc": 0.5625,
+        "chance_baseline": 0.25,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 1e-06,
+        "ood_prose_patched_ppl": 65.615,
+        "ood_prose_delta_ppl": -0.006298
+      },
+      "s2_parallel_composition_contract": {
+        "doc": {
+          "schema": "nerune-common-semantic-ir-v1",
+          "artifact_kind": "s2_composition_contract",
+          "semantics_layer": "S2_causal_functional",
+          "composition_kind": "parallel_2var",
+          "model_id": "HuggingFaceTB/SmolLM2-135M",
+          "domain_D": "unseen_6th_template_4_cross_gender_pairs_16prompts",
+          "outside_domain_status": "unknown_empirical_only",
+          "source_family": "qwen2.5_0.5b",
+          "target_family": "smollm2_135m",
+          "variables": [
+            "IO_POSITION",
+            "SUBJECT_GENDER"
+          ],
+          "composition_mechanism": "disjoint_ffn_slot_concatenation_biorthogonal_writes",
+          "commutator_fro_norm": 0.0,
+          "empirical_max_logit_commutativity_diff": 7.63e-06,
+          "claims_exact_commutativity": true,
+          "rho_1": 0.5,
+          "rho_2": 0.0,
+          "rho_12": 0.5,
+          "satisfies_additive_bound": true,
+          "content_digest_sha256": "sha256:312a664029d80ced5c470772ece68a98b231cd610769d4b35ad9096742a539d6"
+        },
+        "python_valid": true,
+        "rust_verified": {
+          "available": true,
+          "exit_code": 0,
+          "valid": true,
+          "content_digest_verified": true,
+          "rejection_codes": [],
+          "errors": []
+        }
+      },
+      "shared_output_collision_boundary": null,
+      "runtime_seconds": 27.63
+    }
+  ],
+  "oblique_commutativity_negative_boundary": {
+    "boundary_id": "H7_oblique_subspace_non_commutativity",
+    "commutator_fro_norm": 0.443,
+    "python_accepted": false,
+    "python_expected_code_present": true,
+    "rust_verified": {
+      "available": true,
+      "exit_code": 1,
+      "valid": false,
+      "content_digest_verified": true,
+      "rejection_codes": [
+        "OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES"
+      ],
+      "errors": [
+        "OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES: claims_exact_commutativity forbidden when commutator_fro_norm=0.443 > 0 (H7)"
+      ]
+    },
+    "rust_expected_code_present": true
+  }
+}

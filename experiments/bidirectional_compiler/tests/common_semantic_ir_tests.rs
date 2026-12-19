@@ -269,6 +269,13 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
                 vec!["stage2_and_3_compiled_overlay_bundle", "s2_composition_contract"],
             ],
         ),
+        (
+            "observations_cycle2_s2_compositional_transfer.json",
+            vec![
+                vec!["sources", "qwen2.5_0.5b", "part2_two_var_extraction", "comp_spec_doc"],
+                vec!["sources", "gpt2_small", "part2_two_var_extraction", "comp_spec_doc"],
+            ],
+        ),
     ];
 
     let mut verified_count = 0usize;
@@ -292,5 +299,108 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
             verified_count += 1;
         }
     }
-    assert_eq!(verified_count, 16);
+    assert_eq!(verified_count, 18);
+}
+
+#[test]
+fn test_rust_verifier_enforces_label_free_s2_blind_purity_gate() {
+    // 1. High-quality blind extraction (e.g., Qwen2.5-0.5B cut=0.943, split_half=1.00) passes!
+    let ok_txt = sign_value_pretty(json!({
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": "S2_causal_functional",
+        "spec_id": "cycle2_qwen_high_purity",
+        "blind_quality_gate": {
+            "causal_cut_score": 0.9434,
+            "split_half_agreement": 1.0,
+            "min_causal_cut_score": 0.70,
+            "min_split_half_agreement": 0.85,
+            "gate_passed": true,
+            "claims_transfer_ready": true
+        },
+        "content_digest_sha256": ""
+    }));
+    let rep_ok = verify_common_ir_json_str(&ok_txt);
+    assert!(rep_ok.valid, "Expected high-purity blind spec to pass: {:?}", rep_ok.errors);
+    assert!(rep_ok.content_digest_verified);
+
+    // 2. Low-purity blind extraction (e.g., noisy GPT-2 L8 cut=0.589) claiming transfer-ready MUST reject!
+    let bad_txt = sign_value_pretty(json!({
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": "S2_causal_functional",
+        "spec_id": "cycle2_gpt2_low_purity_overclaim",
+        "blind_quality_gate": {
+            "causal_cut_score": 0.5893,
+            "split_half_agreement": 0.775,
+            "min_causal_cut_score": 0.70,
+            "min_split_half_agreement": 0.85,
+            "gate_passed": false,
+            "claims_transfer_ready": true
+        },
+        "content_digest_sha256": ""
+    }));
+    let rep_bad = verify_common_ir_json_str(&bad_txt);
+    assert!(!rep_bad.valid);
+    assert!(rep_bad.content_digest_verified);
+    assert!(
+        rep_bad.rejection_codes.contains(
+            &CommonIrRejectionCode::RefuseS2UnreliableBlindExtractionPurity
+                .as_str()
+                .to_string()
+        )
+    );
+
+    // 3. Honestly quarantined low-purity record (claims_transfer_ready=false, gate_passed=false) is valid as an audit record!
+    let quar_txt = sign_value_pretty(json!({
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": "S2_causal_functional",
+        "spec_id": "cycle2_gpt2_quarantined_audit",
+        "blind_quality_gate": {
+            "causal_cut_score": 0.5893,
+            "split_half_agreement": 0.775,
+            "min_causal_cut_score": 0.70,
+            "min_split_half_agreement": 0.85,
+            "gate_passed": false,
+            "claims_transfer_ready": false
+        },
+        "content_digest_sha256": ""
+    }));
+    let rep_q = verify_common_ir_json_str(&quar_txt);
+    assert!(rep_q.valid, "Expected quarantined audit spec to verify: {:?}", rep_q.errors);
+
+    // 4. Multi-variable quality gates: one weak variable fails the whole compositional transfer!
+    let bad_multi_txt = sign_value_pretty(json!({
+        "schema": COMMON_IR_SCHEMA_V1,
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": "S2_causal_functional",
+        "spec_id": "cycle2_2var_one_weak",
+        "variable_quality_gates": [
+            {
+                "variable_name": "IO_POSITION",
+                "causal_cut_score": 0.94,
+                "split_half_agreement": 1.0,
+                "gate_passed": true,
+                "claims_transfer_ready": true
+            },
+            {
+                "variable_name": "SUBJECT_GENDER",
+                "causal_cut_score": 0.52,
+                "split_half_agreement": 0.70,
+                "gate_passed": false,
+                "claims_transfer_ready": true
+            }
+        ],
+        "content_digest_sha256": ""
+    }));
+    let rep_multi = verify_common_ir_json_str(&bad_multi_txt);
+    assert!(!rep_multi.valid);
+    assert!(
+        rep_multi.rejection_codes.contains(
+            &CommonIrRejectionCode::RefuseS2UnreliableBlindExtractionPurity
+                .as_str()
+                .to_string()
+        )
+    );
 }

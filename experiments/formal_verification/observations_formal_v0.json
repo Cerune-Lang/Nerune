@@ -1,6 +1,6 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-19T08:03:36.812385+00:00",
+  "generated_at_utc": "2026-12-19T08:59:08.995164+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
