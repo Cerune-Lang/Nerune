@@ -7,7 +7,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | 場所 | 役割 |
 | --- | --- |
 | `docs/` 直下（4 本） | 最初に読む中核文書（全体まとめ・基礎理論統合版・進行中の研究計画・この索引） |
-| `docs/articles/`（2 本） | 技術記事（Model Semantic IR 関連研究サーベイ・任意深さ双方向コンパイラ・連続領域差分検証 SISM・隠れ対称性・Paletta 6 経路・Lean 4 統合検証；日英） |
+| `docs/articles/`（4 本） | 技術記事（双方向コンパイラ検証・連続領域差分検証 SISM・隠れ対称性・Looped Transformer、および Verified-iWSP 実 LLM 連携 CEGIS 84 試行 A/B 実測；各日英） |
 | `docs/specs/`（10 本） | 現行の仕様・設計メモ（共通 IR・オーバーレイ・NEIR・NABI・形式検証・GPU 設計） |
 | `docs/audits/`（14 本） | 実モデルでの検証・監査レポート（5 モデル横断・Issue #1 単一／多ターン／クロスモデル／Colab T4 3B+Pi・L4 7B 2段階+Pi 追従修復・モデル意味論 H2〜H6b・意味合成則 H7・多段推論 H8・ブラインド自動発見 H9〜H10・GPT-2・言い換え・89M 解剖・Colab 学習） |
 | `docs/guide/`（10 本） | 人間向け技術ガイド（Phase 1〜5c の基礎解説・チュートリアル・API） |
@@ -35,7 +35,8 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 
 | 文書 | 内容 |
 | --- | --- |
-| [Model Semantic IR と双方向コンパイラ検証の深化（日本語）](articles/model-semantic-ir-bidirectional-verification.ja.md) / [English](articles/model-semantic-ir-bidirectional-verification.en.md) | 2018〜2026 年関連研究サーベイ、任意深さ $L \ge 1$・多出力 $m \ge 1$ 双方向コンパイラ、連続領域差分検証（Coupled Diff-IBP / SISM Differential Zonotope / VeryDiff Top-1）、`OPEN-5` 隠れ対称性監査（Jacobi SVD + Lean 4 `CE18`）、AlphaEdit vs Read-Only スロット比較、Cerune / Paletta 6 経路暗号検証、および Lean 4 新規 9 命題（全 114/114）の統合技術記事 |
+| [Model Semantic IR と双方向コンパイラ検証の深化（日本語）](articles/model-semantic-ir-bidirectional-verification.ja.md) / [English](articles/model-semantic-ir-bidirectional-verification.en.md) | 2018〜2026 年関連研究サーベイ、任意深さ $L \ge 1$・多出力 $m \ge 1$ 双方向コンパイラ、連続領域差分検証（Coupled Diff-IBP / SISM Differential Zonotope / VeryDiff Top-1）、`OPEN-5` 隠れ対称性監査（Jacobi SVD + Lean 4 `CE18`）、AlphaEdit vs Read-Only スロット比較、Cerune / Paletta 6 経路暗号検証、および Lean 4 拡張（全 126/126）の統合技術記事 |
+| [Verified-iWSP 実 LLM 連携 CEGIS 実測（日本語）](articles/verified-iwsp-real-llm-cegis.ja.md) / [English](articles/verified-iwsp-real-llm-cegis.en.md) | `nerune-neir verified-iwsp`（`unroll_relu_to_deep_mlp` + SISM）と実 LLM（`qwen2.5-coder:7b` / `gemma3:4b`, OpenAI 互換 API）の 3 段階 84 試行 A/B 監査（連続 CEGIS 誤受理 `0/4=0.0%` vs 有限格子 `6/9=66.7%`、`F2` 修復 `100%`、検証器比率 `0.575%`） |
 
 ---
 

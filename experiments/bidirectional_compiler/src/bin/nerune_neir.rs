@@ -34,6 +34,10 @@ use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::identifiability::audit_local_identifiability;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
+use nerune_bidir_exp::looped_transformer::{
+    compile_bounded_loop_hir_to_looped_model, verified_iwsp_verify_deep_candidate_sism,
+    verified_iwsp_verify_looped_candidate_sism,
+};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
 use nerune_bidir_exp::nabi_bundle::verify_tiny_chat_bundle_dir;
 use nerune_bidir_exp::neir::{
@@ -88,7 +92,8 @@ fn print_usage() {
            nerune-neir verify-overlay <overlay_bundle_dir> [--check-base-weights] [--base-model <dir>]\n\
            nerune-neir compile-deep --input <file.ceru> --fn <f1[,f2,...]> [--max-depth L] [--radius R] --out-neir <out.neir> [--out-source <recon.ceru>]\n\
            nerune-neir diff-verify --lhs <a.neir> --rhs <b.neir> [--radius R] [--eps E] [--mode ibp|diff_ibp|zonotope] [--max-boxes N]\n\
-           nerune-neir identifiability <file.neir> [--radius R] [--probes N]"
+           nerune-neir identifiability <file.neir> [--radius R] [--probes N]\n\
+           nerune-neir verified-iwsp --mode deep|looped --spec <spec.ceru> --spec-fn <name> --candidate <cand.ceru> --cand-fn <name> --lo <v0,...> --hi <v0,...> [--eps E] [--max-boxes N] [--max-depth L] [--grid-n G]"
     );
 }
 
@@ -1076,6 +1081,94 @@ fn run() -> Result<(), String> {
             let (doc, _) = NeirV2Document::from_neir_text(&txt).map_err(|d| d.to_string())?;
             let mlp = doc.to_deep_relu_mlp().map_err(|d| d.to_string())?;
             let rep = audit_local_identifiability(&mlp, radius, probes, 1.0e-9);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&rep)
+                    .map_err(|e| format!("Serialize report: {e}"))?
+            );
+            Ok(())
+        }
+        "verified-iwsp" => {
+            let mode = require_flag(rest, "--mode")?;
+            let spec_path = require_flag(rest, "--spec")?;
+            let spec_fn = require_flag(rest, "--spec-fn")?;
+            let cand_path = require_flag(rest, "--candidate")?;
+            let cand_fn = require_flag(rest, "--cand-fn")?;
+            let lo_str = require_flag(rest, "--lo")?;
+            let hi_str = require_flag(rest, "--hi")?;
+            let parse_vec = |raw: &str, name: &str| -> Result<Vec<f64>, String> {
+                raw.split(',')
+                    .map(|s| {
+                        s.trim()
+                            .parse::<f64>()
+                            .map_err(|_| format!("Invalid {name} coordinate `{s}`"))
+                    })
+                    .collect()
+            };
+            let lo = parse_vec(&lo_str, "--lo")?;
+            let hi = parse_vec(&hi_str, "--hi")?;
+            let eps: f64 = flag_val(rest, "--eps")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --eps `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0e-6);
+            let max_boxes: usize = flag_val(rest, "--max-boxes")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-boxes `{s}`")))
+                .transpose()?
+                .unwrap_or(256);
+            let max_depth: usize = flag_val(rest, "--max-depth")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-depth `{s}`")))
+                .transpose()?
+                .unwrap_or(4);
+            let grid_n: usize = flag_val(rest, "--grid-n")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --grid-n `{s}`")))
+                .transpose()?
+                .unwrap_or(3);
+
+            let spec_src =
+                fs::read_to_string(&spec_path).map_err(|e| format!("Read `{spec_path}`: {e}"))?;
+            let cand_src =
+                fs::read_to_string(&cand_path).map_err(|e| format!("Read `{cand_path}`: {e}"))?;
+            let spec_hir = cerune_lang::compile_to_ir(&spec_src)
+                .map_err(|d| format!("Spec compile_to_ir failed: {d:?}"))?;
+
+            let rep = match mode.as_str() {
+                "deep" => {
+                    let spec_mlp =
+                        compile_multi_output_hir_to_deep_mlp(&spec_hir, &[spec_fn.as_str()], max_depth)
+                            .map_err(|d| d.to_string())?;
+                    verified_iwsp_verify_deep_candidate_sism(
+                        &cand_src,
+                        &cand_fn,
+                        &spec_mlp,
+                        &lo,
+                        &hi,
+                        eps,
+                        max_boxes,
+                        max_depth,
+                        grid_n,
+                    )
+                }
+                "looped" => {
+                    let spec_model =
+                        compile_bounded_loop_hir_to_looped_model(&spec_hir, spec_fn.as_str())
+                            .map_err(|d| d.to_string())?;
+                    verified_iwsp_verify_looped_candidate_sism(
+                        &cand_src,
+                        &cand_fn,
+                        &spec_model,
+                        &lo,
+                        &hi,
+                        eps,
+                        max_boxes,
+                        grid_n,
+                    )
+                }
+                other => {
+                    return Err(format!(
+                        "Unsupported --mode `{other}` (expected `deep` or `looped`)"
+                    ));
+                }
+            };
             println!(
                 "{}",
                 serde_json::to_string_pretty(&rep)

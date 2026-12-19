@@ -22,9 +22,13 @@ use cerune_lang::ir::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::deep_model::t8_row_f64_safety_margin;
+use crate::deep_model::{
+    DeepDenseLayer, DeepReLUMLP, compile_multi_output_hir_to_deep_mlp, t8_row_f64_safety_margin,
+};
 use crate::diagnostics::{CompilerDiagnostic, FailureCategory};
-use crate::diff_verify::{CounterexampleWitness, DiffVerifyStatus};
+use crate::diff_verify::{
+    CounterexampleWitness, DiffVerifyMode, DiffVerifyStatus, verify_differential_equivalence,
+};
 use crate::smooth_diff_verify::{coupled_smooth_act_diff_interval, interval_mul_sound};
 use crate::smooth_model::SmoothActivation;
 
@@ -246,6 +250,222 @@ impl LoopedModel {
             }
         }
         (self.coda(&h), executed, last_delta)
+    }
+
+    /// Exactly unrolls a `ReLU` `LoopedModel` for `loops` iterations into a `DeepReLUMLP`
+    /// using the T86 skip-pair identity (`u = ReLU(u) - ReLU(-u)`) and ReLU idempotence
+    /// (`ReLU(ReLU(u)) = ReLU(u)`).
+    ///
+    /// Because the unrolled `DeepReLUMLP` is mathematically identical to `forward_vec(x, loops)`
+    /// on all real inputs, downstream `DifferentialZonotope` (SISM + Branch-and-Bound) can
+    /// certify continuous equivalence across arbitrary hidden widths, orderings, rescalings,
+    /// and even differing loop counts!
+    pub fn unroll_relu_to_deep_mlp(&self, loops: usize) -> Result<DeepReLUMLP, CompilerDiagnostic> {
+        let blk = &self.block;
+        if blk.activation != LoopedActivation::ReLU {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::IrRepresentationLimit,
+                "looped_unroll_to_deep_mlp",
+                "Exact unrolling to DeepReLUMLP currently supports LoopedActivation::ReLU only",
+                None,
+                None,
+            ));
+        }
+        if blk.d_inject != 0 && blk.d_inject != self.d_in {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::IrRepresentationLimit,
+                "looped_unroll_to_deep_mlp",
+                format!(
+                    "Unsupported d_inject={} (expected 0 or d_in={})",
+                    blk.d_inject, self.d_in
+                ),
+                None,
+                None,
+            ));
+        }
+        if blk.d_state != self.d_state {
+            return Err(CompilerDiagnostic::new(
+                FailureCategory::IrRepresentationLimit,
+                "looped_unroll_to_deep_mlp",
+                "block.d_state must equal model.d_state",
+                None,
+                None,
+            ));
+        }
+
+        let d_in = self.d_in;
+        let d_s = self.d_state;
+        let d_out = self.d_out;
+        let d_h = blk.d_hidden;
+        let d_inj = blk.d_inject;
+        let in_w = d_s + d_inj;
+
+        // Zero-loop degenerate case: pure affine readout of prelude
+        if loops == 0 {
+            let mut weight = vec![0.0_f64; d_out * d_in];
+            let mut bias = self.coda_b.clone();
+            for o in 0..d_out {
+                for s in 0..d_s {
+                    let cw = self.coda_w[o * d_s + s];
+                    bias[o] += cw * self.prelude_b[s];
+                    for c in 0..d_in {
+                        weight[o * d_in + c] += cw * self.prelude_w[s * d_in + c];
+                    }
+                }
+            }
+            return Ok(DeepReLUMLP {
+                d_in,
+                layers: vec![DeepDenseLayer {
+                    in_dim: d_in,
+                    out_dim: d_out,
+                    weight,
+                    bias,
+                    is_relu: false,
+                }],
+            });
+        }
+
+        let carry_h = blk.has_residual;
+        let carry_x = d_inj == d_in;
+        let h_off = d_h;
+        let x_off = d_h + if carry_h { 2 * d_s } else { 0 };
+        let layer_w = x_off + if carry_x { 2 * d_in } else { 0 };
+
+        let mut layers = Vec::with_capacity(loops + 1);
+
+        // Layer 0: [z_0; (h_pos_0, h_neg_0); (x_pos, x_neg)]
+        let mut w0 = vec![0.0_f64; layer_w * d_in];
+        let mut b0 = vec![0.0_f64; layer_w];
+        for j in 0..d_h {
+            let mut bj = blk.b_in[j];
+            for s in 0..d_s {
+                let wh = blk.w_in[j * in_w + s];
+                bj += wh * self.prelude_b[s];
+                for c in 0..d_in {
+                    w0[j * d_in + c] += wh * self.prelude_w[s * d_in + c];
+                }
+            }
+            if carry_x {
+                for c in 0..d_in {
+                    w0[j * d_in + c] += blk.w_in[j * in_w + d_s + c];
+                }
+            }
+            b0[j] = bj;
+        }
+        if carry_h {
+            for s in 0..d_s {
+                let rp = h_off + s;
+                let rn = h_off + d_s + s;
+                b0[rp] = self.prelude_b[s];
+                b0[rn] = -self.prelude_b[s];
+                for c in 0..d_in {
+                    let pv = self.prelude_w[s * d_in + c];
+                    w0[rp * d_in + c] = pv;
+                    w0[rn * d_in + c] = -pv;
+                }
+            }
+        }
+        if carry_x {
+            for c in 0..d_in {
+                w0[(x_off + c) * d_in + c] = 1.0;
+                w0[(x_off + d_in + c) * d_in + c] = -1.0;
+            }
+        }
+        layers.push(DeepDenseLayer {
+            in_dim: d_in,
+            out_dim: layer_w,
+            weight: w0,
+            bias: b0,
+            is_relu: true,
+        });
+
+        // Layers 1..loops: substitute h_t = (h_pos - h_neg) + alpha * (W_out @ z_{t-1} + b_out)
+        for _ in 1..loops {
+            let mut wt = vec![0.0_f64; layer_w * layer_w];
+            let mut bt = vec![0.0_f64; layer_w];
+            for j in 0..d_h {
+                let mut bj = blk.b_in[j];
+                for s in 0..d_s {
+                    let wh = blk.w_in[j * in_w + s];
+                    bj += wh * blk.alpha * blk.b_out[s];
+                    for k in 0..d_h {
+                        wt[j * layer_w + k] += wh * blk.alpha * blk.w_out[s * d_h + k];
+                    }
+                    if carry_h {
+                        wt[j * layer_w + h_off + s] += wh;
+                        wt[j * layer_w + h_off + d_s + s] -= wh;
+                    }
+                }
+                if carry_x {
+                    for c in 0..d_in {
+                        let wx = blk.w_in[j * in_w + d_s + c];
+                        wt[j * layer_w + x_off + c] += wx;
+                        wt[j * layer_w + x_off + d_in + c] -= wx;
+                    }
+                }
+                bt[j] = bj;
+            }
+            if carry_h {
+                for s in 0..d_s {
+                    let rp = h_off + s;
+                    let rn = h_off + d_s + s;
+                    let bs = blk.alpha * blk.b_out[s];
+                    bt[rp] = bs;
+                    bt[rn] = -bs;
+                    for k in 0..d_h {
+                        let w_sk = blk.alpha * blk.w_out[s * d_h + k];
+                        wt[rp * layer_w + k] = w_sk;
+                        wt[rn * layer_w + k] = -w_sk;
+                    }
+                    wt[rp * layer_w + h_off + s] = 1.0;
+                    wt[rp * layer_w + h_off + d_s + s] = -1.0;
+                    wt[rn * layer_w + h_off + s] = -1.0;
+                    wt[rn * layer_w + h_off + d_s + s] = 1.0;
+                }
+            }
+            if carry_x {
+                // ReLU idempotence on non-negative skip channels
+                for c in 0..d_in {
+                    let rp = x_off + c;
+                    let rn = x_off + d_in + c;
+                    wt[rp * layer_w + rp] = 1.0;
+                    wt[rn * layer_w + rn] = 1.0;
+                }
+            }
+            layers.push(DeepDenseLayer {
+                in_dim: layer_w,
+                out_dim: layer_w,
+                weight: wt,
+                bias: bt,
+                is_relu: true,
+            });
+        }
+
+        // Readout layer: y = coda_w @ h_R + coda_b
+        let mut wr = vec![0.0_f64; d_out * layer_w];
+        let mut br = self.coda_b.clone();
+        for o in 0..d_out {
+            for s in 0..d_s {
+                let cw = self.coda_w[o * d_s + s];
+                br[o] += cw * blk.alpha * blk.b_out[s];
+                for k in 0..d_h {
+                    wr[o * layer_w + k] += cw * blk.alpha * blk.w_out[s * d_h + k];
+                }
+                if carry_h {
+                    wr[o * layer_w + h_off + s] += cw;
+                    wr[o * layer_w + h_off + d_s + s] -= cw;
+                }
+            }
+        }
+        layers.push(DeepDenseLayer {
+            in_dim: layer_w,
+            out_dim: d_out,
+            weight: wr,
+            bias: br,
+            is_relu: false,
+        });
+
+        Ok(DeepReLUMLP { d_in, layers })
     }
 }
 
@@ -1528,6 +1748,545 @@ pub fn verified_iwsp_check_looped_candidate(
 impl LoopedDiffReport {
     fn max_diff_upper_bound_compat(&self) -> f64 {
         self.coupled_loop_diff_ibp_ub
+    }
+}
+
+/// Structured CLI report emitted by `nerune-neir verified-iwsp`.
+///
+/// Combines sound continuous-domain verification (`DifferentialZonotope` + SISM +
+/// Branch-and-Bound, using exact `unroll_relu_to_deep_mlp` for weight-tied loops) with
+/// an optional sparse finite-grid check to empirically measure `CE22` false-pass rates
+/// during live LLM CEGIS loops.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VerifiedIwspCliReport {
+    pub mode: String,
+    pub accepted: bool,
+    pub failure_category: Option<FailureCategory>,
+    pub compiled_params: Option<usize>,
+    pub hidden_depth: Option<usize>,
+    pub default_loops: Option<usize>,
+    pub diff_status: Option<DiffVerifyStatus>,
+    pub max_diff_ub: Option<f64>,
+    pub boxes_evaluated: Option<usize>,
+    pub finite_grid_points_checked: usize,
+    pub finite_grid_max_err: Option<f64>,
+    pub finite_grid_passed: bool,
+    pub finite_grid_false_pass: bool,
+    pub step_lipschitz_ub: Option<f64>,
+    pub is_banach_contraction: Option<bool>,
+    pub counterexample: Option<CounterexampleWitness>,
+    pub witness_bundle: Vec<CounterexampleWitness>,
+    pub feedback_message: String,
+}
+
+fn collect_diverse_witness_bundle_deep(
+    spec: &DeepReLUMLP,
+    cand: &DeepReLUMLP,
+    lo: &[f64],
+    hi: &[f64],
+    eps_tol: f64,
+    primary: Option<&CounterexampleWitness>,
+    max_witnesses: usize,
+) -> Vec<CounterexampleWitness> {
+    if spec.d_in != cand.d_in || spec.output_dim() != cand.output_dim() || max_witnesses == 0 {
+        return Vec::new();
+    }
+    let mut bundle: Vec<CounterexampleWitness> = Vec::new();
+    let is_dup = |x: &[f64], existing: &[CounterexampleWitness]| -> bool {
+        existing.iter().any(|w| {
+            w.x.iter()
+                .zip(x)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0_f64, f64::max)
+                <= 1.0e-9
+        })
+    };
+    if let Some(p) = primary {
+        if p.max_abs_diff > eps_tol {
+            bundle.push(p.clone());
+        }
+    }
+    let d = lo.len();
+    let mut probes: Vec<Vec<f64>> = vec![
+        lo.to_vec(),
+        hi.to_vec(),
+        (0..d).map(|j| 0.5 * (lo[j] + hi[j])).collect(),
+        (0..d).map(|j| 0.75 * lo[j] + 0.25 * hi[j]).collect(),
+        (0..d).map(|j| 0.25 * lo[j] + 0.75 * hi[j]).collect(),
+    ];
+    for j in 0..d {
+        let mut c1 = lo.to_vec();
+        c1[j] = hi[j];
+        probes.push(c1);
+        let mut c2 = hi.to_vec();
+        c2[j] = lo[j];
+        probes.push(c2);
+    }
+    for x in probes {
+        if bundle.len() >= max_witnesses {
+            break;
+        }
+        if is_dup(&x, &bundle) {
+            continue;
+        }
+        let ya = spec.forward_vec(&x);
+        let yb = cand.forward_vec(&x);
+        let md = ya
+            .iter()
+            .zip(&yb)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f64, f64::max);
+        if md > eps_tol {
+            bundle.push(CounterexampleWitness {
+                x,
+                output_a: ya,
+                output_b: yb,
+                max_abs_diff: md,
+            });
+        }
+    }
+    bundle
+}
+
+fn grid_points_in_box(lo: &[f64], hi: &[f64], grid_n: usize) -> Vec<Vec<f64>> {
+    if lo.is_empty() || grid_n == 0 {
+        return Vec::new();
+    }
+    let mut axes: Vec<Vec<f64>> = Vec::with_capacity(lo.len());
+    let mut total = 1usize;
+    for (&l, &u) in lo.iter().zip(hi) {
+        total = total.saturating_mul(grid_n);
+        if total > 10_000 {
+            // Defensively avoid combinatorial blowup in high dimensions
+            return vec![
+                lo.to_vec(),
+                (0..lo.len()).map(|j| 0.5 * (lo[j] + hi[j])).collect(),
+                hi.to_vec(),
+            ];
+        }
+        if grid_n == 1 {
+            axes.push(vec![0.5 * (l + u)]);
+        } else {
+            let vals: Vec<f64> = (0..grid_n)
+                .map(|i| l + (u - l) * (i as f64) / ((grid_n - 1) as f64))
+                .collect();
+            axes.push(vals);
+        }
+    }
+    let mut pts = vec![Vec::with_capacity(lo.len())];
+    for axis in &axes {
+        let mut next = Vec::with_capacity(pts.len() * axis.len());
+        for p in &pts {
+            for &v in axis {
+                let mut q = p.clone();
+                q.push(v);
+                next.push(q);
+            }
+        }
+        pts = next;
+    }
+    pts
+}
+
+fn eval_finite_grid_deep(
+    spec: &DeepReLUMLP,
+    cand: &DeepReLUMLP,
+    lo: &[f64],
+    hi: &[f64],
+    grid_n: usize,
+    eps_tol: f64,
+) -> (usize, Option<f64>, bool) {
+    if spec.d_in != cand.d_in || spec.output_dim() != cand.output_dim() {
+        return (0, None, false);
+    }
+    let pts = grid_points_in_box(lo, hi, grid_n);
+    if pts.is_empty() {
+        return (0, None, false);
+    }
+    let mut max_err = 0.0_f64;
+    for x in &pts {
+        let ys = spec.forward_vec(x);
+        let yc = cand.forward_vec(x);
+        let md = ys
+            .iter()
+            .zip(&yc)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f64, f64::max);
+        max_err = max_err.max(md);
+    }
+    (pts.len(), Some(max_err), max_err <= eps_tol)
+}
+
+/// Continuously verifies a candidate deep ReLU Cerune source program against a spec
+/// `DeepReLUMLP` using `DifferentialZonotope` (SISM + Branch-and-Bound), while also
+/// measuring a sparse finite-grid check to expose `CE22` false passes.
+#[allow(clippy::too_many_arguments)]
+pub fn verified_iwsp_verify_deep_candidate_sism(
+    candidate_cerune_source: &str,
+    cand_fn: &str,
+    spec: &DeepReLUMLP,
+    lo: &[f64],
+    hi: &[f64],
+    eps_tol: f64,
+    max_boxes: usize,
+    max_depth: usize,
+    grid_n: usize,
+) -> VerifiedIwspCliReport {
+    let hir = match cerune_lang::compile_to_ir(candidate_cerune_source) {
+        Ok(p) => p,
+        Err(e) => {
+            return VerifiedIwspCliReport {
+                mode: "deep".to_string(),
+                accepted: false,
+                failure_category: Some(FailureCategory::SourceSyntaxOrTypeError),
+                compiled_params: None,
+                hidden_depth: None,
+                default_loops: None,
+                diff_status: None,
+                max_diff_ub: None,
+                boxes_evaluated: None,
+                finite_grid_points_checked: 0,
+                finite_grid_max_err: None,
+                finite_grid_passed: false,
+                finite_grid_false_pass: false,
+                step_lipschitz_ub: None,
+                is_banach_contraction: None,
+                counterexample: None,
+                witness_bundle: Vec::new(),
+                feedback_message: format!("Candidate failed Cerune frontend compilation: {e:?}"),
+            };
+        }
+    };
+    let cand = match compile_multi_output_hir_to_deep_mlp(&hir, &[cand_fn], max_depth) {
+        Ok(m) => m,
+        Err(diag) => {
+            return VerifiedIwspCliReport {
+                mode: "deep".to_string(),
+                accepted: false,
+                failure_category: Some(diag.category),
+                compiled_params: None,
+                hidden_depth: None,
+                default_loops: None,
+                diff_status: None,
+                max_diff_ub: None,
+                boxes_evaluated: None,
+                finite_grid_points_checked: 0,
+                finite_grid_max_err: None,
+                finite_grid_passed: false,
+                finite_grid_false_pass: false,
+                step_lipschitz_ub: None,
+                is_banach_contraction: None,
+                counterexample: None,
+                witness_bundle: Vec::new(),
+                feedback_message: diag.to_string(),
+            };
+        }
+    };
+
+    let params = cand.total_params();
+    let depth = cand.hidden_depth();
+    let (grid_cnt, grid_err, grid_ok) = eval_finite_grid_deep(spec, &cand, lo, hi, grid_n, eps_tol);
+
+    match verify_differential_equivalence(
+        spec,
+        &cand,
+        lo,
+        hi,
+        eps_tol,
+        DiffVerifyMode::DifferentialZonotope,
+        max_boxes,
+    ) {
+        Ok(rep) => {
+            let accepted = rep.status == DiffVerifyStatus::VerifiedEquivalent;
+            let feedback_message = if accepted {
+                format!(
+                    "ACCEPTED: SISM DifferentialZonotope certified equivalence over domain (max_diff_ub={:.3e} <= {:.3e}, boxes={}, params={params}, depth={depth})",
+                    rep.max_diff_upper_bound, eps_tol, rep.boxes_evaluated
+                )
+            } else if let Some(ref w) = rep.counterexample {
+                format!(
+                    "REFUTED: concrete counterexample x={:?} yields spec={:?} cand={:?} |spec-cand|={:.6} > {:.3e} (box_ub={:.3e}, boxes={})",
+                    w.x, w.output_a, w.output_b, w.max_abs_diff, eps_tol, rep.max_diff_upper_bound, rep.boxes_evaluated
+                )
+            } else {
+                format!(
+                    "INCONCLUSIVE: DifferentialZonotope bound {:.3e} > {:.3e} after {} boxes; simplify or refine weights",
+                    rep.max_diff_upper_bound, eps_tol, rep.boxes_evaluated
+                )
+            };
+            let witness_bundle = if accepted {
+                Vec::new()
+            } else {
+                collect_diverse_witness_bundle_deep(
+                    spec,
+                    &cand,
+                    lo,
+                    hi,
+                    eps_tol,
+                    rep.counterexample.as_ref(),
+                    8,
+                )
+            };
+            VerifiedIwspCliReport {
+                mode: "deep".to_string(),
+                accepted,
+                failure_category: if accepted {
+                    None
+                } else {
+                    Some(FailureCategory::UnverifiableOrGuaranteeFailure)
+                },
+                compiled_params: Some(params),
+                hidden_depth: Some(depth),
+                default_loops: None,
+                diff_status: Some(rep.status),
+                max_diff_ub: Some(rep.max_diff_upper_bound),
+                boxes_evaluated: Some(rep.boxes_evaluated),
+                finite_grid_points_checked: grid_cnt,
+                finite_grid_max_err: grid_err,
+                finite_grid_passed: grid_ok,
+                finite_grid_false_pass: grid_ok && !accepted,
+                step_lipschitz_ub: None,
+                is_banach_contraction: None,
+                counterexample: rep.counterexample,
+                witness_bundle,
+                feedback_message,
+            }
+        }
+        Err(diag) => VerifiedIwspCliReport {
+            mode: "deep".to_string(),
+            accepted: false,
+            failure_category: Some(diag.category),
+            compiled_params: Some(params),
+            hidden_depth: Some(depth),
+            default_loops: None,
+            diff_status: None,
+            max_diff_ub: None,
+            boxes_evaluated: None,
+            finite_grid_points_checked: grid_cnt,
+            finite_grid_max_err: grid_err,
+            finite_grid_passed: grid_ok,
+            finite_grid_false_pass: grid_ok,
+            step_lipschitz_ub: None,
+            is_banach_contraction: None,
+            counterexample: None,
+            witness_bundle: Vec::new(),
+            feedback_message: diag.to_string(),
+        },
+    }
+}
+
+/// Continuously verifies a candidate bounded-loop Cerune source program against a spec
+/// `LoopedModel` by exact `unroll_relu_to_deep_mlp` + `DifferentialZonotope` (SISM + B&B),
+/// preserving `F2` rejection on unbounded loops while handling cross-width / cross-ordering /
+/// cross-depth candidates soundly!
+#[allow(clippy::too_many_arguments)]
+pub fn verified_iwsp_verify_looped_candidate_sism(
+    candidate_cerune_source: &str,
+    cand_fn: &str,
+    spec: &LoopedModel,
+    lo: &[f64],
+    hi: &[f64],
+    eps_tol: f64,
+    max_boxes: usize,
+    grid_n: usize,
+) -> VerifiedIwspCliReport {
+    let hir = match cerune_lang::compile_to_ir(candidate_cerune_source) {
+        Ok(p) => p,
+        Err(e) => {
+            return VerifiedIwspCliReport {
+                mode: "looped".to_string(),
+                accepted: false,
+                failure_category: Some(FailureCategory::SourceSyntaxOrTypeError),
+                compiled_params: None,
+                hidden_depth: None,
+                default_loops: None,
+                diff_status: None,
+                max_diff_ub: None,
+                boxes_evaluated: None,
+                finite_grid_points_checked: 0,
+                finite_grid_max_err: None,
+                finite_grid_passed: false,
+                finite_grid_false_pass: false,
+                step_lipschitz_ub: None,
+                is_banach_contraction: None,
+                counterexample: None,
+                witness_bundle: Vec::new(),
+                feedback_message: format!("Candidate failed Cerune frontend compilation: {e:?}"),
+            };
+        }
+    };
+    let cand = match compile_bounded_loop_hir_to_looped_model(&hir, cand_fn) {
+        Ok(m) => m,
+        Err(diag) => {
+            return VerifiedIwspCliReport {
+                mode: "looped".to_string(),
+                accepted: false,
+                failure_category: Some(diag.category),
+                compiled_params: None,
+                hidden_depth: None,
+                default_loops: None,
+                diff_status: None,
+                max_diff_ub: None,
+                boxes_evaluated: None,
+                finite_grid_points_checked: 0,
+                finite_grid_max_err: None,
+                finite_grid_passed: false,
+                finite_grid_false_pass: false,
+                step_lipschitz_ub: None,
+                is_banach_contraction: None,
+                counterexample: None,
+                witness_bundle: Vec::new(),
+                feedback_message: diag.to_string(),
+            };
+        }
+    };
+
+    let params = cand.total_params();
+    let cand_loops = cand.default_loops;
+    let self_lip = verify_looped_differential_box(&cand, &cand, lo, hi, cand_loops, eps_tol)
+        .ok()
+        .map(|r| (r.step_lipschitz_ub, r.is_banach_contraction));
+
+    let spec_deep = match spec.unroll_relu_to_deep_mlp(spec.default_loops) {
+        Ok(m) => m,
+        Err(diag) => {
+            return VerifiedIwspCliReport {
+                mode: "looped".to_string(),
+                accepted: false,
+                failure_category: Some(diag.category),
+                compiled_params: Some(params),
+                hidden_depth: None,
+                default_loops: Some(cand_loops),
+                diff_status: None,
+                max_diff_ub: None,
+                boxes_evaluated: None,
+                finite_grid_points_checked: 0,
+                finite_grid_max_err: None,
+                finite_grid_passed: false,
+                finite_grid_false_pass: false,
+                step_lipschitz_ub: self_lip.map(|v| v.0),
+                is_banach_contraction: self_lip.map(|v| v.1),
+                counterexample: None,
+                witness_bundle: Vec::new(),
+                feedback_message: format!("Spec unroll failed: {diag}"),
+            };
+        }
+    };
+    let cand_deep = match cand.unroll_relu_to_deep_mlp(cand_loops) {
+        Ok(m) => m,
+        Err(diag) => {
+            return VerifiedIwspCliReport {
+                mode: "looped".to_string(),
+                accepted: false,
+                failure_category: Some(diag.category),
+                compiled_params: Some(params),
+                hidden_depth: None,
+                default_loops: Some(cand_loops),
+                diff_status: None,
+                max_diff_ub: None,
+                boxes_evaluated: None,
+                finite_grid_points_checked: 0,
+                finite_grid_max_err: None,
+                finite_grid_passed: false,
+                finite_grid_false_pass: false,
+                step_lipschitz_ub: self_lip.map(|v| v.0),
+                is_banach_contraction: self_lip.map(|v| v.1),
+                counterexample: None,
+                witness_bundle: Vec::new(),
+                feedback_message: format!("Candidate unroll failed: {diag}"),
+            };
+        }
+    };
+
+    let depth = cand_deep.hidden_depth();
+    let (grid_cnt, grid_err, grid_ok) =
+        eval_finite_grid_deep(&spec_deep, &cand_deep, lo, hi, grid_n, eps_tol);
+
+    match verify_differential_equivalence(
+        &spec_deep,
+        &cand_deep,
+        lo,
+        hi,
+        eps_tol,
+        DiffVerifyMode::DifferentialZonotope,
+        max_boxes,
+    ) {
+        Ok(rep) => {
+            let accepted = rep.status == DiffVerifyStatus::VerifiedEquivalent;
+            let feedback_message = if accepted {
+                format!(
+                    "ACCEPTED: unrolled SISM DifferentialZonotope certified equivalence across R={cand_loops} loop steps (max_diff_ub={:.3e} <= {:.3e}, boxes={}, params={params})",
+                    rep.max_diff_upper_bound, eps_tol, rep.boxes_evaluated
+                )
+            } else if let Some(ref w) = rep.counterexample {
+                format!(
+                    "REFUTED: concrete counterexample x={:?} yields spec={:?} cand={:?} |spec-cand|={:.6} > {:.3e} (box_ub={:.3e}, loops={cand_loops}, boxes={})",
+                    w.x, w.output_a, w.output_b, w.max_abs_diff, eps_tol, rep.max_diff_upper_bound, rep.boxes_evaluated
+                )
+            } else {
+                format!(
+                    "INCONCLUSIVE: unrolled DifferentialZonotope bound {:.3e} > {:.3e} after {} boxes (loops={cand_loops})",
+                    rep.max_diff_upper_bound, eps_tol, rep.boxes_evaluated
+                )
+            };
+            let witness_bundle = if accepted {
+                Vec::new()
+            } else {
+                collect_diverse_witness_bundle_deep(
+                    &spec_deep,
+                    &cand_deep,
+                    lo,
+                    hi,
+                    eps_tol,
+                    rep.counterexample.as_ref(),
+                    8,
+                )
+            };
+            VerifiedIwspCliReport {
+                mode: "looped".to_string(),
+                accepted,
+                failure_category: if accepted {
+                    None
+                } else {
+                    Some(FailureCategory::UnverifiableOrGuaranteeFailure)
+                },
+                compiled_params: Some(params),
+                hidden_depth: Some(depth),
+                default_loops: Some(cand_loops),
+                diff_status: Some(rep.status),
+                max_diff_ub: Some(rep.max_diff_upper_bound),
+                boxes_evaluated: Some(rep.boxes_evaluated),
+                finite_grid_points_checked: grid_cnt,
+                finite_grid_max_err: grid_err,
+                finite_grid_passed: grid_ok,
+                finite_grid_false_pass: grid_ok && !accepted,
+                step_lipschitz_ub: self_lip.map(|v| v.0),
+                is_banach_contraction: self_lip.map(|v| v.1),
+                counterexample: rep.counterexample,
+                witness_bundle,
+                feedback_message,
+            }
+        }
+        Err(diag) => VerifiedIwspCliReport {
+            mode: "looped".to_string(),
+            accepted: false,
+            failure_category: Some(diag.category),
+            compiled_params: Some(params),
+            hidden_depth: Some(depth),
+            default_loops: Some(cand_loops),
+            diff_status: None,
+            max_diff_ub: None,
+            boxes_evaluated: None,
+            finite_grid_points_checked: grid_cnt,
+            finite_grid_max_err: grid_err,
+            finite_grid_passed: grid_ok,
+            finite_grid_false_pass: grid_ok,
+            step_lipschitz_ub: self_lip.map(|v| v.0),
+            is_banach_contraction: self_lip.map(|v| v.1),
+            counterexample: None,
+            witness_bundle: Vec::new(),
+            feedback_message: diag.to_string(),
+        },
     }
 }
 

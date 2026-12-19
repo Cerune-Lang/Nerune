@@ -2,7 +2,7 @@
 
 日本語 | [English](model-semantic-ir-bidirectional-verification.en.md)
 
-[ドキュメント案内](../README.md) | [研究範囲・実測・反例](../research-overview.ja.md) | [参考文献一覧（REFERENCES.md）](../../REFERENCES.md) | [双方向コンパイラ README](../../experiments/bidirectional_compiler/README.md) | [Lean 4 検証 README](../../experiments/formal_verification/README.md)
+[ドキュメント案内](../README.md) | [実 LLM Verified-iWSP 実測](verified-iwsp-real-llm-cegis.ja.md) | [研究範囲・実測・反例](../research-overview.ja.md) | [参考文献一覧（REFERENCES.md）](../../REFERENCES.md) | [双方向コンパイラ README](../../experiments/bidirectional_compiler/README.md) | [Lean 4 検証 README](../../experiments/formal_verification/README.md)
 
 ---
 
