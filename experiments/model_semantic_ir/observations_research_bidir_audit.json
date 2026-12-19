@@ -1,6 +1,6 @@
 {
   "schema": "nerune-research-bidir-audit-v1",
-  "generated_at_utc": "2026-12-18T21:12:15.722206+00:00",
+  "generated_at_utc": "2026-12-19T00:57:40.512055+00:00",
   "R1_differential_verification": {
     "R1a_identical": {
       "naive_independent_ibp_ub": 5.579500000000049,
@@ -411,6 +411,111 @@
       "silu_exceeds_unit_lip_0p4": true,
       "gelu_max_deriv_at_z_inf": 1.128993068658772,
       "silu_max_deriv_at_z_inf": 1.099839320128867
+    }
+  },
+  "R5_looped_transformer_and_verified_iwsp": {
+    "R5a_contractive_silu_depth_sweep": [
+      {
+        "loops": 1,
+        "naive_ibp_ub": 0.30585087594095905,
+        "coupled_loop_diff_ibp_ub": 0.00022486799735771374,
+        "tightness_gain_vs_naive": 1360.1351883541704,
+        "step_lipschitz_ub": 0.1500321663638866,
+        "geometric_lipschitz_bound": 0.00034800213861061033,
+        "is_banach_contraction": true,
+        "uniform_all_depth_bound": 0.0004094297746796808
+      },
+      {
+        "loops": 2,
+        "naive_ibp_ub": 0.16082921030449243,
+        "coupled_loop_diff_ibp_ub": 0.0001511608124387548,
+        "tightness_gain_vs_naive": 1063.9610075505182,
+        "step_lipschitz_ub": 0.1500321663638866,
+        "geometric_lipschitz_bound": 0.0004002136533656257,
+        "is_banach_contraction": true,
+        "uniform_all_depth_bound": 0.0004094297746796808
+      },
+      {
+        "loops": 4,
+        "naive_ibp_ub": 0.1474852018731688,
+        "coupled_loop_diff_ibp_ub": 0.00013982494539629462,
+        "tightness_gain_vs_naive": 1054.7846198342029,
+        "step_lipschitz_ub": 0.1500321663638866,
+        "geometric_lipschitz_bound": 0.0004092223230058453,
+        "is_banach_contraction": true,
+        "uniform_all_depth_bound": 0.0004094297746796808
+      },
+      {
+        "loops": 8,
+        "naive_ibp_ub": 0.14739393896218891,
+        "coupled_loop_diff_ibp_ub": 0.00013966892755259698,
+        "tightness_gain_vs_naive": 1055.3094488871393,
+        "step_lipschitz_ub": 0.1500321663638866,
+        "geometric_lipschitz_bound": 0.0004094296695671569,
+        "is_banach_contraction": true,
+        "uniform_all_depth_bound": 0.0004094297746796808
+      },
+      {
+        "loops": 16,
+        "naive_ibp_ub": 0.14739393493553732,
+        "coupled_loop_diff_ibp_ub": 0.00013966891062009392,
+        "tightness_gain_vs_naive": 1055.3095479956585,
+        "step_lipschitz_ub": 0.1500321663638866,
+        "geometric_lipschitz_bound": 0.00040942977467965387,
+        "is_banach_contraction": true,
+        "uniform_all_depth_bound": 0.0004094297746796808
+      }
+    ],
+    "R5b_deeploop_residual_scaling": [
+      {
+        "loops": 1,
+        "unscaled_alpha1_h_max": 2.0,
+        "deeploop_beta_8r_h_max": 1.3535533905932737,
+        "mean_step_inv_r_h_max": 2.0
+      },
+      {
+        "loops": 4,
+        "unscaled_alpha1_h_max": 16.0,
+        "deeploop_beta_8r_h_max": 1.9176804305986277,
+        "mean_step_inv_r_h_max": 2.44140625
+      },
+      {
+        "loops": 8,
+        "unscaled_alpha1_h_max": 256.0,
+        "deeploop_beta_8r_h_max": 2.565784513950348,
+        "mean_step_inv_r_h_max": 2.565784513950348
+      },
+      {
+        "loops": 16,
+        "unscaled_alpha1_h_max": 65536.0,
+        "deeploop_beta_8r_h_max": 3.8774136672950883,
+        "mean_step_inv_r_h_max": 2.6379284973666
+      },
+      {
+        "loops": 32,
+        "unscaled_alpha1_h_max": 4294967296.0,
+        "deeploop_beta_8r_h_max": 6.958666757218808,
+        "mean_step_inv_r_h_max": 2.676990129378183
+      }
+    ],
+    "R5c_dynamic_exit_gate": {
+      "max_loops": 16,
+      "eta": 1e-05,
+      "mean_executed_loops": 4.88,
+      "max_executed_loops": 5,
+      "max_output_err_vs_full_r16": 3.0843431911287134e-07
+    },
+    "R5d_verified_iwsp_ce22_separation": {
+      "finite_grid_points": [
+        -1.0,
+        0.0,
+        1.0
+      ],
+      "finite_grid_max_err": 0.0,
+      "finite_grid_claims_pass": true,
+      "continuous_witness_x": 0.5,
+      "continuous_witness_err": 1.0,
+      "cegis_verifier_refutes": true
     }
   }
 }

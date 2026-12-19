@@ -1,0 +1,599 @@
+// Nerune Library: Looped / Recurrent-Depth Transformer primitives (f64).
+// Pure library module (no `main` or top-level statements; CPS-ready).
+//
+// Models Prelude -> Shared Recurrent Block (repeated R times, optional input injection,
+// residual scale alpha for DeepLoop stability) -> Coda, with Ouro/LoopFormer-style dynamic
+// exit-gate early halting and Coupled Loop Differential IBP + Banach contraction checking.
+
+import "../../vendor/quantelia/linalg.ceru" as la;
+import "./activation.ceru" as act;
+import "../diff_verify.ceru" as dv;
+
+pub type LoopedBlock {
+    d_state: i64,
+    d_inject: i64,
+    d_hidden: i64,
+    activation: act::Activation,
+    has_residual: bool,
+    alpha: f64,
+    w_in: [f64],
+    b_in: [f64],
+    w_out: [f64],
+    b_out: [f64],
+}
+
+pub type LoopedModel {
+    d_in: i64,
+    d_state: i64,
+    d_out: i64,
+    default_loops: i64,
+    prelude_w: [f64],
+    prelude_b: [f64],
+    block: LoopedBlock,
+    coda_w: [f64],
+    coda_b: [f64],
+}
+
+pub type ExitGateResult {
+    output: [f64],
+    executed_loops: i64,
+    last_step_delta: f64,
+}
+
+pub type LoopedDiffResult {
+    max_diff_ub: f64,
+    naive_diff_ub: f64,
+    step_lipschitz_ub: f64,
+    is_banach_contraction: bool,
+}
+
+pub fn make_looped_block(
+    d_state: i64,
+    d_inject: i64,
+    d_hidden: i64,
+    activation: act::Activation,
+    has_residual: bool,
+    alpha: f64,
+    w_in: [f64],
+    b_in: [f64],
+    w_out: [f64],
+    b_out: [f64],
+) -> LoopedBlock {
+    return LoopedBlock {
+        d_state: d_state,
+        d_inject: d_inject,
+        d_hidden: d_hidden,
+        activation: activation,
+        has_residual: has_residual,
+        alpha: alpha,
+        w_in: w_in,
+        b_in: b_in,
+        w_out: w_out,
+        b_out: b_out,
+    };
+}
+
+pub fn make_looped_model(
+    d_in: i64,
+    d_state: i64,
+    d_out: i64,
+    default_loops: i64,
+    prelude_w: [f64],
+    prelude_b: [f64],
+    block: LoopedBlock,
+    coda_w: [f64],
+    coda_b: [f64],
+) -> LoopedModel {
+    return LoopedModel {
+        d_in: d_in,
+        d_state: d_state,
+        d_out: d_out,
+        default_loops: default_loops,
+        prelude_w: prelude_w,
+        prelude_b: prelude_b,
+        block: block,
+        coda_w: coda_w,
+        coda_b: coda_b,
+    };
+}
+
+pub fn prelude_forward(model: LoopedModel, x: [f64]) -> [f64] {
+    mut h: [f64] = array_repeat::<f64>(0.0, model.d_state);
+    mut r: i64 = 0;
+    while r < model.d_state {
+        base: i64 = r * model.d_in;
+        mut acc: f64 = model.prelude_b[r];
+        mut c: i64 = 0;
+        while c < model.d_in {
+            acc = acc + model.prelude_w[base + c] * x[c];
+            c = c + 1;
+        }
+        h[r] = acc;
+        r = r + 1;
+    }
+    return h;
+}
+
+pub fn block_step(blk: LoopedBlock, h: [f64], x_inj: [f64]) -> [f64] {
+    in_w: i64 = blk.d_state + blk.d_inject;
+    mut z_act: [f64] = array_repeat::<f64>(0.0, blk.d_hidden);
+    mut j: i64 = 0;
+    while j < blk.d_hidden {
+        base: i64 = j * in_w;
+        mut acc: f64 = blk.b_in[j];
+        mut c: i64 = 0;
+        while c < blk.d_state {
+            acc = acc + blk.w_in[base + c] * h[c];
+            c = c + 1;
+        }
+        mut xi: i64 = 0;
+        while xi < blk.d_inject {
+            acc = acc + blk.w_in[base + blk.d_state + xi] * x_inj[xi];
+            xi = xi + 1;
+        }
+        z_act[j] = act::eval_scalar(blk.activation, acc);
+        j = j + 1;
+    }
+    mut h_next: [f64] = array_repeat::<f64>(0.0, blk.d_state);
+    mut r: i64 = 0;
+    while r < blk.d_state {
+        base: i64 = r * blk.d_hidden;
+        mut acc: f64 = blk.b_out[r];
+        mut k: i64 = 0;
+        while k < blk.d_hidden {
+            acc = acc + blk.w_out[base + k] * z_act[k];
+            k = k + 1;
+        }
+        if blk.has_residual {
+            h_next[r] = h[r] + blk.alpha * acc;
+        } else {
+            h_next[r] = blk.alpha * acc;
+        }
+        r = r + 1;
+    }
+    return h_next;
+}
+
+pub fn coda_forward(model: LoopedModel, h: [f64]) -> [f64] {
+    mut y: [f64] = array_repeat::<f64>(0.0, model.d_out);
+    mut r: i64 = 0;
+    while r < model.d_out {
+        base: i64 = r * model.d_state;
+        mut acc: f64 = model.coda_b[r];
+        mut c: i64 = 0;
+        while c < model.d_state {
+            acc = acc + model.coda_w[base + c] * h[c];
+            c = c + 1;
+        }
+        y[r] = acc;
+        r = r + 1;
+    }
+    return y;
+}
+
+pub fn looped_forward(model: LoopedModel, x: [f64], loops: i64) -> [f64] {
+    mut h: [f64] = prelude_forward(model, x);
+    mut t: i64 = 0;
+    while t < loops {
+        h = block_step(model.block, h, x);
+        t = t + 1;
+    }
+    return coda_forward(model, h);
+}
+
+pub fn looped_forward_exit_gate(
+    model: LoopedModel,
+    x: [f64],
+    max_loops: i64,
+    eta: f64,
+) -> ExitGateResult {
+    mut h: [f64] = prelude_forward(model, x);
+    mut executed: i64 = 0;
+    mut last_delta: f64 = 0.0;
+    mut stop: bool = false;
+    while executed < max_loops && !stop {
+        h_next: [f64] = block_step(model.block, h, x);
+        mut d_max: f64 = 0.0;
+        mut i: i64 = 0;
+        while i < model.d_state {
+            d_max = la::max_f64(d_max, la::abs_f64(h_next[i] - h[i]));
+            i = i + 1;
+        }
+        h = h_next;
+        executed = executed + 1;
+        last_delta = d_max;
+        if d_max <= eta {
+            stop = true;
+        }
+    }
+    return ExitGateResult {
+        output: coda_forward(model, h),
+        executed_loops: executed,
+        last_step_delta: last_delta,
+    };
+}
+
+/// Coupled Loop Differential IBP + one-step infinity-norm Lipschitz contraction audit
+/// over D = [lo, hi] across `loops` recurrent steps (matching Rust `looped_transformer.rs`
+/// and Lean 4 Theorems T96-T98).
+pub fn looped_coupled_diff_ibp_t8(
+    a: LoopedModel,
+    b: LoopedModel,
+    lo: [f64],
+    hi: [f64],
+    loops: i64,
+) -> LoopedDiffResult {
+    d_s: i64 = a.d_state;
+    d_inj: i64 = a.block.d_inject;
+    d_h: i64 = a.block.d_hidden;
+    in_w: i64 = d_s + d_inj;
+
+    mut ha_l: [f64] = array_repeat::<f64>(0.0, d_s);
+    mut ha_u: [f64] = array_repeat::<f64>(0.0, d_s);
+    mut hb_l: [f64] = array_repeat::<f64>(0.0, d_s);
+    mut hb_u: [f64] = array_repeat::<f64>(0.0, d_s);
+    mut dh_l: [f64] = array_repeat::<f64>(0.0, d_s);
+    mut dh_u: [f64] = array_repeat::<f64>(0.0, d_s);
+
+    mut r: i64 = 0;
+    while r < d_s {
+        base: i64 = r * a.d_in;
+        mut al: f64 = a.prelude_b[r];
+        mut au: f64 = al;
+        mut bl: f64 = b.prelude_b[r];
+        mut bu: f64 = bl;
+        mut dl: f64 = a.prelude_b[r] - b.prelude_b[r];
+        mut du: f64 = dl;
+        mut exact_z: bool = dl == 0.0;
+        mut c: i64 = 0;
+        while c < a.d_in {
+            wa: f64 = a.prelude_w[base + c];
+            wb: f64 = b.prelude_w[base + c];
+            dw: f64 = wa - wb;
+            if wa != wb {
+                exact_z = false;
+            }
+            if wa >= 0.0 {
+                al = al + wa * lo[c];
+                au = au + wa * hi[c];
+            } else {
+                al = al + wa * hi[c];
+                au = au + wa * lo[c];
+            }
+            if wb >= 0.0 {
+                bl = bl + wb * lo[c];
+                bu = bu + wb * hi[c];
+            } else {
+                bl = bl + wb * hi[c];
+                bu = bu + wb * lo[c];
+            }
+            if dw >= 0.0 {
+                dl = dl + dw * lo[c];
+                du = du + dw * hi[c];
+            } else {
+                dl = dl + dw * hi[c];
+                du = du + dw * lo[c];
+            }
+            c = c + 1;
+        }
+        ma: f64 = dv::t8_row_margin_f64(a.prelude_w, base, a.d_in, a.prelude_b[r], lo, hi);
+        mb: f64 = dv::t8_row_margin_f64(b.prelude_w, base, b.d_in, b.prelude_b[r], lo, hi);
+        ha_l[r] = al - ma;
+        ha_u[r] = au + ma;
+        hb_l[r] = bl - mb;
+        hb_u[r] = bu + mb;
+        if exact_z {
+            dh_l[r] = 0.0;
+            dh_u[r] = 0.0;
+        } else {
+            dh_l[r] = dl - (ma + mb);
+            dh_u[r] = du + (ma + mb);
+        }
+        r = r + 1;
+    }
+
+    mut max_step_lip: f64 = 0.0;
+    mut t: i64 = 0;
+    while t < loops {
+        mut ia_l: [f64] = array_repeat::<f64>(0.0, in_w);
+        mut ia_u: [f64] = array_repeat::<f64>(0.0, in_w);
+        mut ib_l: [f64] = array_repeat::<f64>(0.0, in_w);
+        mut ib_u: [f64] = array_repeat::<f64>(0.0, in_w);
+        mut di_l: [f64] = array_repeat::<f64>(0.0, in_w);
+        mut di_u: [f64] = array_repeat::<f64>(0.0, in_w);
+        mut i: i64 = 0;
+        while i < d_s {
+            ia_l[i] = ha_l[i];
+            ia_u[i] = ha_u[i];
+            ib_l[i] = hb_l[i];
+            ib_u[i] = hb_u[i];
+            di_l[i] = dh_l[i];
+            di_u[i] = dh_u[i];
+            i = i + 1;
+        }
+        i = 0;
+        while i < d_inj {
+            ia_l[d_s + i] = lo[i];
+            ia_u[d_s + i] = hi[i];
+            ib_l[d_s + i] = lo[i];
+            ib_u[d_s + i] = hi[i];
+            i = i + 1;
+        }
+
+        mut za_l: [f64] = array_repeat::<f64>(0.0, d_h);
+        mut za_u: [f64] = array_repeat::<f64>(0.0, d_h);
+        mut zb_l: [f64] = array_repeat::<f64>(0.0, d_h);
+        mut zb_u: [f64] = array_repeat::<f64>(0.0, d_h);
+        mut da_l: [f64] = array_repeat::<f64>(0.0, d_h);
+        mut da_u: [f64] = array_repeat::<f64>(0.0, d_h);
+        mut s_max_v: [f64] = array_repeat::<f64>(0.0, d_h);
+
+        mut j: i64 = 0;
+        while j < d_h {
+            base: i64 = j * in_w;
+            mut pla: f64 = a.block.b_in[j];
+            mut pua: f64 = pla;
+            mut plb: f64 = b.block.b_in[j];
+            mut pub_v: f64 = plb;
+            mut zdl: f64 = a.block.b_in[j] - b.block.b_in[j];
+            mut zdu: f64 = zdl;
+            mut exact_z: bool = zdl == 0.0;
+            mut c: i64 = 0;
+            while c < in_w {
+                wa: f64 = a.block.w_in[base + c];
+                wb: f64 = b.block.w_in[base + c];
+                dw: f64 = wa - wb;
+                if wa != wb {
+                    exact_z = false;
+                }
+                if wa != 0.0 && (di_l[c] != 0.0 || di_u[c] != 0.0) {
+                    exact_z = false;
+                }
+                if wa >= 0.0 {
+                    pla = pla + wa * ia_l[c];
+                    pua = pua + wa * ia_u[c];
+                    zdl = zdl + wa * di_l[c];
+                    zdu = zdu + wa * di_u[c];
+                } else {
+                    pla = pla + wa * ia_u[c];
+                    pua = pua + wa * ia_l[c];
+                    zdl = zdl + wa * di_u[c];
+                    zdu = zdu + wa * di_l[c];
+                }
+                if wb >= 0.0 {
+                    plb = plb + wb * ib_l[c];
+                    pub_v = pub_v + wb * ib_u[c];
+                } else {
+                    plb = plb + wb * ib_u[c];
+                    pub_v = pub_v + wb * ib_l[c];
+                }
+                if dw >= 0.0 {
+                    zdl = zdl + dw * ib_l[c];
+                    zdu = zdu + dw * ib_u[c];
+                } else {
+                    zdl = zdl + dw * ib_u[c];
+                    zdu = zdu + dw * ib_l[c];
+                }
+                c = c + 1;
+            }
+            ma: f64 = dv::t8_row_margin_f64(a.block.w_in, base, in_w, a.block.b_in[j], ia_l, ia_u);
+            mb: f64 = dv::t8_row_margin_f64(b.block.w_in, base, in_w, b.block.b_in[j], ib_l, ib_u);
+            pla_s: f64 = pla - ma;
+            pua_s: f64 = pua + ma;
+            plb_s: f64 = plb - mb;
+            pub_s: f64 = pub_v + mb;
+            if exact_z {
+                zdl = 0.0;
+                zdu = 0.0;
+            } else {
+                zdl = zdl - (ma + mb);
+                zdu = zdu + (ma + mb);
+            }
+
+            ya: dv::Interval1D = dv::act_eval_interval(a.block.activation, pla_s, pua_s);
+            yb: dv::Interval1D = dv::act_eval_interval(b.block.activation, plb_s, pub_s);
+            za_l[j] = ya.lo;
+            za_u[j] = ya.hi;
+            zb_l[j] = yb.lo;
+            zb_u[j] = yb.hi;
+            ds: dv::Interval1D = dv::act_deriv_interval(
+                a.block.activation,
+                la::min_f64(pla_s, plb_s),
+                la::max_f64(pua_s, pub_s),
+            );
+            s_max_v[j] = la::max_f64(la::abs_f64(ds.lo), la::abs_f64(ds.hi));
+            if zdl == 0.0 && zdu == 0.0 {
+                da_l[j] = 0.0;
+                da_u[j] = 0.0;
+            } else {
+                mvt: dv::Interval1D = dv::interval_mul_sound(ds.lo, ds.hi, zdl, zdu);
+                hl: f64 = ya.lo - yb.hi;
+                hu: f64 = ya.hi - yb.lo;
+                lo_i: f64 = la::max_f64(mvt.lo, hl);
+                hi_i: f64 = la::min_f64(mvt.hi, hu);
+                if lo_i <= hi_i {
+                    da_l[j] = lo_i;
+                    da_u[j] = hi_i;
+                } else {
+                    da_l[j] = mvt.lo;
+                    da_u[j] = mvt.hi;
+                }
+            }
+            j = j + 1;
+        }
+
+        mut nha_l: [f64] = array_repeat::<f64>(0.0, d_s);
+        mut nha_u: [f64] = array_repeat::<f64>(0.0, d_s);
+        mut nhb_l: [f64] = array_repeat::<f64>(0.0, d_s);
+        mut nhb_u: [f64] = array_repeat::<f64>(0.0, d_s);
+        mut ndh_l: [f64] = array_repeat::<f64>(0.0, d_s);
+        mut ndh_u: [f64] = array_repeat::<f64>(0.0, d_s);
+
+        r = 0;
+        while r < d_s {
+            base: i64 = r * d_h;
+            mut row_lip: f64 = 0.0;
+            mut c: i64 = 0;
+            while c < d_s {
+                mut col_s: f64 = 0.0;
+                mut k: i64 = 0;
+                while k < d_h {
+                    wo_m: f64 = la::abs_f64(a.block.alpha * a.block.w_out[base + k]);
+                    wi_m: f64 = la::abs_f64(a.block.w_in[k * in_w + c]);
+                    col_s = col_s + wo_m * s_max_v[k] * wi_m;
+                    k = k + 1;
+                }
+                if a.block.has_residual && r == c {
+                    row_lip = row_lip + 1.0 + col_s;
+                } else {
+                    row_lip = row_lip + col_s;
+                }
+                c = c + 1;
+            }
+            max_step_lip = la::max_f64(max_step_lip, row_lip);
+
+            mut fal: f64 = a.block.alpha * a.block.b_out[r];
+            mut fau: f64 = fal;
+            mut fbl: f64 = b.block.alpha * b.block.b_out[r];
+            mut fbu: f64 = fbl;
+            mut dfl: f64 = fal - fbl;
+            mut dfu: f64 = dfl;
+            mut exact_z: bool = dfl == 0.0 && (!a.block.has_residual || (dh_l[r] == 0.0 && dh_u[r] == 0.0));
+            mut k: i64 = 0;
+            while k < d_h {
+                oa: f64 = a.block.alpha * a.block.w_out[base + k];
+                ob: f64 = b.block.alpha * b.block.w_out[base + k];
+                dw: f64 = oa - ob;
+                if oa != ob {
+                    exact_z = false;
+                }
+                if oa != 0.0 && (da_l[k] != 0.0 || da_u[k] != 0.0) {
+                    exact_z = false;
+                }
+                if oa >= 0.0 {
+                    fal = fal + oa * za_l[k];
+                    fau = fau + oa * za_u[k];
+                    dfl = dfl + oa * da_l[k];
+                    dfu = dfu + oa * da_u[k];
+                } else {
+                    fal = fal + oa * za_u[k];
+                    fau = fau + oa * za_l[k];
+                    dfl = dfl + oa * da_u[k];
+                    dfu = dfu + oa * da_l[k];
+                }
+                if ob >= 0.0 {
+                    fbl = fbl + ob * zb_l[k];
+                    fbu = fbu + ob * zb_u[k];
+                } else {
+                    fbl = fbl + ob * zb_u[k];
+                    fbu = fbu + ob * zb_l[k];
+                }
+                if dw >= 0.0 {
+                    dfl = dfl + dw * zb_l[k];
+                    dfu = dfu + dw * zb_u[k];
+                } else {
+                    dfl = dfl + dw * zb_u[k];
+                    dfu = dfu + dw * zb_l[k];
+                }
+                k = k + 1;
+            }
+            if a.block.has_residual {
+                nha_l[r] = ha_l[r] + fal;
+                nha_u[r] = ha_u[r] + fau;
+                nhb_l[r] = hb_l[r] + fbl;
+                nhb_u[r] = hb_u[r] + fbu;
+                if exact_z {
+                    ndh_l[r] = 0.0;
+                    ndh_u[r] = 0.0;
+                } else {
+                    ndh_l[r] = dh_l[r] + dfl;
+                    ndh_u[r] = dh_u[r] + dfu;
+                }
+            } else {
+                nha_l[r] = fal;
+                nha_u[r] = fau;
+                nhb_l[r] = fbl;
+                nhb_u[r] = fbu;
+                if exact_z {
+                    ndh_l[r] = 0.0;
+                    ndh_u[r] = 0.0;
+                } else {
+                    ndh_l[r] = dfl;
+                    ndh_u[r] = dfu;
+                }
+            }
+            r = r + 1;
+        }
+        ha_l = nha_l;
+        ha_u = nha_u;
+        hb_l = nhb_l;
+        hb_u = nhb_u;
+        dh_l = ndh_l;
+        dh_u = ndh_u;
+        t = t + 1;
+    }
+
+    mut max_naive: f64 = 0.0;
+    mut max_coupled: f64 = 0.0;
+    r = 0;
+    while r < a.d_out {
+        base: i64 = r * d_s;
+        mut yal: f64 = a.coda_b[r];
+        mut yau: f64 = yal;
+        mut ybl: f64 = b.coda_b[r];
+        mut ybu: f64 = ybl;
+        mut dyl: f64 = a.coda_b[r] - b.coda_b[r];
+        mut dyu: f64 = dyl;
+        mut exact_z: bool = dyl == 0.0;
+        mut c: i64 = 0;
+        while c < d_s {
+            wa: f64 = a.coda_w[base + c];
+            wb: f64 = b.coda_w[base + c];
+            dw: f64 = wa - wb;
+            if wa != wb {
+                exact_z = false;
+            }
+            if wa != 0.0 && (dh_l[c] != 0.0 || dh_u[c] != 0.0) {
+                exact_z = false;
+            }
+            if wa >= 0.0 {
+                yal = yal + wa * ha_l[c];
+                yau = yau + wa * ha_u[c];
+                dyl = dyl + wa * dh_l[c];
+                dyu = dyu + wa * dh_u[c];
+            } else {
+                yal = yal + wa * ha_u[c];
+                yau = yau + wa * ha_l[c];
+                dyl = dyl + wa * dh_u[c];
+                dyu = dyu + wa * dh_l[c];
+            }
+            if wb >= 0.0 {
+                ybl = ybl + wb * hb_l[c];
+                ybu = ybu + wb * hb_u[c];
+            } else {
+                ybl = ybl + wb * hb_u[c];
+                ybu = ybu + wb * hb_l[c];
+            }
+            if dw >= 0.0 {
+                dyl = dyl + dw * hb_l[c];
+                dyu = dyu + dw * hb_u[c];
+            } else {
+                dyl = dyl + dw * hb_u[c];
+                dyu = dyu + dw * hb_l[c];
+            }
+            c = c + 1;
+        }
+        max_naive = la::max_f64(max_naive, la::max_f64(la::abs_f64(yau - ybl), la::abs_f64(ybu - yal)));
+        if !exact_z {
+            max_coupled = la::max_f64(max_coupled, la::max_f64(la::abs_f64(dyl), la::abs_f64(dyu)));
+        }
+        r = r + 1;
+    }
+
+    return LoopedDiffResult {
+        max_diff_ub: max_coupled,
+        naive_diff_ub: max_naive,
+        step_lipschitz_ub: max_step_lip,
+        is_banach_contraction: max_step_lip < 1.0,
+    };
+}

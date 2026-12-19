@@ -1,0 +1,141 @@
+// Nerune Verification Example: Looped / Recurrent-Depth Transformer
+// Checks L1..L5 across all 4 Cerune execution routes (run, run-mir, run-mir --ssa, run-vm):
+//   L1: Bounded recurrence parity (`damped_iter` x 6 loops vs Prelude->LoopedBlock->Coda)
+//   L2: Coupled Loop Diff-IBP exact 0.0 vs Naive IBP wrapping explosion (ReLU & SiLU)
+//   L3: Perturbed Banach contraction (`L_step < 1`) verified tight across 8 recurrent steps
+//   L4: Ouro / LoopFormer dynamic exit-gate early halting with accurate convergence
+//   L5: DeepLoop residual-scaling stability contrast (`alpha=1.0` blowup vs `alpha=1/R`)
+
+import "../vendor/quantelia/linalg.ceru" as la;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/looped.ceru" as lp;
+
+fn relu(z: f64) -> f64 {
+    if z > 0.0 {
+        return z;
+    }
+    return 0.0;
+}
+
+fn damped_iter_ref(x0: f64) -> f64 {
+    mut h: f64 = x0 + 0.5;
+    mut t: i64 = 0;
+    while t < 6 {
+        h = h + 0.25 * relu(x0 - h);
+        t = t + 1;
+    }
+    return h;
+}
+
+fn build_contractive_looped(act_kind: act::Activation, perturb: f64) -> lp::LoopedModel {
+    pw: [f64] = array_copy([0.5, -0.3, 0.2, 0.4]);
+    pb: [f64] = array_copy([0.1, -0.1]);
+    win: [f64] = array_copy([
+        0.6 + perturb, -0.2, 0.3, 0.1,
+        -0.3, 0.5, 0.1, 0.4,
+    ]);
+    bin: [f64] = array_copy([0.0, 0.0]);
+    wout: [f64] = array_copy([0.5, 0.3, -0.2, 0.6]);
+    bout: [f64] = array_copy([-0.5 * perturb, 0.0]);
+    blk: lp::LoopedBlock = lp::make_looped_block(2, 2, 2, act_kind, false, 0.25, win, bin, wout, bout);
+    cw: [f64] = array_copy([1.0, -0.5]);
+    cb: [f64] = array_copy([0.2]);
+    return lp::make_looped_model(2, 2, 1, 8, pw, pb, blk, cw, cb);
+}
+
+fn build_blowup_model(alpha: f64) -> lp::LoopedModel {
+    blk: lp::LoopedBlock = lp::make_looped_block(
+        1, 0, 1,
+        act::Activation::ReLU {},
+        true,
+        alpha,
+        array_copy([1.0]),
+        array_copy([0.0]),
+        array_copy([1.0]),
+        array_copy([0.0]),
+    );
+    return lp::make_looped_model(
+        1, 1, 1, 16,
+        array_copy([1.0]),
+        array_copy([1.0]),
+        blk,
+        array_copy([1.0]),
+        array_copy([0.0]),
+    );
+}
+
+fn main() -> void {
+    // L1: Bounded recurrence parity across 17 points
+    blk1: lp::LoopedBlock = lp::make_looped_block(
+        1, 1, 1,
+        act::Activation::ReLU {},
+        true,
+        1.0,
+        array_copy([-1.0, 1.0]),
+        array_copy([0.0]),
+        array_copy([0.25]),
+        array_copy([0.0]),
+    );
+    m1: lp::LoopedModel = lp::make_looped_model(
+        1, 1, 1, 6,
+        array_copy([1.0]),
+        array_copy([0.5]),
+        blk1,
+        array_copy([1.0]),
+        array_copy([0.0]),
+    );
+    mut max_l1_err: f64 = 0.0;
+    mut ix: i64 = -8;
+    while ix <= 8 {
+        x0: f64 = f64(ix) * 0.25;
+        y_ref: f64 = damped_iter_ref(x0);
+        y_lp: [f64] = lp::looped_forward(m1, array_copy([x0]), 6);
+        max_l1_err = la::max_f64(max_l1_err, la::abs_f64(y_ref - y_lp[0]));
+        ix = ix + 1;
+    }
+    l1_ok: bool = max_l1_err <= 1.0e-12;
+
+    // L2: Identical looped models (ReLU & SiLU) -> Naive wraps, Coupled = 0.0 exact
+    lo: [f64] = array_copy([-1.0, -1.0]);
+    hi: [f64] = array_copy([1.0, 1.0]);
+    mr_base: lp::LoopedModel = build_contractive_looped(act::Activation::ReLU {}, 0.0);
+    ms_base: lp::LoopedModel = build_contractive_looped(act::Activation::SiLU {}, 0.0);
+    dr_id: lp::LoopedDiffResult = lp::looped_coupled_diff_ibp_t8(mr_base, mr_base, lo, hi, 8);
+    ds_id: lp::LoopedDiffResult = lp::looped_coupled_diff_ibp_t8(ms_base, ms_base, lo, hi, 8);
+    l2_ok: bool = (dr_id.naive_diff_ub > 0.05) && (dr_id.max_diff_ub == 0.0)
+        && (ds_id.naive_diff_ub > 0.05) && (ds_id.max_diff_ub == 0.0);
+
+    // L3: Perturbed Banach contraction (1e-3 weight diff across 8 loops)
+    ms_pert: lp::LoopedModel = build_contractive_looped(act::Activation::SiLU {}, 1.0e-3);
+    ds_p: lp::LoopedDiffResult = lp::looped_coupled_diff_ibp_t8(ms_base, ms_pert, lo, hi, 8);
+    l3_ok: bool = ds_p.is_banach_contraction && (ds_p.max_diff_ub < 1.0e-2)
+        && (ds_p.naive_diff_ub / ds_p.max_diff_ub > 10.0);
+
+    // L4: Ouro / LoopFormer dynamic exit gate halts strictly early (< 16)
+    x_probe: [f64] = array_copy([0.5, -0.4]);
+    y_full: [f64] = lp::looped_forward(ms_base, x_probe, 16);
+    eg: lp::ExitGateResult = lp::looped_forward_exit_gate(ms_base, x_probe, 16, 1.0e-5);
+    l4_ok: bool = (eg.executed_loops < 16) && (eg.last_step_delta <= 1.0e-5)
+        && (la::abs_f64(y_full[0] - eg.output[0]) < 1.0e-4);
+
+    // L5: DeepLoop residual-scaling contrast (alpha=1.0 blowup vs alpha=1/16)
+    m_unscaled: lp::LoopedModel = build_blowup_model(1.0);
+    m_scaled: lp::LoopedModel = build_blowup_model(1.0 / 16.0);
+    y_un: [f64] = lp::looped_forward(m_unscaled, array_copy([1.0]), 16);
+    y_sc: [f64] = lp::looped_forward(m_scaled, array_copy([1.0]), 16);
+    l5_ok: bool = (y_un[0] > 100000.0) && (y_sc[0] < 6.0);
+
+    all_ok: bool = l1_ok && l2_ok && l3_ok && l4_ok && l5_ok;
+    print("L1_LOOPED_HIR_PARITY_OK:");
+    print(l1_ok);
+    print("L2_LOOPED_DIFF_IBP_EXACT_ZERO_OK:");
+    print(l2_ok);
+    print("L3_BANACH_CONTRACTION_TIGHT_OK:");
+    print(l3_ok);
+    print("L4_EXIT_GATE_EARLY_HALT_OK:");
+    print(l4_ok);
+    print("L5_DEEPLOOP_SCALING_STABILITY_OK:");
+    print(l5_ok);
+    print("ALL_NERUNE_LOOPED_OK:");
+    print(all_ok);
+}

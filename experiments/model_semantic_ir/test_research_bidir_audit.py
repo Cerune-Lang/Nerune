@@ -20,6 +20,7 @@ from run_research_bidir_audit import (
     run_experiment_r2,
     run_experiment_r3,
     run_experiment_r4,
+    run_experiment_r5,
 )
 
 
@@ -122,6 +123,29 @@ class TestResearchBidirAudit(unittest.TestCase):
         self.assertTrue(ce20["exceeds_unit_lip_0p4"])
         self.assertTrue(ce20["silu_exceeds_unit_lip_0p4"])
 
+    def test_r5_looped_transformer_and_verified_iwsp(self) -> None:
+        r5 = run_experiment_r5()
+        sweep = r5["R5a_contractive_silu_depth_sweep"]
+        self.assertEqual(len(sweep), 5)
+        for pt in sweep:
+            self.assertTrue(pt["is_banach_contraction"])
+            self.assertLessEqual(pt["coupled_loop_diff_ibp_ub"], pt["uniform_all_depth_bound"] + 1e-12)
+            self.assertGreater(pt["tightness_gain_vs_naive"], 10.0)
+
+        dl = r5["R5b_deeploop_residual_scaling"]
+        p16 = [p for p in dl if p["loops"] == 16][0]
+        self.assertGreater(p16["unscaled_alpha1_h_max"], 60000.0)
+        self.assertLess(p16["deeploop_beta_8r_h_max"], 10.0)
+        self.assertLess(p16["mean_step_inv_r_h_max"], 3.0)
+
+        eg = r5["R5c_dynamic_exit_gate"]
+        self.assertLess(eg["max_executed_loops"], eg["max_loops"])
+        self.assertLess(eg["max_output_err_vs_full_r16"], 1e-4)
+
+        ce22 = r5["R5d_verified_iwsp_ce22_separation"]
+        self.assertTrue(ce22["finite_grid_claims_pass"])
+        self.assertTrue(ce22["cegis_verifier_refutes"])
+
     def test_recorded_observations_file_matches_schema(self) -> None:
         self.assertTrue(OBS_PATH.exists(), f"Missing frozen observations file {OBS_PATH}")
         data = json.loads(OBS_PATH.read_text(encoding="utf-8"))
@@ -131,6 +155,7 @@ class TestResearchBidirAudit(unittest.TestCase):
             "R2_identifiability_and_hidden_symmetries",
             "R3_alphaedit_vs_nerune_sequential_editing",
             "R4_smooth_and_swiglu_differential_verification",
+            "R5_looped_transformer_and_verified_iwsp",
         ):
             self.assertIn(key, data)
 
