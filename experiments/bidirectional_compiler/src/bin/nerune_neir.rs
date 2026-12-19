@@ -32,6 +32,7 @@ use nerune_bidir_exp::diff_verify::{
 };
 use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::identifiability::audit_local_identifiability;
+use nerune_bidir_exp::ir_simplify::simplify_deep_mlp_certified;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::looped_transformer::{
@@ -93,7 +94,8 @@ fn print_usage() {
            nerune-neir compile-deep --input <file.ceru> --fn <f1[,f2,...]> [--max-depth L] [--radius R] --out-neir <out.neir> [--out-source <recon.ceru>]\n\
            nerune-neir diff-verify --lhs <a.neir> --rhs <b.neir> [--radius R] [--eps E] [--mode ibp|diff_ibp|zonotope] [--max-boxes N]\n\
            nerune-neir identifiability <file.neir> [--radius R] [--probes N]\n\
-           nerune-neir verified-iwsp --mode deep|looped --spec <spec.ceru> --spec-fn <name> --candidate <cand.ceru> --cand-fn <name> --lo <v0,...> --hi <v0,...> [--eps E] [--max-boxes N] [--max-depth L] [--grid-n G]"
+           nerune-neir verified-iwsp --mode deep|looped --spec <spec.ceru> --spec-fn <name> --candidate <cand.ceru> --cand-fn <name> --lo <v0,...> --hi <v0,...> [--eps E] [--max-boxes N] [--max-depth L] [--grid-n G]\n\
+           nerune-neir simplify --input <file.ceru|file.neir> [--fn <name>] --lo <v0,...> --hi <v0,...> [--eps E] [--max-boxes N] [--max-depth L] [--out-source <simp.ceru>] [--out-neir <simp.neir>] [--audit-identifiability]"
     );
 }
 
@@ -1169,6 +1171,88 @@ fn run() -> Result<(), String> {
                     ));
                 }
             };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&rep)
+                    .map_err(|e| format!("Serialize report: {e}"))?
+            );
+            Ok(())
+        }
+        "simplify" => {
+            let input = require_flag(rest, "--input")?;
+            let lo_str = require_flag(rest, "--lo")?;
+            let hi_str = require_flag(rest, "--hi")?;
+            let parse_vec = |raw: &str, name: &str| -> Result<Vec<f64>, String> {
+                raw.split(',')
+                    .map(|s| {
+                        s.trim()
+                            .parse::<f64>()
+                            .map_err(|_| format!("Invalid {name} coordinate `{s}`"))
+                    })
+                    .collect()
+            };
+            let lo = parse_vec(&lo_str, "--lo")?;
+            let hi = parse_vec(&hi_str, "--hi")?;
+            let eps: f64 = flag_val(rest, "--eps")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --eps `{s}`")))
+                .transpose()?
+                .unwrap_or(1.0e-9);
+            let max_boxes: usize = flag_val(rest, "--max-boxes")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-boxes `{s}`")))
+                .transpose()?
+                .unwrap_or(256);
+            let max_depth: usize = flag_val(rest, "--max-depth")
+                .map(|s| s.parse().map_err(|_| format!("Invalid --max-depth `{s}`")))
+                .transpose()?
+                .unwrap_or(4);
+            let audit_id = rest.iter().any(|a| a == "--audit-identifiability");
+            let out_source = flag_val(rest, "--out-source");
+            let out_neir = flag_val(rest, "--out-neir");
+
+            let raw = fs::read_to_string(&input).map_err(|e| format!("Read `{input}`: {e}"))?;
+            let (orig_mlp, fn_label, src_digest) = if input.ends_with(".neir")
+                || raw.contains(NEIR_SCHEMA_V2)
+            {
+                let (doc, _) = NeirV2Document::from_neir_text(&raw).map_err(|d| d.to_string())?;
+                let mlp = doc.to_deep_relu_mlp().map_err(|d| d.to_string())?;
+                (mlp, doc.function.name, doc.provenance.source_digest_sha256)
+            } else {
+                let fn_name = require_flag(rest, "--fn")?;
+                let hir = cerune_lang::compile_to_ir(&raw)
+                    .map_err(|d| format!("Cerune compile_to_ir failed: {d:?}"))?;
+                let mlp = compile_multi_output_hir_to_deep_mlp(&hir, &[fn_name.as_str()], max_depth)
+                    .map_err(|d| d.to_string())?;
+                (mlp, fn_name, Some(sha256_prefixed(raw.as_bytes())))
+            };
+
+            let (simp_mlp, rep) = simplify_deep_mlp_certified(
+                &orig_mlp,
+                &lo,
+                &hi,
+                eps,
+                max_boxes,
+                Some(fn_label.as_str()),
+                audit_id,
+            )
+            .map_err(|d| d.to_string())?;
+
+            if let Some(sp) = out_source {
+                if let Some(ref src) = rep.reconstructed_cerune_source {
+                    fs::write(&sp, src).map_err(|e| format!("Write `{sp}`: {e}"))?;
+                }
+            }
+            if let Some(np) = out_neir {
+                let radius = lo
+                    .iter()
+                    .zip(&hi)
+                    .map(|(l, u)| l.abs().max(u.abs()))
+                    .fold(1.0_f64, f64::max);
+                let v2 = NeirV2Document::from_deep_relu_mlp(&simp_mlp, &fn_label, radius, src_digest)
+                    .map_err(|d| d.to_string())?;
+                fs::write(&np, v2.to_neir_text().map_err(|d| d.to_string())?)
+                    .map_err(|e| format!("Write `{np}`: {e}"))?;
+            }
+
             println!(
                 "{}",
                 serde_json::to_string_pretty(&rep)

@@ -1,0 +1,71 @@
+{
+  "schema": "nerune-counterexample-taxonomy-v1",
+  "description": "Unified 5-family mathematical taxonomy across all 26 machine-checked Lean 4 counterexamples (CE1-CE26), connecting observed empirical failures to general algebraic laws and predicted counterexamples.",
+  "families": [
+    {
+      "family_id": "F1_domain_observation_kernel_escape",
+      "name": "Domain & Observation-Kernel Escape",
+      "mathematical_invariant_violated": "A property verified only on a proper subset S subseteq D (finite grid, ID box, seen keys K0, exact real arithmetic without rounding radius delta, or fixed token/loop horizon) fails on D \\ S whenever ker(O_S) != {0}.",
+      "counterexamples": ["CE1", "CE3", "CE19", "CE22", "CE25"],
+      "mitigation_theorems": ["T5", "T8", "T87", "T88", "T97"]
+    },
+    {
+      "family_id": "F2_noncommutative_coupling_and_gauge_break",
+      "name": "Non-Commutative Coupling & Gauge-Symmetry Break",
+      "mathematical_invariant_violated": "A local edit or transfer assumes commuting/block-diagonal factorization T(u+d)=T(u)+T_loc(d) or scale invariance, broken by global normalization, causal attention KV flow, oblique subspace angles, or additive bias under norm scaling.",
+      "counterexamples": ["CE2", "CE4", "CE5", "CE6", "CE7", "CE10", "CE11", "CE14", "CE16", "CE24"],
+      "mitigation_theorems": ["T7", "T10", "T11", "T22", "T69", "T77", "T94", "T95"]
+    },
+    {
+      "family_id": "F3_representation_redundancy_and_quotient_collapse",
+      "name": "Representation Redundancy, Hidden Symmetry & Complexity Inflation",
+      "mathematical_invariant_violated": "The parameter-to-function map Phi: Theta -> F(D) has a large nontrivial fiber (hidden symmetries, cancelled knots, decoys, unaligned abstractions); syntax/local-probe checks cannot distinguish minimal canonical circuits from bloated or memorizing circuits.",
+      "counterexamples": ["CE12", "CE18", "CE23", "CE26"],
+      "mitigation_theorems": ["T2", "T88", "T101", "T102", "T103", "T104", "T105", "T106"]
+    },
+    {
+      "family_id": "F4_abstract_relaxation_and_nonmonotonicity_loss",
+      "name": "Abstract-Domain Wrapping & Non-Monotonicity Relaxation Loss",
+      "mathematical_invariant_violated": "Dropping shared input correlations across branches (wrapping effect), assuming ReLU [0,1] monotonicity on non-monotone smooth activations (GELU/SiLU), or using unconstrained outlier-sensitive geometry.",
+      "counterexamples": ["CE13", "CE17", "CE20"],
+      "mitigation_theorems": ["T73", "T87", "T88", "T92", "T93"]
+    },
+    {
+      "family_id": "F5_iterative_dynamical_amplification",
+      "name": "Iterative & Dynamical Spectral Amplification",
+      "mathematical_invariant_violated": "A per-step recurrent/generative/attention operator with L_step > 1 or vanishing denominator amplifies small local perturbations exponentially across iterations unless contractive scaling or zero-rail damping is enforced.",
+      "counterexamples": ["CE8", "CE9", "CE15", "CE21"],
+      "mitigation_theorems": ["T25", "T31", "T79", "T96", "T97", "T98", "T99"]
+    }
+  ],
+  "predicted_counterexamples_m2": [
+    {
+      "id": "CE23",
+      "family_id": "F3_representation_redundancy_and_quotient_collapse",
+      "origin": "Predicted & extracted from Colab T4 qwen2.5-coder:14b T5 (141p -> 22p, hidden_symmetry_deficit 97 -> 0, SISM ub 3.97x -> tightened)",
+      "lean_declaration": "NeruneVerify.cancelled_knot_bloat_and_zonotope_overapprox_counterexample",
+      "empirical_verification": "experiments/bidirectional_compiler/tests/ir_simplify_and_ce_tests.rs::test_m1_14b_t5_exact_depth_collapse_141_to_22_and_sism_tightening"
+    },
+    {
+      "id": "CE24",
+      "family_id": "F2_noncommutative_coupling_and_gauge_break",
+      "origin": "Predicted from Pillar 2 norm-spike law (T95) applied to cross-architecture GPT-2 (LN+GELU) -> Qwen2.5/SmolLM2 (RMSNorm+SwiGLU) transfer",
+      "lean_declaration": "NeruneVerify.cross_norm_s1_additive_transfer_vs_s2_homogeneous_counterexample",
+      "empirical_verification": "Milestone 4 cross-model S2 transfer audit (GPT-2 Small <-> Qwen2.5-0.5B / SmolLM2-135M)"
+    },
+    {
+      "id": "CE25",
+      "family_id": "F1_domain_observation_kernel_escape",
+      "origin": "Predicted from combining Family I (bounded horizon escape) and Family V (L_step > 1): finite-depth r<=4 unrolled equivalence breaks at r=5 (diff=16) and r=6 (diff=112)",
+      "lean_declaration": "NeruneVerify.elastic_depth_loop_aliasing_divergence_counterexample",
+      "empirical_verification": "experiments/bidirectional_compiler/tests/ir_simplify_and_ce_tests.rs::test_m2_ce25_elastic_depth_aliasing_and_contraction_guard"
+    },
+    {
+      "id": "CE26",
+      "family_id": "F3_representation_redundancy_and_quotient_collapse",
+      "origin": "Predicted from 14B T5 complexity inflation: unconstrained local CEGIS patching inflates unit count without reaching minimal canonical form",
+      "lean_declaration": "NeruneVerify.cegis_local_patch_complexity_inflation_counterexample",
+      "empirical_verification": "Milestone 3 IR-Simplified vs Unsimplified Verified-iWSP 4-arm ablation"
+    }
+  ]
+}

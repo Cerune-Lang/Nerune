@@ -187,3 +187,15 @@ import NeruneVerify
 #print axioms NeruneVerify.looped_input_injection_exact_preservation
 #print axioms NeruneVerify.looped_unscaled_residual_exponential_blowup_counterexample
 #print axioms NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample
+
+-- Semantic-IR Equivalence Simplification & Predicted Counterexamples (T101–T106, CE23–CE26)
+#print axioms NeruneVerify.clipped_relu_exact_depth_collapse
+#print axioms NeruneVerify.shifted_relu_exact_depth_collapse
+#print axioms NeruneVerify.hat_ridge_exact_depth_collapse
+#print axioms NeruneVerify.hemisphere_flip_relu_exact
+#print axioms NeruneVerify.collinear_bundle_merge_and_cancel_exact
+#print axioms NeruneVerify.rewrite_and_certify_triangle_sound
+#print axioms NeruneVerify.cancelled_knot_bloat_and_zonotope_overapprox_counterexample
+#print axioms NeruneVerify.cross_norm_s1_additive_transfer_vs_s2_homogeneous_counterexample
+#print axioms NeruneVerify.elastic_depth_loop_aliasing_divergence_counterexample
+#print axioms NeruneVerify.cegis_local_patch_complexity_inflation_counterexample

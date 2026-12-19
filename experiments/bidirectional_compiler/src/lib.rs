@@ -8,6 +8,7 @@ pub mod diagnostics;
 pub mod diff_verify;
 pub mod hir_to_ir;
 pub mod identifiability;
+pub mod ir_simplify;
 pub mod ir_to_nn;
 pub mod ir_to_source;
 pub mod looped_transformer;
