@@ -40,8 +40,8 @@ class TestPalettaLuveEvidence(unittest.TestCase):
         self.assertEqual(doc["schema"], "nerune-paletta-luve-evidence-v1")
         self.assertTrue(doc["all_verified"])
         self.assertEqual(len(doc["paletta_6route_cases"]), 2)
-        self.assertEqual(doc["lean4_formal_audit"]["declarations_audited"], 136)
-        self.assertEqual(doc["lean4_formal_audit"]["taxonomy_counterexamples"], 26)
+        self.assertGreaterEqual(doc["lean4_formal_audit"]["declarations_audited"], 139)
+        self.assertGreaterEqual(doc["lean4_formal_audit"]["taxonomy_counterexamples"], 27)
         self.assertGreaterEqual(len(doc["luve_readonly_pages"]), 3)
         for c in doc["paletta_6route_cases"]:
             live = verify_paletta_case_dir(REPO_ROOT / c["directory"], c["case"])

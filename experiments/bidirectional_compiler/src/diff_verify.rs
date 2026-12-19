@@ -517,6 +517,33 @@ fn zonotope_relu_elem_sism(
                     err: s * entry.lambda * entry.ref_z.err + rho,
                 };
             }
+            // Hemisphere-Invariant SISM (Theorem T104: ReLU(-s * u) = s * (ReLU(u) - u)):
+            // If `z ~= -s * ref_z` (`s > 0`), reuse the EXACT SAME noise symbol `sym_id` so
+            // opposite-orientation pairs like `ReLU(x - t) + ReLU(t - x)` vs `2*ReLU(x - t) - (x - t)`
+            // cancel to 0.0 in 1 box even for non-dyadic knots!
+            let mut rho_neg =
+                (z.center + s * entry.ref_z.center).abs() + z.err + s * entry.ref_z.err;
+            for i in 0..n {
+                let gz = *z.gens.get(i).unwrap_or(&0.0);
+                let gr = *entry.ref_z.gens.get(i).unwrap_or(&0.0);
+                rho_neg += (gz + s * gr).abs();
+            }
+            if rho_neg <= 1.0e-6 * z_norm.max(1.0) {
+                let lam_minus_1 = entry.lambda - 1.0;
+                let mut gens = Vec::with_capacity(entry.sym_id + 1);
+                for &gr in &entry.ref_z.gens {
+                    gens.push(s * lam_minus_1 * gr);
+                }
+                if gens.len() <= entry.sym_id {
+                    gens.resize(entry.sym_id + 1, 0.0);
+                }
+                gens[entry.sym_id] = s * entry.mu;
+                return ZonotopeElem {
+                    center: s * (lam_minus_1 * entry.ref_z.center + entry.mu),
+                    gens,
+                    err: s * (1.0 - entry.lambda).abs() * entry.ref_z.err + rho_neg,
+                };
+            }
         }
     }
 

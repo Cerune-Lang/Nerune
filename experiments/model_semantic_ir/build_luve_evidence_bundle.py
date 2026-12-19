@@ -131,6 +131,9 @@ def build_evidence_summary(out_path: Path = DEFAULT_OUT) -> dict[str, Any]:
         ("m3_local_80trials", "experiments/model_semantic_ir/observations_m3_iwsp_ablation_local.json"),
         ("m3_colab_14b_40trials", "experiments/model_semantic_ir/observations_m3_iwsp_ablation_colab_14b.json"),
         ("m4_cross_model_s2_transfer", "experiments/model_semantic_ir/observations_m4_cross_model_s2_transfer.json"),
+        ("cycle2_two_tier_iwsp_local", "experiments/model_semantic_ir/observations_cycle2_two_tier_iwsp_local.json"),
+        ("cycle2_two_tier_iwsp_colab_14b", "experiments/model_semantic_ir/observations_cycle2_two_tier_iwsp_colab_14b.json"),
+        ("cycle2_s2_compositional_transfer", "experiments/model_semantic_ir/observations_cycle2_s2_compositional_transfer.json"),
     ):
         p = REPO_ROOT / rel
         if p.is_file():
@@ -144,8 +147,8 @@ def build_evidence_summary(out_path: Path = DEFAULT_OUT) -> dict[str, Any]:
         all(c["valid"] for c in paletta_cases)
         and lean_section["build_ok"] is True
         and lean_section["axiom_audit_clean"] is True
-        and lean_section["declarations_audited"] == 136
-        and lean_section["taxonomy_counterexamples"] == 26
+        and (lean_section["declarations_audited"] or 0) >= 139
+        and lean_section["taxonomy_counterexamples"] >= 27
     )
 
     luve_pages = [

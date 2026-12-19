@@ -10,7 +10,9 @@ use nerune_bidir_exp::deep_model::compile_multi_output_hir_to_deep_mlp;
 use nerune_bidir_exp::diff_verify::{
     DiffVerifyMode, DiffVerifyStatus, verify_differential_equivalence,
 };
-use nerune_bidir_exp::ir_simplify::simplify_deep_mlp_certified;
+use nerune_bidir_exp::ir_simplify::{
+    CanonicalTier, simplify_deep_mlp_certified, simplify_deep_mlp_certified_with_tier,
+};
 use nerune_bidir_exp::looped_transformer::{
     LoopedActivation, LoopedBlock, LoopedModel, verify_looped_differential_box,
 };
@@ -377,4 +379,112 @@ fn test_m1_cli_nerune_neir_simplify_end_to_end() {
     assert!(out_src_p.is_file());
     assert!(out_neir_p.is_file());
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_cycle2_two_tier_t9_preserve_knot_slots_vs_eval_canonical() {
+    let t9_starter = r#"
+fn relu(z: f64) -> f64 {
+    if z > 0.0 { return z; }
+    return 0.0;
+}
+fn cand_fn(x0: f64, x1: f64) -> f64 {
+    return 1.0 * relu(x0 - 0.0) + 1.0 * relu(0.0 - x0) + 1.0 * relu(x1 - 0.0) + 1.0 * relu(0.0 - x1) - 0.1;
+}
+"#;
+    let hir = cerune_lang::compile_to_ir(t9_starter).unwrap();
+    let orig = compile_multi_output_hir_to_deep_mlp(&hir, &["cand_fn"], 4).unwrap();
+    assert_eq!(orig.total_params(), 17);
+
+    // Tier 1: EvaluationCanonical elides (0.0) offsets -> CE27 frozen knots
+    let (_m_eval, rep_eval) = simplify_deep_mlp_certified_with_tier(
+        &orig,
+        &[-1.0, -1.0],
+        &[1.0, 1.0],
+        1e-9,
+        512,
+        Some("cand_fn"),
+        true,
+        CanonicalTier::EvaluationCanonical,
+    )
+    .unwrap();
+    assert!(rep_eval.certified);
+    assert_eq!(rep_eval.simplified_params, 13);
+    assert_eq!(rep_eval.canonical_tier, CanonicalTier::EvaluationCanonical);
+    assert_eq!(rep_eval.explicit_knot_slots_preserved, 0);
+    let eval_src = rep_eval.reconstructed_cerune_source.as_ref().unwrap();
+    assert!(eval_src.contains("relu(x0)") || eval_src.contains("relu(x1)"));
+
+    // Tier 2: ParameterizedCanonical preserves explicit (0.0) offset & (1.0) scale slots (T107)
+    let (m_param, rep_param) = simplify_deep_mlp_certified_with_tier(
+        &orig,
+        &[-1.0, -1.0],
+        &[1.0, 1.0],
+        1e-9,
+        512,
+        Some("cand_fn"),
+        true,
+        CanonicalTier::ParameterizedCanonical,
+    )
+    .unwrap();
+    assert!(rep_param.certified);
+    assert_eq!(rep_param.simplified_params, 13);
+    assert_eq!(rep_param.canonical_tier, CanonicalTier::ParameterizedCanonical);
+    assert_eq!(rep_param.explicit_knot_slots_preserved, 3);
+    let param_src = rep_param.reconstructed_cerune_source.as_ref().unwrap();
+    assert!(param_src.contains("relu((0.0) + (1.0) * x0)"));
+    assert!(param_src.contains("relu((0.0) + (1.0) * x1)"));
+
+    // Recompile ParameterizedCanonical Cerune source and verify exact continuous SISM equivalence
+    let hir_p = cerune_lang::compile_to_ir(param_src).unwrap();
+    let recomp = compile_multi_output_hir_to_deep_mlp(&hir_p, &["cand_fn"], 4).unwrap();
+    let dv = verify_differential_equivalence(
+        &orig,
+        &recomp,
+        &[-1.0, -1.0],
+        &[1.0, 1.0],
+        1e-9,
+        DiffVerifyMode::DifferentialZonotope,
+        512,
+    )
+    .unwrap();
+    assert_eq!(dv.status, DiffVerifyStatus::VerifiedEquivalent);
+    assert_eq!(m_param.total_params(), 13);
+}
+
+#[test]
+fn test_cycle2_cli_preserve_knot_slots_on_t9_and_14b_t5() {
+    let bin = env!("CARGO_BIN_EXE_nerune-neir");
+    let td = std::env::temp_dir().join("nerune_cycle2_two_tier_cli");
+    let _ = std::fs::create_dir_all(&td);
+    let in_path = td.join("t5_14b.ceru");
+    let out_src = td.join("t5_14b_param.ceru");
+    std::fs::write(&in_path, T5_14B_141_SRC).unwrap();
+
+    let out = std::process::Command::new(bin)
+        .args([
+            "simplify",
+            "--input",
+            in_path.to_str().unwrap(),
+            "--fn",
+            "cand_fn",
+            "--lo",
+            "-1.0",
+            "--hi",
+            "1.0",
+            "--audit-identifiability",
+            "--preserve-knot-slots",
+            "--out-source",
+            out_src.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
+    let j: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(j["canonical_tier"], "parameterized_canonical");
+    assert_eq!(j["simplified_params"], 22);
+    assert_eq!(j["explicit_knot_slots_preserved"], 7);
+    let src = std::fs::read_to_string(&out_src).unwrap();
+    assert!(src.contains("relu((0.0) + (1.0) * x0)"));
+    let _ = std::fs::remove_dir_all(&td);
 }

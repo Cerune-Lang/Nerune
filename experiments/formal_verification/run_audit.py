@@ -1451,6 +1451,28 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "axioms": axioms.get("NeruneVerify.rewrite_and_certify_triangle_sound"),
             "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::simplify_deep_mlp_certified",
         },
+        {
+            "id": "T107",
+            "priority_area": 38,
+            "module": "NeruneVerify.SemanticSimplify",
+            "declaration": "NeruneVerify.parameterized_zero_offset_slot_exact",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], a b u : F",
+            "statement_summary": "Two-tier ParameterizedCanonical form ReLU(0 + 1*u) preserves exact equivalence with EvaluationCanonical ReLU(u) and T104 hemisphere-flipped pairs",
+            "axioms": axioms.get("NeruneVerify.parameterized_zero_offset_slot_exact"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::simplify_deep_mlp_certified_with_options",
+        },
+        {
+            "id": "T108",
+            "priority_area": 38,
+            "module": "NeruneVerify.SemanticSimplify",
+            "declaration": "NeruneVerify.two_tier_eval_param_roundtrip_sound",
+            "regime": "universal_mathematical_proof",
+            "domain": "∀ [LinearOrderedField F], fParamEdit fEval fSpec eps1 eps2 : F",
+            "statement_summary": "Two-tier ParameterizedCanonical edit followed by EvaluationCanonical collapse + SISM verification preserves end-to-end triangle bound eps1 + eps2",
+            "axioms": axioms.get("NeruneVerify.two_tier_eval_param_roundtrip_sound"),
+            "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::simplify_deep_mlp_certified_with_options",
+        },
     ]
 
     lean_counterexamples = [
@@ -1635,6 +1657,13 @@ def build_bundle(lean_res: dict, num_ce: dict) -> dict:
             "declaration": "NeruneVerify.cegis_local_patch_complexity_inflation_counterexample",
             "axioms": axioms.get("NeruneVerify.cegis_local_patch_complexity_inflation_counterexample"),
             "summary": "Local counterexample patching reduces error at x=2 (2 -> 1) while creating new peak (-1 != 0) at x=1 and inflating unit count (1 -> 2) instead of simplifying to 0",
+        },
+        {
+            "id": "CE27",
+            "module": "NeruneVerify.SemanticSimplify",
+            "declaration": "NeruneVerify.zero_offset_elision_freezes_knot_counterexample",
+            "axioms": axioms.get("NeruneVerify.zero_offset_elision_freezes_knot_counterexample"),
+            "summary": "Universal lower bound over any LinearOrderedField: eliding explicit offset t=0 freezes knot at 0 so 1 <= 2*|g_a(1)-f*(1)| + |g_a(2)-f*(2)| (minimax error >= 1/3 > 0) against ReLU(x-1), whereas preserving offset slot recovers exact 0 error",
         },
     ]
 

@@ -32,7 +32,9 @@ use nerune_bidir_exp::diff_verify::{
 };
 use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::identifiability::audit_local_identifiability;
-use nerune_bidir_exp::ir_simplify::simplify_deep_mlp_certified;
+use nerune_bidir_exp::ir_simplify::{
+    CanonicalTier, simplify_deep_mlp_certified_with_tier,
+};
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::looped_transformer::{
@@ -1206,6 +1208,12 @@ fn run() -> Result<(), String> {
                 .transpose()?
                 .unwrap_or(4);
             let audit_id = rest.iter().any(|a| a == "--audit-identifiability");
+            let preserve_knot_slots = rest.iter().any(|a| a == "--preserve-knot-slots");
+            let tier = if preserve_knot_slots {
+                CanonicalTier::ParameterizedCanonical
+            } else {
+                CanonicalTier::EvaluationCanonical
+            };
             let out_source = flag_val(rest, "--out-source");
             let out_neir = flag_val(rest, "--out-neir");
 
@@ -1225,7 +1233,7 @@ fn run() -> Result<(), String> {
                 (mlp, fn_name, Some(sha256_prefixed(raw.as_bytes())))
             };
 
-            let (simp_mlp, rep) = simplify_deep_mlp_certified(
+            let (simp_mlp, rep) = simplify_deep_mlp_certified_with_tier(
                 &orig_mlp,
                 &lo,
                 &hi,
@@ -1233,6 +1241,7 @@ fn run() -> Result<(), String> {
                 max_boxes,
                 Some(fn_label.as_str()),
                 audit_id,
+                tier,
             )
             .map_err(|d| d.to_string())?;
 
