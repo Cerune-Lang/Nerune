@@ -1164,6 +1164,224 @@ def run_experiment_r4() -> dict:
     }
 
 
+def _looped_diff_ibp(
+    PW: np.ndarray, pb: np.ndarray,
+    Win_a: np.ndarray, bin_a: np.ndarray, Wout_a: np.ndarray, bout_a: np.ndarray,
+    Win_b: np.ndarray, bin_b: np.ndarray, Wout_b: np.ndarray, bout_b: np.ndarray,
+    CW: np.ndarray, cb: np.ndarray,
+    alpha: float, has_residual: bool, act: str,
+    lo: np.ndarray, hi: np.ndarray, loops: int,
+) -> dict:
+    d_s = PW.shape[0]
+    d_inj = Win_a.shape[1] - d_s
+    d_h = Win_a.shape[0]
+    eps = 2.220446049250313e-16
+
+    def aff_ibp(W: np.ndarray, b: np.ndarray, xl: np.ndarray, xu: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        wp, wn = np.maximum(W, 0.0), np.minimum(W, 0.0)
+        zl = wp @ xl + wn @ xu + b
+        zu = wp @ xu + wn @ xl + b
+        m = (W.shape[1] + 2) * eps * (np.abs(W) @ np.maximum(np.abs(xl), np.abs(xu)) + np.abs(b))
+        return zl - m, zu + m
+
+    ha_l, ha_u = aff_ibp(PW, pb, lo, hi)
+    hb_l, hb_u = ha_l.copy(), ha_u.copy()
+    dh_l, dh_u = np.zeros(d_s), np.zeros(d_s)
+    max_step_lip = 0.0
+    max_step_delta = 0.0
+
+    for _ in range(loops):
+        ia_l = np.concatenate([ha_l, lo]) if d_inj > 0 else ha_l
+        ia_u = np.concatenate([ha_u, hi]) if d_inj > 0 else ha_u
+        ib_l = np.concatenate([hb_l, lo]) if d_inj > 0 else hb_l
+        ib_u = np.concatenate([hb_u, hi]) if d_inj > 0 else hb_u
+        di_l = np.concatenate([dh_l, np.zeros(d_inj)]) if d_inj > 0 else dh_l
+        di_u = np.concatenate([dh_u, np.zeros(d_inj)]) if d_inj > 0 else dh_u
+
+        pla, pua = aff_ibp(Win_a, bin_a, ia_l, ia_u)
+        plb, pub = aff_ibp(Win_b, bin_b, ib_l, ib_u)
+        dWin = Win_a - Win_b
+        dbin = bin_a - bin_b
+        exact_in = (np.all(dWin == 0.0, axis=1) & (dbin == 0.0)) & (np.all(di_l == 0.0) and np.all(di_u == 0.0))
+        t1l, t1u = aff_ibp(Win_a, dbin, di_l, di_u)
+        t2l, t2u = aff_ibp(dWin, np.zeros(d_h), ib_l, ib_u)
+        zdl = np.where(exact_in, 0.0, t1l + t2l)
+        zdu = np.where(exact_in, 0.0, t1u + t2u)
+
+        dw_bl, dw_bu = aff_ibp(dWin, dbin, ib_l, ib_u)
+        d_in_abs = np.maximum(np.abs(dw_bl), np.abs(dw_bu))
+
+        za_l, za_u, zb_l, zb_u, da_l, da_u, s_max = (np.empty(d_h) for _ in range(7))
+        for j in range(d_h):
+            if act == "relu":
+                za_l[j], za_u[j] = max(0.0, float(pla[j])), max(0.0, float(pua[j]))
+                zb_l[j], zb_u[j] = max(0.0, float(plb[j])), max(0.0, float(pub[j]))
+                s_max[j] = 0.0 if max(float(pua[j]), float(pub[j])) <= 0.0 else 1.0
+                if pua[j] <= 0.0 and pub[j] <= 0.0:
+                    da_l[j], da_u[j] = 0.0, 0.0
+                elif pla[j] >= 0.0 and plb[j] >= 0.0:
+                    da_l[j], da_u[j] = zdl[j], zdu[j]
+                else:
+                    ll, lu = min(0.0, float(zdl[j])), max(0.0, float(zdu[j]))
+                    hl, hu = za_l[j] - zb_u[j], za_u[j] - zb_l[j]
+                    il, iu = max(ll, hl), min(lu, hu)
+                    da_l[j], da_u[j] = (il, iu) if il <= iu else (ll, lu)
+            else:
+                za_l[j], za_u[j] = smooth_eval_interval(act, float(pla[j]), float(pua[j]))
+                zb_l[j], zb_u[j] = smooth_eval_interval(act, float(plb[j]), float(pub[j]))
+                sl, sh = smooth_deriv_interval(act, min(float(pla[j]), float(plb[j])), max(float(pua[j]), float(pub[j])))
+                s_max[j] = max(abs(sl), abs(sh))
+                if zdl[j] == 0.0 and zdu[j] == 0.0:
+                    da_l[j], da_u[j] = 0.0, 0.0
+                else:
+                    ml, mu = _interval_mul(sl, sh, float(zdl[j]), float(zdu[j]))
+                    hl, hu = za_l[j] - zb_u[j], za_u[j] - zb_l[j]
+                    il, iu = max(ml, hl), min(mu, hu)
+                    da_l[j], da_u[j] = (il, iu) if il <= iu else (ml, mu)
+
+        Oa = alpha * Wout_a
+        Ob = alpha * Wout_b
+        boa = alpha * bout_a
+        bob = alpha * bout_b
+        step_mat = (np.abs(Oa) * s_max[None, :]) @ np.abs(Win_a[:, :d_s])
+        if has_residual:
+            step_mat = step_mat + np.eye(d_s)
+        max_step_lip = max(max_step_lip, float(np.max(np.sum(step_mat, axis=1))))
+
+        dWo = Oa - Ob
+        dbo = boa - bob
+        pert_vec = np.abs(dbo) + np.abs(Oa) @ (s_max * d_in_abs) + np.abs(dWo) @ np.maximum(np.abs(zb_l), np.abs(zb_u))
+        max_step_delta = max(max_step_delta, float(np.max(pert_vec)))
+
+        fal, fau = aff_ibp(Oa, boa, za_l, za_u)
+        fbl, fbu = aff_ibp(Ob, bob, zb_l, zb_u)
+        exact_out = (np.all(dWo == 0.0, axis=1) & (dbo == 0.0)) & (np.all(da_l == 0.0) and np.all(da_u == 0.0))
+        if has_residual:
+            exact_out = exact_out & (dh_l == 0.0) & (dh_u == 0.0)
+        o1l, o1u = aff_ibp(Oa, dbo, da_l, da_u)
+        o2l, o2u = aff_ibp(dWo, np.zeros(d_s), zb_l, zb_u)
+        ndh_l = np.where(exact_out, 0.0, (dh_l if has_residual else 0.0) + o1l + o2l)
+        ndh_u = np.where(exact_out, 0.0, (dh_u if has_residual else 0.0) + o1u + o2u)
+        ha_l, ha_u = (ha_l + fal, ha_u + fau) if has_residual else (fal, fau)
+        hb_l, hb_u = (hb_l + fbl, hb_u + fbu) if has_residual else (fbl, fbu)
+        dh_l, dh_u = ndh_l, ndh_u
+
+    yal, yau = aff_ibp(CW, cb, ha_l, ha_u)
+    ybl, ybu = aff_ibp(CW, cb, hb_l, hb_u)
+    naive_ub = float(np.max(np.maximum(np.abs(yau - ybl), np.abs(ybu - yal))))
+    exact_c = np.all(dh_l == 0.0) and np.all(dh_u == 0.0)
+    dyl, dyu = aff_ibp(CW, np.zeros_like(cb), dh_l, dh_u)
+    coupled_ub = 0.0 if exact_c else float(np.max(np.maximum(np.abs(dyl), np.abs(dyu))))
+    coda_lip = float(np.max(np.sum(np.abs(CW), axis=1)))
+    geom_sum = sum(max_step_lip ** k for k in range(loops))
+    geom_ub = coda_lip * max_step_delta * geom_sum
+    uniform_ub = (coda_lip * max_step_delta / (1.0 - max_step_lip)) if max_step_lip < 1.0 else None
+
+    return {
+        "loops": loops,
+        "naive_ibp_ub": naive_ub,
+        "coupled_loop_diff_ibp_ub": coupled_ub,
+        "tightness_gain_vs_naive": naive_ub / coupled_ub if coupled_ub > 0.0 else float("inf"),
+        "step_lipschitz_ub": max_step_lip,
+        "geometric_lipschitz_bound": geom_ub,
+        "is_banach_contraction": max_step_lip < 1.0,
+        "uniform_all_depth_bound": uniform_ub,
+    }
+
+
+def run_experiment_r5() -> dict:
+    """R5: Looped / Recurrent-Depth Transformer (Huginn/Ouro/LoopFormer/DeepLoop)
+    & Verified-iWSP CEGIS Continuous-Refutation Benchmark."""
+    PW = np.array([[0.5, -0.3], [0.2, 0.4]], dtype=np.float64)
+    pb = np.array([0.1, -0.1], dtype=np.float64)
+    Win = np.array([[0.6, -0.2, 0.3, 0.1], [-0.3, 0.5, 0.1, 0.4]], dtype=np.float64)
+    bin_v = np.array([0.0, 0.0], dtype=np.float64)
+    Wout = np.array([[0.5, 0.3], [-0.2, 0.6]], dtype=np.float64)
+    bout = np.array([0.0, 0.0], dtype=np.float64)
+    CW = np.array([[1.0, -0.5]], dtype=np.float64)
+    cb = np.array([0.2], dtype=np.float64)
+    lo = np.array([-1.0, -1.0], dtype=np.float64)
+    hi = np.array([1.0, 1.0], dtype=np.float64)
+
+    Win_p = Win.copy()
+    Win_p[0, 0] += 1e-3
+    bout_p = bout.copy()
+    bout_p[0] -= 5e-4
+
+    # R5a: Depth sweep r in {1, 2, 4, 8, 16} (contractive SiLU looped transformer)
+    r5a_depth_sweep = [
+        _looped_diff_ibp(PW, pb, Win, bin_v, Wout, bout, Win_p, bin_v, Wout, bout_p, CW, cb, 0.25, False, "silu", lo, hi, r)
+        for r in (1, 2, 4, 8, 16)
+    ]
+
+    # R5b: DeepLoop residual-scaling stability contrast across r in {1, 4, 8, 16, 32}
+    r5b_deeploop = []
+    for r in (1, 4, 8, 16, 32):
+        # h_{t+1} = (1 + alpha) * h_t with h_0 = 1.0 (ReLU positive trajectory)
+        alpha_dl = (8.0 * r) ** (-0.5)
+        alpha_inv = 1.0 / r
+        r5b_deeploop.append({
+            "loops": r,
+            "unscaled_alpha1_h_max": float((1.0 + 1.0) ** r),
+            "deeploop_beta_8r_h_max": float((1.0 + alpha_dl) ** r),
+            "mean_step_inv_r_h_max": float((1.0 + alpha_inv) ** r),
+        })
+
+    # R5c: Ouro / LoopFormer dynamic exit-gate early halting at eta=1e-5
+    def run_exit(x: np.ndarray, max_loops: int = 16, eta: float = 1e-5) -> tuple[int, float]:
+        h = PW @ x + pb
+        h_ref = h.copy()
+        for _ in range(max_loops):
+            z = Win @ np.concatenate([h_ref, x]) + bin_v
+            a = np.array([smooth_eval("silu", float(v)) for v in z])
+            h_ref = 0.25 * (Wout @ a + bout)
+        executed = 0
+        for _ in range(max_loops):
+            z = Win @ np.concatenate([h, x]) + bin_v
+            a = np.array([smooth_eval("silu", float(v)) for v in z])
+            hn = 0.25 * (Wout @ a + bout)
+            delta = float(np.max(np.abs(hn - h)))
+            h = hn
+            executed += 1
+            if delta <= eta:
+                break
+        err = float(np.max(np.abs((CW @ h + cb) - (CW @ h_ref + cb))))
+        return executed, err
+
+    probe_pts = [np.array([x0, x1]) for x0 in np.linspace(-1.0, 1.0, 5) for x1 in np.linspace(-1.0, 1.0, 5)]
+    exits = [run_exit(p) for p in probe_pts]
+    r5c_exit_gate = {
+        "max_loops": 16,
+        "eta": 1e-5,
+        "mean_executed_loops": float(np.mean([e[0] for e in exits])),
+        "max_executed_loops": int(max(e[0] for e in exits)),
+        "max_output_err_vs_full_r16": float(max(e[1] for e in exits)),
+    }
+
+    # R5d: Verified-iWSP (CE22) — finite-grid {-1, 0, 1} passes 100%, continuous witness catches interior error!
+    def hat_pulse(x: float) -> float:
+        return max(0.0, 1.0 - abs(2.0 * x - 1.0))
+
+    grid_pts = [-1.0, 0.0, 1.0]
+    grid_max_err = max(abs(hat_pulse(x)) for x in grid_pts)
+    interior_err = abs(hat_pulse(0.5))
+    r5d_verified_iwsp = {
+        "finite_grid_points": grid_pts,
+        "finite_grid_max_err": grid_max_err,
+        "finite_grid_claims_pass": grid_max_err == 0.0,
+        "continuous_witness_x": 0.5,
+        "continuous_witness_err": interior_err,
+        "cegis_verifier_refutes": interior_err > 0.0,
+    }
+
+    return {
+        "R5a_contractive_silu_depth_sweep": r5a_depth_sweep,
+        "R5b_deeploop_residual_scaling": r5b_deeploop,
+        "R5c_dynamic_exit_gate": r5c_exit_gate,
+        "R5d_verified_iwsp_ce22_separation": r5d_verified_iwsp,
+    }
+
+
 def main() -> int:
     obs = {
         "schema": "nerune-research-bidir-audit-v1",
@@ -1172,6 +1390,7 @@ def main() -> int:
         "R2_identifiability_and_hidden_symmetries": run_experiment_r2(),
         "R3_alphaedit_vs_nerune_sequential_editing": run_experiment_r3(),
         "R4_smooth_and_swiglu_differential_verification": run_experiment_r4(),
+        "R5_looped_transformer_and_verified_iwsp": run_experiment_r5(),
     }
     OBS_PATH.write_text(json.dumps(obs, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {OBS_PATH}")

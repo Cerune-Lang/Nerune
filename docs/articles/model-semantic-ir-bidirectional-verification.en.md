@@ -49,6 +49,7 @@ flowchart LR
 | **3. Continuous Differential Verification** | Zhang et al. (NeurIPS 2018, CROWN, `1811.00866`); Paulsen et al. (ICSE 2020, ReluDiff, `2001.03662`); Eleftheriadis et al. (FORMATS 2022, NNEquiv, `2203.11629`); Teuber et al. (TACAS 2025, VeryDiff, `2410.20207`) | Independent interval analysis suffers wrapping error even on identical networks; coupled difference propagation + margin certification $m > 2\varepsilon$ verifies continuous equivalence and Top-1 preservation. | Implemented Naive IBP, Coupled Diff-IBP, **SISM Differential Zonotope** + BnB + VeryDiff Margin Top-1 in [`diff_verify.rs`](../../experiments/bidirectional_compiler/src/diff_verify.rs); proved `T87`, `T88`, `T89`, and `CE17` in Lean 4. |
 | **4. Compiled Circuits & Causal Abstraction** | Lindner et al. (NeurIPS 2023, Tracr); Thurnherr et al. (2024, `2410.00061`); Vergara et al. (2025, Tracr-Injection, `2505.10719`); Anthropic (2025, Circuit Tracing); Mueller, Geiger et al. (ICML 2025, MIB, `2504.13151`); Wang (2026, `2608.22007`) | Program-to-Transformer compilation/decompilation, circuit injection, and causal interchange benchmarks (IIA/MIB). | Unlike Tracr-Injection's weight modification/retraining, Nerune preserves base weights read-only with SHA-256 NEIR v2 circuit contracts and 6-route Cerune execution verification. |
 | **5. Null-Space Model Editing** | Meng et al. (NeurIPS 2022, ROME); Fang et al. (ICLR 2025 Oral, AlphaEdit, `2410.02355`) | Projecting $\Delta W$ into $\operatorname{null}(K_0)$ preserves known keys $K_0$ under sequential edits. | Proved exact $K_0$ preservation (`T91`) alongside unseen orthogonal OOD leakage (`CE19`) and capacity cliff ($n_0 \to d$) in R3, establishing complementarity with Nerune Read-Only Slots. |
+| **6. Looped Transformers & iWSP (2025–2026)** | Geiping et al. (NeurIPS 2025, Huginn, `2502.05171`); Zhu et al. (2025, Ouro, `2510.25741`); Jeddi et al. (ICLR 2026, LoopFormer, `2602.11451`); Li et al. (2026, DeepLoop, `2607.13491`); Wang & Reid (2026, `2609.01924`); Mehta et al. (2026, iWSP, `2611.18114`) | Weight-tied prelude–recur×$R$–coda latent reasoning, adaptive exit depth, residual scaling laws, and LLM-authored weight-space programs without backprop. | Integrated bounded `while`-loop compilation, $r$-step continuous differential verification, DeepLoop stability contrast, and CEGIS **Verified-iWSP** in [`looped_transformer.rs`](../../experiments/bidirectional_compiler/src/looped_transformer.rs), [`src/nn/looped.ceru`](../../src/nn/looped.ceru), R5, and Lean 4 `T96`–`T100`/`CE21`–`CE22`. |
 
 ---
 
@@ -134,9 +135,21 @@ Using **Luve** (`Luve v0.2.0` Cerune documentation MCP server) and **Paletta** (
 
 ---
 
-## 8. Lean 4 Formalization (`T86`–`T95`, `CE17`–`CE20`; 119/119 Audited)
+## 7.5 Looped / Recurrent-Depth Transformers & Verified-iWSP (Benchmark R5)
 
-[`BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean) and [`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean) add 10 universal theorems and 4 machine-checked counterexamples over `[LinearOrderedField F]`, audited via [`run_audit.py`](../../experiments/formal_verification/run_audit.py) (**119/119 declarations**, zero `sorryAx`, zero custom axioms):
+Building on Huginn (`2502.05171`), Ouro (`2510.25741`), LoopFormer (`2602.11451`), DeepLoop (`2607.13491`), Jacobian Lens (`2609.01924`), and iWSP (`2611.18114`), [`looped_transformer.rs`](../../experiments/bidirectional_compiler/src/looped_transformer.rs) and [`src/nn/looped.ceru`](../../src/nn/looped.ceru) add bounded `while`-loop ⇄ `LoopedModel` compilation (preserving strict `F2` rejection for unbounded loops), $r$-step Coupled Loop Diff-IBP, dynamic exit-gate early halting, DeepLoop scaling audits, and a CEGIS Verified-iWSP feedback harness returning concrete `CounterexampleWitness` diagnostics:
+
+- **R5a (`SiLU` contractive looped, $r=1..16$, `L_step=0.1500`)**: Coupled Loop Diff-IBP holds at **`1.40e-4`** (**1,055× tighter** than Naive IBP `0.1474`), strictly below the uniform all-depth Banach bound **`4.09e-4`** (`T97`).
+- **R5b (DeepLoop residual scaling, $r=32$)**: Unscaled $\alpha=1.0$ blows up to **`4.29e9`** vs DeepLoop $\beta=(8r)^{-1/2}$ at **`6.96`** and $1/r$ at **`2.68`** (`CE21`).
+- **R5c (Dynamic exit gate, $\eta=10^{-5}$ / max 16)**: Halts in mean **`4.88` loops** (max `5`, **3.28× fewer**) with max error **`3.08e-7`** vs fixed $r=16$ (`T99`).
+- **R5d (Verified-iWSP, `CE22`)**: A candidate passing 100% on finite grid `{-1, 0, 1}` (`0.0` error) is refuted at continuous interior point `x=0.5` (`1.0` error).
+- **Cerune 4-route parity**: [`examples/looped_transformer.ceru`](../../examples/looped_transformer.ceru) (`L1`–`L5`) passes all 4 Cerune execution routes byte-for-byte identically.
+
+---
+
+## 8. Lean 4 Formalization (`T86`–`T100`, `CE17`–`CE22`; 126/126 Audited)
+
+[`BidirectionalDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/BidirectionalDiffVerify.lean), [`SmoothDiffVerify.lean`](../../experiments/formal_verification/NeruneVerify/SmoothDiffVerify.lean), and [`LoopedTransformer.lean`](../../experiments/formal_verification/NeruneVerify/LoopedTransformer.lean) add 15 universal theorems and 6 machine-checked counterexamples over `[LinearOrderedField F]`, audited via [`run_audit.py`](../../experiments/formal_verification/run_audit.py) (**126/126 declarations**, zero `sorryAx`, zero custom axioms):
 
 - **T86** `arbitrary_depth_skip_passthrough_exact` (`[]`)
 - **T87** `diff_ibp_relu_sound` (`[]`)
@@ -148,10 +161,17 @@ Using **Luve** (`Luve v0.2.0` Cerune documentation MCP server) and **Paletta** (
 - **T93** `mvt_centered_linear_diff_zonotope_sound` (`[propext]`)
 - **T94** `readonly_swiglu_overlay_exact_cancellation_and_bound` (`[]`)
 - **T95** `homogeneous_swiglu_norm_spike_tail_contraction` (`[Quot.sound]`)
+- **T96** `looped_perturbation_geometric_bound` (`[]`)
+- **T97** `looped_contraction_uniform_bound` (`[]`)
+- **T98** `looped_residual_step_lipschitz_sound` (`[propext]`)
+- **T99** `looped_exit_gate_error_bound` (`[propext]`)
+- **T100** `looped_input_injection_exact_preservation` (`[]`)
 - **CE17** `naive_independent_ibp_wrapping_counterexample` (`[]`)
 - **CE18** `deep_relu_hidden_symmetry_counterexample` (`[]`)
 - **CE19** `nullspace_ood_leakage_counterexample` (`[]`)
 - **CE20** `relu_unit_slope_unsound_for_smooth_activations_counterexample` (`[]`)
+- **CE21** `looped_unscaled_residual_exponential_blowup_counterexample` (`[]`)
+- **CE22** `iwsp_finite_grid_overfit_continuous_refutation_counterexample` (`[]`)
 
 ---
 

@@ -28,6 +28,7 @@ import NeruneVerify.FoundationalBounds
 import NeruneVerify.Counterexamples
 import NeruneVerify.BidirectionalDiffVerify
 import NeruneVerify.SmoothDiffVerify
+import NeruneVerify.LoopedTransformer
 
 /-!
 # NeruneVerify

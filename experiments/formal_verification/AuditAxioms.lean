@@ -178,3 +178,12 @@ import NeruneVerify
 #print axioms NeruneVerify.readonly_swiglu_overlay_exact_cancellation_and_bound
 #print axioms NeruneVerify.homogeneous_swiglu_norm_spike_tail_contraction
 #print axioms NeruneVerify.relu_unit_slope_unsound_for_smooth_activations_counterexample
+
+-- Looped / Recurrent-Depth Transformer & Verified-iWSP (T96–T100, CE21–CE22)
+#print axioms NeruneVerify.looped_perturbation_geometric_bound
+#print axioms NeruneVerify.looped_contraction_uniform_bound
+#print axioms NeruneVerify.looped_residual_step_lipschitz_sound
+#print axioms NeruneVerify.looped_exit_gate_error_bound
+#print axioms NeruneVerify.looped_input_injection_exact_preservation
+#print axioms NeruneVerify.looped_unscaled_residual_exponential_blowup_counterexample
+#print axioms NeruneVerify.iwsp_finite_grid_overfit_continuous_refutation_counterexample
