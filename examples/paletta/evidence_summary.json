@@ -51,7 +51,7 @@
   ],
   "lean4_formal_audit": {
     "path": "experiments/formal_verification/observations_formal_v0.json",
-    "sha256": "dfa3a274d393edb70860e21d2b1e9ebffec6a91164543618bd104b4926d6895f",
+    "sha256": "208865bf58d3ac1391c664de3cd84a318ee473c5d5c1106ad6efd8bd9ed335b3",
     "lean_toolchain": "leanprover/lean4:v4.36.0",
     "build_ok": true,
     "axiom_audit_clean": true,
@@ -86,6 +86,11 @@
       "path": "experiments/model_semantic_ir/observations_cycle2_two_tier_iwsp_colab_14b.json",
       "sha256": "719f76ee6b60a64b2afe3b2eda600fd8b292a32b334cbe6077a3524eac3035ab",
       "bytes": 15678
+    },
+    "cycle2_s2_compositional_transfer": {
+      "path": "experiments/model_semantic_ir/observations_cycle2_s2_compositional_transfer.json",
+      "sha256": "867ff12c52851712e656406e1995db21111f1ba3b1420835e5a85bf64a9bf5d8",
+      "bytes": 28108
     }
   },
   "luve_readonly_pages": [

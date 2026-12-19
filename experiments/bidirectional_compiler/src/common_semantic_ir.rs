@@ -64,7 +64,12 @@ pub enum CommonIrRejectionCode {
     RefuseS2NonIdentifiableBaseWeights,
     #[serde(rename = "OVERCLAIMED_GUARANTEE_LEVEL")]
     OverclaimedGuaranteeLevel,
+    #[serde(rename = "REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY")]
+    RefuseS2UnreliableBlindExtractionPurity,
 }
+
+pub const DEFAULT_MIN_BLIND_CAUSAL_CUT_SCORE: f64 = 0.70;
+pub const DEFAULT_MIN_BLIND_SPLIT_HALF_AGREEMENT: f64 = 0.85;
 
 impl CommonIrRejectionCode {
     pub fn as_str(&self) -> &'static str {
@@ -87,6 +92,9 @@ impl CommonIrRejectionCode {
             }
             Self::RefuseS2NonIdentifiableBaseWeights => "REFUSE_S2_NON_IDENTIFIABLE_BASE_WEIGHTS",
             Self::OverclaimedGuaranteeLevel => "OVERCLAIMED_GUARANTEE_LEVEL",
+            Self::RefuseS2UnreliableBlindExtractionPurity => {
+                "REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY"
+            }
         }
     }
 }
@@ -178,6 +186,83 @@ fn push_rejection(
         rejection_codes.push(cs.clone());
     }
     errors.push(format!("{cs}: {msg}"));
+}
+
+fn verify_blind_quality_gate(
+    val: &Value,
+    label: &str,
+    rejection_codes: &mut Vec<String>,
+    errors: &mut Vec<String>,
+) {
+    let Some(gate) = val.as_object() else {
+        errors.push(format!("{label} must be a JSON object"));
+        return;
+    };
+    let cs = gate.get("causal_cut_score").and_then(Value::as_f64);
+    let sh = gate.get("split_half_agreement").and_then(Value::as_f64);
+    let min_cs = match gate.get("min_causal_cut_score") {
+        None | Some(Value::Null) => Some(DEFAULT_MIN_BLIND_CAUSAL_CUT_SCORE),
+        Some(v) => v.as_f64(),
+    };
+    let min_sh = match gate.get("min_split_half_agreement") {
+        None | Some(Value::Null) => Some(DEFAULT_MIN_BLIND_SPLIT_HALF_AGREEMENT),
+        Some(v) => v.as_f64(),
+    };
+
+    let mut valid_nums = true;
+    if !cs.is_some_and(|v| v.is_finite() && (-1.0..=1.0).contains(&v)) {
+        errors.push(format!(
+            "{label}.causal_cut_score out of [-1, 1]: `{:?}`",
+            gate.get("causal_cut_score")
+        ));
+        valid_nums = false;
+    }
+    if !sh.is_some_and(|v| v.is_finite() && (0.0..=1.0).contains(&v)) {
+        errors.push(format!(
+            "{label}.split_half_agreement out of [0, 1]: `{:?}`",
+            gate.get("split_half_agreement")
+        ));
+        valid_nums = false;
+    }
+    if !min_cs.is_some_and(|v| v.is_finite() && v > 0.0 && v <= 1.0) {
+        errors.push(format!(
+            "{label}.min_causal_cut_score out of (0, 1]: `{:?}`",
+            gate.get("min_causal_cut_score")
+        ));
+        valid_nums = false;
+    }
+    if !min_sh.is_some_and(|v| v.is_finite() && v > 0.5 && v <= 1.0) {
+        errors.push(format!(
+            "{label}.min_split_half_agreement out of (0.5, 1]: `{:?}`",
+            gate.get("min_split_half_agreement")
+        ));
+        valid_nums = false;
+    }
+    if !valid_nums {
+        return;
+    }
+
+    let (cs, sh, min_cs, min_sh) = (cs.unwrap(), sh.unwrap(), min_cs.unwrap(), min_sh.unwrap());
+    let actual_pass = (cs >= min_cs - 1e-12) && (sh >= min_sh - 1e-12);
+    if let Some(gp_val) = gate.get("gate_passed") {
+        if gp_val.as_bool() != Some(actual_pass) {
+            errors.push(format!(
+                "{label}.gate_passed={gp_val} disagrees with label-free criteria \
+                 (causal_cut_score={cs:.4} >= {min_cs:.4}, split_half_agreement={sh:.4} >= {min_sh:.4})"
+            ));
+        }
+    }
+    if gate.get("claims_transfer_ready").and_then(Value::as_bool) == Some(true) && !actual_pass {
+        push_rejection(
+            rejection_codes,
+            errors,
+            CommonIrRejectionCode::RefuseS2UnreliableBlindExtractionPurity,
+            format!(
+                "{label} claims_transfer_ready=true rejected because label-free self-audit failed \
+                 (causal_cut_score={cs:.4} < {min_cs:.4} or split_half_agreement={sh:.4} < {min_sh:.4})"
+            ),
+        );
+    }
 }
 
 fn verify_s2_approx_abstraction(
@@ -558,6 +643,37 @@ pub fn verify_common_ir_value(
         Some("common_semantic_spec") => {
             if layer != Some("S2_causal_functional") {
                 errors.push("common_semantic_spec must declare S2_causal_functional".to_string());
+            }
+            if let Some(gate_val) = obj.get("blind_quality_gate").filter(|v| !v.is_null()) {
+                verify_blind_quality_gate(
+                    gate_val,
+                    "blind_quality_gate",
+                    &mut rejection_codes,
+                    &mut errors,
+                );
+            }
+            if let Some(vgates_val) = obj.get("variable_quality_gates").filter(|v| !v.is_null()) {
+                match vgates_val.as_array() {
+                    Some(arr) if !arr.is_empty() => {
+                        for (idx, vg) in arr.iter().enumerate() {
+                            let label = vg
+                                .as_object()
+                                .and_then(|m| m.get("variable_name"))
+                                .and_then(Value::as_str)
+                                .map(|s| format!("variable_quality_gates[{s}]"))
+                                .unwrap_or_else(|| format!("variable_quality_gates[idx_{idx}]"));
+                            verify_blind_quality_gate(
+                                vg,
+                                &label,
+                                &mut rejection_codes,
+                                &mut errors,
+                            );
+                        }
+                    }
+                    _ => errors.push(
+                        "variable_quality_gates must be a non-empty list when present".to_string(),
+                    ),
+                }
             }
         }
         Some("lowered_circuit_ir") => {

@@ -91,6 +91,66 @@ class RejectionCode(str, Enum):
     OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES = (
         "OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES"
     )
+    REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY = (
+        "REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY"
+    )
+
+
+DEFAULT_MIN_BLIND_CAUSAL_CUT_SCORE = 0.70
+DEFAULT_MIN_BLIND_SPLIT_HALF_AGREEMENT = 0.85
+
+
+def _verify_blind_quality_gate(
+    gate: Any,
+    label: str,
+    errors: list[str],
+) -> None:
+    """Label-free self-audit purity gate for blind S2 extraction specs.
+
+    Rejects fail-closed with `REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY` whenever a
+    blind extraction claims `claims_transfer_ready = true` while failing either label-free
+    criterion (`causal_cut_score >= min_causal_cut_score` and
+    `split_half_agreement >= min_split_half_agreement`).
+    """
+    if not isinstance(gate, dict):
+        errors.append(f"{label} must be a JSON object")
+        return
+    cs = gate.get("causal_cut_score")
+    sh = gate.get("split_half_agreement")
+    min_cs = gate.get("min_causal_cut_score", DEFAULT_MIN_BLIND_CAUSAL_CUT_SCORE)
+    min_sh = gate.get("min_split_half_agreement", DEFAULT_MIN_BLIND_SPLIT_HALF_AGREEMENT)
+
+    valid_nums = True
+    if not isinstance(cs, (int, float)) or isinstance(cs, bool) or not (-1.0 <= float(cs) <= 1.0):
+        errors.append(f"{label}.causal_cut_score out of [-1, 1]: `{cs}`")
+        valid_nums = False
+    if not isinstance(sh, (int, float)) or isinstance(sh, bool) or not (0.0 <= float(sh) <= 1.0):
+        errors.append(f"{label}.split_half_agreement out of [0, 1]: `{sh}`")
+        valid_nums = False
+    if not isinstance(min_cs, (int, float)) or isinstance(min_cs, bool) or not (0.0 < float(min_cs) <= 1.0):
+        errors.append(f"{label}.min_causal_cut_score out of (0, 1]: `{min_cs}`")
+        valid_nums = False
+    if not isinstance(min_sh, (int, float)) or isinstance(min_sh, bool) or not (0.5 < float(min_sh) <= 1.0):
+        errors.append(f"{label}.min_split_half_agreement out of (0.5, 1]: `{min_sh}`")
+        valid_nums = False
+
+    if not valid_nums:
+        return
+
+    actual_pass = (float(cs) >= float(min_cs) - 1e-12) and (float(sh) >= float(min_sh) - 1e-12)
+    if "gate_passed" in gate and gate.get("gate_passed") is not actual_pass:
+        errors.append(
+            f"{label}.gate_passed={gate.get('gate_passed')} disagrees with label-free criteria "
+            f"(causal_cut_score={float(cs):.4f} >= {float(min_cs):.4f}, "
+            f"split_half_agreement={float(sh):.4f} >= {float(min_sh):.4f})"
+        )
+    if gate.get("claims_transfer_ready") is True and not actual_pass:
+        errors.append(
+            f"{RejectionCode.REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY.value}: "
+            f"{label} claims_transfer_ready=true rejected because label-free self-audit failed "
+            f"(causal_cut_score={float(cs):.4f} < {float(min_cs):.4f} or "
+            f"split_half_agreement={float(sh):.4f} < {float(min_sh):.4f})"
+        )
 
 
 def _canonicalize_floats(obj: Any) -> Any:
@@ -197,6 +257,16 @@ def verify_common_ir_document(
         present_forbidden = forbidden_target_keys.intersection(doc.keys())
         if present_forbidden:
             errors.append(f"Target-specific keys leaked into CommonSemanticSpec: {sorted(present_forbidden)}")
+        if "blind_quality_gate" in doc and doc["blind_quality_gate"] is not None:
+            _verify_blind_quality_gate(doc["blind_quality_gate"], "blind_quality_gate", errors)
+        if "variable_quality_gates" in doc and doc["variable_quality_gates"] is not None:
+            vgates = doc["variable_quality_gates"]
+            if not isinstance(vgates, list) or len(vgates) == 0:
+                errors.append("variable_quality_gates must be a non-empty list when present")
+            else:
+                for idx, vg in enumerate(vgates):
+                    vname = vg.get("variable_name", f"idx_{idx}") if isinstance(vg, dict) else f"idx_{idx}"
+                    _verify_blind_quality_gate(vg, f"variable_quality_gates[{vname}]", errors)
 
     elif kind == "lowered_circuit_ir":
         if layer != SemanticsLayer.S1_GEOMETRIC_CIRCUIT.value:

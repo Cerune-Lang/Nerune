@@ -606,6 +606,68 @@ class TestCommonSemanticIR(unittest.TestCase):
                 rep_bad["rejection_codes"],
             )
 
+    def test_label_free_s2_blind_purity_gate_python_and_rust(self) -> None:
+        base_spec = _mock_spec(strict=False)
+        # 1. Passing label-free purity gate
+        good = json.loads(json.dumps(base_spec))
+        good["blind_quality_gate"] = {
+            "causal_cut_score": 0.9434,
+            "split_half_agreement": 1.0,
+            "min_causal_cut_score": 0.70,
+            "min_split_half_agreement": 0.85,
+            "gate_passed": True,
+            "claims_transfer_ready": True,
+        }
+        good_doc, good_txt = sign_common_ir_document(good)
+        rep_good = verify_common_ir_document(good_doc, raw_text=good_txt)
+        self.assertTrue(rep_good["valid"], rep_good["errors"])
+
+        # 2. Low-purity overclaim (claims_transfer_ready=True while cut/split-half below threshold)
+        bad = json.loads(json.dumps(base_spec))
+        bad["blind_quality_gate"] = {
+            "causal_cut_score": 0.5893,
+            "split_half_agreement": 0.775,
+            "min_causal_cut_score": 0.70,
+            "min_split_half_agreement": 0.85,
+            "gate_passed": False,
+            "claims_transfer_ready": True,
+        }
+        bad_doc, bad_txt = sign_common_ir_document(bad)
+        rep_bad = verify_common_ir_document(bad_doc, raw_text=bad_txt)
+        self.assertFalse(rep_bad["valid"])
+        self.assertTrue(
+            any(
+                RejectionCode.REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY.value in e
+                for e in rep_bad["errors"]
+            )
+        )
+
+        # 3. Honestly quarantined low-purity record (claims_transfer_ready=False) is valid
+        quar = json.loads(json.dumps(bad))
+        quar["blind_quality_gate"]["claims_transfer_ready"] = False
+        quar_doc, quar_txt = sign_common_ir_document(quar)
+        rep_quar = verify_common_ir_document(quar_doc, raw_text=quar_txt)
+        self.assertTrue(rep_quar["valid"], rep_quar["errors"])
+
+        # 4. Cross-language check with Pure Rust nerune-neir when built
+        exe_name = "nerune-neir.exe" if sys.platform == "win32" else "nerune-neir"
+        rust_bin = REPO_ROOT / "experiments" / "bidirectional_compiler" / "target" / "release" / exe_name
+        if rust_bin.exists():
+            with tempfile.TemporaryDirectory() as tmp:
+                p_good = Path(tmp) / "good_gate.json"
+                p_bad = Path(tmp) / "bad_gate.json"
+                p_good.write_bytes(good_txt.encode("utf-8"))
+                p_bad.write_bytes(bad_txt.encode("utf-8"))
+                r1 = subprocess.run([str(rust_bin), "verify-s2", str(p_good)], capture_output=True, text=True, check=False)
+                self.assertEqual(r1.returncode, 0, r1.stdout)
+                r2 = subprocess.run([str(rust_bin), "verify-s2", str(p_bad)], capture_output=True, text=True, check=False)
+                self.assertNotEqual(r2.returncode, 0)
+                j2 = json.loads(r2.stdout)
+                self.assertIn(
+                    RejectionCode.REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY.value,
+                    j2["rejection_codes"],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

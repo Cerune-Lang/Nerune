@@ -24,11 +24,13 @@
 - 段階的理論・反例実験（Phase 6a〜11h）: Transformer 回路・LayerNorm 反例（`phase6a/6b`）、VAE/GAN/Diffusion（`phase7a–7c`）、多層 Causal LM と中間層未来波及（`phase8a/8b`）、因果抽象と回転部分空間探索 DAS による暗記モデル棄却（`phase9a/9b`）、順逆変換・部分再合成（`phase10b–10h`）、UTF-8 Byte/BPE Tokenizer・小型チャット・実テキスト因果抽出・異 Tokenizer 等価性（`phase11a–11h`）。
 - 回帰確認コマンド: `python -m unittest discover -s experiments/model_semantic_ir -p "test_*.py" -v`
 - 実 LLM Verified-iWSP CEGIS ランナー（OpenAI 互換 `/v1/chat/completions`, stdlib のみ）: `run_verified_iwsp_real_llm.py` / `test_verified_iwsp_real_llm.py` / 凍結 3 JSON（`observations_verified_iwsp_real_llm_v1_single_witness.json`, `_v2_multi_witness.json`, `_v3_cot.json`；詳細: [Verified-iWSP 実 LLM 連携記事](../../docs/articles/verified-iwsp-real-llm-cegis.ja.md)）
-- M2–M5 科学研究サイクル実験群:
-  - `test_counterexample_taxonomy.py`: 全 26 件の Lean 4 反例（`CE1`–`CE26`）の 5 ファミリー分類整合性テスト
+- M2–M5 & Cycle 2 科学研究サイクル実験群:
+  - `test_counterexample_taxonomy.py`: 全 27 件の Lean 4 反例（`CE1`–`CE27`）の 5 ファミリー分類整合性テスト
   - `run_verified_iwsp_m3_ablation.py` / `test_verified_iwsp_m3_ablation.py` / 凍結 2 JSON（`observations_m3_iwsp_ablation_local.json` 80 試行・`observations_m3_iwsp_ablation_colab_14b.json` 40 試行）：IR ガイド＆観測反例限定ソルバ分離 4 アーム比較（`T1`–`T10`）
   - `run_m4_cross_model_s2_transfer.py` / `test_m4_cross_model_s2_transfer.py` / `observations_m4_cross_model_s2_transfer.json`: 異種モデル間 S2 移植（GPT-2 ⇄ Qwen2.5 ⇄ SmolLM2）および実 BOS スパイク `CE24` 対照・`H8` 開語彙拒否監査
-  - `build_luve_evidence_bundle.py` / `test_paletta_luve_evidence.py`: Paletta 6 経路×2 ケース・Lean 4 136/136・凍結実験ダイジェストの Luve 互換読み取り専用証拠バンドル生成＆検証（詳細: [M1–M5 統合技術記事](../../docs/articles/semantic-ir-simplification-and-scientific-cycle.ja.md)）
+  - `run_cycle2_two_tier_iwsp.py` / `test_cycle2_two_tier_iwsp.py` / 凍結 2 JSON（`observations_cycle2_two_tier_iwsp_local.json` 48 試行・`observations_cycle2_two_tier_iwsp_colab_14b.json` 24 試行）：Cycle 2 Track A 二層標準形 IR・HI-SISM 12 課題×3 スケール 72 試行アブレーション
+  - `run_cycle2_compositional_s2_transfer.py` / `test_cycle2_compositional_s2_transfer.py` / `observations_cycle2_s2_compositional_transfer.json`: Cycle 2 Track B ラベルフリー S2 純度ゲート・100% ブラインド 2 変数直交逐次分離・双直交出力基底による異種モデル間並列／連言合成移植（詳細: [Cycle 2 統合技術記事](../../docs/articles/two-tier-ir-and-compositional-s2-transfer.ja.md)）
+  - `build_luve_evidence_bundle.py` / `test_paletta_luve_evidence.py`: Paletta 6 経路×2 ケース・Lean 4 139/139・M3/M4/Cycle 2 全凍結実験ダイジェストの Luve 互換読み取り専用証拠バンドル生成＆検証（詳細: [M1–M5 統合技術記事](../../docs/articles/semantic-ir-simplification-and-scientific-cycle.ja.md)）
 
 ---
 

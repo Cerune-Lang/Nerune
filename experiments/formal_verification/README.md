@@ -36,7 +36,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 - Naive Independent IBP のラッピング効果（同一 ReLU 関数上で非ゼロ上界 `1 ≠ 0`）、任意の非自明順序体上で普遍一致かつ L0 置換・スケール非同値な深層 ReLU 隠れ対称性（`OPEN-5`）、および AlphaEdit 零空間更新が未見直交 OOD キーへ漏洩する反例（`BidirectionalDiffVerify.lean`: `CE17`〜`CE19`）
 - ReLU の `[0, 1]` 勾配仮定が非単調な `tanh-GELU`（`4504 > 4000`）・`SiLU`（`4397 > 4000`）で過小評価・非健全となる反例（`SmoothDiffVerify.lean`: `CE20`）
 - 無スケール残差ループ（$\alpha=1$）の指数発散 vs DeepLoop スケール（$\alpha=1/4$）、および有限格子で 100% 合格する iWSP 候補が連続内点で破綻する反例（`LoopedTransformer.lean`: `CE21`, `CE22`）
-- 相殺されたキンク点上での微小摂動による不安定発火、LayerNorm 基準の加算ゲートが RMSNorm BOS ノルムスパイクで 3× 誤発火する反例、固定展開 $r=1\dots 4$ で厳密一致する非縮小ループが $r=5,6$ で破綻する弾性深さエイリアシング、および重み空間の深層冗長膨張による隠れ対称性増大（`SemanticSimplify.lean`: `CE23`〜`CE26`、統合 5 ファミリー分類は [`counterexample_taxonomy.json`](counterexample_taxonomy.json)）
+- 相殺されたキンク点上での微小摂動による不安定発火、LayerNorm 基準の加算ゲートが RMSNorm BOS ノルムスパイクで 3× 誤発火する反例、固定展開 $r=1\dots 4$ で厳密一致する非縮小ループが $r=5,6$ で破綻する弾性深さエイリアシング、重み空間の深層冗長膨張による隠れ対称性増大、およびゼロオフセット除去による節点凍結（任意係数 $a$ でミニマックス誤差 $\ge 1/3$）（`SemanticSimplify.lean`: `CE23`〜`CE27`、統合 5 ファミリー分類は [`counterexample_taxonomy.json`](counterexample_taxonomy.json)）
 
 ---
 
@@ -54,7 +54,7 @@ Nerune（ネルネ）で扱う変換・局所編集・静的結合の前提条�
 | 双方向差分検証 & 隠れ対称性 | `BidirectionalDiffVerify.lean` | 任意深さ ReLU パススルー・スキップ対（`T86`）、ReluDiff Coupled Diff-IBP 健全性（`T87`）、SISM 残差吸収健全性（`T88`）、VeryDiff Margin Top-1 等価性（`T89`）、トロピカル分解（`T90`）、AlphaEdit 逐次零空間保存（`T91`）、および Naive IBP ラッピング・深層 ReLU 隠れ対称性・零空間 OOD 漏洩の 3 反例（`CE17`〜`CE19`） |
 | 滑らか活性化 & `SwiGLU` 差分検証 | `SmoothDiffVerify.lean` | 4 隅閉区間乗算による MVT 滑らか活性化 Coupled Diff-IBP（`T92`）、2 次タイトな中央勾配 Smooth Diff-Zonotope（`T93`）、Read-Only `SwiGLU` 残差オーバーレイ厳密相殺＋双線形包囲（`T94`）、無バイアス斉次 `SwiGLU` ノルムスパイク負裾収縮（`T95`）、および ReLU `[0,1]` 勾配仮定破綻反例（`CE20`） |
 | Looped Transformer & Verified-iWSP | `LoopedTransformer.lean` | 任意深さ摂動等比上界（`T96`）、Banach 縮小全深さ均一上界（`T97`）、残差ループ Lipschitz 上界（`T98`）、動的 Exit Gate 誤差上界（`T99`）、入力注入付き重み共有帰納保存（`T100`）、無スケール残差発散 vs DeepLoop（`CE21`）、および iWSP 有限格子過適合反証（`CE22`） |
-| Semantic IR 等価単純化 & 反例予測 | `SemanticSimplify.lean` | 深さ 2→1 厳密展開（`T101` クリップ・`T102` 正シフト・`T103` ハット）、正スケーリング正規化と半球反転（`T104`）、共線バンドル統合と相殺キンク除去（`T105`）、単純化合成の結合則と三角不等式（`T106`）、および 5 ファミリー分類からの新規予測反例 4 件（`CE23`〜`CE26`；全 136 宣言中 110 定理・26 反例、`sorryAx` ゼロ） |
+| Semantic IR 等価単純化 & 反例予測 | `SemanticSimplify.lean` | 深さ 2→1 厳密展開（`T101` クリップ・`T102` 正シフト・`T103` ハット）、正スケーリング正規化と半球反転（`T104`）、共線バンドル統合と相殺キンク除去（`T105`）、単純化合成の三角不等式（`T106`）、二層標準形 IR ゼロオフセット保持の厳密性と往復健全性（`T107`・`T108`）、および 5 ファミリー分類からの新規予測反例 5 件（`CE23`〜`CE27`；全 139 宣言中 112 定理・27 反例、`sorryAx` ゼロ） |
 
 ---
 
