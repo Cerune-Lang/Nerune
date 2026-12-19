@@ -1,0 +1,11 @@
+{
+  "schema": "paletta-plan-v1",
+  "cases": {
+    "nerune-simplify-ce": {
+      "source": "program.ceru",
+      "images": true,
+      "sha256": "75ba8bd13c644f2f5b0d56e35b1ebf49ca3d949f8e9a41173f2a51ba71301dca",
+      "stdout": "NERUNE_PALETTA_SIMPLIFY_CE:\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\n"
+    }
+  }
+}

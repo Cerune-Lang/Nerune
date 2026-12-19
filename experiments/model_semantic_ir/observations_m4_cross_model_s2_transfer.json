@@ -1,0 +1,267 @@
+{
+  "schema": "nerune-m4-cross-model-s2-transfer-v1",
+  "timestamp_utc": "2026-12-19T06:50:33Z",
+  "total_runtime_seconds": 141.79,
+  "sources": {
+    "gpt2_small": {
+      "source_family": "gpt2_small",
+      "source_model_id": "openai-community/gpt2",
+      "discovered_site": "L8 END",
+      "bit_flipped_vs_sealed": true,
+      "unsealed_source_purity": 0.825,
+      "causal_cut_score": 0.5892857142857144,
+      "s2_spec_doc": {
+        "schema": "nerune-common-semantic-ir-v1",
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": "S2_causal_functional",
+        "spec_id": "m4_cross_model_s2_transfer_from_gpt2_small",
+        "source_origin": {
+          "source_family": "gpt2_small",
+          "source_model_id": "openai-community/gpt2",
+          "discovered_layer": 8,
+          "discovered_role": "END",
+          "blind_partition_mode": "raw_signed_graph_eigenvector",
+          "causal_cut_score": 0.5892857142857144,
+          "unsealed_source_z_hat_purity": 0.825
+        },
+        "variable_contract": {
+          "variable_name": "BLIND_BINARY_ROLE_SWITCH",
+          "variable_kind": "finite_domain_subspace",
+          "states": [
+            {
+              "state_id": 0,
+              "target_output_text": " alpha"
+            },
+            {
+              "state_id": 1,
+              "target_output_text": " beta"
+            }
+          ],
+          "n_calibration_examples": 40
+        },
+        "edit_contract": {
+          "require_read_only_base_weights": true,
+          "outside_domain_status": "unknown_empirical_only",
+          "max_ood_delta_ppl": 0.05,
+          "require_exact_reversible_unlink": true
+        },
+        "content_digest_sha256": "sha256:793b250b21576700dff953e0ed57b9ec469cee4cd70e4f25e4913ce545f21316"
+      },
+      "s2_spec_python_verified": true,
+      "s2_spec_rust_verified": {
+        "available": true,
+        "exit_code": 0,
+        "valid": true,
+        "stdout": "{\n  \"valid\": true,\n  \"content_digest_verified\": true,\n  \"digest_check_mode\": \"raw_text_sha256\",\n  \"artifact_kind\": \"common_semantic_spec\",\n  \"semantics_layer\": \"S2_causal_functional\",\n  \"rejection_codes\": [],\n  \"errors\": []\n}"
+      },
+      "runtime_seconds": 19.69
+    },
+    "qwen2.5_0.5b": {
+      "source_family": "qwen2.5_0.5b",
+      "source_model_id": "Qwen/Qwen2.5-0.5B",
+      "discovered_site": "L13 RARE_DUP_2",
+      "bit_flipped_vs_sealed": false,
+      "unsealed_source_purity": 1.0,
+      "causal_cut_score": 0.9433811802232857,
+      "s2_spec_doc": {
+        "schema": "nerune-common-semantic-ir-v1",
+        "artifact_kind": "common_semantic_spec",
+        "semantics_layer": "S2_causal_functional",
+        "spec_id": "m4_cross_model_s2_transfer_from_qwen2.5_0.5b",
+        "source_origin": {
+          "source_family": "qwen2.5_0.5b",
+          "source_model_id": "Qwen/Qwen2.5-0.5B",
+          "discovered_layer": 13,
+          "discovered_role": "RARE_DUP_2",
+          "blind_partition_mode": "v1_weighted_geometric_completion",
+          "causal_cut_score": 0.9433811802232857,
+          "unsealed_source_z_hat_purity": 1.0
+        },
+        "variable_contract": {
+          "variable_name": "BLIND_BINARY_ROLE_SWITCH",
+          "variable_kind": "finite_domain_subspace",
+          "states": [
+            {
+              "state_id": 0,
+              "target_output_text": " alpha"
+            },
+            {
+              "state_id": 1,
+              "target_output_text": " beta"
+            }
+          ],
+          "n_calibration_examples": 40
+        },
+        "edit_contract": {
+          "require_read_only_base_weights": true,
+          "outside_domain_status": "unknown_empirical_only",
+          "max_ood_delta_ppl": 0.05,
+          "require_exact_reversible_unlink": true
+        },
+        "content_digest_sha256": "sha256:2e27fd9e211d57329b6e539282c21dc9877974234de2b7013fa7013aadb7a3f3"
+      },
+      "s2_spec_python_verified": true,
+      "s2_spec_rust_verified": {
+        "available": true,
+        "exit_code": 0,
+        "valid": true,
+        "stdout": "{\n  \"valid\": true,\n  \"content_digest_verified\": true,\n  \"digest_check_mode\": \"raw_text_sha256\",\n  \"artifact_kind\": \"common_semantic_spec\",\n  \"semantics_layer\": \"S2_causal_functional\",\n  \"rejection_codes\": [],\n  \"errors\": []\n}"
+      },
+      "runtime_seconds": 74.29
+    }
+  },
+  "transfers": [
+    {
+      "transfer_direction": "gpt2_small -> qwen2.5_0.5b",
+      "source_family": "gpt2_small",
+      "target_family": "qwen2.5_0.5b",
+      "target_slot_kind": "native_bias_free_homogeneous_swiglu",
+      "target_added_layer": 23,
+      "target_added_params": 5376,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:88c142557820ccad55bb59756bfcfcf891de9cc6202816bd346445188a0ed342",
+      "reversible_unlink_max_abs_diff": 0.0,
+      "s2_target_adaptive_results": {
+        "unseen_6th_template_pair_acc": 0.5,
+        "unseen_6th_template_top1_acc": 0.5,
+        "unseen_6th_template_n": 8,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 0.00044,
+        "ood_prose_base_ppl": 55.4191,
+        "ood_prose_patched_ppl": 68.8537,
+        "ood_prose_delta_ppl": 13.43459
+      },
+      "ce24_naive_s1_additive_control": {
+        "applicable": true,
+        "observed_ood_max_norm_spike_ratio": 1.4945,
+        "radial_3x_stress_additive_1x_max_delta": 0.0,
+        "radial_3x_stress_additive_3x_max_delta": 3500.9585,
+        "radial_3x_stress_homogeneous_1x_max_delta": 0.0,
+        "radial_3x_stress_homogeneous_3x_max_delta": 0.0,
+        "radial_3x_amplification_ratio_additive": 3500958496093.75,
+        "radial_3x_homogeneous_t95_contraction_ok": true,
+        "ce24_additive_misfire_confirmed": true,
+        "naive_s1_additive_ood_base_ppl": 55.4191,
+        "naive_s1_additive_ood_patched_ppl": 55.4191,
+        "naive_s1_additive_ood_delta_ppl": 0.0,
+        "naive_s1_additive_max_bos_delta": 0.0,
+        "naive_s1_additive_inv_I_top1_flips": 0,
+        "naive_s1_additive_inv_I_max_prob_l1": 0.0
+      },
+      "runtime_seconds": 23.37
+    },
+    {
+      "transfer_direction": "gpt2_small -> smollm2_135m",
+      "source_family": "gpt2_small",
+      "target_family": "smollm2_135m",
+      "target_slot_kind": "native_bias_free_homogeneous_swiglu",
+      "target_added_layer": 29,
+      "target_added_params": 3456,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+      "reversible_unlink_max_abs_diff": 0.0,
+      "s2_target_adaptive_results": {
+        "unseen_6th_template_pair_acc": 0.5,
+        "unseen_6th_template_top1_acc": 0.0,
+        "unseen_6th_template_n": 8,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 8e-06,
+        "ood_prose_base_ppl": 65.6213,
+        "ood_prose_patched_ppl": 65.6195,
+        "ood_prose_delta_ppl": -0.001804
+      },
+      "ce24_naive_s1_additive_control": {
+        "applicable": true,
+        "observed_ood_max_norm_spike_ratio": 3.0255,
+        "radial_3x_stress_additive_1x_max_delta": 0.0,
+        "radial_3x_stress_additive_3x_max_delta": 34402.2227,
+        "radial_3x_stress_homogeneous_1x_max_delta": 0.001011,
+        "radial_3x_stress_homogeneous_3x_max_delta": 0.0,
+        "radial_3x_amplification_ratio_additive": 34402222656250.0,
+        "radial_3x_homogeneous_t95_contraction_ok": true,
+        "ce24_additive_misfire_confirmed": true,
+        "naive_s1_additive_ood_base_ppl": 65.6213,
+        "naive_s1_additive_ood_patched_ppl": 43838.5667,
+        "naive_s1_additive_ood_delta_ppl": 43772.9455,
+        "naive_s1_additive_max_bos_delta": 2386.6111,
+        "naive_s1_additive_inv_I_top1_flips": 0,
+        "naive_s1_additive_inv_I_max_prob_l1": 0.0
+      },
+      "runtime_seconds": 9.56
+    },
+    {
+      "transfer_direction": "qwen2.5_0.5b -> gpt2_small",
+      "source_family": "qwen2.5_0.5b",
+      "target_family": "gpt2_small",
+      "target_slot_kind": "standard_gelu_zero_cutoff_ffn",
+      "target_added_layer": 11,
+      "target_added_params": 3074,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+      "reversible_unlink_max_abs_diff": 0.0,
+      "s2_target_adaptive_results": {
+        "unseen_6th_template_pair_acc": 1.0,
+        "unseen_6th_template_top1_acc": 0.75,
+        "unseen_6th_template_n": 8,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 0.0,
+        "ood_prose_base_ppl": 84.2136,
+        "ood_prose_patched_ppl": 84.2136,
+        "ood_prose_delta_ppl": 0.0
+      },
+      "ce24_naive_s1_additive_control": {
+        "applicable": false
+      },
+      "runtime_seconds": 5.2
+    },
+    {
+      "transfer_direction": "qwen2.5_0.5b -> smollm2_135m",
+      "source_family": "qwen2.5_0.5b",
+      "target_family": "smollm2_135m",
+      "target_slot_kind": "native_bias_free_homogeneous_swiglu",
+      "target_added_layer": 29,
+      "target_added_params": 3456,
+      "read_only_base_weights_verified": true,
+      "target_base_weights_sha256": "sha256:80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+      "reversible_unlink_max_abs_diff": 0.0,
+      "s2_target_adaptive_results": {
+        "unseen_6th_template_pair_acc": 0.5,
+        "unseen_6th_template_top1_acc": 0.0,
+        "unseen_6th_template_n": 8,
+        "invariance_I_top1_flips": 0,
+        "invariance_I_max_prob_l1_error": 4e-06,
+        "ood_prose_base_ppl": 65.6213,
+        "ood_prose_patched_ppl": 65.6158,
+        "ood_prose_delta_ppl": -0.005437
+      },
+      "ce24_naive_s1_additive_control": {
+        "applicable": true,
+        "observed_ood_max_norm_spike_ratio": 3.0255,
+        "radial_3x_stress_additive_1x_max_delta": 0.0,
+        "radial_3x_stress_additive_3x_max_delta": 35211.6367,
+        "radial_3x_stress_homogeneous_1x_max_delta": 0.00144,
+        "radial_3x_stress_homogeneous_3x_max_delta": 0.0,
+        "radial_3x_amplification_ratio_additive": 35211636718750.0,
+        "radial_3x_homogeneous_t95_contraction_ok": true,
+        "ce24_additive_misfire_confirmed": true,
+        "naive_s1_additive_ood_base_ppl": 65.6213,
+        "naive_s1_additive_ood_patched_ppl": 38565.8501,
+        "naive_s1_additive_ood_delta_ppl": 38500.2288,
+        "naive_s1_additive_max_bos_delta": 2445.2771,
+        "naive_s1_additive_inv_I_top1_flips": 0,
+        "naive_s1_additive_inv_I_max_prob_l1": 0.0
+      },
+      "runtime_seconds": 9.66
+    }
+  ],
+  "honest_negative_boundary": {
+    "boundary_id": "H8_open_vocab_entity_bridge",
+    "attempted_claim": "low_rank_subspace (rank=4) on OPEN_VOCAB_ENTITY_BRIDGE",
+    "verifier_accepted": false,
+    "rejection_errors": [
+      "UNSUPPORTED_LOW_RANK_TRANSFER_FOR_OPEN_VOCAB_ENTITY: open_vocab_entity_bridge cannot claim low-rank zero-shot unseen-entity transfer (H8)"
+    ],
+    "expected_code_present": true,
+    "reference_observations": "experiments/model_semantic_ir/observations_semantics_h8_multihop.json"
+  }
+}
