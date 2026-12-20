@@ -44,25 +44,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Checkout Cerune compiler
-        uses: actions/checkout@v7
+      - name: Install Cerune v0.12.0
+        uses: Cerune-Lang/setup-cerune@24c96657c764d3f2a61749d9f3815464ad10cae2
         with:
-          repository: Cerune-Lang/Cerune
-          ref: master
-          path: _cerune
-
-      - uses: dtolnay/rust-toolchain@1.98.0
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: _cerune
-
-      - name: Build cerune binary
-        working-directory: _cerune
-        run: cargo build --release --bin cerune
+          version: '0.12.0'
 
       - name: Verify Nerune Cerune examples across all 4 execution routes
-        run: python3 scripts/verify_ci.py --cerune _cerune/target/release/cerune
+        run: python3 scripts/verify_ci.py --cerune cerune
 
   bidirectional-compiler:
     name: Minimal bidirectional compiler (Cerune HIR <-> IR <-> ReLU MLP)
