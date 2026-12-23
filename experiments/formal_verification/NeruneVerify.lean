@@ -30,6 +30,7 @@ import NeruneVerify.BidirectionalDiffVerify
 import NeruneVerify.SmoothDiffVerify
 import NeruneVerify.LoopedTransformer
 import NeruneVerify.SemanticSimplify
+import NeruneVerify.Cycle3Theory
 
 /-!
 # NeruneVerify

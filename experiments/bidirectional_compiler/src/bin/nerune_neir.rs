@@ -1137,8 +1137,13 @@ fn run() -> Result<(), String> {
 
             let rep = match mode.as_str() {
                 "deep" => {
+                    let spec_fns: Vec<&str> = spec_fn
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .collect();
                     let spec_mlp =
-                        compile_multi_output_hir_to_deep_mlp(&spec_hir, &[spec_fn.as_str()], max_depth)
+                        compile_multi_output_hir_to_deep_mlp(&spec_hir, &spec_fns, max_depth)
                             .map_err(|d| d.to_string())?;
                     verified_iwsp_verify_deep_candidate_sism(
                         &cand_src,

@@ -1,0 +1,3221 @@
+{
+  "schema": "nerune-cycle3-structural-cegis-v1",
+  "timestamp_utc": "2026-12-23T15:26:25Z",
+  "backend_label": "ollama_local_rtx3070",
+  "models": [
+    "gemma3:4b",
+    "qwen2.5-coder:7b"
+  ],
+  "arms": [
+    "arm5_two_tier_blackbox",
+    "arm6_two_tier_varpro_structural"
+  ],
+  "n_tasks": 14,
+  "total_trials": 56,
+  "total_runtime_seconds": 363.17,
+  "frozen_7b_t9_causal_replay": {
+    "task_id": "T9_iwsp_2d_abs_l1_synth",
+    "frozen_template_origin": "Cycle 2 qwen2.5-coder:7b T9 Turn-1 LLM output -> ParameterizedCanonical (13p, a=2.0, b=2.0)",
+    "blackbox_cycle2": {
+      "solver": "blackbox_nm_de_cycle2",
+      "accepted": false,
+      "final_max_diff_ub": 1.9003789016276231,
+      "rounds_taken": 3,
+      "total_latency_ms": 2879.73,
+      "rounds": [
+        {
+          "round": 1,
+          "n_witnesses": 7,
+          "fitted_witness_max_err": 0.0,
+          "solver_latency_ms": 847.54,
+          "varpro_nonlinear_dim": null,
+          "varpro_linear_eliminated_dim": null
+        },
+        {
+          "round": 2,
+          "n_witnesses": 8,
+          "fitted_witness_max_err": 0.01882353,
+          "solver_latency_ms": 972.84,
+          "varpro_nonlinear_dim": null,
+          "varpro_linear_eliminated_dim": null
+        },
+        {
+          "round": 3,
+          "n_witnesses": 8,
+          "fitted_witness_max_err": 0.01882353,
+          "solver_latency_ms": 975.66,
+          "varpro_nonlinear_dim": null,
+          "varpro_linear_eliminated_dim": null
+        }
+      ]
+    },
+    "varpro_cycle3": {
+      "solver": "varpro_structural_t110",
+      "accepted": true,
+      "final_max_diff_ub": 4.4317438607777204e-14,
+      "rounds_taken": 2,
+      "total_latency_ms": 78.98,
+      "rounds": [
+        {
+          "round": 1,
+          "n_witnesses": 7,
+          "fitted_witness_max_err": 0.0,
+          "solver_latency_ms": 11.59,
+          "varpro_nonlinear_dim": 2,
+          "varpro_linear_eliminated_dim": 5
+        },
+        {
+          "round": 2,
+          "n_witnesses": 8,
+          "fitted_witness_max_err": 0.0,
+          "solver_latency_ms": 12.14,
+          "varpro_nonlinear_dim": 2,
+          "varpro_linear_eliminated_dim": 5
+        }
+      ]
+    },
+    "varpro_resolved_7b_t9_local_minimum": true
+  },
+  "summary": {
+    "by_model_and_arm": [
+      {
+        "model": "gemma3:4b",
+        "arm": "arm5_two_tier_blackbox",
+        "trials": 14,
+        "verified_pass_all14": 11,
+        "sound_pass_rate_all14": 0.7857,
+        "false_pass": 0,
+        "t9_pass": true,
+        "t12_pass": true,
+        "t13_depth3_pass": true,
+        "t14_multi_out_pass": false,
+        "total_llm_latency_sec": 86.69,
+        "total_solver_latency_sec": 1.945,
+        "total_verifier_latency_sec": 1.144
+      },
+      {
+        "model": "gemma3:4b",
+        "arm": "arm6_two_tier_varpro_structural",
+        "trials": 14,
+        "verified_pass_all14": 12,
+        "sound_pass_rate_all14": 0.8571,
+        "false_pass": 0,
+        "t9_pass": true,
+        "t12_pass": true,
+        "t13_depth3_pass": true,
+        "t14_multi_out_pass": true,
+        "total_llm_latency_sec": 73.36,
+        "total_solver_latency_sec": 0.943,
+        "total_verifier_latency_sec": 0.966
+      },
+      {
+        "model": "qwen2.5-coder:7b",
+        "arm": "arm5_two_tier_blackbox",
+        "trials": 14,
+        "verified_pass_all14": 12,
+        "sound_pass_rate_all14": 0.8571,
+        "false_pass": 0,
+        "t9_pass": true,
+        "t12_pass": true,
+        "t13_depth3_pass": true,
+        "t14_multi_out_pass": false,
+        "total_llm_latency_sec": 80.45,
+        "total_solver_latency_sec": 15.182,
+        "total_verifier_latency_sec": 1.5
+      },
+      {
+        "model": "qwen2.5-coder:7b",
+        "arm": "arm6_two_tier_varpro_structural",
+        "trials": 14,
+        "verified_pass_all14": 13,
+        "sound_pass_rate_all14": 0.9286,
+        "false_pass": 0,
+        "t9_pass": true,
+        "t12_pass": true,
+        "t13_depth3_pass": true,
+        "t14_multi_out_pass": true,
+        "total_llm_latency_sec": 55.59,
+        "total_solver_latency_sec": 19.415,
+        "total_verifier_latency_sec": 1.329
+      }
+    ]
+  },
+  "trials": [
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T1_clamp_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 7,
+      "final_max_diff_ub": 9.331644849179085e-08,
+      "final_compiled_params": 7,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2969.45,
+      "total_verifier_latency_ms": 88.9,
+      "total_simplify_latency_ms": 35.74,
+      "total_solver_latency_ms": 492.78,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4033333333333426
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 9.331644849179085e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T2_hinge_bias_scale_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d",
+        "multi_param"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 10,
+      "final_max_diff_ub": 9.357913482732682e-08,
+      "final_compiled_params": 10,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 3788.62,
+      "total_verifier_latency_ms": 84.2,
+      "total_simplify_latency_ms": 37.3,
+      "total_solver_latency_ms": 171.12,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.708333333333345
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 9.357913482732682e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T3_2d_nested_relu_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "2d",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 4,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 15,
+      "final_max_diff_ub": 1.5153434063108775e-14,
+      "final_compiled_params": 15,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 1557.93,
+      "total_verifier_latency_ms": 51.45,
+      "total_simplify_latency_ms": 45.41,
+      "total_solver_latency_ms": 74.44,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.1739760239760346
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.5153434063108775e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T4_deadzone_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "synthesis",
+        "1d"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 7,
+      "simplify_calls": 7,
+      "solver_calls": 0,
+      "varpro_used_count": 0,
+      "syntax_error_count": 6,
+      "peak_raw_params": 0,
+      "final_max_diff_ub": null,
+      "final_compiled_params": null,
+      "final_hidden_depth": null,
+      "total_llm_latency_ms": 8119.26,
+      "total_verifier_latency_ms": 100.62,
+      "total_simplify_latency_ms": 72.9,
+      "total_solver_latency_ms": 0.0,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T5_interior_bump_ce22_trap",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "ce22",
+        "false_pass_trap"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 7,
+      "simplify_calls": 3,
+      "solver_calls": 4,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 4,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 3212.78,
+      "total_verifier_latency_ms": 98.61,
+      "total_simplify_latency_ms": 36.07,
+      "total_solver_latency_ms": 245.73,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5000000000000047
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T6_looped_damped_iter_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2122.25,
+      "total_verifier_latency_ms": 49.13,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 8.89,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5628158238334242
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T7_looped_f2_and_alpha_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "f2_repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 1982.68,
+      "total_verifier_latency_ms": 42.14,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 9.86,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T8_iwsp_max2_affine_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "max2"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 7,
+      "simplify_calls": 3,
+      "solver_calls": 4,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 1.4285609068225555e-07,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 4588.47,
+      "total_verifier_latency_ms": 97.06,
+      "total_simplify_latency_ms": 35.28,
+      "total_solver_latency_ms": 232.32,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4500000000000153
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.4285609068225555e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T9_iwsp_2d_abs_l1_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "l1_abs",
+        "multi_param"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 17,
+      "final_max_diff_ub": 2.7068817993483406e-07,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 4846.98,
+      "total_verifier_latency_ms": 63.24,
+      "total_simplify_latency_ms": 36.74,
+      "total_solver_latency_ms": 99.44,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.793000000000025
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 2.7068817993483406e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T10_iwsp_looped_contractive_filter",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "iwsp_shared",
+        "1d",
+        "banach_contraction",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 0.0007538503029361597,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2384.5,
+      "total_verifier_latency_ms": 41.78,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 85.44,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.47504974769572694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0007538503029361597,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T11_3d_asymmetric_piecewise",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "3d",
+        "ce27_stress"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 7,
+      "simplify_calls": 7,
+      "solver_calls": 6,
+      "varpro_used_count": 0,
+      "syntax_error_count": 6,
+      "peak_raw_params": 16,
+      "final_max_diff_ub": null,
+      "final_compiled_params": null,
+      "final_hidden_depth": null,
+      "total_llm_latency_ms": 23265.43,
+      "total_verifier_latency_ms": 116.73,
+      "total_simplify_latency_ms": 74.13,
+      "total_solver_latency_ms": 0.62,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.3732500000000103
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T12_irreducible_depth2_sawtooth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "1d",
+        "irreducible_depth2",
+        "telgarsky"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 9,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 1.0632454129248778e-07,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 7925.09,
+      "total_verifier_latency_ms": 119.04,
+      "total_simplify_latency_ms": 47.79,
+      "total_solver_latency_ms": 457.92,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.706808665309694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 0.02333333333333698,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.0632454129248778e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T13_depth3_nested_composition",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "1d",
+        "depth3",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 4.4968519281552136e-08,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 3,
+      "total_llm_latency_ms": 3872.48,
+      "total_verifier_latency_ms": 86.51,
+      "total_simplify_latency_ms": 36.47,
+      "total_solver_latency_ms": 66.17,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.9096444305910238
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.4968519281552136e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T14_2d_multi_output_routing",
+      "track": "C_multi_output",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "2d",
+        "multi_output"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 7,
+      "simplify_calls": 0,
+      "solver_calls": 6,
+      "varpro_used_count": 0,
+      "syntax_error_count": 1,
+      "peak_raw_params": 22,
+      "final_max_diff_ub": 1.374875000000011,
+      "final_compiled_params": 22,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 16053.13,
+      "total_verifier_latency_ms": 104.73,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 0.0,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T1_clamp_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 2,
+      "syntax_error_count": 0,
+      "peak_raw_params": 7,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 7,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 3345.14,
+      "total_verifier_latency_ms": 80.84,
+      "total_simplify_latency_ms": 36.17,
+      "total_solver_latency_ms": 17.03,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4033333333333426
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T2_hinge_bias_scale_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d",
+        "multi_param"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 3,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 4.184153024056062e-14,
+      "final_compiled_params": 10,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 4123.48,
+      "total_verifier_latency_ms": 85.88,
+      "total_simplify_latency_ms": 35.63,
+      "total_solver_latency_ms": 34.11,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.708333333333345
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.184153024056062e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T3_2d_nested_relu_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "2d",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 4,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 15,
+      "final_max_diff_ub": 1.5153434063108775e-14,
+      "final_compiled_params": 15,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 1695.93,
+      "total_verifier_latency_ms": 49.9,
+      "total_simplify_latency_ms": 44.21,
+      "total_solver_latency_ms": 82.16,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.1739760239760346
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.5153434063108775e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T4_deadzone_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "synthesis",
+        "1d"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 7,
+      "simplify_calls": 7,
+      "solver_calls": 0,
+      "varpro_used_count": 0,
+      "syntax_error_count": 6,
+      "peak_raw_params": 0,
+      "final_max_diff_ub": null,
+      "final_compiled_params": null,
+      "final_hidden_depth": null,
+      "total_llm_latency_ms": 8082.93,
+      "total_verifier_latency_ms": 94.83,
+      "total_simplify_latency_ms": 70.31,
+      "total_solver_latency_ms": 0.0,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T5_interior_bump_ce22_trap",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "ce22",
+        "false_pass_trap"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 4,
+      "simplify_calls": 3,
+      "solver_calls": 1,
+      "varpro_used_count": 1,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 4,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 3151.82,
+      "total_verifier_latency_ms": 59.2,
+      "total_simplify_latency_ms": 34.94,
+      "total_solver_latency_ms": 3.75,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5000000000000047
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T6_looped_damped_iter_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2080.61,
+      "total_verifier_latency_ms": 46.97,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 9.27,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5628158238334242
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T7_looped_f2_and_alpha_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "f2_repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 1879.28,
+      "total_verifier_latency_ms": 38.3,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 11.48,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T8_iwsp_max2_affine_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "max2"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 3,
+      "syntax_error_count": 0,
+      "peak_raw_params": 21,
+      "final_max_diff_ub": 4.9856437814680256e-08,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 4318.25,
+      "total_verifier_latency_ms": 72.24,
+      "total_simplify_latency_ms": 35.77,
+      "total_solver_latency_ms": 7.07,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4500000000000153
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.9856437814680256e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T9_iwsp_2d_abs_l1_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "l1_abs",
+        "multi_param"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 2,
+      "syntax_error_count": 0,
+      "peak_raw_params": 25,
+      "final_max_diff_ub": 4.3924661051208626e-14,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 4855.87,
+      "total_verifier_latency_ms": 63.33,
+      "total_simplify_latency_ms": 37.94,
+      "total_solver_latency_ms": 23.93,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.793000000000025
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.3924661051208626e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T10_iwsp_looped_contractive_filter",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "iwsp_shared",
+        "1d",
+        "banach_contraction",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 0.0007538503029361597,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2484.67,
+      "total_verifier_latency_ms": 38.4,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 93.92,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.47504974769572694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0007538503029361597,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T11_3d_asymmetric_piecewise",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "3d",
+        "ce27_stress"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 7,
+      "simplify_calls": 7,
+      "solver_calls": 6,
+      "varpro_used_count": 0,
+      "syntax_error_count": 6,
+      "peak_raw_params": 16,
+      "final_max_diff_ub": null,
+      "final_compiled_params": null,
+      "final_hidden_depth": null,
+      "total_llm_latency_ms": 22885.93,
+      "total_verifier_latency_ms": 90.33,
+      "total_simplify_latency_ms": 73.32,
+      "total_solver_latency_ms": 1.48,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.3732500000000103
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": null,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T12_irreducible_depth2_sawtooth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "1d",
+        "irreducible_depth2",
+        "telgarsky"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 9,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 1.0632454129248778e-07,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 7916.95,
+      "total_verifier_latency_ms": 115.29,
+      "total_simplify_latency_ms": 48.2,
+      "total_solver_latency_ms": 538.97,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.706808665309694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 0.02333333333333698,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.0632454129248778e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T13_depth3_nested_composition",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "1d",
+        "depth3",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 4.4968519281552136e-08,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 3,
+      "total_llm_latency_ms": 3966.15,
+      "total_verifier_latency_ms": 78.52,
+      "total_simplify_latency_ms": 37.48,
+      "total_solver_latency_ms": 74.17,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.9096444305910238
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.4968519281552136e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "gemma3:4b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T14_2d_multi_output_routing",
+      "track": "C_multi_output",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "2d",
+        "multi_output"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 4,
+      "simplify_calls": 0,
+      "solver_calls": 2,
+      "varpro_used_count": 2,
+      "syntax_error_count": 0,
+      "peak_raw_params": 42,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 22,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2568.09,
+      "total_verifier_latency_ms": 52.26,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 45.34,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T1_clamp_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 7,
+      "final_max_diff_ub": 6.255284068501487e-08,
+      "final_compiled_params": 7,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2341.19,
+      "total_verifier_latency_ms": 65.32,
+      "total_simplify_latency_ms": 38.04,
+      "total_solver_latency_ms": 45.83,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4033333333333426
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 6.255284068501487e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T2_hinge_bias_scale_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d",
+        "multi_param"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 31,
+      "simplify_calls": 7,
+      "solver_calls": 24,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 7,
+      "final_max_diff_ub": 1.3833373803743527,
+      "final_compiled_params": 4,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 19049.15,
+      "total_verifier_latency_ms": 404.48,
+      "total_simplify_latency_ms": 83.62,
+      "total_solver_latency_ms": 10117.17,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.708333333333345
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.3833373803743527,
+          "fitted_witness_max_err": 0.3749794,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.3833373803743527,
+          "fitted_witness_max_err": 0.3749794,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.3833373803743527,
+          "fitted_witness_max_err": 0.3749794,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.3833373803743527,
+          "fitted_witness_max_err": 0.3749794,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.3833373803743527,
+          "fitted_witness_max_err": 0.3749794,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.3833373803743527,
+          "fitted_witness_max_err": 0.3749794,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T3_2d_nested_relu_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "2d",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 8,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 15,
+      "final_max_diff_ub": 1.398547944120311e-14,
+      "final_compiled_params": 15,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 4035.87,
+      "total_verifier_latency_ms": 152.83,
+      "total_simplify_latency_ms": 58.69,
+      "total_solver_latency_ms": 99.74,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.1739760239760346
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 0.003750000000007471,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.398547944120311e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T4_deadzone_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "synthesis",
+        "1d"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 10,
+      "final_max_diff_ub": 7.098086388775543e-08,
+      "final_compiled_params": 10,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 1670.08,
+      "total_verifier_latency_ms": 83.39,
+      "total_simplify_latency_ms": 33.99,
+      "total_solver_latency_ms": 98.56,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 7.098086388775543e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T5_interior_bump_ce22_trap",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "ce22",
+        "false_pass_trap"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 7,
+      "simplify_calls": 3,
+      "solver_calls": 4,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 4,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2716.3,
+      "total_verifier_latency_ms": 94.71,
+      "total_simplify_latency_ms": 38.33,
+      "total_solver_latency_ms": 238.48,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5000000000000047
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T6_looped_damped_iter_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2460.93,
+      "total_verifier_latency_ms": 45.99,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 8.91,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5628158238334242
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T7_looped_f2_and_alpha_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "f2_repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2276.64,
+      "total_verifier_latency_ms": 37.96,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 10.15,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T8_iwsp_max2_affine_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "max2"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 1.33547823192129e-07,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2400.55,
+      "total_verifier_latency_ms": 89.64,
+      "total_simplify_latency_ms": 35.84,
+      "total_solver_latency_ms": 89.12,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4500000000000153
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.33547823192129e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T9_iwsp_2d_abs_l1_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "l1_abs",
+        "multi_param"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 17,
+      "final_max_diff_ub": 2.2336781948234635e-07,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 3445.11,
+      "total_verifier_latency_ms": 62.75,
+      "total_simplify_latency_ms": 36.34,
+      "total_solver_latency_ms": 102.31,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.793000000000025
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 2.2336781948234635e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T10_iwsp_looped_contractive_filter",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "iwsp_shared",
+        "1d",
+        "banach_contraction",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 7.071982539835883e-09,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 3003.02,
+      "total_verifier_latency_ms": 41.24,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 305.03,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.47504974769572694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 7.071982539835883e-09,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T11_3d_asymmetric_piecewise",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "3d",
+        "ce27_stress"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 10,
+      "simplify_calls": 4,
+      "solver_calls": 6,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 16,
+      "final_max_diff_ub": 5.185663960939822e-08,
+      "final_compiled_params": 16,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 8358.53,
+      "total_verifier_latency_ms": 131.95,
+      "total_simplify_latency_ms": 54.26,
+      "total_solver_latency_ms": 3543.24,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.3732500000000103
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.0879657915683123,
+          "fitted_witness_max_err": 0.04024503,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 5.185663960939822e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T12_irreducible_depth2_sawtooth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "1d",
+        "irreducible_depth2",
+        "telgarsky"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 9,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 1.0632454129248778e-07,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 7411.04,
+      "total_verifier_latency_ms": 115.84,
+      "total_simplify_latency_ms": 49.59,
+      "total_solver_latency_ms": 457.33,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.706808665309694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 0.02333333333333698,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.0632454129248778e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T13_depth3_nested_composition",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "1d",
+        "depth3",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 4.4968519281552136e-08,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 3,
+      "total_llm_latency_ms": 3176.88,
+      "total_verifier_latency_ms": 73.95,
+      "total_simplify_latency_ms": 35.62,
+      "total_solver_latency_ms": 66.56,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.9096444305910238
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.4968519281552136e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm5_two_tier_blackbox",
+      "task_id": "T14_2d_multi_output_routing",
+      "track": "C_multi_output",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "2d",
+        "multi_output"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 7,
+      "simplify_calls": 0,
+      "solver_calls": 6,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 22,
+      "final_max_diff_ub": 1.4073750000000047,
+      "final_compiled_params": 22,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 18102.95,
+      "total_verifier_latency_ms": 99.55,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 0.0,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.4073750000000047,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.4073750000000047,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.4073750000000047,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.4073750000000047,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.4073750000000047,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.4073750000000047,
+          "fitted_witness_max_err": null,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T1_clamp_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 2,
+      "syntax_error_count": 0,
+      "peak_raw_params": 7,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 7,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 1861.4,
+      "total_verifier_latency_ms": 60.77,
+      "total_simplify_latency_ms": 34.97,
+      "total_solver_latency_ms": 16.67,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4033333333333426
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T2_hinge_bias_scale_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "1d",
+        "multi_param"
+      ],
+      "outcome": "unsolved_max_turns",
+      "soundly_verified": false,
+      "false_pass": false,
+      "solved_via_solver": false,
+      "llm_calls": 6,
+      "verifier_calls": 31,
+      "simplify_calls": 7,
+      "solver_calls": 24,
+      "varpro_used_count": 6,
+      "syntax_error_count": 0,
+      "peak_raw_params": 10,
+      "final_max_diff_ub": 1.627037606368307,
+      "final_compiled_params": 10,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 17631.73,
+      "total_verifier_latency_ms": 396.63,
+      "total_simplify_latency_ms": 82.0,
+      "total_solver_latency_ms": 15943.5,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.708333333333345
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.627037606368307,
+          "fitted_witness_max_err": 0.17376081,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.627037606368307,
+          "fitted_witness_max_err": 0.17376081,
+          "varpro_used": false
+        },
+        {
+          "turn": 3,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.627037606368307,
+          "fitted_witness_max_err": 0.17376081,
+          "varpro_used": false
+        },
+        {
+          "turn": 4,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.627037606368307,
+          "fitted_witness_max_err": 0.17376081,
+          "varpro_used": false
+        },
+        {
+          "turn": 5,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.627037606368307,
+          "fitted_witness_max_err": 0.17376081,
+          "varpro_used": false
+        },
+        {
+          "turn": 6,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.627037606368307,
+          "fitted_witness_max_err": 0.17376081,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T3_2d_nested_relu_repair",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "repair",
+        "2d",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 8,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 15,
+      "final_max_diff_ub": 1.398547944120311e-14,
+      "final_compiled_params": 15,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 3397.99,
+      "total_verifier_latency_ms": 121.52,
+      "total_simplify_latency_ms": 59.81,
+      "total_solver_latency_ms": 99.88,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.1739760239760346
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 0.003750000000007471,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.398547944120311e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T4_deadzone_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "synthesis",
+        "1d"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 3,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 1.9440005161186506e-14,
+      "final_compiled_params": 10,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 1363.77,
+      "total_verifier_latency_ms": 73.04,
+      "total_simplify_latency_ms": 33.0,
+      "total_solver_latency_ms": 25.93,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.9440005161186506e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T5_interior_bump_ce22_trap",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "ce22",
+        "false_pass_trap"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 4,
+      "simplify_calls": 3,
+      "solver_calls": 1,
+      "varpro_used_count": 1,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 4,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2206.04,
+      "total_verifier_latency_ms": 57.08,
+      "total_simplify_latency_ms": 35.28,
+      "total_solver_latency_ms": 3.7,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5000000000000047
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T6_looped_damped_iter_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 1936.94,
+      "total_verifier_latency_ms": 44.94,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 8.72,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.5628158238334242
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T7_looped_f2_and_alpha_repair",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "f2_repair",
+        "1d",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 1917.7,
+      "total_verifier_latency_ms": 37.85,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 10.76,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": null
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T8_iwsp_max2_affine_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "max2"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 3,
+      "syntax_error_count": 0,
+      "peak_raw_params": 21,
+      "final_max_diff_ub": 4.9856437814680256e-08,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 1716.28,
+      "total_verifier_latency_ms": 79.12,
+      "total_simplify_latency_ms": 35.25,
+      "total_solver_latency_ms": 6.67,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.4500000000000153
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.9856437814680256e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T9_iwsp_2d_abs_l1_synth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "iwsp_shared",
+        "2d",
+        "l1_abs",
+        "multi_param"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 5,
+      "simplify_calls": 3,
+      "solver_calls": 2,
+      "varpro_used_count": 2,
+      "syntax_error_count": 0,
+      "peak_raw_params": 25,
+      "final_max_diff_ub": 4.3924661051208626e-14,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2734.67,
+      "total_verifier_latency_ms": 60.42,
+      "total_simplify_latency_ms": 37.67,
+      "total_solver_latency_ms": 24.7,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.793000000000025
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.3924661051208626e-14,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T10_iwsp_looped_contractive_filter",
+      "track": "B_looped",
+      "mode": "looped",
+      "tags": [
+        "looped",
+        "iwsp_shared",
+        "1d",
+        "banach_contraction",
+        "weight_tied"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 3,
+      "simplify_calls": 0,
+      "solver_calls": 1,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 13,
+      "final_max_diff_ub": 7.071982539835883e-09,
+      "final_compiled_params": 13,
+      "final_hidden_depth": 4,
+      "total_llm_latency_ms": 2303.54,
+      "total_verifier_latency_ms": 38.29,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 316.47,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 0.47504974769572694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 7.071982539835883e-09,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T11_3d_asymmetric_piecewise",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "3d",
+        "ce27_stress"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 9,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 4,
+      "syntax_error_count": 0,
+      "peak_raw_params": 46,
+      "final_max_diff_ub": 3.549062597229681e-08,
+      "final_compiled_params": 16,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 7025.74,
+      "total_verifier_latency_ms": 113.13,
+      "total_simplify_latency_ms": 48.93,
+      "total_solver_latency_ms": 2381.91,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 2.3732500000000103
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 1.021359418352262,
+          "fitted_witness_max_err": 0.01913043,
+          "varpro_used": true
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 3.549062597229681e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T12_irreducible_depth2_sawtooth",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle2",
+        "1d",
+        "irreducible_depth2",
+        "telgarsky"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 2,
+      "verifier_calls": 9,
+      "simplify_calls": 4,
+      "solver_calls": 5,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 9,
+      "final_max_diff_ub": 1.0632454129248778e-07,
+      "final_compiled_params": 9,
+      "final_hidden_depth": 2,
+      "total_llm_latency_ms": 6405.08,
+      "total_verifier_latency_ms": 112.31,
+      "total_simplify_latency_ms": 46.99,
+      "total_solver_latency_ms": 464.0,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.706808665309694
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": false,
+          "max_diff_ub": 0.02333333333333698,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        },
+        {
+          "turn": 2,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 1.0632454129248778e-07,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T13_depth3_nested_composition",
+      "track": "A_deep",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "1d",
+        "depth3",
+        "nested"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 6,
+      "simplify_calls": 3,
+      "solver_calls": 3,
+      "varpro_used_count": 0,
+      "syntax_error_count": 0,
+      "peak_raw_params": 8,
+      "final_max_diff_ub": 4.4968519281552136e-08,
+      "final_compiled_params": 8,
+      "final_hidden_depth": 3,
+      "total_llm_latency_ms": 2548.24,
+      "total_verifier_latency_ms": 76.25,
+      "total_simplify_latency_ms": 36.6,
+      "total_solver_latency_ms": 67.18,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.9096444305910238
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 4.4968519281552136e-08,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": false
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "arm": "arm6_two_tier_varpro_structural",
+      "task_id": "T14_2d_multi_output_routing",
+      "track": "C_multi_output",
+      "mode": "deep",
+      "tags": [
+        "deep",
+        "cycle3",
+        "2d",
+        "multi_output"
+      ],
+      "outcome": "verified_pass",
+      "soundly_verified": true,
+      "false_pass": false,
+      "solved_via_solver": true,
+      "llm_calls": 1,
+      "verifier_calls": 4,
+      "simplify_calls": 0,
+      "solver_calls": 2,
+      "varpro_used_count": 2,
+      "syntax_error_count": 0,
+      "peak_raw_params": 42,
+      "final_max_diff_ub": 0.0,
+      "final_compiled_params": 22,
+      "final_hidden_depth": 1,
+      "total_llm_latency_ms": 2539.46,
+      "total_verifier_latency_ms": 57.36,
+      "total_simplify_latency_ms": 0.0,
+      "total_solver_latency_ms": 44.46,
+      "error": null,
+      "turns": [
+        {
+          "turn": 0,
+          "kind": "starter_eval",
+          "accepted": false,
+          "max_diff_ub": 1.374875000000011
+        },
+        {
+          "turn": 1,
+          "kind": "llm_plus_solver",
+          "accepted": true,
+          "max_diff_ub": 0.0,
+          "fitted_witness_max_err": 0.0,
+          "varpro_used": true
+        }
+      ]
+    }
+  ]
+}

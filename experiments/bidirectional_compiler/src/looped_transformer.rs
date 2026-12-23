@@ -1957,7 +1957,12 @@ pub fn verified_iwsp_verify_deep_candidate_sism(
             };
         }
     };
-    let cand = match compile_multi_output_hir_to_deep_mlp(&hir, &[cand_fn], max_depth) {
+    let cand_fns: Vec<&str> = cand_fn
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let cand = match compile_multi_output_hir_to_deep_mlp(&hir, &cand_fns, max_depth) {
         Ok(m) => m,
         Err(diag) => {
             return VerifiedIwspCliReport {
@@ -1997,7 +2002,7 @@ pub fn verified_iwsp_verify_deep_candidate_sism(
         max_boxes,
     ) {
         Ok(mut rep) => {
-            if rep.status == DiffVerifyStatus::InconclusiveWithinBudget {
+            if rep.status == DiffVerifyStatus::InconclusiveWithinBudget && spec.output_dim() == 1 {
                 // Theorem T106 (`rewrite_and_certify_triangle_sound`): align both spec and cand
                 // to canonical hemisphere/depth form via certified SISM simplification, then bound
                 // `|spec - cand| <= e_spec + e_cand + e_aligned` fail-closed.
@@ -2257,7 +2262,7 @@ pub fn verified_iwsp_verify_looped_candidate_sism(
         max_boxes,
     ) {
         Ok(mut rep) => {
-            if rep.status == DiffVerifyStatus::InconclusiveWithinBudget {
+            if rep.status == DiffVerifyStatus::InconclusiveWithinBudget && spec.d_out == 1 {
                 let simp_tol = (eps_tol * 0.1).min(1.0e-6);
                 let simp_boxes = max_boxes.max(512);
                 if let (Ok((spec_c, r_spec)), Ok((cand_c, r_cand))) = (

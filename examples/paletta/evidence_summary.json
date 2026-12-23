@@ -51,15 +51,15 @@
   ],
   "lean4_formal_audit": {
     "path": "experiments/formal_verification/observations_formal_v0.json",
-    "sha256": "208865bf58d3ac1391c664de3cd84a318ee473c5d5c1106ad6efd8bd9ed335b3",
+    "sha256": "46568e3d5919492d718ad64797a0b42d1a2d3b096fd46f810d77c3bbfd3379cb",
     "lean_toolchain": "leanprover/lean4:v4.36.0",
     "build_ok": true,
     "axiom_audit_clean": true,
-    "declarations_audited": 139,
+    "declarations_audited": 145,
     "taxonomy_path": "experiments/formal_verification/counterexample_taxonomy.json",
-    "taxonomy_sha256": "aabf3b65942602f60fa26da5b33b17c7d160b729c68ea2c579f1ef42184fa87f",
+    "taxonomy_sha256": "b16070c7f1d070050e1623f0913c159691c7c050eaea030db6ff642581a275e1",
     "taxonomy_families": 5,
-    "taxonomy_counterexamples": 27
+    "taxonomy_counterexamples": 29
   },
   "frozen_experiment_digests": {
     "m3_local_80trials": {
@@ -89,8 +89,13 @@
     },
     "cycle2_s2_compositional_transfer": {
       "path": "experiments/model_semantic_ir/observations_cycle2_s2_compositional_transfer.json",
-      "sha256": "867ff12c52851712e656406e1995db21111f1ba3b1420835e5a85bf64a9bf5d8",
-      "bytes": 28108
+      "sha256": "c3fe3f2a9a778fbc7dc23739b1c00d9c78c227881dd232214bd93f9359e96075",
+      "bytes": 28865
+    },
+    "cycle3_structural_cegis_local": {
+      "path": "experiments/model_semantic_ir/observations_cycle3_structural_cegis_local.json",
+      "sha256": "c94092fa3344fc512159fbed02a6c6a951e0fae4098590ea4e71c52222fc27f9",
+      "bytes": 86707
     }
   },
   "luve_readonly_pages": [
@@ -110,7 +115,7 @@
       "uri": "cerune://evidence/nerune/lean4-audit",
       "name": "Nerune Lean 4 Audit",
       "lang": "both",
-      "body": "Nerune Lean 4 (leanprover/lean4:v4.36.0) | 139 declarations | 5 CE families (27 CEs) | Clean / 異常なし"
+      "body": "Nerune Lean 4 (leanprover/lean4:v4.36.0) | 145 declarations | 5 CE families (29 CEs) | Clean / 異常なし"
     }
   ],
   "exposure_policy": "Read-only fixed summaries modeled on Luve's `luve-evidence` (`src/luve-evidence.ceru`): no raw source/record mutation; SHA-256 digests remain locally auditable."
