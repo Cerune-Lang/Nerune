@@ -453,3 +453,107 @@ fn cand_fn(x0: f64) -> f64 {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_cycle3_multi_output_and_depth3_verified_iwsp_cli() {
+    let tmp = std::env::temp_dir().join("nerune_cycle3_multi_out_d3_test");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    let relu = "fn relu(z: f64) -> f64 {\n    if z > 0.0 { return z; }\n    return 0.0;\n}\n";
+    let mo_spec = tmp.join("mo_spec.ceru");
+    let mo_bad = tmp.join("mo_bad.ceru");
+    let d3_spec = tmp.join("d3_spec.ceru");
+
+    std::fs::write(
+        &mo_spec,
+        format!(
+            "{relu}\nfn spec_y0(x0: f64, x1: f64) -> f64 {{\n    return 0.8 * relu(x0 - 0.25) - 0.5 * relu(x1 + 0.2) + 0.1;\n}}\nfn spec_y1(x0: f64, x1: f64) -> f64 {{\n    return -0.6 * relu(x0 + 0.3) + 0.9 * relu(x1 - 0.15) - 0.2;\n}}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        &mo_bad,
+        format!(
+            "{relu}\nfn cand_y0(x0: f64, x1: f64) -> f64 {{\n    return 0.8 * relu(x0 - 0.25) - 0.5 * relu(x1 + 0.2) + 0.1;\n}}\nfn cand_y1(x0: f64, x1: f64) -> f64 {{\n    return -0.6 * relu(x0 + 0.3) + 0.9 * relu(x1 - 0.55) - 0.2;\n}}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        &d3_spec,
+        format!(
+            "{relu}\nfn spec_fn(x0: f64) -> f64 {{\n    return relu(0.6 - 2.0 * relu(0.4 - 2.0 * relu(x0 - 0.1))) - 0.15;\n}}\n"
+        ),
+    )
+    .unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_nerune-neir");
+
+    // 1. Multi-output self-certification (m = 2) MUST accept!
+    let ok_mo = std::process::Command::new(bin)
+        .args([
+            "verified-iwsp",
+            "--mode", "deep",
+            "--spec", mo_spec.to_str().unwrap(),
+            "--spec-fn", "spec_y0,spec_y1",
+            "--candidate", mo_spec.to_str().unwrap(),
+            "--cand-fn", "spec_y0,spec_y1",
+            "--lo", "-1.0,-1.0",
+            "--hi", "1.0,1.0",
+            "--eps", "1e-4",
+            "--max-boxes", "256",
+            "--max-depth", "4",
+        ])
+        .output()
+        .unwrap();
+    assert!(ok_mo.status.success(), "stderr: {}", String::from_utf8_lossy(&ok_mo.stderr));
+    let j_ok: serde_json::Value = serde_json::from_slice(&ok_mo.stdout).unwrap();
+    assert_eq!(j_ok["accepted"], true, "Multi-output spec must self-certify: {j_ok}");
+
+    // 2. Multi-output with mismatch ONLY on y1 MUST refute with 2-element witness vector!
+    let bad_mo = std::process::Command::new(bin)
+        .args([
+            "verified-iwsp",
+            "--mode", "deep",
+            "--spec", mo_spec.to_str().unwrap(),
+            "--spec-fn", "spec_y0,spec_y1",
+            "--candidate", mo_bad.to_str().unwrap(),
+            "--cand-fn", "cand_y0,cand_y1",
+            "--lo", "-1.0,-1.0",
+            "--hi", "1.0,1.0",
+            "--eps", "1e-4",
+            "--max-boxes", "256",
+            "--max-depth", "4",
+        ])
+        .output()
+        .unwrap();
+    assert!(bad_mo.status.success());
+    let j_bad: serde_json::Value = serde_json::from_slice(&bad_mo.stdout).unwrap();
+    assert_eq!(j_bad["accepted"], false);
+    assert_eq!(j_bad["counterexample"]["output_a"].as_array().unwrap().len(), 2);
+    assert_eq!(j_bad["counterexample"]["output_b"].as_array().unwrap().len(), 2);
+
+    // 3. Depth-3 nested composition MUST compile (hidden_depth == 3) and self-certify!
+    let ok_d3 = std::process::Command::new(bin)
+        .args([
+            "verified-iwsp",
+            "--mode", "deep",
+            "--spec", d3_spec.to_str().unwrap(),
+            "--spec-fn", "spec_fn",
+            "--candidate", d3_spec.to_str().unwrap(),
+            "--cand-fn", "spec_fn",
+            "--lo", "-1.0",
+            "--hi", "1.0",
+            "--eps", "1e-4",
+            "--max-boxes", "512",
+            "--max-depth", "5",
+        ])
+        .output()
+        .unwrap();
+    assert!(ok_d3.status.success());
+    let j_d3: serde_json::Value = serde_json::from_slice(&ok_d3.stdout).unwrap();
+    assert_eq!(j_d3["accepted"], true);
+    assert_eq!(j_d3["hidden_depth"], 3);
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

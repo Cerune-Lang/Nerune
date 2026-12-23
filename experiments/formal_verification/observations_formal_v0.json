@@ -1,12 +1,12 @@
 {
   "schema_version": "nerune-formal-obs-v0",
-  "generated_at_utc": "2026-12-19T08:59:08.995164+00:00",
+  "generated_at_utc": "2026-12-23T14:53:18.434385+00:00",
   "verification_regime_distinction": {
     "universal_mathematical_proof": {
       "engine": "Lean 4 kernel (v4.36.0, zero external deps, zero sorryAx, zero custom axioms)",
       "guarantee": "Holds for ALL inputs x in continuous domain F^d or [-R, R]^d (uncountably many points).",
-      "theorem_count": 112,
-      "counterexample_count": 27
+      "theorem_count": 116,
+      "counterexample_count": 29
     },
     "finite_grid_differential_testing": {
       "engine": "Rust cargo test + Cerune 4-route execution (experiments/bidirectional_compiler/tests/bidirectional_tests.rs)",
@@ -25,8 +25,8 @@
     "build_ok": true,
     "build_stderr": "",
     "audit_exit_zero": true,
-    "declarations_audited": 139,
-    "expected_declarations": 139,
+    "declarations_audited": 145,
+    "expected_declarations": 145,
     "missing_declarations": [],
     "axiom_audit_clean": true,
     "disallowed_axioms": {},
@@ -309,7 +309,19 @@
       "NeruneVerify.cancelled_knot_bloat_and_zonotope_overapprox_counterexample": [],
       "NeruneVerify.cross_norm_s1_additive_transfer_vs_s2_homogeneous_counterexample": [],
       "NeruneVerify.elastic_depth_loop_aliasing_divergence_counterexample": [],
-      "NeruneVerify.cegis_local_patch_complexity_inflation_counterexample": []
+      "NeruneVerify.cegis_local_patch_complexity_inflation_counterexample": [],
+      "NeruneVerify.hi_sism_antiparallel_relu_residual_sound": [
+        "propext"
+      ],
+      "NeruneVerify.varpro_active_set_affine_elimination_exact": [
+        "Quot.sound"
+      ],
+      "NeruneVerify.multibranch_swiglu_negative_cone_margin_contraction": [],
+      "NeruneVerify.sequential_orthogonal_deflation_preserves_remaining_factors": [
+        "Quot.sound"
+      ],
+      "NeruneVerify.multibranch_cone_widening_ood_spillover_counterexample": [],
+      "NeruneVerify.nuisance_variance_dominates_blind_deflation_pc1_counterexample": []
     }
   },
   "proved_theorems": [
@@ -1680,6 +1692,56 @@
         "propext"
       ],
       "mapped_nerune_code": "experiments/bidirectional_compiler/src/ir_simplify.rs::simplify_deep_mlp_certified_with_options"
+    },
+    {
+      "id": "T109",
+      "priority_area": 39,
+      "module": "NeruneVerify.Cycle3Theory",
+      "declaration": "NeruneVerify.hi_sism_antiparallel_relu_residual_sound",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], s >= 0, z_ref r : F",
+      "statement_summary": "Hemisphere-Invariant SISM (HI-SISM) anti-parallel ReLU matching soundness: |ReLU(-(s*z_ref) + r) - s*(ReLU(z_ref) - z_ref)| <= |r|",
+      "axioms": [
+        "propext"
+      ],
+      "mapped_nerune_code": "experiments/bidirectional_compiler/src/diff_verify.rs::zonotope_relu_elem_sism"
+    },
+    {
+      "id": "T110",
+      "priority_area": 39,
+      "module": "NeruneVerify.Cycle3Theory",
+      "declaration": "NeruneVerify.varpro_active_set_affine_elimination_exact",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], k, phi w wStar : Fin k -> F, b bStar : F",
+      "statement_summary": "Variable-Projection (VarPro) active-set exact linearity of outer weights and bias for closed-form linear least-squares elimination",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/run_cycle3_structural_cegis.py::fit_cerune_constants_varpro_structural"
+    },
+    {
+      "id": "T111",
+      "priority_area": 39,
+      "module": "NeruneVerify.Cycle3Theory",
+      "declaration": "NeruneVerify.multibranch_swiglu_negative_cone_margin_contraction",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d <= -m, |dev| <= (1-eta)*m, s >= 1",
+      "statement_summary": "Multi-branch SwiGLU negative-cone safety margin and radial norm-spike contraction (s*(d+dev) <= d+dev <= -eta*m <= 0), plus Two-Layer Zero-Rail multiplicative annihilation (g*0 = 0)",
+      "axioms": [],
+      "mapped_nerune_code": "experiments/model_semantic_ir/run_cycle3_zerorail_and_3var_s2.py"
+    },
+    {
+      "id": "T112",
+      "priority_area": 39,
+      "module": "NeruneVerify.Cycle3Theory",
+      "declaration": "NeruneVerify.sequential_orthogonal_deflation_preserves_remaining_factors",
+      "regime": "universal_mathematical_proof",
+      "domain": "∀ [LinearOrderedField F], d, orthogonal unit vectors u1 u2, r orthogonal to u1 u2",
+      "statement_summary": "Sequential orthogonal deflation h_orth = h - (u1·h)*u1 strictly annihilates u1 (u1·h_orth = 0) while identically preserving remaining factor coordinates (u2·h_orth = c2)",
+      "axioms": [
+        "Quot.sound"
+      ],
+      "mapped_nerune_code": "experiments/model_semantic_ir/run_cycle3_zerorail_and_3var_s2.py"
     }
   ],
   "lean_counterexamples": [
@@ -1875,6 +1937,20 @@
         "propext"
       ],
       "summary": "Universal lower bound over any LinearOrderedField: eliding explicit offset t=0 freezes knot at 0 so 1 <= 2*|g_a(1)-f*(1)| + |g_a(2)-f*(2)| (minimax error >= 1/3 > 0) against ReLU(x-1), whereas preserving offset slot recovers exact 0 error"
+    },
+    {
+      "id": "CE28",
+      "module": "NeruneVerify.Cycle3Theory",
+      "declaration": "NeruneVerify.multibranch_cone_widening_ood_spillover_counterexample",
+      "axioms": [],
+      "summary": "Multi-branch SwiGLU cone-widening OOD spillover: narrow domain gate ReLU(-2)=0 is silent, single-layer widened ReLU(-2+3)=1 misfires, whereas Two-Layer Zero-Rail ReLU(1)*ReLU(-2)=0 stays exact zero"
+    },
+    {
+      "id": "CE29",
+      "module": "NeruneVerify.Cycle3Theory",
+      "declaration": "NeruneVerify.nuisance_variance_dominates_blind_deflation_pc1_counterexample",
+      "axioms": [],
+      "summary": "Template-syntax nuisance with variance 9 > 1 dominates blind deflated PC1, yielding 2/4 = 50% (chance) alignment with true V2 (explaining GPT-2 L8 END vs Qwen2.5 L13 RARE_DUP_2)"
     }
   ],
   "numerical_counterexamples": {

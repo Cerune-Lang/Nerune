@@ -1,6 +1,6 @@
 {
   "schema": "nerune-counterexample-taxonomy-v1",
-  "description": "Unified 5-family mathematical taxonomy across all 27 machine-checked Lean 4 counterexamples (CE1-CE27), connecting observed empirical failures to general algebraic laws and predicted counterexamples.",
+  "description": "Unified 5-family mathematical taxonomy across all 29 machine-checked Lean 4 counterexamples (CE1-CE29), connecting observed empirical failures to general algebraic laws and predicted counterexamples.",
   "families": [
     {
       "family_id": "F1_domain_observation_kernel_escape",
@@ -13,15 +13,15 @@
       "family_id": "F2_noncommutative_coupling_and_gauge_break",
       "name": "Non-Commutative Coupling & Gauge-Symmetry Break",
       "mathematical_invariant_violated": "A local edit or transfer assumes commuting/block-diagonal factorization T(u+d)=T(u)+T_loc(d) or scale invariance, broken by global normalization, causal attention KV flow, oblique subspace angles, or additive bias under norm scaling.",
-      "counterexamples": ["CE2", "CE4", "CE5", "CE6", "CE7", "CE10", "CE11", "CE14", "CE16", "CE24"],
-      "mitigation_theorems": ["T7", "T10", "T11", "T22", "T69", "T77", "T94", "T95"]
+      "counterexamples": ["CE2", "CE4", "CE5", "CE6", "CE7", "CE10", "CE11", "CE14", "CE16", "CE24", "CE28"],
+      "mitigation_theorems": ["T7", "T10", "T11", "T22", "T69", "T77", "T94", "T95", "T111"]
     },
     {
       "family_id": "F3_representation_redundancy_and_quotient_collapse",
       "name": "Representation Redundancy, Hidden Symmetry & Complexity Inflation",
       "mathematical_invariant_violated": "The parameter-to-function map Phi: Theta -> F(D) has a large nontrivial fiber (hidden symmetries, cancelled knots, decoys, unaligned abstractions); syntax/local-probe checks cannot distinguish minimal canonical circuits from bloated or memorizing circuits.",
-      "counterexamples": ["CE12", "CE18", "CE23", "CE26", "CE27"],
-      "mitigation_theorems": ["T2", "T88", "T101", "T102", "T103", "T104", "T105", "T106", "T107", "T108"]
+      "counterexamples": ["CE12", "CE18", "CE23", "CE26", "CE27", "CE29"],
+      "mitigation_theorems": ["T2", "T88", "T101", "T102", "T103", "T104", "T105", "T106", "T107", "T108", "T109", "T110", "T112"]
     },
     {
       "family_id": "F4_abstract_relaxation_and_nonmonotonicity_loss",
@@ -73,6 +73,20 @@
       "origin": "Discovered empirically in M3 T9 across 4B/7B/14B: EvaluationCanonical zero-offset elision (relu(x0 - 0.0) -> relu(x0)) freezes knot positions at 0 with universal minimax error >= 1/3 against shifted targets",
       "lean_declaration": "NeruneVerify.zero_offset_elision_freezes_knot_counterexample",
       "empirical_verification": "Cycle 2 Two-Tier IR (--preserve-knot-slots) Rust tests and T1-T12 real-LLM ablation"
+    },
+    {
+      "id": "CE28",
+      "family_id": "F2_noncommutative_coupling_and_gauge_break",
+      "origin": "Discovered empirically in Cycle 2 Track B on Qwen2.5-0.5B (+2.43 OOD prose ΔPPL): single-layer widened multi-branch SwiGLU cones spill over zero on OOD tokens where narrow w_dom < 0; resolved by Two-Layer Zero-Rail multiplicative gating (T111)",
+      "lean_declaration": "NeruneVerify.multibranch_cone_widening_ood_spillover_counterexample",
+      "empirical_verification": "Cycle 3 Track 1 Two-Layer Zero-Rail SwiGLU OOD prose protection on Qwen2.5-0.5B"
+    },
+    {
+      "id": "CE29",
+      "family_id": "F3_representation_redundancy_and_quotient_collapse",
+      "origin": "Discovered empirically in Cycle 2 Track B on GPT-2 Small L8 END (0.500 blind deflated PC1 purity): orthogonal template-syntax nuisance variance dominating remaining factor variance misdirects blind residual PC1",
+      "lean_declaration": "NeruneVerify.nuisance_variance_dominates_blind_deflation_pc1_counterexample",
+      "empirical_verification": "Cycle 3 Track 2 multi-variable blind deflation & multi-site audit on Qwen2.5-0.5B vs GPT-2 Small"
     }
   ]
 }

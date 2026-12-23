@@ -202,3 +202,11 @@ import NeruneVerify
 #print axioms NeruneVerify.cross_norm_s1_additive_transfer_vs_s2_homogeneous_counterexample
 #print axioms NeruneVerify.elastic_depth_loop_aliasing_divergence_counterexample
 #print axioms NeruneVerify.cegis_local_patch_complexity_inflation_counterexample
+
+-- Cycle 3: HI-SISM, VarPro Active-Set Elimination, Multi-Branch SwiGLU Cone & Deflation (T109–T112, CE28–CE29)
+#print axioms NeruneVerify.hi_sism_antiparallel_relu_residual_sound
+#print axioms NeruneVerify.varpro_active_set_affine_elimination_exact
+#print axioms NeruneVerify.multibranch_swiglu_negative_cone_margin_contraction
+#print axioms NeruneVerify.sequential_orthogonal_deflation_preserves_remaining_factors
+#print axioms NeruneVerify.multibranch_cone_widening_ood_spillover_counterexample
+#print axioms NeruneVerify.nuisance_variance_dominates_blind_deflation_pc1_counterexample
