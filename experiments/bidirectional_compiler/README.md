@@ -51,9 +51,9 @@ Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 /
 | `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `observations_v0/` へ保存 |
 | `tests/diff_verify_and_deep_tests.rs` | 任意深さ $L=3$・3 出力往復変換、SISM 連続領域差分検証、VeryDiff Margin Top-1、Theorem T8 CE3 拒否、および隠れ対称性 Jacobi SVD 監査の回帰テスト 6 本 |
 | `tests/smooth_diff_verify_tests.rs` | `Softplus` / `SiLU` / `tanh-GELU` 厳密区間・微分・弦緩和、深層 3 クラス MVT Diff-IBP / Centered Smooth Diff-Zonotope＋Top-1 認証、準 Dead パッチ連続領域認証、および Read-Only `SwiGLU` 厳密相殺（`>10^5×`）・3× ノルムスパイク対比の回帰テスト 4 本 |
-| `tests/looped_transformer_tests.rs` | 有界 `while` ループ HIR 往復＆非有界 `F2` 拒否、収縮的 ReLU/SiLU/GELU の $r$ ステップ差分検証＆動的 Exit Gate、DeepLoop 残差スケーリング発散防止、`unroll_relu_to_deep_mlp` 全構成厳密一致、および Verified-iWSP 異形状 SISM / `CE22` / CLI 結合テスト 6 本 |
+| `tests/looped_transformer_tests.rs` | 有界 `while` ループ HIR 往復＆非有界 `F2` 拒否、収縮的 ReLU/SiLU/GELU の $r$ ステップ差分検証＆動的 Exit Gate、DeepLoop 残差スケーリング発散防止、`unroll_relu_to_deep_mlp` 全構成厳密一致、および Verified-iWSP 異形状 SISM / `CE22` / **多出力 $m \ge 2$・深さ 3 CLI** 結合テスト 7 本 |
 | `tests/ir_simplify_and_ce_tests.rs` | M1/M2 & Cycle 2 Track A 回帰テスト 8 本（実測 14B T5 `141 → 22` パラメータ・深さ `2 → 1`・隠れ対称性欠損 `97 → 0`・1-box SISM `3.97 → 2.61` タイト化、二層標準形 `--preserve-knot-slots` & HI-SISM による `T9`/`CE27` 認証、Telgarsky 深さ 2 保持、2D 対角 BnB フェイルクローズド差し戻し、`CE25` 弾性深さエイリアシング、`nerune-neir simplify` CLI 結合） |
-| `tests/common_semantic_ir_tests.rs` | Common Semantic IR v0.2.0 独立 Rust 回帰テスト 4 本（GPT-2 IOI `24/24` vs `22/24`・全拒否コード・ラベルフリー S2 純度ゲート単変数/多変数検証・1 バイト改ざん検出・Python 記録済み 18 本の S2 契約のクロス言語照合） |
+| `tests/common_semantic_ir_tests.rs` | Common Semantic IR v0.2.0 独立 Rust 回帰テスト 4 本（GPT-2 IOI `24/24` vs `22/24`・全拒否コード・ラベルフリー S2 純度ゲート単変数/多変数検証・`parallel_3var` 3 変数並列契約・1 バイト改ざん検出・Python 記録済み **24 本**の S2 契約のクロス言語照合） |
 | `tests/overlay_bundle_tests.rs` | `nerune-circuit-overlay-v1` 独立 Rust 監査テスト（合成バンドル・1 バイト改ざん・再署名済み過剰主張 S2 拒否・パストラバーサル拒否・ストリーミング SHA-256・実保存オーバーレイ 5 種） |
 | `tests/bidirectional_tests.rs` | 自動回帰テスト 8 本（往復・部分コンパイル・Python 学習済みモデル・全 7 失敗分類・空 $E$ 拒否・実 Nerune Library 4 経路推論照合・Python ゼロ単層往復・2 層入れ子 `relu` HIR→NN・Python ゼロ 3 隠れ層予約 Dead 鎖部分コンパイル・**Tape AD / CE 4 経路＆Python ゼロ `GELU`/`Softplus`/`SiLU` 解析誤差上界付き部分コンパイル**） |
 | `fixtures/export_python_fixtures.py` | 既存の Python 実験系で学習した 2 本の 1 隠れ層 ReLU MLP（区分線形モデル・曲線モデル）を JSON 書き出し |

@@ -94,8 +94,13 @@
     },
     "cycle3_structural_cegis_local": {
       "path": "experiments/model_semantic_ir/observations_cycle3_structural_cegis_local.json",
-      "sha256": "c94092fa3344fc512159fbed02a6c6a951e0fae4098590ea4e71c52222fc27f9",
-      "bytes": 86707
+      "sha256": "6440142d32f2eb7ce2b9dd81c37e25290ffba342e4dfb8fd936d908e5ce2b760",
+      "bytes": 89928
+    },
+    "cycle3_zerorail_and_3var_s2": {
+      "path": "experiments/model_semantic_ir/observations_cycle3_zerorail_and_3var_s2.json",
+      "sha256": "61bbcce3d107293374d7802fc4be62f3b87482e4640a253c646523c900e9e480",
+      "bytes": 60848
     }
   },
   "luve_readonly_pages": [
