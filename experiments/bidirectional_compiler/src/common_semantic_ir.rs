@@ -505,7 +505,7 @@ fn verify_s2_composition(
 
     let ckind = obj.get("composition_kind").and_then(Value::as_str);
     match ckind {
-        Some("parallel_2var") => {
+        Some("parallel_2var") | Some("parallel_3var") => {
             let comm_norm = obj
                 .get("commutator_fro_norm")
                 .and_then(Value::as_f64)
@@ -522,15 +522,31 @@ fn verify_s2_composition(
                     ),
                 );
             }
-            if let (Some(r1), Some(r2), Some(r12)) = (
+            if ckind == Some("parallel_2var") {
+                if let (Some(r1), Some(r2), Some(r12)) = (
+                    obj.get("rho_1").and_then(Value::as_f64),
+                    obj.get("rho_2").and_then(Value::as_f64),
+                    obj.get("rho_12").and_then(Value::as_f64),
+                ) {
+                    let actual_ok = r12 <= r1 + r2 + 1e-9;
+                    if obj.get("satisfies_additive_bound").and_then(Value::as_bool) != Some(actual_ok)
+                    {
+                        errors.push(
+                            "satisfies_additive_bound flag disagrees with rho_12 <= rho_1 + rho_2"
+                                .to_string(),
+                        );
+                    }
+                }
+            } else if let (Some(r1), Some(r2), Some(r3), Some(r123)) = (
                 obj.get("rho_1").and_then(Value::as_f64),
                 obj.get("rho_2").and_then(Value::as_f64),
-                obj.get("rho_12").and_then(Value::as_f64),
+                obj.get("rho_3").and_then(Value::as_f64),
+                obj.get("rho_123").and_then(Value::as_f64),
             ) {
-                let actual_ok = r12 <= r1 + r2 + 1e-9;
+                let actual_ok = r123 <= r1 + r2 + r3 + 1e-9;
                 if obj.get("satisfies_additive_bound").and_then(Value::as_bool) != Some(actual_ok) {
                     errors.push(
-                        "satisfies_additive_bound flag disagrees with rho_12 <= rho_1 + rho_2"
+                        "satisfies_additive_bound flag disagrees with rho_123 <= rho_1 + rho_2 + rho_3"
                             .to_string(),
                     );
                 }

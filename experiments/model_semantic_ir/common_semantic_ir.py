@@ -431,20 +431,32 @@ def verify_common_ir_document(
         if doc.get("outside_domain_status") != "unknown_empirical_only":
             errors.append("s2_composition_contract must declare outside_domain_status = unknown_empirical_only")
         ckind = doc.get("composition_kind")
-        if ckind == "parallel_2var":
+        if ckind in ("parallel_2var", "parallel_3var"):
             comm_norm = float(doc.get("commutator_fro_norm", 0.0))
             if doc.get("claims_exact_commutativity") is True and comm_norm > 1e-6:
                 errors.append(
                     f"{RejectionCode.OVERCLAIMED_EXACT_COMMUTATIVITY_FOR_OBLIQUE_SUBSPACES.value}: "
                     f"claims_exact_commutativity forbidden when commutator_fro_norm={comm_norm} > 0 (H7)"
                 )
-            rho1 = doc.get("rho_1")
-            rho2 = doc.get("rho_2")
-            rho12 = doc.get("rho_12")
-            if all(isinstance(v, (int, float)) for v in (rho1, rho2, rho12)):
-                actual_ok = float(rho12) <= float(rho1) + float(rho2) + 1e-9
-                if doc.get("satisfies_additive_bound") is not actual_ok:
-                    errors.append("satisfies_additive_bound flag disagrees with rho_12 <= rho_1 + rho_2")
+            if ckind == "parallel_2var":
+                rho1 = doc.get("rho_1")
+                rho2 = doc.get("rho_2")
+                rho12 = doc.get("rho_12")
+                if all(isinstance(v, (int, float)) for v in (rho1, rho2, rho12)):
+                    actual_ok = float(rho12) <= float(rho1) + float(rho2) + 1e-9
+                    if doc.get("satisfies_additive_bound") is not actual_ok:
+                        errors.append("satisfies_additive_bound flag disagrees with rho_12 <= rho_1 + rho_2")
+            else:
+                rho1 = doc.get("rho_1")
+                rho2 = doc.get("rho_2")
+                rho3 = doc.get("rho_3")
+                rho123 = doc.get("rho_123")
+                if all(isinstance(v, (int, float)) for v in (rho1, rho2, rho3, rho123)):
+                    actual_ok = float(rho123) <= float(rho1) + float(rho2) + float(rho3) + 1e-9
+                    if doc.get("satisfies_additive_bound") is not actual_ok:
+                        errors.append(
+                            "satisfies_additive_bound flag disagrees with rho_123 <= rho_1 + rho_2 + rho_3"
+                        )
         elif ckind == "serial_hybrid_natural_to_added":
             if doc.get("read_only_base_weights") is not True:
                 errors.append("serial_hybrid_natural_to_added must enforce read_only_base_weights = true")

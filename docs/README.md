@@ -7,7 +7,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | 場所 | 役割 |
 | --- | --- |
 | `docs/` 直下（4 本） | 最初に読む中核文書（全体まとめ・基礎理論統合版・進行中の研究計画・この索引） |
-| `docs/articles/`（8 本） | 技術記事（双方向コンパイラ検証・SISM・隠れ対称性・Looped Transformer、Verified-iWSP 実 LLM 98 試行、M1–M5 科学研究サイクル統合記事、および第 2 研究サイクル統合記事〔二層標準形 IR・半球不変 SISM 72 試行・ラベルフリー S2 純度ゲート・双直交 2 変数合成移植〕；各日英） |
+| `docs/articles/`（10 本） | 技術記事（双方向コンパイラ検証・SISM・隠れ対称性・Looped Transformer、Verified-iWSP 実 LLM 98 試行、M1–M5 科学研究サイクル統合記事、第 2 研究サイクル統合記事、および第 3 研究サイクル統合記事〔Two-Layer Zero-Rail SwiGLU・3 変数／3 値ブラインド S2・VarPro 構造ソルバ CEGIS・Lean 4 145 宣言〕；各日英） |
 | `docs/specs/`（12 本） | 現行の仕様・設計メモ（共通 IR・オーバーレイ・NEIR・NABI・形式検証・GPU 設計・M1–M5 研究ロードマップ・Paletta×Luve 証拠仕様） |
 | `docs/audits/`（14 本） | 実モデルでの検証・監査レポート（5 モデル横断・Issue #1 単一／多ターン／クロスモデル／Colab T4 3B+Pi・L4 7B 2段階+Pi 追従修復・モデル意味論 H2〜H6b・意味合成則 H7・多段推論 H8・ブラインド自動発見 H9〜H10・GPT-2・言い換え・89M 解剖・Colab 学習） |
 | `docs/guide/`（10 本） | 人間向け技術ガイド（Phase 1〜5c の基礎解説・チュートリアル・API） |
@@ -39,6 +39,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | [Verified-iWSP 実 LLM 連携 CEGIS 実測（日本語）](articles/verified-iwsp-real-llm-cegis.ja.md) / [English](articles/verified-iwsp-real-llm-cegis.en.md) | `nerune-neir verified-iwsp`（`unroll_relu_to_deep_mlp` + SISM）と実 LLM（`gemma3:4b` / `qwen2.5-coder:7b` + Colab T4 `qwen2.5-coder:14b`）の 4 段階 98 試行 A/B 監査（連続 CEGIS 誤受理 `0/6=0.0%` vs 有限格子 `7/10=70.0%`、`F2` 修復 `100%`、検証器比率 `0.450%`・`14B` 単体 `0.028%`） |
 | [双方向コンパイラ上の科学研究サイクル M1–M5（日本語）](articles/semantic-ir-simplification-and-scientific-cycle.ja.md) / [English](articles/semantic-ir-simplification-and-scientific-cycle.en.md) | 14B `T5` `141→22p`（`6.41×`）・SISM `34.3%` タイト化（M1 `ir_simplify.rs` / Lean 4 `T101`–`T106`）、反例 5 ファミリー分類＆予測 `CE23`–`CE26`（M2, Lean 4 136/136）、4B/7B/14B 120 試行 4 アーム比較（M3：`arm3` 14B `T5` 因果抑止、`arm4` 80% 合格・偽合格 `0%`、`T9` 節点固定トレードオフ）、異種モデル間 S2 移植＆`SmolLM2` `CE24` `+43,773` PPL 実証（M4）、Paletta 6 経路×2 ケース＆Luve 読み取り専用証拠仕様（M5） |
 | [第 2 研究サイクル：二層標準形 IR・HI-SISM 72 試行・S2 純度ゲート・双直交 2 変数合成移植（日本語）](articles/two-tier-ir-and-compositional-s2-transfer.ja.md) / [English](articles/two-tier-ir-and-compositional-s2-transfer.en.md) | Track A（二層標準形 `EvaluationCanonical`/`ParameterizedCanonical`・Lean 4 `T107`–`T108`/`CE27` 全 139/139・半球不変 SISM `T88+T104`・12 課題×3 スケール 72 試行 `75.0%→91.7%`・`T12` 深さ 2 `0/3→3/3`・`T9` `0/3→2/3`・偽合格 `0%`）および Track B（Python/Rust 共通ラベルフリー S2 純度ゲート `REFUSE_S2_UNRELIABLE_BLIND_EXTRACTION_PURITY`・`Qwen2.5` 100% ブラインド 2 変数直交逐次分離・双直交出力基底 $W=R(R^\top R)^{-1}$ によるクロストーク `27.3×`〜`322×` 削減と `Qwen2.5 ⇄ GPT-2` 未見 4 状態合成 `100%`） |
+| [第 3 研究サイクル：Two-Layer Zero-Rail SwiGLU・3 変数／3 値ブラインド S2・VarPro 構造ソルバ CEGIS・Lean 4 145 宣言（日本語）](articles/cycle3-structural-cegis-zerorail-swiglu-and-3var-s2.ja.md) / [English](articles/cycle3-structural-cegis-zerorail-swiglu-and-3var-s2.en.md) | Lean 4 `T109`–`T112`/`CE28`–`CE29`（全 145/145 宣言）、Track 1（Two-Layer Zero-Rail `L22→L23` で `Qwen2.5` OOD `ΔPPL` を `+2.43→+0.000001`・`+0.69→0.0` へ `2.43M×` 削減しつつ 4 状態並列・連言 Top-1 `100%` 維持＋`5×` スパイク残差 `0.0`）、Track 2（適応型 Erdős–Rényi 連結性・3 変数 8 状態多部位 100% ブラインド発見・`6×6` 双直交 `3!=6` 置換可換 `gpt2→qwen2.5` 8 状態 `100%`・$k=3$ 3 値 `83.3%`＋標的層保持境界）、Track 3（VarPro 構造ソルバで凍結 `7B T9` `ub=4.43e-14` `42×` 高速解決・Rust 多出力 $m \ge 2$／深さ 3 Verified-iWSP・56 試行 `llm_error=0` `7B 13/14 (92.9%)`） |
 
 ---
 
@@ -57,7 +58,7 @@ Nerune（ネルネ）および Cerune（セルーン）連携の設計・基礎�
 | [Cerune 汎用 GPU 計算バックエンド設計メモ](specs/cerune-gpu-compute-target-design.ja.md) | GPU 設計 | ML 非依存 GPU ターゲット設計、精度低下禁止、CPU 実測に基づく導入条件 |
 | [TorchLean 連携調査・形式検証設計](specs/torchlean-formal-verification.ja.md) | 検証設計 | TorchLean / FloatLib の一次ソース調査、`f64` 変換境界、Lean 4 検証構成 |
 | [双方向コンパイラ科学研究サイクル・ロードマップ（M1–M5）](specs/bidirectional-compiler-research-roadmap.ja.md) | 研究ロードマップ | 観測→意味抽出→反例分類→理論化→予測→検証の 5 マイルストーン設計・到達結果・未解決課題（`OPEN-1`〜`OPEN-6`） |
-| [Nerune × Paletta × Luve 読み取り専用検証証拠仕様](specs/nerune-paletta-luve-evidence.ja.md) | 証拠台帳・MCP 連携 | 未改変 Paletta 6 経路×2 ケース・Lean 4 139/139（27 反例）・M3/M4/Cycle 2 全凍結実験ダイジェストの Luve 互換固定要約スキーマ（`nerune-paletta-luve-evidence-v1`） |
+| [Nerune × Paletta × Luve 読み取り専用検証証拠仕様](specs/nerune-paletta-luve-evidence.ja.md) | 証拠台帳・MCP 連携 | 未改変 Paletta 6 経路×2 ケース・Lean 4 145/145（29 反例）・M3/M4/Cycle 2/Cycle 3 全凍結実験ダイジェストの Luve 互換固定要約スキーマ（`nerune-paletta-luve-evidence-v1`） |
 
 ---
 

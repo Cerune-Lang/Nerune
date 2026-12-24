@@ -276,6 +276,14 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
                 vec!["sources", "gpt2_small", "part2_two_var_extraction", "comp_spec_doc"],
             ],
         ),
+        (
+            "observations_cycle3_zerorail_and_3var_s2.json",
+            vec![
+                vec!["track2_adaptive_erdos_renyi_connectivity", "models", "qwen2.5_0.5b", "signed_spec_doc"],
+                vec!["track2_three_variable_8state_s2", "source_qwen25_blind_multisite", "signed_3var_s2_spec", "doc"],
+                vec!["track2_k3_categorical_s2", "signed_k3_s2_spec", "doc"],
+            ],
+        ),
     ];
 
     let mut verified_count = 0usize;
@@ -299,7 +307,25 @@ fn test_cross_language_rust_verifies_all_recorded_python_s2_contracts() {
             verified_count += 1;
         }
     }
-    assert_eq!(verified_count, 18);
+    // Also verify all 3 parallel_3var composition contracts in Cycle 3 observations!
+    let c3_root: Value = serde_json::from_str(
+        &fs::read_to_string(py_dir.join("observations_cycle3_zerorail_and_3var_s2.json")).unwrap(),
+    )
+    .unwrap();
+    let c3_transfers = c3_root["track2_three_variable_8state_s2"]["cross_model_transfers"]
+        .as_array()
+        .unwrap();
+    assert_eq!(c3_transfers.len(), 3);
+    for tr in c3_transfers {
+        let rep = verify_common_ir_value(&tr["s2_3var_composition_contract"]["doc"], None);
+        assert!(
+            rep.valid && rep.content_digest_verified,
+            "Rust verifier rejected Cycle 3 parallel_3var contract: {:?}",
+            rep.errors
+        );
+        verified_count += 1;
+    }
+    assert_eq!(verified_count, 24);
 }
 
 #[test]
