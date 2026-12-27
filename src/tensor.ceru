@@ -1,5 +1,4 @@
-// Neruneの最初のTensor表現です。
-// API・内部表現ともに仮で、実験しながら変更します。
+import "../vendor/quantelia/shape.ceru" as shape_mod;
 
 pub type TensorF32 {
     data: [f32],
@@ -17,12 +16,13 @@ pub fn rank(tensor: TensorF32) -> i64 {
     return array_len(tensor.shape);
 }
 
+// 外部から受け取った次元と実際のデータ件数を照合する。
+// 呼出し側で、問題がある軸や期待した件数と実際の件数を調べられる。
+pub fn validate(tensor: TensorF32) -> shape_mod::ShapeCheck {
+    return shape_mod::check_shape(tensor.shape, array_len(tensor.data));
+}
+
+// 次元を確認済みのテンソルに使う。長さ 0 の軸があれば要素数は 0。
 pub fn numel(tensor: TensorF32) -> i64 {
-    mut total: i64 = 1;
-
-    for (dimension: i64 in tensor.shape) {
-        total = total * dimension;
-    }
-
-    return total;
+    return shape_mod::numel_unchecked(tensor.shape);
 }

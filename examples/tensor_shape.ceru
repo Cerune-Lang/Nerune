@@ -1,0 +1,28 @@
+import "../src/tensor.ceru" as tensor;
+import "../vendor/quantelia/shape.ceru" as shape;
+
+fn main() -> void {
+    limit: i64 = 9223372036854775807;
+    square: tensor::TensorF32 = tensor::from_data(
+        array_copy([1.0f32, 2.0f32, 3.0f32, 4.0f32]), array_copy([2, 2]),
+    );
+    short: tensor::TensorF32 = tensor::from_data(
+        array_copy([1.0f32, 2.0f32, 3.0f32]), array_copy([2, 2]),
+    );
+
+    // A zero axis makes the tensor empty even when the first two lengths are huge.
+    data: [f32] = array_repeat::<f32>(0.0f32, 0);
+    empty: tensor::TensorF32 = tensor::from_data(data, array_copy([limit, 2, 0]));
+    negative: tensor::TensorF32 = tensor::from_data(data, array_copy([2, -3]));
+    large: tensor::TensorF32 = tensor::from_data(data, array_copy([limit, 2]));
+
+    print("NERUNE_TENSOR_SHAPE_OK:");
+    print(tensor::validate(square) == shape::ShapeCheck::Valid { numel: 4 });
+    print(tensor::validate(short) == shape::ShapeCheck::LengthMismatch { expected: 4, actual: 3 });
+    print(tensor::validate(empty) == shape::ShapeCheck::Valid { numel: 0 }
+        && tensor::numel(empty) == 0);
+    print(tensor::validate(negative) == shape::ShapeCheck::NegativeDimension { axis: 1, value: -3 });
+    print(tensor::validate(large) == shape::ShapeCheck::ProductOverflow {
+        axis: 1, partial: limit, dimension: 2,
+    });
+}

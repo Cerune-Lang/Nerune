@@ -79,6 +79,7 @@ def _run_cmd(cmd: list[str], cwd: Path) -> str:
 def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
     checks = [
         ("examples/basic_tensor.ceru", None),
+        ("examples/tensor_shape.ceru", "NERUNE_TENSOR_SHAPE_OK:\ntrue\ntrue\ntrue\ntrue\ntrue"),
         ("examples/model_semantic_ir_v2.ceru", "ALL_CERUNE_IR_V2_CHECKS_OK:\ntrue"),
         ("examples/mlp_inference.ceru", "ALL_NERUNE_NN_STAGE1_OK:\ntrue"),
         ("examples/mlp_train.ceru", "ALL_NERUNE_TRAIN_STAGE2_OK:\ntrue"),

@@ -19,6 +19,15 @@ For research scope, empirical results, counterexamples, and comparisons with pri
 
 ## Quick Start
 
+Use [Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) to [build a 2 × 2 tensor](examples/basic_tensor.ceru) and [check the dimensions against the data length](examples/tensor_shape.ceru). For external input, `tensor::validate` returns the element count or identifies a negative dimension, a product overflow, or a length mismatch. Use `tensor::numel` once the dimensions are known to be valid.
+
+```sh
+cerune run examples/basic_tensor.ceru
+cerune run examples/tensor_shape.ceru
+```
+
+To launch Studio or run the research tests, use the following commands.
+
 ```sh
 # Launch Nerune Studio (GUI)
 cargo run --release --manifest-path tools/nerune_studio/Cargo.toml
