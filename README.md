@@ -26,6 +26,29 @@ cerune run examples/basic_tensor.ceru
 cerune run examples/tensor_shape.ceru
 ```
 
+### ファイルから全結合層の重みを読み込む
+
+[2 入力・2 出力の例](examples/dense_weights.ceru)は、[dense.txt](examples/weights/dense.txt) の各行を「入力 1 の重み、入力 2 の重み、バイアス」の順に読み取ります。入力 `[2, 1]` に対し、1 行目は `1.5 × 2 − 0.5 × 1 + 0.25 = 2.75`、2 行目は `−0.875` を返します。
+
+```sh
+cerune run examples/dense_weights.ceru --file-root examples/weights
+```
+
+この例は `std:fs` で指定フォルダの UTF-8 テキストを最大 4,096 バイト読みます。小さな層を NumPy から渡す場合は、重み行列 `W` の右端にバイアス列 `b` を加えて `np.savetxt("dense.txt", np.column_stack((W, b)))` で保存できます。
+
+[重みの読込み](src/nn/dense_text.ceru)に使う `parse(text, in_dim, out_dim, activation)` は、空白またはタブで区切った数値を受け取ります。改行は LF と CRLF に対応し、最終行の改行は省略できます。
+
+| 検査順 | `DenseRead` の結果 |
+| --- | --- |
+| 1. 入出力の次元がともに正か | 0 以下なら `InvalidDimensions` |
+| 2. 全行の列数と行数が合うか | 空行を含む列数の誤りは `ColumnCount`、行数の誤りは `RowCount` |
+| 3. 各数値を `std:num::float` で `f64` に変換できるか | 書式の誤りは `InvalidNumber`、範囲の超過は `OutOfRange`。行と列は 1 から数える |
+| 4. 読込み完了 | `Loaded` の `layer` を `dense::dense_forward` に渡す |
+
+[異常系の実行例](examples/dense_text_checks.ceru)では、巨大な次元の積を計算する前にデータ件数を検査することも確かめています。
+
+### 研究用ツール
+
 Studio の起動と研究用のテストには次のコマンドを使います。
 
 ```sh

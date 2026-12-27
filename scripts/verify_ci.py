@@ -81,6 +81,8 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ("examples/basic_tensor.ceru", None),
         ("examples/tensor_shape.ceru", "NERUNE_TENSOR_SHAPE_OK:\ntrue\ntrue\ntrue\ntrue\ntrue"),
         ("examples/model_semantic_ir_v2.ceru", "ALL_CERUNE_IR_V2_CHECKS_OK:\ntrue"),
+        ("examples/dense_weights.ceru", "2.75\n-0.875\n"),
+        ("examples/dense_text_checks.ceru", "NERUNE_DENSE_TEXT_OK:" + "\ntrue" * 12),
         ("examples/mlp_inference.ceru", "ALL_NERUNE_NN_STAGE1_OK:\ntrue"),
         ("examples/mlp_train.ceru", "ALL_NERUNE_TRAIN_STAGE2_OK:\ntrue"),
         ("examples/deep_and_smooth_mlp.ceru", "ALL_NERUNE_STAGE3_OK:\ntrue"),
@@ -111,6 +113,8 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ]
         outputs: dict[str, str] = {}
         for label, cmd in routes:
+            if rel_path == "examples/dense_weights.ceru":
+                cmd.extend(["--file-root", str(repo_root / "examples" / "weights")])
             outputs[label] = _run_cmd(cmd, repo_root).replace("\r\n", "\n")
 
         ref_out = outputs["run"]

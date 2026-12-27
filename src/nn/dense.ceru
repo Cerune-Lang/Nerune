@@ -103,7 +103,8 @@ pub fn validate_layer(layer: DenseLayer) -> LayerCheck {
     if layer.in_dim <= 0 || layer.out_dim <= 0 {
         return LayerCheck::NonPositiveDim {};
     }
-    if array_len(layer.weight) != layer.out_dim * layer.in_dim {
+    if layer.out_dim > array_len(layer.weight) / layer.in_dim
+        || array_len(layer.weight) != layer.out_dim * layer.in_dim {
         return LayerCheck::WeightLengthMismatch {};
     }
     if array_len(layer.bias) != layer.out_dim {

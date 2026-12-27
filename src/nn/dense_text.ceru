@@ -1,0 +1,102 @@
+// One output per line. The last field is the bias for that output.
+import "std:num::float" as num;
+import "std:option" as opt;
+import "std:string" as str;
+import "./activation.ceru" as act;
+import "./dense.ceru" as dense;
+
+pub enum DenseRead {
+    Loaded { layer: dense::DenseLayer },
+    InvalidDimensions,
+    RowCount { actual: i64 },
+    ColumnCount { row: i64, actual: i64 },
+    InvalidNumber { row: i64, column: i64 },
+    OutOfRange { row: i64, column: i64 },
+}
+
+type Field {
+    start: i64,
+    end: i64,
+    next: i64,
+    last: bool,
+}
+
+fn space(b: u8) -> bool {
+    return b == 32u8 || b == 9u8;
+}
+
+fn line_end(text: string, at: i64) -> bool {
+    return text[at] == 10u8
+        || (text[at] == 13u8 && at + 1 < byte_len(text) && text[at + 1] == 10u8);
+}
+
+// Both passes use the same LF / CRLF handling, including a final unterminated row.
+fn field(text: string, offset: i64) -> Field {
+    n: = byte_len(text);
+    mut i: = offset;
+    while i < n && space(text[i]) { i = i + 1; }
+    start: = i;
+    while i < n && !space(text[i]) && !line_end(text, i) { i = i + 1; }
+    end: = i;
+    while i < n && space(text[i]) { i = i + 1; }
+    last: = i == n || line_end(text, i);
+    if last && i < n {
+        if text[i] == 13u8 { i = i + 1; }
+        i = i + 1;
+    }
+    return Field { start: start, end: end, next: i, last: last };
+}
+
+pub fn parse(text: string, in_dim: i64, out_dim: i64, activation: act::Activation) -> DenseRead {
+    if in_dim <= 0 || out_dim <= 0 {
+        return DenseRead::InvalidDimensions {};
+    }
+
+    // Check every row before using caller-supplied dimensions to allocate arrays.
+    mut offset: i64 = 0;
+    mut rows: i64 = 0;
+    mut columns: i64 = 0;
+    while offset < byte_len(text) {
+        f: = field(text, offset);
+        if f.start < f.end { columns = columns + 1; }
+        if f.last {
+            rows = rows + 1;
+            if columns - 1 != in_dim {
+                return DenseRead::ColumnCount { row: rows, actual: columns };
+            }
+            columns = 0;
+        }
+        offset = f.next;
+    }
+    if rows != out_dim { return DenseRead::RowCount { actual: rows }; }
+
+    // The product fits because every weight occupies at least one input byte.
+    mut weights: [f64] = array_repeat::<f64>(0.0, in_dim * out_dim);
+    mut bias: [f64] = array_repeat::<f64>(0.0, out_dim);
+    offset = 0;
+    for (mut r: i64 = 0; r < out_dim; r = r + 1) {
+        for (mut c: i64 = 0; c <= in_dim; c = c + 1) {
+            f: = field(text, offset);
+            opt::Option::<string>::Some { value: token } = str::slice(text, f.start, f.end) else {
+                return DenseRead::InvalidNumber { row: r + 1, column: c + 1 };
+            };
+            match num::parse_f64(token) {
+                num::ParseF64::Value { value: v } => {
+                    if c == in_dim {
+                        bias[r] = v;
+                    } else {
+                        weights[r * in_dim + c] = v;
+                    }
+                },
+                num::ParseF64::InvalidFormat {} => {
+                    return DenseRead::InvalidNumber { row: r + 1, column: c + 1 };
+                },
+                num::ParseF64::OutOfRange {} => {
+                    return DenseRead::OutOfRange { row: r + 1, column: c + 1 };
+                },
+            }
+            offset = f.next;
+        }
+    }
+    return DenseRead::Loaded { layer: dense::make_dense(in_dim, out_dim, weights, bias, activation) };
+}
