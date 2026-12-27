@@ -26,6 +26,29 @@ cerune run examples/basic_tensor.ceru
 cerune run examples/tensor_shape.ceru
 ```
 
+### Load a dense layer from a file
+
+The [two-input, two-output example](examples/dense_weights.ceru) reads each row of [dense.txt](examples/weights/dense.txt) as two weights followed by a bias. For the input `[2, 1]`, the first row gives `1.5 × 2 − 0.5 × 1 + 0.25 = 2.75` and the second gives `−0.875`.
+
+```sh
+cerune run examples/dense_weights.ceru --file-root examples/weights
+```
+
+The example uses `std:fs` to read up to 4,096 bytes of UTF-8 text from the specified directory. To export a small layer from NumPy, append the bias vector `b` to the weight matrix `W` as the last column with `np.savetxt("dense.txt", np.column_stack((W, b)))`.
+
+The [parser](src/nn/dense_text.ceru) accepts `parse(text, in_dim, out_dim, activation)`. Separate numbers with spaces or tabs and rows with LF or CRLF. The final newline is optional.
+
+| Check order | `DenseRead` result |
+| --- | --- |
+| 1. Both dimensions must be positive | `InvalidDimensions` for zero or negative dimensions |
+| 2. Check the width of each row, then the row count | `ColumnCount` for an incorrect width, including a blank line, or `RowCount` for an incorrect height |
+| 3. Convert each number to `f64` with `std:num::float` | `InvalidNumber` for syntax errors or `OutOfRange` for overflow. Row and column numbers start at 1 |
+| 4. Return the layer | Pass the `layer` field of `Loaded` to `dense::dense_forward` |
+
+The [validation example](examples/dense_text_checks.ceru) also checks that the parser verifies the amount of data before multiplying large dimensions.
+
+### Research tools
+
 To launch Studio or run the research tests, use the following commands.
 
 ```sh

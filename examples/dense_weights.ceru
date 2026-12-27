@@ -1,0 +1,27 @@
+import "std:fs" as fs;
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/dense_text.ceru" as weights;
+
+fn main() -> void {
+    text: = fs::read_text("dense.txt", 4096);
+    result: = weights::parse(text, 2, 2, act::Activation::Identity {});
+    match result {
+        weights::DenseRead::Loaded { layer: layer } => {
+            y: = dense::dense_forward(layer, array_copy([2.0, 1.0]));
+            print(y[0]);
+            print(y[1]);
+        },
+        weights::DenseRead::InvalidDimensions {} => { print("invalid dimensions"); },
+        weights::DenseRead::RowCount { actual: rows } => { print("rows"); print(rows); },
+        weights::DenseRead::ColumnCount { row: row, actual: count } => {
+            print("columns"); print(row); print(count);
+        },
+        weights::DenseRead::InvalidNumber { row: row, column: col } => {
+            print("invalid number"); print(row); print(col);
+        },
+        weights::DenseRead::OutOfRange { row: row, column: col } => {
+            print("out of range"); print(row); print(col);
+        },
+    }
+}

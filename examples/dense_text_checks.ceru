@@ -1,0 +1,35 @@
+import "../src/nn/activation.ceru" as act;
+import "../src/nn/dense.ceru" as dense;
+import "../src/nn/dense_text.ceru" as weights;
+
+fn main() -> void {
+    identity: = act::Activation::Identity {};
+    limit: i64 = 9223372036854775807;
+    relu: = act::Activation::ReLU {};
+    input: = "  -1\t2.5  +1  \r\n0   3e-1 -1";
+    expected: = dense::make_dense(2, 2, array_copy([-1.0, 2.5, 0.0, 0.3]),
+        array_copy([1.0, -1.0]), relu);
+    print("NERUNE_DENSE_TEXT_OK:");
+    print(weights::parse(input, 2, 2, relu) == weights::DenseRead::Loaded { layer: expected });
+    print(weights::parse("", 1, 1, identity) == weights::DenseRead::RowCount { actual: 0 });
+    print(weights::parse("1 2\n3 4\n", 1, 1, identity) == weights::DenseRead::RowCount { actual: 2 });
+    print(weights::parse("1 2\n\n", 1, 2, identity)
+        == weights::DenseRead::ColumnCount { row: 2, actual: 0 });
+    print(weights::parse("1 2\n3", 1, 2, identity)
+        == weights::DenseRead::ColumnCount { row: 2, actual: 1 });
+    print(weights::parse("1 2 3", 1, 1, identity)
+        == weights::DenseRead::ColumnCount { row: 1, actual: 3 });
+    print(weights::parse("1 2\n3 誤", 1, 2, identity)
+        == weights::DenseRead::InvalidNumber { row: 2, column: 2 });
+    print(weights::parse("1 2\n1e309 4", 1, 2, identity)
+        == weights::DenseRead::OutOfRange { row: 2, column: 1 });
+    print(weights::parse("1 2", 0, 1, identity) == weights::DenseRead::InvalidDimensions {}
+        && weights::parse("1 2", 1, -1, identity) == weights::DenseRead::InvalidDimensions {});
+    print(weights::parse("1 2", limit, 2, identity)
+        == weights::DenseRead::ColumnCount { row: 1, actual: 2 });
+    print(weights::parse("1 2", 1, limit, identity) == weights::DenseRead::RowCount { actual: 1 });
+
+    // No multiplication of untrusted dimensions until the product is known to fit.
+    huge: = dense::make_dense(limit, 2, array_copy([1.0]), array_copy([0.0, 0.0]), identity);
+    print(dense::validate_layer(huge) == dense::LayerCheck::WeightLengthMismatch {});
+}
