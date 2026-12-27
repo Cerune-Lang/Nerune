@@ -2,15 +2,18 @@
   1. Checks relative Markdown links across README*.md, docs/, and experiments/.
   2. Verifies Cerune examples across all 4 execution routes (run, run-mir, run-mir --ssa, run-vm)
      and asserts byte-for-byte identical stdout + required check markers.
+  3. Optionally builds the dense layer once per image and replays it with new weights.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
@@ -67,13 +70,14 @@ def check_markdown_links(repo_root: Path) -> int:
 
 
 def _run_cmd(cmd: list[str], cwd: Path) -> str:
-    proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, check=False)
+    proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, check=False)
     if proc.returncode != 0:
         raise RuntimeError(
             f"Command failed (exit {proc.returncode}): {' '.join(cmd)}\n"
-            f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+            f"STDOUT:\n{proc.stdout.decode('utf-8', errors='replace')}\n"
+            f"STDERR:\n{proc.stderr.decode('utf-8', errors='replace')}"
         )
-    return proc.stdout
+    return proc.stdout.decode("utf-8")
 
 
 def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
@@ -115,7 +119,7 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         for label, cmd in routes:
             if rel_path == "examples/dense_weights.ceru":
                 cmd.extend(["--file-root", str(repo_root / "examples" / "weights")])
-            outputs[label] = _run_cmd(cmd, repo_root).replace("\r\n", "\n")
+            outputs[label] = _run_cmd(cmd, repo_root)
 
         ref_out = outputs["run"]
         for label, out in outputs.items():
@@ -132,10 +136,52 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
     return 0
 
 
+def check_dense_replay(repo_root: Path, cerune_bin: str) -> int:
+    """Compare the registered application and both images against hand-computed results."""
+    import tomllib
+
+    target = "dense-weights"
+    manifest = ["--manifest", "Cerune.toml"]
+    permissions = (repo_root / "Cerune.permissions.toml").read_bytes()
+    if tomllib.loads(permissions.decode())["run"][target] != {"file-read": ["dense.txt"]}:
+        raise RuntimeError("Expected read access to dense.txt only")
+    pin = hashlib.sha256(permissions).hexdigest()
+    cases = [
+        ("example", (repo_root / "examples/weights/dense.txt").read_bytes(), "2.75\n-0.875\n"),
+        ("new bias", b"1 0 0\r\n0 1 -0.5", "2\n0.5\n"),
+        ("invalid number", b"1 2 3\nx 5 6", "invalid number\n2\n1\n"),
+        ("columns", b"1 2 3\n4 5", "columns\n2\n2\n"),
+        ("out of range", b"1 2 3\n4 5 1e309", "out of range\n2\n3\n"),
+    ]
+    with TemporaryDirectory() as folder:
+        data = Path(folder) / "input"
+        data.mkdir()
+        connection = ["--permissions-sha256", pin, "--file-root", str(data)]
+        routes = {
+            route: [cerune_bin, "project", "run", target, *manifest,
+                    "--allow-read", ".", "--route", route, *connection]
+            for route in ("hir", "mir", "ssa", "vm")
+        }
+        for kind in ("ir", "vm"):
+            path = str(Path(folder) / f"weights.{kind}.json")
+            _run_cmd([cerune_bin, "project", "build", kind, target, *manifest,
+                      "--allow-read", ".", "--include-sources", "-o", path], repo_root)
+            routes[f"saved {kind}"] = [cerune_bin, "run-image", kind, path, *manifest,
+                                       "--target", target, *connection]
+        for label, data_bytes, expected in cases:
+            (data / "dense.txt").write_bytes(data_bytes)
+            for route, cmd in routes.items():
+                if _run_cmd(cmd, repo_root) != expected:
+                    raise RuntimeError(f"Unexpected output for {label} on {route}")
+            print(f"OK: dense-weights ({label}) passed all {len(routes)} routes.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--links", action="store_true", help="Check relative Markdown links")
     parser.add_argument("--cerune", type=str, default=None, help="Path to cerune binary for 4-route verification")
+    parser.add_argument("--cerune-images", help="Cerune development binary for dense-weights replay (Python 3.11+)")
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
@@ -144,6 +190,8 @@ def main() -> int:
         rc |= check_markdown_links(repo_root)
     if args.cerune:
         rc |= check_cerune_routes(repo_root, args.cerune)
+    if args.cerune_images:
+        rc |= check_dense_replay(repo_root, args.cerune_images)
     return rc
 
 

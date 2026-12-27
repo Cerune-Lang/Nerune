@@ -1,0 +1,12 @@
+schema = 1
+
+[project]
+name = "nerune"
+run-permissions = true
+
+[sources]
+roots = ["examples", "src", "vendor"]
+
+[targets.dense-weights]
+kind = "application"
+entry = "examples/dense_weights.ceru"

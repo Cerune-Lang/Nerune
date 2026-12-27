@@ -45,6 +45,10 @@ cerune run examples/dense_weights.ceru --file-root examples/weights
 | 3. 各数値を `std:num::float` で `f64` に変換できるか | 書式の誤りは `InvalidNumber`、範囲の超過は `OutOfRange`。行と列は 1 から数える |
 | 4. 読込み完了 | `Loaded` の `layer` を `dense::dense_forward` に渡す |
 
+[登録したアプリ](Cerune.toml)の[実行時の許可](Cerune.permissions.toml)は `dense.txt` の読取りだけです。`cerune project plan dense-weights --manifest Cerune.toml` で確認できます。
+
+保存形式 IR 53・VM 47 に対応した Cerune 開発版と Python 3.11 以降がある場合は、`python scripts/verify_ci.py --cerune-images cerune` で両形式を一度ずつ作れます。重みを変えた2例と数値・列・範囲の誤り3例を、HIR・MIR・SSA・VMと保存した2形式で実行します。
+
 [異常系の実行例](examples/dense_text_checks.ceru)では、巨大な次元の積を計算する前にデータ件数を検査することも確かめています。
 
 ### 研究用ツール

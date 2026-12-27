@@ -1,0 +1,4 @@
+schema = 1
+
+[run.dense-weights]
+file-read = ["dense.txt"]

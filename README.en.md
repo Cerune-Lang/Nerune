@@ -45,6 +45,10 @@ The [parser](src/nn/dense_text.ceru) accepts `parse(text, in_dim, out_dim, activ
 | 3. Convert each number to `f64` with `std:num::float` | `InvalidNumber` for syntax errors or `OutOfRange` for overflow. Row and column numbers start at 1 |
 | 4. Return the layer | Pass the `layer` field of `Loaded` to `dense::dense_forward` |
 
+The [registered application](Cerune.toml) requests [read access to `dense.txt`](Cerune.permissions.toml) only. Inspect it with `cerune project plan dense-weights --manifest Cerune.toml`.
+
+With Python 3.11+ and a Cerune development build supporting IR 53 and VM 47, run `python scripts/verify_ci.py --cerune-images cerune`. It builds each image once and checks two sets of weights, a malformed number, a missing column and an overflow on HIR, MIR, SSA, VM and both saved images.
+
 The [validation example](examples/dense_text_checks.ceru) also checks that the parser verifies the amount of data before multiplying large dimensions.
 
 ### Research tools
