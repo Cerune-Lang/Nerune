@@ -19,6 +19,15 @@ Nerune（ネルネ）は、[Cerune（セルーン）](https://github.com/Cerune-
 
 ## クイックスタート
 
+[Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) で [2 行 2 列のテンソル](examples/basic_tensor.ceru)を作り、[次元とデータ件数を照合する例](examples/tensor_shape.ceru)を試せます。外部から受け取った値は `tensor::validate` に渡します。成功すると要素数が分かり、失敗すると負の次元、積の桁あふれ、件数の不一致を調べられます。`tensor::numel` は次元を確認した後に使います。
+
+```sh
+cerune run examples/basic_tensor.ceru
+cerune run examples/tensor_shape.ceru
+```
+
+Studio の起動と研究用のテストには次のコマンドを使います。
+
 ```sh
 # Nerune Studio（GUI）
 cargo run --release --manifest-path tools/nerune_studio/Cargo.toml

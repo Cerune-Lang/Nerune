@@ -20,13 +20,7 @@ pub fn rank(tensor: TensorF64) -> i64 {
 }
 
 pub fn numel(tensor: TensorF64) -> i64 {
-    mut total: i64 = 1;
-
-    for (dimension: i64 in tensor.shape) {
-        total = total * dimension;
-    }
-
-    return total;
+    return shape_mod::numel_unchecked(tensor.shape);
 }
 
 pub fn validate(tensor: TensorF64) -> shape_mod::ShapeCheck {

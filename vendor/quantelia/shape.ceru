@@ -5,16 +5,32 @@ pub enum ShapeCheck {
     Valid { numel: i64 },
     NegativeDimension { axis: i64, value: i64 },
     LengthMismatch { expected: i64, actual: i64 },
+    ProductOverflow { axis: i64, partial: i64, dimension: i64 },
 }
 
 pub fn check_shape(shape: [i64], data_len: i64) -> ShapeCheck {
     n_axes: i64 = array_len(shape);
+    // Inspect every axis before multiplying. A later zero can make the
+    // product zero, and a negative dimension invalidates even an empty tensor.
     mut total: i64 = 1;
     mut i: i64 = 0;
     while i < n_axes {
         dim: i64 = shape[i];
         if dim < 0 {
             return ShapeCheck::NegativeDimension { axis: i, value: dim };
+        }
+        if dim == 0 {
+            total = 0;
+        }
+        i = i + 1;
+    }
+
+    limit: i64 = 9223372036854775807;
+    i = 0;
+    while i < n_axes && total != 0 {
+        dim: i64 = shape[i];
+        if total > limit / dim {
+            return ShapeCheck::ProductOverflow { axis: i, partial: total, dimension: dim };
         }
         total = total * dim;
         i = i + 1;
@@ -30,5 +46,20 @@ pub fn is_valid_shape(check: ShapeCheck) -> bool {
         ShapeCheck::Valid { numel: _n } => true,
         ShapeCheck::NegativeDimension { axis: _a, value: _v } => false,
         ShapeCheck::LengthMismatch { expected: _e, actual: _a } => false,
+        ShapeCheck::ProductOverflow { axis: _a, partial: _p, dimension: _d } => false,
     };
+}
+
+// For validated tensors. Find zero before multiplying even a large prefix.
+pub fn numel_unchecked(shape: [i64]) -> i64 {
+    for (dim: i64 in shape) {
+        if dim == 0 {
+            return 0;
+        }
+    }
+    mut total: i64 = 1;
+    for (dim: i64 in shape) {
+        total = total * dim;
+    }
+    return total;
 }
