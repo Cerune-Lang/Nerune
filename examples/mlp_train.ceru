@@ -23,6 +23,22 @@ fn target_fn(x0: f64, x1: f64) -> f64 {
     return y;
 }
 
+// A single MSE sample gives the same 1e-12 gradient for weight and bias.
+// On the first Adam step the corrected moments are g and g*g.
+fn tiny_adam_step_ok() -> bool {
+    zero: [f64] = array_copy([0.0]);
+    layer: = dense::make_dense(1, 1, zero, zero, act::Activation::Identity {});
+    model: = mlp::make_mlp(1, 1, array_copy([layer]));
+    ev: = optim::eval_dataset_mse_and_grad(model, array_copy([1.0]), array_copy([-5.0e-13]), 1);
+    g: f64 = 1.0e-12;
+    next: = optim::adam_step(model, ev.mean_grad, optim::adam_init(model), 0.05, 0.9, 0.999, 1.0e-8);
+    expected: f64 = -0.05 * g / (g + 1.0e-8);
+    return ev.mean_grad.layer_grads[0].grad_weight[0] == g
+        && ev.mean_grad.layer_grads[0].grad_bias[0] == g
+        && la::abs_f64(next.model.layers[0].weight[0] / expected - 1.0) <= 1.0e-12
+        && la::abs_f64(next.model.layers[0].bias[0] / expected - 1.0) <= 1.0e-12;
+}
+
 fn main() -> void {
     // -----------------------------------------------------------------------
     // Check 0: Multi-layer `mlp_backward` vs central finite differences
@@ -174,7 +190,8 @@ fn main() -> void {
         && f_l1.freeze_mask[7]
         && (f_l2.weight[7] == 0.0);
 
-    t1_ok: bool = (loss_after < 0.05 * loss_before) && (train_mae < 0.05) && lane_intact;
+    t1_ok: bool = (loss_after < 0.05 * loss_before) && (train_mae < 0.05) && lane_intact
+        && tiny_adam_step_ok();
     print("T1_adam_train_and_reserved_lane_ok:");
     print(t1_ok);
     print("T1_loss_before_after_mae:");

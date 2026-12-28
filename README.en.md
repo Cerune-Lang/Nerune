@@ -51,6 +51,15 @@ With Python 3.11+ and a Cerune development build supporting IR 53 and VM 47, run
 
 The [validation example](examples/dense_text_checks.ceru) also checks that the parser verifies the amount of data before multiplying large dimensions.
 
+### Check small values against a known result
+
+The [Adam example](examples/mlp_train.ceru) checks that a gradient of `1e-12` gives a first update of about `−4.9995e-6`. The [ReLU example](examples/model_semantic_ir_v2.ceru) scales the input weight by 2⁻⁴⁰ and the output weight by 2⁴⁰, then checks that both the prediction and the extracted plane match the original model.
+
+```sh
+cerune run examples/mlp_train.ceru
+cerune run examples/model_semantic_ir_v2.ceru
+```
+
 ### Research tools
 
 To launch Studio or run the research tests, use the following commands.
