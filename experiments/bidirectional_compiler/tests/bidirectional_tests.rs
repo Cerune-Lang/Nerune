@@ -12,6 +12,7 @@ use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
+use nerune_bidir_exp::neir::CERUNE_PINNED_REV;
 use nerune_bidir_exp::nerune_lib_bridge::{
     run_cerune_file_four_routes, train_nerune_deep_3layer_model_in_cerune,
     train_nerune_library_model_in_cerune, train_nerune_smooth_gelu_mlp_in_cerune,
@@ -27,6 +28,14 @@ use nerune_bidir_exp::verify::{
     compare_three_way, eval_cerune_source_via_hir_executor, evaluate_prefrozen_eib,
     make_eval_grid_2d, make_ood_shell_grid_2d,
 };
+
+#[test]
+fn observation_revision_matches_the_cerune_dependency() {
+    let source = format!(
+        "git+https://github.com/Cerune-Lang/Cerune.git?rev={CERUNE_PINNED_REV}#{CERUNE_PINNED_REV}"
+    );
+    assert!(include_str!("../Cargo.lock").contains(&source));
+}
 
 #[test]
 fn test_full_bidirectional_roundtrip_and_partial_patches() {

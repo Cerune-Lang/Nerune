@@ -5,12 +5,8 @@
 //   - Positive-scaling & permutation canonicalization
 //   - Task-agnostic Generic IR Edit DSL + pre-edit (E, I, B) falsification
 //   - Direct analytical plane patch & certified MathematicallyDead allocation
-//
-// Generic scalar/vector helpers at the top are structured as future Quantelia candidates.
 
-// ---------------------------------------------------------------------------
-// Generic numerical primitives (future Quantelia candidates)
-// ---------------------------------------------------------------------------
+import "../vendor/quantelia/linalg.ceru" as la;
 
 pub fn abs_f64(x: f64) -> f64 {
     if x < 0.0 {
@@ -41,19 +37,7 @@ pub fn relu_f64(x: f64) -> f64 {
 }
 
 pub fn sqrt_f64(x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    mut guess: f64 = x;
-    if guess < 1.0 {
-        guess = 1.0;
-    }
-    mut i: i64 = 0;
-    while i < 32 {
-        guess = 0.5 * (guess + x / guess);
-        i = i + 1;
-    }
-    return guess;
+    return la::sqrt_f64(x);
 }
 
 pub fn row_l1_norm(w1: [f64], row: i64, d_in: i64) -> f64 {
@@ -68,15 +52,7 @@ pub fn row_l1_norm(w1: [f64], row: i64, d_in: i64) -> f64 {
 }
 
 pub fn row_l2_norm(w1: [f64], row: i64, d_in: i64) -> f64 {
-    mut acc: f64 = 0.0;
-    mut j: i64 = 0;
-    base: i64 = row * d_in;
-    while j < d_in {
-        v: f64 = w1[base + j];
-        acc = acc + v * v;
-        j = j + 1;
-    }
-    return sqrt_f64(acc);
+    return la::row_l2_norm_f64(w1, row, d_in);
 }
 
 pub fn row_dot(w1: [f64], row: i64, xs: [f64], x_offset: i64, d_in: i64) -> f64 {

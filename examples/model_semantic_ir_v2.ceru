@@ -88,6 +88,25 @@ fn tier_is_exact_or_mp(t: sir::ErrorTier) -> bool {
     };
 }
 
+fn is_unit_relu(ir: sir::SemanticIRv2) -> bool {
+    return ir.num_planes == 1 && ir.planes_n[0] == 1.0
+        && ir.planes_c[0] == 0.0 && ir.planes_v[0] == 1.0;
+}
+
+// ReLU(x) = 2^40 * ReLU(2^-40 * x). Both scales are exact in f64.
+fn tiny_scale_symmetry_ok() -> bool {
+    one: [f64] = array_copy([1.0]);
+    base: = sir::ReLUMLP {
+        d_in: 1, h: 1, w1: one, b1: array_copy([0.0]), w2: one, b2: 0.0,
+    };
+    scaled: = sir::apply_symmetry_transform(base, array_copy([0]), array_copy([1.0 / 1099511627776.0]));
+    left: = sir::extract_semantic_ir_v2(base, 1.0, one, 1, 0.0);
+    right: = sir::extract_semantic_ir_v2(scaled, 1.0, one, 1, 0.0);
+    return sir::forward_one(base, one) == 1.0 && sir::forward_one(scaled, one) == 1.0
+        && is_unit_relu(left) && is_unit_relu(right)
+        && sir::canonical_ir_max_diff(left, right) == 0.0;
+}
+
 fn main() -> void {
     probe_id: [f64] = make_grid_2d(15, 1.0);
     n_probe: i64 = 15 * 15;
@@ -157,7 +176,8 @@ fn main() -> void {
     t2_ok: bool = (ir_base.num_planes == 3)
         && (ir_base.num_math_dead == 2)
         && (ext_diff <= 1.0e-12)
-        && (sym_ir_diff <= 1.0e-12);
+        && (sym_ir_diff <= 1.0e-12)
+        && tiny_scale_symmetry_ok();
     print("T2_extraction_and_symmetry_ok:");
     print(t2_ok);
     print("T2_ext_diff:");

@@ -51,6 +51,15 @@ cerune run examples/dense_weights.ceru --file-root examples/weights
 
 [異常系の実行例](examples/dense_text_checks.ceru)では、巨大な次元の積を計算する前にデータ件数を検査することも確かめています。
 
+### 小さな数値でも結果を確かめる
+
+[Adam の学習例](examples/mlp_train.ceru)では、勾配が `1e-12` のときに最初の更新量が約 `−4.9995e-6` になることを確かめます。[ReLU の例](examples/model_semantic_ir_v2.ceru)では、入力に掛ける重みを 2⁻⁴⁰ 倍、出力側の重みを 2⁴⁰ 倍にして、出力と抽出した平面がともに元のモデルと一致するかを調べます。
+
+```sh
+cerune run examples/mlp_train.ceru
+cerune run examples/model_semantic_ir_v2.ceru
+```
+
 ### 研究用ツール
 
 Studio の起動と研究用のテストには次のコマンドを使います。

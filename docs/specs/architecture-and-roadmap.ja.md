@@ -107,12 +107,13 @@ flowchart LR
 | 既存ファイル・主要シンボル | 現在の実装内容 | 対応する論理責務 | 状態・今後の位置づけ |
 | --- | --- | --- | --- |
 | `src/tensor.ceru`: `TensorF32`, `from_data`, `rank`, `numel` | 初期 `f32` Tensor 表現 | **Quantelia**（本来責務） | `Quantelia/src/tensor_f32.ceru` と重複。当面は互換維持のため残し、依存参照手段が整い次第 Quantelia へ統一。 |
-| `src/semantic_ir.ceru`（L15–91）: `abs_f64`, `max_f64`, `min_f64`, `sqrt_f64`, `row_l1_norm`, `row_l2_norm`, `row_dot` | `f64` 汎用数値演算・行ノルム・内積 | **Quantelia**（本来責務） | `Quantelia/src/linalg.ceru` と重複。Cerune の単体実行性を保つため一時同居、将来 Quantelia へ委譲。 |
-| `src/semantic_ir.ceru`（L107–125）: `ErrorTier`, `classify_error_tier` | IEEE 754 誤差 4 階層分類 | **Quantelia**（型・判定）＋ **Nerune Verification**（利用） | `Quantelia/src/error_tier.ceru` と重複。将来 Quantelia 側を正本とする。 |
-| `src/semantic_ir.ceru`（L36–41, 127–145）: `relu_f64`, `ReLUMLP`, `forward_one` | ReLU 活性化・1 隠れ層モデル表現・単一サンプル推論 | **Nerune Library** | 共通モデル表現の最小原型。ML 固有のため Quantelia へは移さない。 |
-| `src/semantic_ir.ceru`（L97–105, 147–503）: `UnitState`, `SemanticIRv2`, `apply_symmetry_transform`, `classify_unit_on_domain`, `extract_semantic_ir_v2`, `evaluate_ir_one`, `canonical_ir_max_diff`, `GenericEditOp`, `evaluate_edited_ir_one`, `edit_boundary_distance` | 7 状態分類・対称性変換・IR 抽出・独立評価・汎用編集操作・事前予測 | **Nerune Model Semantic IR**（うち `extract_semantic_ir_v2` は **Compiler [Model→IR]** の入口、$\ell_1$ 区間計算は将来 **Quantelia `interval.ceru`** へ委譲） | 現行の Cerune IR v2 中核実装。抽出（変換）と IR データ・評価を論理的に区別する。 |
-| `src/semantic_ir.ceru`（L505–580）: `apply_direct_plane_patch`, `DeadAllocResult`, `apply_math_dead_alloc` | 平面直接パッチ、認証済み `MathematicallyDead` 割当て | **Nerune Compiler**（既存モデルへの部分書き戻し） | 新規 HIR→NN 生成とは区別し、「既存モデルへの部分コンパイル」責務に分類。 |
-| `src/semantic_ir.ceru`（L582–662）: `EIBReport`, `evaluate_frozen_eib` | 事前固定 $(E, I, B)$ 反証評価・合否判定 | **Nerune Verification** | 空 $E$/$I$ 拒否を含む反証契約の Cerune 実装。 |
+| `src/semantic_ir.ceru` の `sqrt_f64`, `row_l2_norm` | 平方根と行ベクトルの長さ | **Quantelia** | Nerune の関数から [linalg.ceru](../../vendor/quantelia/linalg.ceru) を呼びます。 |
+| `src/semantic_ir.ceru` の `abs_f64`, `max_f64`, `min_f64`, `row_l1_norm`, `row_dot` | 絶対値、最大・最小、行の L1 ノルム、内積 | **Quantelia** への移行候補 | 現在は Nerune 内で計算します。 |
+| `src/semantic_ir.ceru` の `ErrorTier`, `classify_error_tier` | IEEE 754 誤差の4段階分類 | **Nerune Verification** | Quantelia の `error_tier.ceru` と判定方法を照合して移行を検討します。 |
+| `src/semantic_ir.ceru` の `relu_f64`, `ReLUMLP`, `forward_one` | ReLU 活性化・1 隠れ層モデル表現・単一サンプル推論 | **Nerune Library** | 共通モデル表現の最小原型。ML 固有のため Quantelia へは移さない。 |
+| `src/semantic_ir.ceru` の `UnitState`, `SemanticIRv2`, `apply_symmetry_transform`, `classify_unit_on_domain`, `extract_semantic_ir_v2`, `evaluate_ir_one`, `canonical_ir_max_diff`, `GenericEditOp`, `evaluate_edited_ir_one`, `edit_boundary_distance` | 7 状態分類・対称性変換・IR 抽出・独立評価・汎用編集操作・事前予測 | **Nerune Model Semantic IR**（うち `extract_semantic_ir_v2` は **Compiler [Model→IR]** の入口、$\ell_1$ 区間計算は将来 **Quantelia `interval.ceru`** へ委譲） | 現行の Cerune IR v2 中核実装。抽出（変換）と IR データ・評価を論理的に区別する。 |
+| `src/semantic_ir.ceru` の `apply_direct_plane_patch`, `DeadAllocResult`, `apply_math_dead_alloc` | 平面直接パッチ、認証済み `MathematicallyDead` 割当て | **Nerune Compiler**（既存モデルへの部分書き戻し） | 新規 HIR→NN 生成とは区別し、「既存モデルへの部分コンパイル」責務に分類。 |
+| `src/semantic_ir.ceru` の `EIBReport`, `evaluate_frozen_eib` | 事前固定 $(E, I, B)$ 反証評価・合否判定 | **Nerune Verification** | 空 $E$/$I$ 拒否を含む反証契約の Cerune 実装。 |
 | `examples/model_semantic_ir_v2.ceru`（`T1`〜`T6`） | 7 状態・対称性・ID/OOD 編集・Dead 割当て・OOD 目覚め・負例棄却の 6 検証 | **Nerune Verification** ＋ **Nerune Experiments** | Cerune 4 経路で実行するクロス言語検証スイート。 |
 | `scripts/verify_ci.py`, `.github/workflows/ci.yml` | Python 29 テスト・チュートリアル・Docs リンク・Cerune 4 経路バイト一致検証 | **Nerune Verification** | 自動回帰・独立実行比較の CI 基盤。 |
 | `experiments/model_semantic_ir/*.py`, `observations_*.json`, `docs/guide/*` | Phase 1〜5c 実験・監査対照実験・未丸め観測 JSON・人間向けガイド | **Nerune Experiments** | 研究記録として凍結・蓄積。検証済み契約のみを段階的に Cerune 側へ還元。 |
@@ -137,16 +138,20 @@ Cerune 本体の `examples/ir_stages`、観測 bundle（`docs/design/observation
 現在、Nerune と Quantelia の間で次の 3 領域に数値計算機能の重複が存在します。
 
 1. `Nerune/src/tensor.ceru`（`TensorF32`） ⇄ `Quantelia/src/tensor_f32.ceru`
-2. `Nerune/src/semantic_ir.ceru` 上部の `abs_f64`, `max_f64`, `min_f64`, `sqrt_f64`, `row_l1_norm`, `row_l2_norm`, `row_dot` ⇄ `Quantelia/src/linalg.ceru`
+2. `Nerune/src/semantic_ir.ceru` の `abs_f64`, `max_f64`, `min_f64`, `row_l1_norm`, `row_dot` ⇄ `Quantelia/src/linalg.ceru`
 3. `Nerune/src/semantic_ir.ceru` の `ErrorTier`, `classify_error_tier` および $\ell_1$ 区間計算 ⇄ `Quantelia/src/error_tier.ceru`, `Quantelia/src/interval.ceru`
 
-### 段階的な共有・分離方針（大規模リファクタリングを先行条件にしない）
+### Quantelia の更新手順と確認項目
 
-Quantelia の設計文書（`docs/design/architecture.ja.md`）にも記載されているとおり、現行 Cerune の `import` は相対パスの `.ceru` ファイル解決であり、パッケージマネージャは先行導入しません。したがって次の 3 段階で安全に移行します。
+Nerune には [Quantelia のソース](../../vendor/quantelia/README.md)を同梱しています。使用中のコミットとファイルごとの SHA-256 は [SYNC_ORIGIN.json](../../vendor/quantelia/SYNC_ORIGIN.json) で確認できます。
 
-- **段階 1（完了・重複の明示管理）**：Nerune 単体クローンで CI が通る状態を保ちつつ、新規の汎用数値プリミティブ（例：行列積、初等関数、一般ボックス区間伝播）は **最初から Quantelia にのみ追加** し、Nerune 側での新規重複を増やさない。
-- **段階 2（実施中・固定コミット参照による接続）**：Quantelia を固定コミット（`24316ac`）で `vendor/quantelia/` に同期し、`scripts/sync_quantelia.py --check` によるハッシュ検証 CI で `Nerune → Quantelia → Cerune` の単方向依存を再現可能にした。新規の `src/nn/*`, `src/train/*`, `src/autograd/*` はすべて `vendor/quantelia/` を `import` している。
-- **段階 3（予定・レガシー重複除去と CPS 移行）**：Cerune のパッケージシステム（CPS）導入後に `vendor/quantelia/` を撤去し、レガシーの `src/tensor.ceru` および `src/semantic_ir.ceru` 内の残存重複も Quantelia からの `import` へ統一する。
+1. 数値演算を更新するときは Quantelia 側の例で精度を確認し、`python scripts/sync_quantelia.py --sync ../Quantelia` で隣の作業フォルダから取り込みます。
+2. `python scripts/sync_quantelia.py --check` で記録したハッシュと手元のファイルを照合します。
+3. `python scripts/verify_ci.py --cerune cerune` で HIR・MIR・SSA・VM の結果と各例の期待値を調べます。たとえば、Adam で勾配がとても小さいとき、4経路が同じ計算を誤っても、最初の更新量を式から求めておけば差を検出できます。
+
+平方根は入力を 4 の累乗で調整してから反復計算します。行の長さは各要素を最大絶対値で割ってから二乗し、最後に大きさを戻します。これにより、ReLU の入力を小さくし、出力の重みを同じ比率で大きくしたときも、同じ平面を抽出できるか確認できます。
+
+将来は [Cerune のパッケージ管理案](https://github.com/Cerune-Lang/Cerune/issues/338) に沿って、必要な版をプロジェクトから指定する方法を検討します。
 
 ---
 
@@ -158,7 +163,7 @@ Quantelia の設計文書（`docs/design/architecture.ja.md`）にも記載さ�
 
 | 段階 | 目標と主な実装項目 | 完了確認の目安 |
 | --- | --- | --- |
-| **L1. Quantelia 接続と基本 Tensor 演算（段階 1・3 完了）** | Quantelia（`24316ac`：`linalg` へ `vec_*` / `matvec_transpose_f64` / `outer_accum_f64` / `matmul_f64` に加え純粋決定論的 `exp_f64` / `ln_f64` / `sigmoid_f64` / `tanh_f64` / `log1p_exp_f64` を追加）を暫定 `vendor/quantelia/`＋ハッシュ検証 CI 経由で接続（CPS 導入後の撤去手順は [vendor/quantelia/README.md](../../vendor/quantelia/README.md) に明記） | `scripts/sync_quantelia.py --check` および Quantelia/Nerune 4 経路一致を確認済み |
+| **L1. Quantelia 接続と基本 Tensor 演算** | 行列積、平方根、指数・対数、活性化関数などを [Quantelia](../../vendor/quantelia/linalg.ceru) から読み込む | 同梱したファイルのハッシュを照合し、4経路で計算結果を確認 |
 | **L2. ニューラルネットワーク層と推論（共通モデル表現）（段階 1・3 完了）** | `src/nn/{activation,dense,mlp}.ceru` を実装（`Identity` / `ReLU` / `Softplus` / `SiLU` / `GELU` と厳密導関数、`DenseLayer`・`freeze_mask`・多層 `MLPModel`・型付き検証 `LayerCheck`/`ModelCheck`・単層／多層逆伝播）。[examples/mlp_inference.ceru](../../examples/mlp_inference.ceru) / [examples/deep_and_smooth_mlp.ceru](../../examples/deep_and_smooth_mlp.ceru) および `bidirectional_compiler` で 4 経路照合を実証 | 滑らか活性化 3 種の有限差分照合（$\le 10^{-7}$）、単層・2 層入れ子・3 隠れ層モデルの実 Nerune Library 4 経路一致（$\le 10^{-12}$）を確認済み |
 | **L3. 決定論的 Autograd（段階 2・4 完了）** | レイヤー単位の明示的 Forward/Cache/Backward（`dense_backward`・多層 `mlp_backward`・`freeze_mask` 厳密ゼロ化）に加え、値ベースの汎用計算グラフ Tape AD（[src/autograd/tape.ceru](../../src/autograd/tape.ceru)：共有部分式・ダイヤ型 DAG・全 15 演算）を実装済み | 単層・多層・ダイヤ型 DAG とも中心有限差分と $\le 10^{-7}$〜$10^{-8}$・凍結ユニット厳密 0 を Cerune 4 経路で確認済み |
 | **L4. 損失関数・Optimizer・学習ループ（段階 2・4 完了）** | `src/train/{rng,loss,optim}.ceru`（Cerune #342 整合の明示状態 PRNG `RngState`、MSE、数値安定 Softmax・Cross-Entropy・BCE、`freeze_mask` 厳密保持 SGD / Adam）を実装。[examples/mlp_train.ceru](../../examples/mlp_train.ceru) / [examples/deep_and_smooth_mlp.ceru](../../examples/deep_and_smooth_mlp.ceru) / [examples/tape_and_classification.ceru](../../examples/tape_and_classification.ceru) で 4 経路実証 | 単層・3 隠れ層予約 Dead 鎖回帰、3 クラス分類（精度 100%）、`GELU` ネイティブ学習→鋭さダイヤル $\gamma$ 誤差上界付き部分コンパイル→4 経路再推論まで確認済み |

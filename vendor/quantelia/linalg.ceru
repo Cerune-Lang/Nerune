@@ -27,16 +27,38 @@ pub fn sqrt_f64(x: f64) -> f64 {
     if x <= 0.0 {
         return 0.0;
     }
-    mut guess: f64 = x;
-    if guess < 1.0 {
-        guess = 1.0;
+    if x != x || x > 1.7976931348623157e308 {
+        return x;
     }
+
+    // Keep x = m * scale^2. Take large steps first, then reduce to 1 <= m < 4.
+    mut m: f64 = x;
+    mut scale: f64 = 1.0;
+    while m >= 4294967296.0 {
+        m = m / 4294967296.0;
+        scale = scale * 65536.0;
+    }
+    while m < 1.0 / 4294967296.0 {
+        m = m * 4294967296.0;
+        scale = scale / 65536.0;
+    }
+    while m >= 4.0 {
+        m = m / 4.0;
+        scale = scale * 2.0;
+    }
+    while m < 1.0 {
+        m = m * 4.0;
+        scale = scale / 2.0;
+    }
+    mut guess: f64 = 2.0;
     mut i: i64 = 0;
-    while i < 32 {
-        guess = 0.5 * (guess + x / guess);
+    while i < 7 {
+        next: f64 = 0.5 * (guess + m / guess);
+        if next == guess { break; }
+        guess = next;
         i = i + 1;
     }
-    return guess;
+    return scale * guess;
 }
 
 pub fn l1_norm_f64(v: [f64]) -> f64 {
@@ -50,16 +72,31 @@ pub fn l1_norm_f64(v: [f64]) -> f64 {
     return acc;
 }
 
-pub fn l2_norm_f64(v: [f64]) -> f64 {
-    n: i64 = array_len(v);
-    mut acc: f64 = 0.0;
+// Divide before squaring. At least one term is 1 for finite nonzero input.
+fn scaled_l2(borrow values: [f64], base: i64, count: i64) -> f64 {
+    mut scale: f64 = 0.0;
     mut i: i64 = 0;
-    while i < n {
-        x: f64 = v[i];
-        acc = acc + x * x;
+    while i < count {
+        a: f64 = abs_f64(values[base + i]);
+        if a != a { return a; }
+        if a > scale { scale = a; }
         i = i + 1;
     }
-    return sqrt_f64(acc);
+    if scale == 0.0 || scale > 1.7976931348623157e308 {
+        return scale;
+    }
+    mut sum: f64 = 0.0;
+    i = 0;
+    while i < count {
+        t: f64 = values[base + i] / scale;
+        sum = sum + t * t;
+        i = i + 1;
+    }
+    return scale * sqrt_f64(sum);
+}
+
+pub fn l2_norm_f64(v: [f64]) -> f64 {
+    return scaled_l2(borrow v, 0, array_len(v));
 }
 
 pub fn dot_f64(a: [f64], b: [f64]) -> f64 {
@@ -85,15 +122,7 @@ pub fn row_l1_norm_f64(mat: [f64], row: i64, cols: i64) -> f64 {
 }
 
 pub fn row_l2_norm_f64(mat: [f64], row: i64, cols: i64) -> f64 {
-    base: i64 = row * cols;
-    mut acc: f64 = 0.0;
-    mut j: i64 = 0;
-    while j < cols {
-        v: f64 = mat[base + j];
-        acc = acc + v * v;
-        j = j + 1;
-    }
-    return sqrt_f64(acc);
+    return scaled_l2(borrow mat, row * cols, cols);
 }
 
 pub fn matvec_affine_f64(

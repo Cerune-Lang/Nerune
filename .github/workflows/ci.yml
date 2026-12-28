@@ -66,13 +66,13 @@ jobs:
           workspaces: experiments/bidirectional_compiler
 
       - name: Run bidirectional compiler integration tests
-        run: cargo test --manifest-path experiments/bidirectional_compiler/Cargo.toml
+        run: cargo test --locked --manifest-path experiments/bidirectional_compiler/Cargo.toml
 
       - name: Run bidirectional compiler observation harness
-        run: cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-bidir-exp
+        run: cargo run --locked --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-bidir-exp
 
       - name: Replay and verify archived NEIR v1 observation bundle
-        run: cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
+        run: cargo run --locked --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
 
   formal-verification:
     name: Lean 4 formal verification & axiom audit

@@ -15,7 +15,7 @@ name = "nerune-neir"
 path = "src/bin/nerune_neir.rs"
 
 [dependencies]
-cerune-lang = { git = "https://github.com/Cerune-Lang/Cerune.git", rev = "d9ff142b1f1882f743fcca953ad175165273318e" }
+cerune-lang = { git = "https://github.com/Cerune-Lang/Cerune.git", rev = "1cd4dd3aac3d781ace4eca598f0d480428bad7ce" }
 serde = { version = "1.0", features = ["derive"] }
 # `float_roundtrip`: required so that hash-bound artifacts containing f64 values
 # re-serialize to byte-identical JSON after a parse (bit-exact f64 round-trip).
