@@ -588,6 +588,7 @@ fn is_verified_relu_helper_deep(func: &FunctionDefinition) -> bool {
             condition,
             then_body,
             else_body,
+            ..
         } if else_body.is_empty() && then_body.len() == 1 => {
             let cond_ok = matches!(
                 &condition.kind,
@@ -1326,6 +1327,7 @@ fn eval_function_to_arbitrary_expr(
                 condition,
                 then_body,
                 else_body,
+                ..
             } => {
                 // Support inline continuous hinges `if z > 0.0 { acc = acc + k * z; }`
                 // while rejecting discontinuous step functions with `MathematicalInexpressibility`.
