@@ -1,5 +1,5 @@
 //! Runs the minimal bidirectional compiler experiment suite (success cases, Python-trained
-//! reverse-conversion cases, and explicit 5-category failure taxonomy cases) and archives
+//! reverse-conversion cases, and expected failures) and archives
 //! all intermediate artifacts to an observation bundle.
 
 use std::fs;
@@ -14,13 +14,12 @@ use nerune_bidir_exp::hir_to_ir::compile_hir_to_semantic_ir;
 use nerune_bidir_exp::ir_to_nn::{SingleLayerReLUBackendConfig, lower_ir_to_relu_mlp};
 use nerune_bidir_exp::ir_to_source::{SourceEmissionGranularity, reconstruct_cerune_source};
 use nerune_bidir_exp::model::ExportedPythonModelFixture;
+use nerune_bidir_exp::neir::CERUNE_PINNED_REV;
 use nerune_bidir_exp::nn_to_ir::extract_ir_from_relu_mlp;
 use nerune_bidir_exp::partial_patch::{PartialStrategy, apply_partial_patch, diff_semantic_ir};
 use nerune_bidir_exp::verify::{
     compare_three_way, evaluate_prefrozen_eib, make_eval_grid_2d, make_ood_shell_grid_2d,
 };
-
-const CERUNE_REV: &str = "d9ff142b1f1882f743fcca953ad175165273318e";
 
 fn empty_timings() -> StageTimingsMs {
     StageTimingsMs {
@@ -648,7 +647,7 @@ fn main() {
     let out_dir = std::env::args()
         .nth(1)
         .map(PathBuf::from)
-        .unwrap_or_else(|| crate_root.join("observations_v0"));
+        .unwrap_or_else(|| crate_root.join("target/observations_v0"));
 
     // Deterministic 11x11 ID grid (121 pts) and OOD shell grid (96 pts)
     let pts_id = make_eval_grid_2d(11, 1.0);
@@ -708,7 +707,7 @@ fn main() {
         run_empty_edit_region_failure_case(&pts_id),
     ];
 
-    write_observation_bundle(&out_dir, CERUNE_REV, &cases).expect("write observation bundle");
+    write_observation_bundle(&out_dir, CERUNE_PINNED_REV, &cases).expect("write observation bundle");
 
     for c in &cases {
         let diag_str = c

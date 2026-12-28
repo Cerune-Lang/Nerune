@@ -23,7 +23,7 @@ use crate::smooth_model::{SmoothActivation, SmoothMLP};
 pub const NEIR_SCHEMA_V1: &str = "nerune-neir-v1";
 pub const MODEL_SCHEMA_V1: &str = "nerune-model-v1";
 pub const NERUNE_COMPILER_VERSION: &str = "nerune-compiler-v0.1";
-pub const CERUNE_PINNED_REV: &str = "d9ff142b1f1882f743fcca953ad175165273318e";
+pub const CERUNE_PINNED_REV: &str = "1cd4dd3aac3d781ace4eca598f0d480428bad7ce";
 
 // ---------------------------------------------------------------------------
 // Pure-Rust FIPS-180-4 SHA-256 (zero external crate dependency)

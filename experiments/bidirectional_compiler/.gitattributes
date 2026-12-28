@@ -1,0 +1,2 @@
+# Replay checks each artifact against the SHA-256 of its original bytes.
+observations_neir_v1/** -text

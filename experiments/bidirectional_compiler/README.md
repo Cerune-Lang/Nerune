@@ -2,7 +2,7 @@
 
 [ドキュメント案内](../../docs/README.md) | [中間表現仕様](../../docs/specs/neir-specification.ja.md) | [接続規約・スキル結合仕様](../../docs/specs/nabi-ani-specification.ja.md) | [技術ガイド](../../docs/guide/README.ja.md)
 
-このクレート（`nerune-bidir-exp`、同梱 CLI `nerune-neir`）は、Cerune（セルーン）のコンパイラライブラリ `cerune-lang`（固定リビジョン `d9ff142b1f1882f743fcca953ad175165273318e`）を直接リンクし、小規模な区分線形モデルに対する双方向変換・解析的静的リンク・89M バンドルの独立 SHA-256 監査を行う Rust 実装です。
+このクレート（`nerune-bidir-exp`、同梱 CLI `nerune-neir`）は、Cerune（セルーン）のコンパイラライブラリ `cerune-lang`（[v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0)、コミット `1cd4dd3a`）を直接リンクし、小規模な区分線形モデルに対する双方向変換・解析的静的リンク・89M バンドルの独立 SHA-256 監査を行う Rust 実装です。
 
 ```text
 Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 / 演算グラフ）・JSON IR  ⇄  MLP ＆ モデルバンドル
@@ -48,7 +48,7 @@ Cerune Source  ⇄  Cerune HIR  ⇄  3 階層テキスト IR（規則 / 回路 /
 | `src/overlay_bundle.rs` | `nerune-circuit-overlay-v1` バンドル一式の独立 Pure Rust 監査（マニフェスト＋全ファイル SHA-256・NPZ 内部テンソル構造・NEIR v2 検証・添付 S2 契約検証・任意ベース重みストリーミング SHA-256） |
 | `src/bin/nerune_neir.rs` | 統合 CLI `nerune-neir`（IR 変換・3 階層テキスト IR・静的結合・89M バンドル監査・`verify-s2`・`verify-overlay`・`compile-deep`・`diff-verify`・`identifiability`・`verified-iwsp`・**`simplify`**） |
 | `src/bundle.rs` | 成功・失敗両ケースの観測バンドル（`manifest.json`＋ケース別 JSON）出力 |
-| `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `observations_v0/` へ保存 |
+| `src/main.rs` | 成功 3 件＋意図した失敗 7 件（全 7 失敗分類を網羅）を実行し `target/observations_v0/` へ保存 |
 | `tests/diff_verify_and_deep_tests.rs` | 任意深さ $L=3$・3 出力往復変換、SISM 連続領域差分検証、VeryDiff Margin Top-1、Theorem T8 CE3 拒否、および隠れ対称性 Jacobi SVD 監査の回帰テスト 6 本 |
 | `tests/smooth_diff_verify_tests.rs` | `Softplus` / `SiLU` / `tanh-GELU` 厳密区間・微分・弦緩和、深層 3 クラス MVT Diff-IBP / Centered Smooth Diff-Zonotope＋Top-1 認証、準 Dead パッチ連続領域認証、および Read-Only `SwiGLU` 厳密相殺（`>10^5×`）・3× ノルムスパイク対比の回帰テスト 4 本 |
 | `tests/looped_transformer_tests.rs` | 有界 `while` ループ HIR 往復＆非有界 `F2` 拒否、収縮的 ReLU/SiLU/GELU の $r$ ステップ差分検証＆動的 Exit Gate、DeepLoop 残差スケーリング発散防止、`unroll_relu_to_deep_mlp` 全構成厳密一致、および Verified-iWSP 異形状 SISM / `CE22` / **多出力 $m \ge 2$・深さ 3 CLI** 結合テスト 7 本 |
@@ -78,8 +78,8 @@ cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.tom
 cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- verified-iwsp --mode deep|looped --spec <spec.ceru> --spec-fn <name> --candidate <cand.ceru> --cand-fn <name> --lo <v0,...> --hi <v0,...> [--eps 1e-3] [--grid-n 3]
 cargo run --release --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- simplify --input <file.ceru> --fn <name> --lo <v0,...> --hi <v0,...> [--out-source <simp.ceru>] [--audit-identifiability]
 
-# 3. 全 10 ケース実行と観測バンドル生成（observations_v0/ へ出力）
-cargo run --manifest-path experiments/bidirectional_compiler/Cargo.toml
+# 3. 全 10 ケースの結果を実験フォルダ内の target/observations_v0/ に保存
+cargo run --locked --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-bidir-exp
 
 # 4. （任意）Python 学習済みモデルフィクスチャの再生成
 experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/bidirectional_compiler/fixtures/export_python_fixtures.py
@@ -115,7 +115,17 @@ experiments/model_semantic_ir/.venv/Scripts/python.exe experiments/bidirectional
 
 ---
 
+### 保存済みの観測記録を Windows でも再生する
+
+`observations_neir_v1/` では各ファイルを保存したときのバイト列から SHA-256 を計算しています。Git の自動改行変換で LF が CRLF に変わると、再生時にファイル名とハッシュの不一致が報告されます。このフォルダでは [.gitattributes](.gitattributes) で元のバイト列を保ちます。更新前の作業フォルダで不一致が続くときは、新しいチェックアウトでも同じ記録を確認できます。
+
+```sh
+cargo run --locked --manifest-path experiments/bidirectional_compiler/Cargo.toml --bin nerune-neir -- replay experiments/bidirectional_compiler/observations_neir_v1/S1_roundtrip_direct_patch
+```
+
 ## 4. 全 10 ケースの実測観測結果（`observations_v0/`）
+
+次の表は Cerune `d9ff142b` で取得した記録です。現在の結果と比べるときは、それぞれのファイルで Cerune のコミットと入力を確認してください。保存先を指定する場合は `--bin nerune-bidir-exp` に続けて `-- 出力先` を渡します。
 
 `observations_v0/manifest.json` に記録された全 10 ケース（成功 3 件・意図した失敗 7 件）の未丸め実測要約を以下に示します。
 
