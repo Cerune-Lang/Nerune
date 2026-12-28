@@ -184,6 +184,7 @@ fn is_verified_relu_helper(func: &FunctionDefinition) -> bool {
         condition,
         then_body,
         else_body,
+        ..
     } = &func.body[0].kind
     else {
         return false;
@@ -526,6 +527,7 @@ pub fn compile_hir_to_semantic_ir(
                 condition,
                 then_body,
                 else_body,
+                ..
             } => {
                 let cond_z = extract_positive_halfspace_cond(condition, d, &env, &relu_ids)?;
 
