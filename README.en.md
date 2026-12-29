@@ -60,6 +60,20 @@ cerune run examples/mlp_train.ceru
 cerune run examples/model_semantic_ir_v2.ceru
 ```
 
+### Check BPE merge priority and token positions
+
+The [merge example](examples/bpe_priority.ceru) converts the UTF-8 bytes of `A日A日` into tokens. Each byte starts with an ID equal to the byte value plus 4.
+
+```sh
+cerune run examples/bpe_priority.ceru
+```
+
+The [tokenizer](src/tokenizer.ceru) takes the first applicable rule in table order, merges all non-overlapping occurrences from left to right, then restarts at the top of the table. On the first pass, the first rule matches the second of seven adjacent pairs. A pass with no match still checks every pair for every rule.
+
+Here the rule joining the first two bytes of 日 takes priority over the rule joining A with the first byte of 日. The next pass completes each 日, producing `[69, 262, 69, 262]`.
+
+`std:collections::position` borrows the populated range `encoded.data[0 .. encoded.length]` and reports `Some{value: 1}` for the first 日. The example then prints the decoded `A日A日` and three `true` lines for merge priority, the first two letters merging in `AAA`, and the number of active rules.
+
 ### Research tools
 
 To launch Studio or run the research tests, use the following commands.

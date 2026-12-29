@@ -60,6 +60,20 @@ cerune run examples/mlp_train.ceru
 cerune run examples/model_semantic_ir_v2.ceru
 ```
 
+### BPE の結合順とトークンの位置を確認する
+
+[結合規則の例](examples/bpe_priority.ceru)は `A日A日` を UTF-8 のバイトからトークンに変換します。各バイトの ID はバイト値に 4 を足した数です。
+
+```sh
+cerune run examples/bpe_priority.ceru
+```
+
+[トークナイザー](src/tokenizer.ceru)は規則を表の先頭から調べ、使える規則が見つかると、その組を左から重なりなく結合します。次の規則は改めて表の先頭から探します。最初の探索では、8 バイトから作れる隣接 7 組のうち 2 組目で先頭の規則が使えます。どの規則も使えない場合はすべての組を調べます。
+
+この例では「日」の先頭 2 バイトを結合する規則が、「A」と「日」の先頭バイトを結合する規則より上にあります。次のパスで「日」が 1 個のトークンになり、結果は `[69, 262, 69, 262]` です。
+
+`std:collections::position` に有効な範囲 `encoded.data[0 .. encoded.length]` を貸すと、最初の「日」の位置は `Some{value: 1}` です。続いて復元した `A日A日` と、結合順、`AAA` の先頭 2 文字の結合、使用する規則数を確かめた結果が 3 行の `true` で表示されます。
+
 ### 研究用ツール
 
 Studio の起動と研究用のテストには次のコマンドを使います。
