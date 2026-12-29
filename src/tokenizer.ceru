@@ -146,7 +146,10 @@ pub fn encode_bpe_bytes(
     add_bos: bool,
     add_eos: bool
 ) -> SeqResult {
-    if !validate_utf8_bytes(raw_bytes, n) {
+    // A match at rank zero can end the search before it reads the remaining rows.
+    if num_merges < 0 || num_merges > array_len(merge_left)
+        || num_merges > array_len(merge_right) || num_merges > array_len(merge_id)
+        || !validate_utf8_bytes(raw_bytes, n) {
         return SeqResult { ok: false, length: 0, data: array_repeat::<i64>(0, 1) };
     }
     mut seq: [i64] = array_repeat::<i64>(0, n + 1);

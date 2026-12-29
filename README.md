@@ -74,6 +74,8 @@ cerune run examples/bpe_priority.ceru
 
 `std:collections::position` に有効な範囲 `encoded.data[0 .. encoded.length]` を貸すと、最初の「日」の位置は `Some{value: 1}` です。続いて復元した `A日A日` と、結合順、`AAA` の先頭 2 文字の結合、使用する規則数を確かめた結果が 3 行の `true` で表示されます。
 
+`encode_bpe_bytes` と `encode_bpe_string` は、`merge_left`、`merge_right`、`merge_id` の各列の先頭から `num_merges` 行を使います。規則数が負の場合や、1 列でも指定した行数に足りない場合は、探索前に `ok` が `false`、`length` が `0` の `SeqResult` を返します。`NERUNE_BPE_TABLE_LENGTHS:` に続く 4 行の `true` は、負の規則数と各列の不足を順に検出できたことを示します。
+
 ### 研究用ツール
 
 Studio の起動と研究用のテストには次のコマンドを使います。

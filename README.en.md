@@ -74,6 +74,8 @@ Here the rule joining the first two bytes of 日 takes priority over the rule jo
 
 `std:collections::position` borrows the populated range `encoded.data[0 .. encoded.length]` and reports `Some{value: 1}` for the first 日. The example then prints the decoded `A日A日` and three `true` lines for merge priority, the first two letters merging in `AAA`, and the number of active rules.
 
+`encode_bpe_bytes` and `encode_bpe_string` use the first `num_merges` rows of `merge_left`, `merge_right`, and `merge_id`. If the count is negative or any column has fewer rows, the encoder returns a `SeqResult` with `ok` set to `false` and `length` set to `0` before searching. The four `true` lines after `NERUNE_BPE_TABLE_LENGTHS:` confirm detection of a negative count and a short column in each of the three positions.
+
 ### Research tools
 
 To launch Studio or run the research tests, use the following commands.

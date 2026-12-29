@@ -99,7 +99,11 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ("examples/causal_transformer_lm.ceru", "ALL_NERUNE_CAUSAL_LM_OK:\ntrue"),
         ("examples/multilayer_causal_lm.ceru", "ALL_NERUNE_MULTILAYER_LM_OK:\ntrue"),
         ("examples/tokenizer_byte_bpe.ceru", "ALL_NERUNE_TOKENIZER_PHASE11A_OK:\ntrue"),
-        ("examples/bpe_priority.ceru", "NERUNE_BPE_PRIORITY:\nSome{value: 1}\nA日A日\ntrue\ntrue\ntrue"),
+        (
+            "examples/bpe_priority.ceru",
+            "NERUNE_BPE_PRIORITY:\nSome{value: 1}\nA日A日\ntrue\ntrue\ntrue\n"
+            "NERUNE_BPE_TABLE_LENGTHS:\ntrue\ntrue\ntrue\ntrue",
+        ),
         ("examples/native_string_lm_chat.ceru", "ALL_NERUNE_NATIVE_STRING_LM_OK:\ntrue"),
         ("examples/nabi_bos_sink_latch.ceru", "ALL_NERUNE_NABI_LATCH_OK:\ntrue"),
         ("examples/bidir_differential_verify.ceru", "ALL_NERUNE_DIFF_VERIFY_OK:\ntrue"),
