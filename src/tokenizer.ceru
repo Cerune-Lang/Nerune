@@ -146,7 +146,10 @@ pub fn encode_bpe_bytes(
     add_bos: bool,
     add_eos: bool
 ) -> SeqResult {
-    if !validate_utf8_bytes(raw_bytes, n) {
+    // A match at rank zero can end the search before it reads the remaining rows.
+    if num_merges < 0 || num_merges > array_len(merge_left)
+        || num_merges > array_len(merge_right) || num_merges > array_len(merge_id)
+        || !validate_utf8_bytes(raw_bytes, n) {
         return SeqResult { ok: false, length: 0, data: array_repeat::<i64>(0, 1) };
     }
     mut seq: [i64] = array_repeat::<i64>(0, n + 1);
@@ -160,33 +163,25 @@ pub fn encode_bpe_bytes(
     // Repeat rank-ordered greedy BPE merge passes until no merge applies.
     mut active: bool = (num_merges > 0 && cur_len >= 2);
     while active {
+        // Lower ranks take priority over earlier positions in the input.
         mut best_rank: i64 = -1;
-        mut best_l: i64 = -1;
-        mut best_r: i64 = -1;
-        mut best_m: i64 = -1;
-
-        mut p: i64 = 0;
-        while p + 1 < cur_len {
-            a: i64 = seq[p];
-            b: i64 = seq[p + 1];
-            mut r: i64 = 0;
-            while r < num_merges {
-                if merge_left[r] == a && merge_right[r] == b {
-                    if best_rank < 0 || r < best_rank {
-                        best_rank = r;
-                        best_l = a;
-                        best_r = b;
-                        best_m = merge_id[r];
-                    }
+        for (mut rank: i64 = 0; rank < num_merges; rank = rank + 1) {
+            left: i64 = merge_left[rank];
+            for (mut p: i64 = 0; p + 1 < cur_len; p = p + 1) {
+                if seq[p] == left && seq[p + 1] == merge_right[rank] {
+                    best_rank = rank;
+                    break;
                 }
-                r = r + 1;
             }
-            p = p + 1;
+            if best_rank >= 0 { break; }
         }
 
         if best_rank < 0 {
             active = false;
         } else {
+            best_l: i64 = merge_left[best_rank];
+            best_r: i64 = merge_right[best_rank];
+            best_m: i64 = merge_id[best_rank];
             mut next_seq: [i64] = array_repeat::<i64>(0, cur_len + 1);
             mut next_len: i64 = 0;
             mut q: i64 = 0;

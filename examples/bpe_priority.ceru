@@ -1,0 +1,40 @@
+import "../src/tokenizer.ceru" as tok;
+import "std:collections" as items;
+
+// Each UTF-8 byte has token ID 4 + byte. The rows below are in rank order.
+// 0 joins the first two bytes of 日. 1 competes for its first byte after A.
+// 2 completes 日. 3 joins two copies of A.
+left: [i64] = array_copy([234, 69, 260, 69]);
+right: [i64] = array_copy([155, 234, 169, 69]);
+ids: [i64] = array_copy([260, 261, 262, 263]);
+
+text: string = "A日A日";
+encoded: = tok::encode_bpe_string(text, left, right, ids, 4, false, false);
+decoded: = tok::decode_bpe_to_string(encoded.data, encoded.length, left, right, 4, false, 8);
+print("NERUNE_BPE_PRIORITY:");
+print(items::position(borrow encoded.data[0 .. encoded.length], 262i64));
+print(decoded.text);
+print(encoded.ok && decoded.ok && encoded.length == 4
+    && encoded.data[0] == 69 && encoded.data[1] == 262
+    && encoded.data[2] == 69 && encoded.data[3] == 262);
+
+// With overlapping AA pairs, the first two letters merge. A shorter table omits that rule.
+overlap: = tok::encode_bpe_string("AAA", left, right, ids, 4, false, false);
+print(overlap.ok && overlap.length == 2 && overlap.data[0] == 263 && overlap.data[1] == 69);
+short: = tok::encode_bpe_string("AA", left, right, ids, 3, false, false);
+print(short.ok && short.length == 2 && short.data[0] == 69 && short.data[1] == 69);
+
+// The first rule consumes all of AA. A missing second row must still be detected.
+aa: [i64] = array_copy([65, 65]);
+one: [i64] = array_copy([69]);
+two: [i64] = array_copy([69, 70]);
+one_id: [i64] = array_copy([260]);
+negative: = tok::encode_bpe_string("AA", two, two, ids, -1, false, false);
+short_left: = tok::encode_bpe_bytes(aa, 2, one, two, ids, 2, false, false);
+short_right: = tok::encode_bpe_bytes(aa, 2, two, one, ids, 2, false, false);
+short_ids: = tok::encode_bpe_bytes(aa, 2, two, two, one_id, 2, false, false);
+print("NERUNE_BPE_TABLE_LENGTHS:");
+print(!negative.ok && negative.length == 0);
+print(!short_left.ok && short_left.length == 0);
+print(!short_right.ok && short_right.length == 0);
+print(!short_ids.ok && short_ids.length == 0);
